@@ -1,0 +1,53 @@
+{
+  "name": "israel-transit-mcp",
+  "version": "0.1.0",
+  "description": "MCP server exposing live Israeli public transport data (SIRI real-time arrivals, MOT GTFS static data, Open Bus Stride) to LLMs and agents",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "israel-transit-mcp": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "files": [
+    "dist",
+    "README.md",
+    "docs"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepare": "npm run build",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "israel",
+    "public-transport",
+    "gtfs",
+    "siri",
+    "bus",
+    "train"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "undici": "^8.14.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OmriBarZik/transportation-MCP.git"
+  }
+}
