@@ -1,8 +1,17 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { registerPlanTripPrompt } from "./prompts/plan-trip.ts";
-import { registerWhenIsMyBusPrompt } from "./prompts/when-is-my-bus.ts";
-import { registerDataSourcesResource } from "./resources/data-sources.ts";
-import { registerTools } from "./tools/index.ts";
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import {
+  CallToolRequestSchema,
+  ErrorCode,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
+  ListToolsRequestSchema,
+  McpError,
+  ReadResourceRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
+import { PROMPTS } from "./prompts/index.ts";
+import { DATA_SOURCES_MD, DATA_SOURCES_RESOURCE } from "./resources/data-sources.ts";
+import { TOOLS } from "./tools/index.ts";
 import type { TransitService } from "./service.ts";
 
 export const SERVER_NAME = "israel-transit";
@@ -19,15 +28,51 @@ Typical flow:
 
 Notes: All times are Israel local time (Asia/Jerusalem). A "line number" (e.g. 5) exists in many cities and operators; a line_ref identifies one specific route+direction. Service is reduced on Friday afternoon/Saturday (Shabbat) and holidays. Trains appear as operator "רכבת ישראל"; their line_number is the train number. This server does not compute routes — combine the tools to plan trips yourself.`;
 
-/** Build an MCP server with every tool, resource and prompt registered. */
-export function createServer(service: TransitService): McpServer {
-  const server = new McpServer(
+const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.listing.name, tool]));
+const PROMPTS_BY_NAME = new Map(PROMPTS.map((prompt) => [prompt.listing.name, prompt]));
+
+/**
+ * Build an MCP server with every tool, prompt and resource. It uses the SDK's
+ * low-level `Server` and our own registry (src/tools, src/prompts) so that
+ * schemas are arktype and their JSON Schema, with no zod in this package.
+ */
+export function createServer(service: TransitService): Server {
+  const server = new Server(
     { name: SERVER_NAME, version: SERVER_VERSION },
-    { instructions: INSTRUCTIONS },
+    { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: INSTRUCTIONS },
   );
-  registerTools(server, service);
-  registerDataSourcesResource(server);
-  registerWhenIsMyBusPrompt(server);
-  registerPlanTripPrompt(server);
+  server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: TOOLS.map((tool) => tool.listing),
+  }));
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const tool = TOOLS_BY_NAME.get(request.params.name);
+    if (!tool) {
+      throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${request.params.name}`);
+    }
+    return await tool.call(service, request.params.arguments);
+  });
+  server.setRequestHandler(ListPromptsRequestSchema, () => ({
+    prompts: PROMPTS.map((prompt) => prompt.listing),
+  }));
+  server.setRequestHandler(GetPromptRequestSchema, (request) => {
+    const prompt = PROMPTS_BY_NAME.get(request.params.name);
+    if (!prompt) {
+      throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${request.params.name}`);
+    }
+    return prompt.get(request.params.arguments);
+  });
+  server.setRequestHandler(ListResourcesRequestSchema, () => ({
+    resources: [DATA_SOURCES_RESOURCE],
+  }));
+  server.setRequestHandler(ReadResourceRequestSchema, (request) => {
+    if (request.params.uri !== DATA_SOURCES_RESOURCE.uri) {
+      throw new McpError(ErrorCode.InvalidParams, `Unknown resource: ${request.params.uri}`);
+    }
+    return {
+      contents: [
+        { uri: DATA_SOURCES_RESOURCE.uri, mimeType: "text/markdown", text: DATA_SOURCES_MD },
+      ],
+    };
+  });
   return server;
 }

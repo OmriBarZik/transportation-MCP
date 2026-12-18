@@ -1,8 +1,8 @@
+import { parseArgs } from "node:util";
 import { createLogger } from "@transit/logger";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { loadConfig } from "./config.ts";
+import { readConfig } from "./config.ts";
 import { errorMessage } from "./errors.ts";
-import { readEnv } from "./env.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer } from "./server.ts";
 import { TransitService } from "./service.ts";
 import type { Logger } from "@transit/logger";
@@ -31,18 +31,6 @@ async function handleMcpRequest(
   }
 }
 
-/** Route a request: `/health`, `/mcp`, or 404. */
-async function route(service: TransitService, logger: Logger, request: Request): Promise<Response> {
-  const { pathname } = new URL(request.url);
-  if (pathname === "/health") {
-    return Response.json({ ok: true });
-  }
-  if (pathname === "/mcp") {
-    return await handleMcpRequest(service, logger, request);
-  }
-  return new Response(null, { status: 404 });
-}
-
 /** Warm the GTFS cache in the background so the first tool call is fast. */
 async function warmGtfs(service: TransitService, logger: Logger): Promise<void> {
   try {
@@ -53,45 +41,67 @@ async function warmGtfs(service: TransitService, logger: Logger): Promise<void> 
 }
 
 /**
- * Entry point: serve MCP over Streamable HTTP on HOST:PORT at `/mcp`.
- * Configuration comes only from environment variables (see src/env.ts).
+ * Serve MCP over Streamable HTTP on HOST:PORT. Routing is Bun's own router:
+ * `/mcp` (every method the transport handles), `/health`, anything else 404.
  */
-function main(): void {
-  const env = readEnv();
-  const logger = createLogger({ scope: SERVER_NAME, level: env.LOG_LEVEL, format: env.LOG_FORMAT });
-  const service = new TransitService(loadConfig(env), { logger });
+function serve(): void {
+  const config = readConfig();
+  const logger = createLogger({
+    scope: SERVER_NAME,
+    level: config.logLevel,
+    format: config.logFormat,
+  });
+  const service = new TransitService(config, { logger });
   void warmGtfs(service, logger);
   const server = Bun.serve({
-    hostname: env.HOST,
-    port: env.PORT,
-    fetch: async (request) => await route(service, logger, request),
+    hostname: config.host,
+    port: config.port,
+    routes: {
+      "/health": Response.json({ ok: true }),
+      "/mcp": async (request) => await handleMcpRequest(service, logger, request),
+    },
+    fetch: () => new Response(null, { status: 404 }),
   });
   logger.info("listening", { version: SERVER_VERSION, url: new URL("/mcp", server.url).href });
 }
 
 /**
- * `--healthcheck`: probe this server's own /health and exit 0/1. The image is
- * distroless (no shell, curl or wget), so Docker's HEALTHCHECK runs the binary.
+ * `--healthcheck [--url=…] [--timeout-ms=…]`: probe /health and exit 0/1.
+ * The image is distroless (no shell, curl or wget), so Docker's HEALTHCHECK
+ * runs the binary itself. Both settings are flags, so the probe needs no
+ * environment; by default it checks this server's own address.
  */
-async function healthcheck(): Promise<number> {
-  const env = readEnv();
-  const host = env.HOST === "0.0.0.0" ? "127.0.0.1" : env.HOST;
+async function healthcheck(options: { url?: string; timeoutMs: number }): Promise<number> {
+  const url = options.url ?? defaultHealthUrl();
   try {
-    const response = await fetch(`http://${host}:${env.PORT}/health`, {
-      signal: AbortSignal.timeout(3000),
-    });
+    const response = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs) });
     return response.ok ? 0 : 1;
   } catch {
     return 1;
   }
 }
 
-if (process.argv.includes("--healthcheck")) {
-  process.exit(await healthcheck());
+/** This server's own /health URL (0.0.0.0 is not connectable, so probe loopback instead). */
+function defaultHealthUrl(): string {
+  const config = readConfig();
+  const host = config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
+  return `http://${host}:${config.port}/health`;
+}
+
+const { values: flags } = parseArgs({
+  options: {
+    healthcheck: { type: "boolean", default: false },
+    url: { type: "string" },
+    "timeout-ms": { type: "string", default: "3000" },
+  },
+});
+
+if (flags.healthcheck) {
+  process.exit(await healthcheck({ url: flags.url, timeoutMs: Number(flags["timeout-ms"]) }));
 }
 
 try {
-  main();
+  serve();
 } catch (error) {
   createLogger({ scope: SERVER_NAME }).error("fatal", { error });
   process.exit(1);

@@ -3,8 +3,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { loadConfig } from "../src/config.ts";
-import { readEnv } from "../src/env.ts";
+import { readConfig } from "../src/config.ts";
 import { errorMessage } from "../src/errors.ts";
 import { parseCurlbus } from "../src/sources/curlbus.ts";
 import { GtfsStatic, cacheFilePath } from "../src/sources/gtfs-static.ts";
@@ -88,7 +87,7 @@ test("cacheFilePath allows only the fixed GTFS file names inside the cache direc
 const body: unknown = JSON.parse(
   readFileSync(new URL("./fixtures/curlbus-21472.json", import.meta.url), "utf8"),
 );
-const config = loadConfig(readEnv({}));
+const config = readConfig({});
 const fakeRealtime: RealtimeSource = {
   providerNames: ["fake"],
   getStopVisits: (code: string) => {
@@ -132,17 +131,21 @@ test("TransitService.getStopArrivals rejects unknown stops in tools that need GT
   expect(errorMessage(error)).toMatch(/not found/);
 });
 
-test("readEnv applies defaults and validates types", () => {
-  const env = readEnv({});
-  expect(env.HOST).toBe("127.0.0.1");
-  expect(env.PORT).toBe(3000);
-  expect(env.TRANSIT_REALTIME_PROVIDER).toBe("auto");
-  expect(readEnv({ TRANSIT_REALTIME_PROVIDER: "SIRI" }).TRANSIT_REALTIME_PROVIDER).toBe("siri");
-  expect(() => readEnv({ PORT: "abc" })).toThrow(/PORT/);
-  expect(() => readEnv({ TRANSIT_REALTIME_PROVIDER: "carrier-pigeon" })).toThrow(
+test("readConfig applies defaults and validates types", () => {
+  const defaults = readConfig({});
+  expect(defaults.host).toBe("127.0.0.1");
+  expect(defaults.port).toBe(3000);
+  expect(defaults.realtimeProvider).toBe("auto");
+  expect(defaults.curlbusRelayUrl).toBe("http://127.0.0.1:3001");
+  expect(readConfig({ TRANSIT_REALTIME_PROVIDER: "SIRI" }).realtimeProvider).toBe("siri");
+  expect(readConfig({ STRIDE_URL: "https://stride.example/" }).strideUrl).toBe(
+    "https://stride.example",
+  );
+  expect(() => readConfig({ PORT: "abc" })).toThrow(/PORT/);
+  expect(() => readConfig({ TRANSIT_REALTIME_PROVIDER: "carrier-pigeon" })).toThrow(
     /TRANSIT_REALTIME_PROVIDER/,
   );
-  expect(readEnv({ LOG_LEVEL: "debug" }).LOG_LEVEL).toBe("debug");
-  expect(() => readEnv({ LOG_LEVEL: "loud" })).toThrow(/LOG_LEVEL/);
-  expect(readEnv({ MOT_SIRI_API_KEY: "", PATH: "/bin" })).not.toHaveProperty("PATH");
+  expect(readConfig({ LOG_LEVEL: "debug" }).logLevel).toBe("debug");
+  expect(() => readConfig({ LOG_LEVEL: "loud" })).toThrow(/LOG_LEVEL/);
+  expect(readConfig({ MOT_SIRI_API_KEY: "" }).motSiriKey).toBeUndefined();
 });

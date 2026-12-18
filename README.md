@@ -72,7 +72,7 @@ only that file:
 - **No source, no `node_modules`, no package manager** in the image: the dependency tree is frozen into the binary at
   build time, so nothing can be swapped or patched at runtime.
 - **Distroless, non-root** base (`gcr.io/distroless/cc-debian12:nonroot`): no shell, no `curl`/`wget`. The
-  container health check runs the binary itself (`--healthcheck`).
+  container health check runs the binary itself (`--healthcheck`, configured by `--url` / `--timeout-ms` flags).
 - **Read-only** container filesystem with all Linux capabilities dropped (`compose.yaml`); the binary is mode `555`
   and owned by root. The MCP server's only writable path is its GTFS cache volume; the relay writes nothing.
 - **Fixed paths:** the GTFS cache path is fixed in code (`src/paths.ts`, next to the binary when compiled) and only
@@ -138,7 +138,7 @@ the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-m
 
 ## Configuration (environment variables only)
 
-All configuration is via environment variables, validated at startup by each server's `src/env.ts`
+All configuration is via environment variables, validated at startup by each server's `src/config.ts`
 ([arktype](https://arktype.io)). An invalid value stops the server with a message listing every bad variable. Bun
 also loads a `.env` file from the server's directory if present (see `.env.example`).
 
@@ -200,15 +200,15 @@ packages/
 servers/
   curlbus-relay/src/
     index.ts            entry: Bun.serve HTTP server
-    env.ts              all env vars, validated (arktype)
-    relay.ts            GET /stops/<code> → curlbus, with cache + de-duplication
+    config.ts           readConfig(): all env vars, validated (arktype)
+    relay.ts            Bun routes: GET /stops/:code → curlbus, with cache + de-duplication
   mcp-server/src/
     index.ts            entry: Bun.serve, Streamable HTTP at /mcp
-    env.ts              all env vars, validated (arktype)
+    config.ts           readConfig(): all env vars, validated (arktype)
     paths.ts            the fixed GTFS cache directory
     server.ts           builds the MCP server
-    tools/              one file per tool
-    prompts/            one file per prompt
+    tools/              one file per tool (defineTool: arktype input → JSON Schema)
+    prompts/            one file per prompt (definePrompt)
     resources/          data-sources resource
     service.ts          high-level operations (what each tool returns)
     realtime.ts         real-time provider selection + caching + fallback

@@ -24,8 +24,12 @@ ENV RELAY_HOST=0.0.0.0 \
     RELAY_PORT=3001 \
     LOG_FORMAT=json
 WORKDIR /app
+# The process always runs as `nonroot` (USER below). The file is owned by root
+# and mode 555 only so that this non-root process can execute its binary but
+# can never modify or replace it.
 COPY --from=build --chown=root:root --chmod=555 /out/curlbus-relay /app/curlbus-relay
 USER nonroot
 EXPOSE 3001
-HEALTHCHECK --interval=30s --timeout=5s CMD ["/app/curlbus-relay", "--healthcheck"]
+# Flags, not env vars: --url=<health URL> and --timeout-ms=<ms> (default 3000).
+HEALTHCHECK --interval=30s --timeout=5s CMD ["/app/curlbus-relay", "--healthcheck", "--timeout-ms=3000"]
 ENTRYPOINT ["/app/curlbus-relay"]

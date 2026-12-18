@@ -26,8 +26,12 @@ ENV HOST=0.0.0.0 \
     LOG_FORMAT=json
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /out/.cache /app/.cache
+# The process always runs as `nonroot` (USER below). The file is owned by root
+# and mode 555 only so that this non-root process can execute its binary but
+# can never modify or replace it.
 COPY --from=build --chown=root:root --chmod=555 /out/mcp-server /app/mcp-server
 USER nonroot
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s CMD ["/app/mcp-server", "--healthcheck"]
+# Flags, not env vars: --url=<health URL> and --timeout-ms=<ms> (default 3000).
+HEALTHCHECK --interval=30s --timeout=5s CMD ["/app/mcp-server", "--healthcheck", "--timeout-ms=3000"]
 ENTRYPOINT ["/app/mcp-server"]

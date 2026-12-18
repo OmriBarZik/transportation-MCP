@@ -1,52 +1,68 @@
+import { parseArgs } from "node:util";
 import { createLogger } from "@transit/logger";
-import { readEnv } from "./env.ts";
-import { CurlbusRelay } from "./relay.ts";
+import { readConfig } from "./config.ts";
+import { CurlbusRelay, notFound } from "./relay.ts";
 
-/** Entry point. Configuration comes only from environment variables (see src/env.ts). */
-function main(): void {
-  const env = readEnv();
+/** Start the relay on RELAY_HOST:RELAY_PORT, routed by Bun's router (see `CurlbusRelay.routes`). */
+function serve(): void {
+  const config = readConfig();
   const logger = createLogger({
     scope: "curlbus-relay",
-    level: env.LOG_LEVEL,
-    format: env.LOG_FORMAT,
+    level: config.logLevel,
+    format: config.logFormat,
   });
   const relay = new CurlbusRelay({
-    curlbusUrl: env.CURLBUS_URL,
-    cacheSeconds: env.RELAY_CACHE_SECONDS,
-    upstreamTimeoutMs: env.RELAY_UPSTREAM_TIMEOUT_MS,
+    curlbusUrl: config.curlbusUrl,
+    cacheSeconds: config.cacheSeconds,
+    upstreamTimeoutMs: config.upstreamTimeoutMs,
     logger: logger.child("relay"),
   });
   const server = Bun.serve({
-    hostname: env.RELAY_HOST,
-    port: env.RELAY_PORT,
-    fetch: async (request) => await relay.handle(request),
+    hostname: config.host,
+    port: config.port,
+    routes: relay.routes(),
+    fetch: notFound,
   });
-  logger.info("listening", { url: server.url.href, upstream: env.CURLBUS_URL });
+  logger.info("listening", { url: server.url.href, upstream: config.curlbusUrl });
 }
 
 /**
- * `--healthcheck`: probe this server's own /health and exit 0/1. The image is
- * distroless (no shell, curl or wget), so Docker's HEALTHCHECK runs the binary.
+ * `--healthcheck [--url=…] [--timeout-ms=…]`: probe /health and exit 0/1.
+ * The image is distroless (no shell, curl or wget), so Docker's HEALTHCHECK
+ * runs the binary itself. Both settings are flags, so the probe needs no
+ * environment; by default it checks this relay's own address.
  */
-async function healthcheck(): Promise<number> {
-  const env = readEnv();
-  const host = env.RELAY_HOST === "0.0.0.0" ? "127.0.0.1" : env.RELAY_HOST;
+async function healthcheck(options: { url?: string; timeoutMs: number }): Promise<number> {
+  const url = options.url ?? defaultHealthUrl();
   try {
-    const response = await fetch(`http://${host}:${env.RELAY_PORT}/health`, {
-      signal: AbortSignal.timeout(3000),
-    });
+    const response = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs) });
     return response.ok ? 0 : 1;
   } catch {
     return 1;
   }
 }
 
-if (process.argv.includes("--healthcheck")) {
-  process.exit(await healthcheck());
+/** This relay's own /health URL (0.0.0.0 is not connectable, so probe loopback instead). */
+function defaultHealthUrl(): string {
+  const config = readConfig();
+  const host = config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
+  return `http://${host}:${config.port}/health`;
+}
+
+const { values: flags } = parseArgs({
+  options: {
+    healthcheck: { type: "boolean", default: false },
+    url: { type: "string" },
+    "timeout-ms": { type: "string", default: "3000" },
+  },
+});
+
+if (flags.healthcheck) {
+  process.exit(await healthcheck({ url: flags.url, timeoutMs: Number(flags["timeout-ms"]) }));
 }
 
 try {
-  main();
+  serve();
 } catch (error) {
   createLogger({ scope: "curlbus-relay" }).error("fatal", { error });
   process.exit(1);

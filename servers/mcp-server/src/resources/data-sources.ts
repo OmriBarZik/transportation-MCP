@@ -1,4 +1,4 @@
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { Resource } from "@modelcontextprotocol/sdk/types.js";
 
 export const DATA_SOURCES_MD = `# Israeli public transport data sources
 
@@ -19,18 +19,11 @@ Not used (yet): Israel Railways' own website API (live platform & delay data; re
 Identifiers: \`stop_code\` = number on the stop sign (GTFS stop_code = SIRI MonitoringRef). \`line_ref\` = GTFS route_id = SIRI LineRef (one direction/variant of a line). \`makat\` = the MOT's official line licence number shared by both directions.
 `;
 
-/** Register the `israel-transit://data-sources` resource (where the data comes from). */
-export function registerDataSourcesResource(server: McpServer): void {
-  server.registerResource(
-    "data-sources",
-    "israel-transit://data-sources",
-    {
-      title: "Where the data comes from",
-      description: "Explanation of the Israeli public transport data sources",
-      mimeType: "text/markdown",
-    },
-    (uri) => ({
-      contents: [{ uri: uri.href, mimeType: "text/markdown", text: DATA_SOURCES_MD }],
-    }),
-  );
-}
+/** The `israel-transit://data-sources` resource: where the data comes from. */
+export const DATA_SOURCES_RESOURCE: Resource = {
+  uri: "israel-transit://data-sources",
+  name: "data-sources",
+  title: "Where the data comes from",
+  description: "Explanation of the Israeli public transport data sources",
+  mimeType: "text/markdown",
+};

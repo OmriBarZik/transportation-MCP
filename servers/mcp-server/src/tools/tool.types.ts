@@ -1,0 +1,22 @@
+import type { Type } from "arktype";
+import type { CallToolResult, Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { TransitService } from "../service.ts";
+
+/** How a tool is written: an arktype input schema and a typed service call. */
+export type ToolDefinition<Input extends object> = {
+  name: string;
+  title: string;
+  description: string;
+  /** Validates the arguments; its JSON Schema is what clients see as `inputSchema`. */
+  input: Type<Input>;
+  run: (service: TransitService, args: Type<Input>["infer"]) => Promise<unknown>;
+};
+
+/** A registered tool, with its input type erased so tools of any shape fit in one list. */
+export type TransitTool = {
+  listing: Tool;
+  call: (service: TransitService, args: unknown) => Promise<CallToolResult>;
+};
+
+/** The `inputSchema` of an MCP tool listing (a JSON Schema object). */
+export type ToolInputSchema = Tool["inputSchema"];

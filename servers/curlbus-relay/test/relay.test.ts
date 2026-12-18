@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { CurlbusRelay } from "../src/relay.ts";
+import { CurlbusRelay, notFound } from "../src/relay.ts";
 import type { Server } from "bun";
 
 const upstreamCalls: string[] = [];
@@ -28,7 +28,8 @@ beforeAll(() => {
   relayServer = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
-    fetch: async (request) => await relay.handle(request),
+    routes: relay.routes(),
+    fetch: notFound,
   });
   relayUrl = relayServer.url.origin;
 });
@@ -55,11 +56,14 @@ test("relay forwards upstream error status and body", async () => {
 });
 
 test("relay rejects anything that is not GET /stops/<digits>", async () => {
+  const unknown = await fetch(`${relayUrl}/somewhere`);
+  expect(unknown.status).toBe(404);
+  await unknown.text();
   const badPath = await fetch(`${relayUrl}/stops/abc`);
-  expect(badPath.status).toBe(404);
+  expect(badPath.status).toBe(400);
   await badPath.text();
   const traversal = await fetch(`${relayUrl}/stops/..%2F..%2Fetc`);
-  expect(traversal.status).toBe(404);
+  expect(traversal.status).toBe(400);
   await traversal.text();
   const post = await fetch(`${relayUrl}/stops/21472`, { method: "POST" });
   expect(post.status).toBe(405);

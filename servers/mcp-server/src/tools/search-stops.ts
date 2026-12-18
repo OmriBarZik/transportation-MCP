@@ -1,39 +1,25 @@
-import { z } from "zod";
-import { READ_ONLY, toolHandler } from "./shared.ts";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { TransitService } from "../service.ts";
+import { type } from "arktype";
+import { defineTool, documented } from "./tool.ts";
 
-/** Register `search_stops`: find stop codes by name, city or coordinates. */
-export function registerSearchStops(server: McpServer, service: TransitService): void {
-  server.registerTool(
-    "search_stops",
-    {
-      title: "Search stops & stations",
-      description:
-        "Find bus stops, train stations and light-rail stations in Israel by name (Hebrew or English, e.g. 'עזריאלי' / 'Azrieli'), street, city, or by proximity to coordinates. Returns stop_code values used by every other tool. Tip: names are usually '<street>/<cross street>' or '<landmark>/<street>'.",
-      inputSchema: {
-        query: z
-          .string()
-          .optional()
-          .describe("Free text: stop name, landmark, street, or a stop code."),
-        city: z
-          .string()
-          .optional()
-          .describe("Filter by city, Hebrew or English (e.g. 'תל אביב', 'Haifa')."),
-        lat: z.number().min(29).max(34).optional().describe("Latitude for proximity search."),
-        lon: z.number().min(34).max(36).optional().describe("Longitude for proximity search."),
-        radius_m: z
-          .number()
-          .positive()
-          .max(5000)
-          .optional()
-          .describe(
-            "Radius in metres for proximity search (default 500, or 2000 when combined with query).",
-          ),
-        limit: z.number().int().min(1).max(100).optional().describe("Max results (default 15)."),
-      },
-      annotations: READ_ONLY,
-    },
-    toolHandler(async (args) => await service.searchStops(args)),
-  );
-}
+/** `search_stops`: find stop codes by name, city or coordinates. */
+export const searchStops = defineTool({
+  name: "search_stops",
+  title: "Search stops & stations",
+  description:
+    "Find bus stops, train stations and light-rail stations in Israel by name (Hebrew or English, e.g. 'עזריאלי' / 'Azrieli'), street, city, or by proximity to coordinates. Returns stop_code values used by every other tool. Tip: names are usually '<street>/<cross street>' or '<landmark>/<street>'.",
+  input: type({
+    "query?": documented(type("string"), "Free text: stop name, landmark, street, or a stop code."),
+    "city?": documented(
+      type("string"),
+      "Filter by city, Hebrew or English (e.g. 'תל אביב', 'Haifa').",
+    ),
+    "lat?": documented(type("29 <= number <= 34"), "Latitude for proximity search."),
+    "lon?": documented(type("34 <= number <= 36"), "Longitude for proximity search."),
+    "radius_m?": documented(
+      type("0 < number <= 5000"),
+      "Radius in metres for proximity search (default 500, or 2000 when combined with query).",
+    ),
+    "limit?": documented(type("1 <= number.integer <= 100"), "Max results (default 15)."),
+  }),
+  run: async (service, args) => await service.searchStops(args),
+});

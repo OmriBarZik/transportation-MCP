@@ -26,12 +26,16 @@ These rules apply to every `.ts` file in `servers/` and `packages/`. Rules marke
 9. **`===` only.** _(lint: `eqeqeq`)_
 10. **No `console.*`** outside `packages/logger`. Log through `@transit/logger` (`logger.info("message", { fields })`)
     with a short constant message and the variable parts in fields. _(lint: `no-console`)_
-11. **Environment variables are read in exactly one place per server: `src/env.ts`**, which validates and types
-    them with **arktype**. Nothing else reads `process.env`, and servers take no CLI arguments (except the
-    `--healthcheck` probe used by Docker). zod is only used for MCP tool input schemas, because the MCP SDK
-    requires it.
-12. **File-system paths are fixed in code** (`src/paths.ts`). Never build a path from an env var, a tool argument or
+11. **Configuration is read in exactly one place per server: `src/config.ts`** (`readConfig()`), which
+    validates the environment variables with **arktype** and maps them to the typed `Config` the code uses.
+    Nothing else reads `process.env`. The only CLI flags are the `--healthcheck` probe's (`--url`,
+    `--timeout-ms`), parsed with `parseArgs`.
+12. **Validation is arktype, never zod** (not even for MCP: tools and prompts declare arktype schemas through
+    `defineTool` / `definePrompt`, and clients get their JSON Schema from `toJsonSchema()`).
+13. **Routing is Bun's router** (`Bun.serve({ routes })`, `:param` segments). Do not match paths by hand with
+    regexes or `pathname` comparisons; validate the extracted params instead.
+14. **File-system paths are fixed in code** (`src/paths.ts`). Never build a path from an env var, a tool argument or
     upstream data; write only to an allowlist of file names (`cacheFilePath`).
-13. **Prefer Bun and web-standard APIs** (`Bun.serve`, `fetch`, `Request`/`Response`, `Bun.sleep`) over `node:http`
+15. **Prefer Bun and web-standard APIs** (`Bun.serve`, `fetch`, `Request`/`Response`, `Bun.sleep`) over `node:http`
     and other Node-only modules.
-14. Formatting is whatever `bun fmt` produces; do not hand-format.
+16. Formatting is whatever `bun fmt` produces; do not hand-format.

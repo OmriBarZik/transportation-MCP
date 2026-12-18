@@ -2,7 +2,7 @@ import { silentLogger } from "@transit/logger";
 import type { Logger } from "@transit/logger";
 import type { CacheEntry, RelayOptions, UpstreamReply } from "./relay.types.ts";
 
-const STOP_PATH = /^\/stops\/(\d{1,6})$/;
+const STOP_CODE = /^\d{1,6}$/;
 const USER_AGENT =
   "israel-transit-curlbus-relay/0.1 (+https://github.com/OmriBarZik/transportation-MCP)";
 const MAX_CACHE_ENTRIES = 2000;
@@ -13,6 +13,16 @@ function jsonResponse(status: number, body: string): Response {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
+}
+
+/** 405 for anything but GET. */
+function methodNotAllowed(): Response {
+  return jsonResponse(405, errorBody("Only GET is supported"));
+}
+
+/** Fallback for paths no route matches (`Bun.serve({ fetch })`). */
+export function notFound(): Response {
+  return jsonResponse(404, errorBody("Not found. Use GET /stops/<stop_code>"));
 }
 
 /** curlbus-shaped error body, so the MCP server parses relay and upstream errors the same way. */
@@ -37,21 +47,31 @@ export class CurlbusRelay {
     this.logger = options.logger ?? silentLogger();
   }
 
-  /** Web-standard request handler, used as `Bun.serve({ fetch })`. */
-  async handle(request: Request): Promise<Response> {
-    if (request.method !== "GET") {
-      return jsonResponse(405, errorBody("Only GET is supported"));
+  /**
+   * Routes for `Bun.serve({ routes })`: Bun's router matches the paths and
+   * extracts `:code`; the handlers only check the method and the code itself.
+   */
+  routes() {
+    return {
+      "/health": (request: Request) =>
+        request.method === "GET"
+          ? jsonResponse(200, JSON.stringify({ ok: true }))
+          : methodNotAllowed(),
+      "/stops/:code": async (request: Bun.BunRequest<"/stops/:code">) =>
+        request.method === "GET" ? await this.stop(request.params.code) : methodNotAllowed(),
+    };
+  }
+
+  /** `GET /stops/:code`: the stop's curlbus reply (status and body unchanged). */
+  async stop(stopCode: string): Promise<Response> {
+    if (!STOP_CODE.test(stopCode)) {
+      return jsonResponse(
+        400,
+        errorBody("Invalid stop code: use the 1-6 digit code on the stop sign"),
+      );
     }
-    const path = new URL(request.url).pathname;
-    if (path === "/health") {
-      return jsonResponse(200, JSON.stringify({ ok: true }));
-    }
-    const match = STOP_PATH.exec(path);
-    if (!match) {
-      return jsonResponse(404, errorBody("Not found. Use GET /stops/<stop_code>"));
-    }
-    const reply = await this.stopReply(match[1]);
-    this.logger.debug("stop reply", { stopCode: match[1], status: reply.status });
+    const reply = await this.stopReply(stopCode);
+    this.logger.debug("stop reply", { stopCode, status: reply.status });
     return jsonResponse(reply.status, reply.body);
   }
 

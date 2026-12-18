@@ -27,7 +27,6 @@
         "@modelcontextprotocol/sdk": "^1.32.2",
         "@transit/logger": "workspace:*",
         "arktype": "^3.0.9",
-        "zod": "^4.6.7",
       },
     },
   },
