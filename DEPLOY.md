@@ -88,7 +88,8 @@ The script:
 - enables ufw and unattended upgrades;
 - runs a first deploy of the current `main`.
 
-It is safe to run again. Re-running `setup` also updates `/usr/local/bin/transit-deploy` after the
+If it stops at "Setting up rootless Docker", it prints the AppArmor and sysctl state it found; fix
+what it names and run the same command again. It is safe to run again. Re-running `setup` also updates `/usr/local/bin/transit-deploy` after the
 deploy script itself changes.
 
 ### 3. Check the key login, then turn off passwords and root login
