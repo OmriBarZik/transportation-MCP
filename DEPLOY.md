@@ -184,7 +184,17 @@ must be on Cloudflare. All of this is in the [Cloudflare dashboard](https://one.
    `transit`. On the install page, choose _Docker_ and copy only the token (the long string after
    `--token`). Don't run the command shown: compose runs cloudflared.
 2. **Route the hostname.** In the tunnel's _Public Hostname_ tab, add hostname `transit` on your domain,
-   service type `HTTP`, URL `mcp-server:3000`. This creates the DNS record for you.
+   service type `HTTP`, URL `mcp-server:3000`. This creates the DNS record for you. This must be the
+   tunnel's **only** route:
+   - no `SSH` or `TCP` service, and no route to `localhost`, the host or the server's IP;
+   - no other public hostnames;
+   - keep the default catch-all, `http_status:404`, which answers every other request.
+
+   The public URL then reaches only the MCP HTTP endpoint. SSH is never exposed through Cloudflare: you
+   reach it only at the server's IP (`ssh deploy@<server-ip>`), and the tunnel's DNS record is a
+   Cloudflare CNAME, so the URL doesn't reveal that IP. Don't add a DNS record for the server's IP
+   either.
+
 3. **Create a service token.** _Zero Trust → Access → Service auth → Service Tokens → Create_, name it
    `claude-code`. Copy the **Client ID** and **Client Secret** now: the secret is shown once.
 4. **Protect the hostname.** _Zero Trust → Access → Applications → Add → Self-hosted_: application
@@ -207,6 +217,9 @@ Check from your laptop: without the headers you get a Cloudflare 403; with them,
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' https://transit.<your-domain>/mcp        # 403 (Access)
 ```
+
+The routes live in your Cloudflare account, not on the server. If you change the tunnel later, check
+that _Public Hostname_ still lists exactly one route: `transit.<your-domain>` → `HTTP mcp-server:3000`.
 
 To turn the public URL off, empty `CLOUDFLARE_TUNNEL_TOKEN` and run `transit-deploy`, which removes
 `cloudflared`.

@@ -48,6 +48,8 @@ services:
 
   # Cloudflare Tunnel: connects out to Cloudflare and forwards the public
   # hostname to http://mcp-server:3000 (configured in the Cloudflare dashboard).
+  # That HTTP route must be its only one: no SSH/TCP route, no route to the
+  # host. SSH is reachable only at the server's IP (DEPLOY.md, step 7).
   # No inbound port; only runs when CLOUDFLARE_TUNNEL_TOKEN is set.
   cloudflared:
     <<: *hardening
