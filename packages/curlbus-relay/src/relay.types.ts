@@ -1,0 +1,12 @@
+/** What the relay sends back for one stop: curlbus's status code and JSON body, unchanged. */
+export type UpstreamReply = { status: number; body: string };
+
+export type RelayOptions = {
+  /** Base URL of curlbus, without a trailing slash. */
+  curlbusUrl: string;
+  cacheSeconds: number;
+  upstreamTimeoutMs: number;
+  log?: (message: string) => void;
+};
+
+export type CacheEntry = { reply: UpstreamReply; expires: number };
