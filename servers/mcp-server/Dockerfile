@@ -26,10 +26,9 @@ ENV HOST=0.0.0.0 \
     LOG_FORMAT=json
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /out/.cache /app/.cache
-# The process always runs as `nonroot` (USER below). The file is owned by root
-# and mode 555 only so that this non-root process can execute its binary but
-# can never modify or replace it.
-COPY --from=build --chown=root:root --chmod=555 /out/mcp-server /app/mcp-server
+# Everything at runtime belongs to `nonroot` (uid 65532), the user the process
+# runs as. Mode 555: readable and executable, with no write bit set.
+COPY --from=build --chown=65532:65532 --chmod=555 /out/mcp-server /app/mcp-server
 USER nonroot
 EXPOSE 3000
 # Flags, not env vars: --url=<health URL> and --timeout-ms=<ms> (default 3000).

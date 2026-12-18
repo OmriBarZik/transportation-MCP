@@ -73,8 +73,8 @@ only that file:
   build time, so nothing can be swapped or patched at runtime.
 - **Distroless, non-root** base (`gcr.io/distroless/cc-debian12:nonroot`): no shell, no `curl`/`wget`. The
   container health check runs the binary itself (`--healthcheck`, configured by `--url` / `--timeout-ms` flags).
-- **Read-only** container filesystem with all Linux capabilities dropped (`compose.yaml`); the binary is mode `555`
-  and owned by root. The MCP server's only writable path is its GTFS cache volume; the relay writes nothing.
+- **Read-only** container filesystem with all Linux capabilities dropped (`compose.yaml`); everything at runtime,
+  binary included (mode `555`), belongs to `nonroot`. The MCP server's only writable path is its GTFS cache volume; the relay writes nothing.
 - **Fixed paths:** the GTFS cache path is fixed in code (`src/paths.ts`, next to the binary when compiled) and only
   an allowlist of file names can be read or written there; no environment variable or tool argument can change it.
 
