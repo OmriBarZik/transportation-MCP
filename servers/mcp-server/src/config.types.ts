@@ -6,6 +6,10 @@ export type RealtimeProviderName = "auto" | "siri" | "curlbus";
 export type Config = {
   host: string;
   port: number;
+  /** Hostnames `/mcp` answers to (`Host` header, without port); empty allows any. */
+  allowedHosts: string[];
+  /** `Origin` values allowed on `/mcp`; empty refuses every browser origin. */
+  allowedOrigins: string[];
   gtfsUrl: string;
   gtfsMaxAgeHours: number;
   realtimeProvider: RealtimeProviderName;

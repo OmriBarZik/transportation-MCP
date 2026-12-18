@@ -1,8 +1,10 @@
 # Production stack, run on the server by deploy/deploy.sh (never by hand with
 # another project name). Images come from GHCR, published by .github/workflows/cd.yml.
 #
-#   IMAGE_TAG   set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
-#   transit.env secrets and settings, on the server only (mode 600, never committed)
+#   IMAGE_TAG         set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
+#   COMPOSE_PROFILES  set by deploy.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
+#   transit.env       secrets and settings, on the server only (mode 600, never committed);
+#                     also passed as --env-file, for ${CLOUDFLARE_TUNNEL_TOKEN}
 name: transit
 
 x-hardening: &hardening
@@ -34,14 +36,36 @@ services:
     environment:
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
-    # Loopback only: reach it through an SSH tunnel (see DEPLOY.md). Docker
-    # publishes ports around ufw, so a public port here would bypass the firewall.
+    # Loopback only, for the SSH tunnel (see DEPLOY.md); the public URL goes
+    # through cloudflared over the compose network, so no port is ever public.
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
       - gtfs-cache:/app/.cache
     depends_on:
       curlbus-relay:
+        condition: service_healthy
+
+  # Cloudflare Tunnel: connects out to Cloudflare and forwards the public
+  # hostname to http://mcp-server:3000 (configured in the Cloudflare dashboard).
+  # That HTTP route must be its only one: no SSH/TCP route, no route to the
+  # host. SSH is reachable only at the server's IP (DEPLOY.md, step 7).
+  # No inbound port; only runs when CLOUDFLARE_TUNNEL_TOKEN is set.
+  cloudflared:
+    <<: *hardening
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    profiles: [tunnel]
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      mcp-server:
         condition: service_healthy
 
 volumes:

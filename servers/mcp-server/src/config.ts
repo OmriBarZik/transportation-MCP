@@ -8,6 +8,14 @@ const realtimeProvider = type("string")
   .pipe((value) => value.toLowerCase())
   .to("'auto' | 'siri' | 'curlbus'");
 
+/** Comma-separated list, trimmed and lowercased, empty entries dropped. */
+const commaList = type("string").pipe((value) =>
+  value
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter((item) => item !== ""),
+);
+
 /** Strip one trailing slash so paths can be appended with `${base}/path`. */
 function withoutTrailingSlash(url: string): string {
   return url.replace(/\/$/, "");
@@ -22,6 +30,8 @@ const configSchema = type({
   "+": "delete",
   HOST: "string = '127.0.0.1'",
   PORT: port.default("3000"),
+  ALLOWED_HOSTS: commaList.default(""),
+  ALLOWED_ORIGINS: commaList.default(""),
   GTFS_URL: "string.url = 'https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip'",
   GTFS_MAX_AGE_HOURS: positiveNumber.default("24"),
   TRANSIT_REALTIME_PROVIDER: realtimeProvider.default("auto"),
@@ -35,6 +45,8 @@ const configSchema = type({
 }).pipe((env): Config => ({
   host: env.HOST,
   port: env.PORT,
+  allowedHosts: env.ALLOWED_HOSTS,
+  allowedOrigins: env.ALLOWED_ORIGINS,
   gtfsUrl: env.GTFS_URL,
   gtfsMaxAgeHours: env.GTFS_MAX_AGE_HOURS,
   realtimeProvider: env.TRANSIT_REALTIME_PROVIDER,
