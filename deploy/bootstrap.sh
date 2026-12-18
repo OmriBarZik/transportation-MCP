@@ -13,6 +13,8 @@ readonly APP_DIR=/opt/transit
 readonly REPO_URL=https://github.com/OmriBarZik/transportation-MCP.git
 readonly DEPLOY_BIN=/usr/local/bin/transit-deploy
 readonly SSH_HARDENING=/etc/ssh/sshd_config.d/00-transit-hardening.conf
+# Hybrid post-quantum key exchanges: ML-KEM (OpenSSH 9.9+) and sntrup761 (8.5+).
+readonly PQ_KEX_RE='mlkem768x25519-sha256|sntrup761x25519-sha512(@openssh\.com)?'
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -76,9 +78,9 @@ add_swap() {
   echo 'vm.swappiness=10' >/etc/sysctl.d/90-transit-swap.conf
 }
 
-# Docker Engine + compose plugin from Docker's official apt repository.
+# Docker Engine + compose plugin + rootless extras from Docker's official apt repository.
 install_docker() {
-  log "Installing Docker Engine and the compose plugin (download.docker.com)"
+  log "Installing Docker Engine, the compose plugin and rootless extras (download.docker.com)"
   local codename arch
   # DOCKER_CODENAME overrides, e.g. if Docker has not published a new release yet.
   codename="${DOCKER_CODENAME:-$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")}"
@@ -97,27 +99,41 @@ Architectures: $arch
 Signed-By: /etc/apt/keyrings/docker.asc
 SOURCES
   apt-get update -q
-  apt-get install -yq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-  # Log rotation for every container, containers keep running while dockerd
-  # restarts (e.g. an unattended upgrade), and no privilege escalation by default.
-  cat >/etc/docker/daemon.json <<'JSON'
-{
-  "log-driver": "json-file",
-  "log-opts": { "max-size": "10m", "max-file": "3" },
-  "live-restore": true,
-  "no-new-privileges": true
+  apt-get install -yq docker-ce docker-ce-cli containerd.io docker-compose-plugin \
+    docker-ce-rootless-extras uidmap dbus-user-session slirp4netns
+  # Rootless only: the root daemon never runs (masked, so package upgrades
+  # cannot start it again) and nobody is in the docker group.
+  log "Disabling the root Docker daemon"
+  systemctl disable --now docker.service docker.socket containerd.service 2>/dev/null || true
+  systemctl mask docker.service docker.socket containerd.service
+  rm -f /var/run/docker.sock
+  # Ubuntu restricts unprivileged user namespaces with AppArmor; rootlesskit
+  # needs them (profile as in Docker's rootless documentation).
+  cat >/etc/apparmor.d/usr.bin.rootlesskit <<'PROFILE'
+abi <abi/4.0>,
+include <tunables/global>
+
+"/usr/bin/rootlesskit" flags=(unconfined) {
+  userns,
+
+  include if exists <local/usr.bin.rootlesskit>
 }
-JSON
-  systemctl enable docker.service containerd.service
-  systemctl restart docker.service
+PROFILE
+  apparmor_parser -r /etc/apparmor.d/usr.bin.rootlesskit
 }
 
 create_deploy_user() {
-  log "Creating the '$DEPLOY_USER' user (docker + sudo)"
+  log "Creating the '$DEPLOY_USER' user (sudo, not docker: Docker runs rootless as this user)"
   if ! id "$DEPLOY_USER" >/dev/null 2>&1; then
     adduser --disabled-password --gecos "" "$DEPLOY_USER"
   fi
-  usermod -aG docker,sudo "$DEPLOY_USER"
+  usermod -aG sudo "$DEPLOY_USER"
+  if getent group docker >/dev/null; then
+    gpasswd -d "$DEPLOY_USER" docker >/dev/null 2>&1 || true
+  fi
+  # Rootless Docker maps container uids into these ranges (adduser normally adds them).
+  grep -q "^$DEPLOY_USER:" /etc/subuid || usermod --add-subuids 100000-165535 "$DEPLOY_USER"
+  grep -q "^$DEPLOY_USER:" /etc/subgid || usermod --add-subgids 100000-165535 "$DEPLOY_USER"
   if passwd -S "$DEPLOY_USER" | awk '{exit ($2 == "P") ? 0 : 1}'; then
     echo "'$DEPLOY_USER' already has a sudo password"
   elif [[ -t 0 ]]; then
@@ -145,31 +161,78 @@ install_app() {
   install -m 755 -o root -g root "$APP_DIR/repo/deploy/deploy.sh" "$DEPLOY_BIN"
 }
 
-# Docker restarts the containers on boot (restart: unless-stopped); this unit
-# also brings the stack up after a reboot if it had been stopped with `down`.
+# Run a command as the deploy user inside its systemd user session (needed for
+# the rootless daemon and `systemctl --user`).
+as_deploy() {
+  local uid
+  uid="$(id -u "$DEPLOY_USER")"
+  sudo -u "$DEPLOY_USER" -H \
+    XDG_RUNTIME_DIR="/run/user/$uid" \
+    DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+    DOCKER_HOST="unix:///run/user/$uid/docker.sock" \
+    "$@"
+}
+
+# The rootless daemon is a systemd user service of deploy; lingering starts it
+# at boot without anyone logging in.
+setup_rootless_docker() {
+  log "Setting up rootless Docker for '$DEPLOY_USER'"
+  local uid home
+  uid="$(id -u "$DEPLOY_USER")"
+  home="$(getent passwd "$DEPLOY_USER" | cut -d: -f6)"
+  loginctl enable-linger "$DEPLOY_USER"
+  for _ in $(seq 30); do
+    [[ -S "/run/user/$uid/bus" ]] && break
+    sleep 1
+  done
+  [[ -S "/run/user/$uid/bus" ]] || die "the systemd user session of '$DEPLOY_USER' did not start"
+  # Log rotation and no privilege escalation for every container.
+  install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$home/.config" "$home/.config/docker"
+  cat >"$home/.config/docker/daemon.json" <<'JSON'
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" },
+  "no-new-privileges": true
+}
+JSON
+  chown "$DEPLOY_USER:$DEPLOY_USER" "$home/.config/docker/daemon.json"
+  as_deploy dockerd-rootless-setuptool.sh install
+  as_deploy systemctl --user enable --now docker.service
+  # Interactive logins as deploy talk to the rootless daemon too.
+  local line="export DOCKER_HOST=unix:///run/user/$uid/docker.sock"
+  grep -qxF "$line" "$home/.bashrc" 2>/dev/null || echo "$line" >>"$home/.bashrc"
+}
+
+# The daemon restarts containers itself (restart: unless-stopped); this user
+# unit also brings the stack up at boot if it had been stopped with `down`.
 install_boot_unit() {
-  log "Installing transit.service (start the stack on boot)"
-  cat >/etc/systemd/system/transit.service <<UNIT
+  log "Installing transit.service (user unit of '$DEPLOY_USER', starts the stack at boot)"
+  local home unit_dir
+  home="$(getent passwd "$DEPLOY_USER" | cut -d: -f6)"
+  unit_dir="$home/.config/systemd/user"
+  rm -f /etc/systemd/system/transit.service
+  install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$home/.config/systemd" "$unit_dir"
+  cat >"$unit_dir/transit.service" <<UNIT
 [Unit]
-Description=Israel transit MCP stack (docker compose)
+Description=Israel transit MCP stack (docker compose, rootless)
 Requires=docker.service
-After=docker.service network-online.target
-Wants=network-online.target
+After=docker.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-User=$DEPLOY_USER
+Environment=DOCKER_HOST=unix://%t/docker.sock
 WorkingDirectory=$APP_DIR
 ExecStart=/usr/bin/docker compose --project-directory $APP_DIR --file $APP_DIR/repo/deploy/compose.yaml up --detach --remove-orphans
 ExecStop=/usr/bin/docker compose --project-directory $APP_DIR --file $APP_DIR/repo/deploy/compose.yaml stop
 TimeoutStartSec=300
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target
 UNIT
-  systemctl daemon-reload
-  systemctl enable transit.service
+  chown "$DEPLOY_USER:$DEPLOY_USER" "$unit_dir/transit.service"
+  as_deploy systemctl --user daemon-reload
+  as_deploy systemctl --user enable transit.service
 }
 
 configure_firewall() {
@@ -201,11 +264,12 @@ cmd_setup() {
     add_authorized_key "$admin_key" "$admin_key"
   fi
   install_app
+  setup_rootless_docker
   install_boot_unit
   configure_firewall
   log "First deploy"
-  sudo -u "$DEPLOY_USER" -H "$DEPLOY_BIN"
-  systemctl start transit.service
+  as_deploy "$DEPLOY_BIN"
+  as_deploy systemctl --user start transit.service
   cat <<NEXT
 
 Setup done. Next (DEPLOY.md):
@@ -249,13 +313,21 @@ cmd_harden_ssh() {
   passwd -S "$DEPLOY_USER" | awk '{exit ($2 == "P") ? 0 : 1}' \
     || die "'$DEPLOY_USER' has no password, so it could not use sudo: run 'passwd $DEPLOY_USER'"
   grep -qw sudo <<<"$(id -nG "$DEPLOY_USER")" || die "'$DEPLOY_USER' is not in the sudo group"
+  echo "Your SSH client must be OpenSSH 9.0 or newer: 'ssh -v deploy@<server-ip>' should show"
+  echo "'kex: algorithm: mlkem768x25519-sha256' (or sntrup761x25519-sha512)."
   read -r -p "Logged in as '$DEPLOY_USER' with your key in another terminal, and sudo works? [y/N] " answer
   [[ "$answer" =~ ^[Yy]$ ]] || die "aborted; nothing changed"
 
-  log "SSH: keys only, no root login"
+  # Post-quantum hybrid key exchange only, under whichever names this sshd knows.
+  local kex
+  kex="$(ssh -Q kex | grep -xE "$PQ_KEX_RE" | paste -sd, - || true)"
+  [[ -n "$kex" ]] || die "this OpenSSH offers no post-quantum key exchange"
+
+  log "SSH: keys only, no root login, post-quantum key exchange only ($kex)"
   # 00- sorts first, and for sshd the first value of a setting wins, so this
   # overrides e.g. a cloud-init PasswordAuthentication=yes drop-in.
-  cat >"$SSH_HARDENING" <<'CONF'
+  cat >"$SSH_HARDENING" <<CONF
+KexAlgorithms $kex
 PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no

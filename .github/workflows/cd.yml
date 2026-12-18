@@ -92,6 +92,8 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         # The key may only run /usr/local/bin/transit-deploy on the server (forced
         # command); the commit sha is its sole argument, checked to be on main.
+        # The server accepts only post-quantum key exchange; the runner's OpenSSH
+        # (9.6+) negotiates sntrup761x25519-sha512 by default.
         run: |
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key

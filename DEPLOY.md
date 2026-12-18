@@ -28,13 +28,21 @@ merge to main ─► CI ─► publish images ─► deploy job ──ssh──�
 - **Secrets stay on the server.** `/opt/transit/transit.env` (mode 600, owned by `deploy`) holds the MoT
   SIRI key and settings. It is never committed and never sent to GitHub.
 - **Nothing listens publicly except SSH.** ufw allows only OpenSSH. The MCP endpoint is published on
-  `127.0.0.1:3000` only, and you reach it through an SSH tunnel. Docker-published ports bypass ufw, so
-  the loopback bind is what keeps it private. The relay has no published port.
-- **Starts on boot.** Containers have `restart: unless-stopped`, and `transit.service` (systemd) runs
+  `127.0.0.1:3000` only, and you reach it through an SSH tunnel. The relay has no published port.
+- **Nothing runs as root.** Docker is installed **rootless**: the daemon runs as the unprivileged
+  `deploy` user (a systemd user service), the root daemon is disabled and masked, and nobody is in the
+  `docker` group. Every service also sets `user: "65532:65532"` (distroless `nonroot`) in compose, with a
+  read-only filesystem, all capabilities dropped and `no-new-privileges`. A container escape, or a
+  leaked CI key, therefore lands as an unprivileged user rather than root.
+- **Starts on boot.** `deploy` has lingering enabled, so its rootless Docker daemon starts at boot and
+  restarts the containers (`restart: unless-stopped`). The `transit.service` user unit runs
   `docker compose up` at boot as well.
-- **Hardening.** Containers run read-only as non-root, with all capabilities dropped and
-  `no-new-privileges`. SSH accepts keys only, with no root login. Unattended security upgrades are on,
-  and Docker logs are rotated. 2 GB of swap is added because the server has 1 GB of RAM.
+- **SSH.** Keys only, no root login, and only post-quantum hybrid key exchange
+  (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`), so recorded traffic can't be decrypted later by
+  a quantum computer. Your SSH client must be **OpenSSH 9.0 or newer** (see step 3). The GitHub runner's
+  OpenSSH supports `sntrup761x25519-sha512`.
+- **The rest.** Unattended security upgrades are on, and Docker logs are rotated. 2 GB of swap is added
+  because the server has 1 GB of RAM.
 
 | Path on the server              | What                                                            |
 | ------------------------------- | --------------------------------------------------------------- |
@@ -68,12 +76,15 @@ bash bootstrap.sh setup "ssh-ed25519 AAAA... omri-laptop"   # the line from step
 The script:
 
 - updates the system;
-- installs Docker Engine and the compose plugin from Docker's official apt repository;
-- creates the `deploy` user, in the `docker` and `sudo` groups. It asks you to choose a password, which
-  is used only for `sudo`;
+- installs Docker Engine and the compose plugin from Docker's official apt repository, then disables
+  the root daemon;
+- creates the `deploy` user, in the `sudo` group only. It asks you to choose a password, which is used
+  only for `sudo`;
 - authorizes your key for `deploy`;
 - clones the repo to `/opt/transit/repo` and creates `transit.env`;
-- installs `transit.service`;
+- sets up rootless Docker for `deploy` (`dockerd-rootless-setuptool.sh`, lingering, and an AppArmor
+  profile for `rootlesskit`, which Ubuntu requires);
+- installs the `transit.service` user unit;
 - enables ufw and unattended upgrades;
 - runs a first deploy of the current `main`.
 
@@ -85,9 +96,15 @@ deploy script itself changes.
 **Laptop**, in a new terminal, while the root session stays open:
 
 ```sh
+ssh -V                                      # must say OpenSSH_9.0 or newer
+ssh -v deploy@<server-ip> 2>&1 | grep 'kex: algorithm'   # then Ctrl-D
 ssh deploy@<server-ip>
 sudo -v                                     # the password you chose in step 2
 ```
+
+The `kex: algorithm` line should show `mlkem768x25519-sha256` or `sntrup761x25519-sha512`. If your
+client is older (some Windows builds ship an old OpenSSH), update it before the next step: after
+hardening, the server refuses older clients.
 
 If both commands work, go back to the **server** root shell:
 
@@ -95,15 +112,16 @@ If both commands work, go back to the **server** root shell:
 bash bootstrap.sh harden-ssh
 ```
 
-`harden-ssh` refuses to run if `deploy` has no key or no password. It asks for confirmation, validates
-the config with `sshd -t`, and only then reloads SSH. Run `ssh deploy@<server-ip>` once more from a new
+`harden-ssh` refuses to run if `deploy` has no key or no password. It turns off passwords and root
+login, allows only the post-quantum key exchanges this server's OpenSSH offers, asks for confirmation,
+validates the config with `sshd -t`, and only then reloads SSH. Run `ssh deploy@<server-ip>` once more from a new
 terminal before you close the root session. From now on, log in as `deploy` and use `sudo`.
 
-### 4. Add the MoT SIRI key (server)
+### 4. Add the MoT SIRI key (server, logged in as `deploy`)
 
 ```sh
-sudo -u deploy nano /opt/transit/transit.env       # MOT_SIRI_API_KEY=...
-sudo -u deploy transit-deploy                      # restart with the new settings
+nano /opt/transit/transit.env      # MOT_SIRI_API_KEY=...
+transit-deploy                     # restart with the new settings
 ```
 
 ### 5. Create the CI deploy key (laptop)
@@ -168,7 +186,7 @@ transit-deploy                     # deploy the tip of main again (e.g. after ed
 transit-deploy <40-char sha>       # roll back or forward to any commit on main
 docker compose -p transit ps       # status and health
 docker compose -p transit logs -f --tail=100 mcp-server
-sudo systemctl status transit      # boot unit
+systemctl --user status docker transit   # rootless daemon and boot unit
 ```
 
 The images are tagged `sha-<first 7 chars of the commit>`, so the commit you deploy must be one that CD

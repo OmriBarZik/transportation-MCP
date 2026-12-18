@@ -12,6 +12,8 @@ set -euo pipefail
 
 readonly APP_DIR=/opt/transit
 readonly REPO_DIR="$APP_DIR/repo"
+# Docker runs rootless as this user; its socket is in the user's runtime dir.
+export DOCKER_HOST="${DOCKER_HOST:-unix:///run/user/$(id -u)/docker.sock}"
 
 # Over SSH the CI key's forced command passes what the client asked to run in
 # SSH_ORIGINAL_COMMAND; on the command line it is the first argument.

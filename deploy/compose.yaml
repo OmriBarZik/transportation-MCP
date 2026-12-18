@@ -6,6 +6,9 @@
 name: transit
 
 x-hardening: &hardening
+  # Never root, whatever the image says (65532 = distroless "nonroot"). Docker
+  # itself is rootless too, so container uids map to unprivileged host uids.
+  user: "65532:65532"
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
