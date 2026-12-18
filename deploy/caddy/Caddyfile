@@ -1,0 +1,36 @@
+# Public HTTPS entry point (deploy/compose.yaml, profile "proxy"). Cloudflare
+# proxies https://$PUBLIC_HOSTNAME to this server's port 443, which compose maps
+# to 8443 here (Caddy runs as nonroot). ufw only lets Cloudflare's IP ranges in.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+# Container-internal health endpoint for the Docker healthcheck.
+http://127.0.0.1:8080 {
+	bind 127.0.0.1
+	respond /health 200
+}
+
+https://:8443 {
+	# Cloudflare Origin CA certificate for $PUBLIC_HOSTNAME (DEPLOY.md, step 7).
+	tls /tls/origin.pem /tls/origin.key {
+		# Authenticated Origin Pulls: only TLS clients with Cloudflare's
+		# origin-pull certificate get through.
+		client_auth {
+			mode require_and_verify
+			trust_pool file /etc/caddy/origin-pull-ca.pem
+		}
+	}
+
+	@public host {$PUBLIC_HOSTNAME}
+	handle @public {
+		# Host is passed on unchanged, so the MCP server's ALLOWED_HOSTS check
+		# sees the public hostname.
+		reverse_proxy mcp-server:3000
+	}
+	handle {
+		respond 404
+	}
+}

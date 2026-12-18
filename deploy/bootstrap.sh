@@ -11,7 +11,8 @@
 # every deploy), from a root-owned clone at the tip of origin/main:
 #
 #   bootstrap.sh update                           re-apply the root-level setup:
-#                                                 packages, Docker, AppArmor, ufw,
+#                                                 packages, Docker, AppArmor, ufw
+#                                                 (Cloudflare ranges on 443),
 #                                                 the deploy launcher, SSH hardening
 #                                                 (only if harden-ssh was run)
 set -euo pipefail
@@ -355,12 +356,50 @@ JSON
 }
 
 configure_firewall() {
-  log "Firewall: deny incoming except SSH"
+  log "Firewall: deny incoming except SSH, and HTTPS from Cloudflare only"
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
   ufw allow OpenSSH >/dev/null
-  ufw --force enable
+  sync_cloudflare_https
+  ufw --force enable >/dev/null
   ufw status verbose
+}
+
+# Rootless Docker publishes ports as the deploy user; let it bind 443 (caddy).
+allow_https_port() {
+  local conf=/etc/sysctl.d/90-transit-https.conf
+  if [[ "$(cat "$conf" 2>/dev/null)" != "net.ipv4.ip_unprivileged_port_start=443" ]]; then
+    echo "net.ipv4.ip_unprivileged_port_start=443" >"$conf"
+    sysctl -q -p "$conf"
+  fi
+}
+
+# Port 443 is open only to Cloudflare's published IP ranges, so the origin can't
+# be reached around Cloudflare (and Access). Runs on every update, so the rules
+# follow Cloudflare's list. If the list can't be fetched or looks wrong, the
+# current rules are kept.
+sync_cloudflare_https() {
+  local v4 v6 wanted current cidr
+  v4="$(curl -fsS --max-time 30 https://www.cloudflare.com/ips-v4 || true)"
+  v6="$(curl -fsS --max-time 30 https://www.cloudflare.com/ips-v6 || true)"
+  wanted="$(printf '%s\n%s\n' "$v4" "$v6" | tr -d '\r' \
+    | grep -E '^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$|^[0-9a-f:]+/[0-9]{1,3}$' | sort -u || true)"
+  if (($(grep -c . <<<"$wanted") < 10)) || ! grep -q ':' <<<"$wanted"; then
+    echo "warning: could not get Cloudflare's IP ranges; keeping the current 443 rules" >&2
+    return
+  fi
+  current="$(ufw status | awk '/# cloudflare/ { print ($2 == "(v6)") ? $4 : $3 }' | sort -u)"
+  while read -r cidr; do
+    ufw allow proto tcp from "$cidr" to any port 443 comment cloudflare >/dev/null \
+      || echo "warning: could not allow $cidr on 443 (IPv6 disabled in ufw?)" >&2
+  done < <(comm -13 <(echo "$current") <(echo "$wanted"))
+  while read -r cidr; do
+    if [[ -n "$cidr" ]]; then
+      ufw delete allow proto tcp from "$cidr" to any port 443 >/dev/null \
+        || echo "warning: could not remove $cidr from 443" >&2
+    fi
+  done < <(comm -23 <(echo "$current") <(echo "$wanted"))
+  echo "HTTPS (443) allowed from $(grep -c . <<<"$wanted") Cloudflare ranges"
 }
 
 cmd_setup() {
@@ -386,6 +425,7 @@ cmd_setup() {
   sync_root_repo
   install_launcher
   setup_rootless_docker
+  allow_https_port
   configure_firewall
   # Keep the SSH hardening current if harden-ssh was already run.
   if [[ -f "$SSH_HARDENING" ]]; then
@@ -422,6 +462,7 @@ cmd_update() {
   sync_root_repo
   install_launcher
   setup_rootless_docker
+  allow_https_port
   configure_firewall
   install_auto_update
   if [[ -f "$SSH_HARDENING" ]]; then
@@ -525,7 +566,7 @@ case "${1:-}" in
   harden-ssh) shift; cmd_harden_ssh "$@" ;;
   update) shift; cmd_update "$@" ;;
   *)
-    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
