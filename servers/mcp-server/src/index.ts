@@ -3,6 +3,7 @@ import { createLogger } from "@transit/logger";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { readConfig } from "./config.ts";
 import { errorMessage } from "./errors.ts";
+import { guardRequest } from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer } from "./server.ts";
 import { TransitService } from "./service.ts";
 import type { Logger } from "@transit/logger";
@@ -58,7 +59,17 @@ function serve(): void {
     port: config.port,
     routes: {
       "/health": Response.json({ ok: true }),
-      "/mcp": async (request) => await handleMcpRequest(service, logger, request),
+      "/mcp": async (request) => {
+        const refused = guardRequest(request, config);
+        if (refused) {
+          logger.warn("refused MCP request", {
+            host: request.headers.get("host"),
+            origin: request.headers.get("origin"),
+          });
+          return refused;
+        }
+        return await handleMcpRequest(service, logger, request);
+      },
     },
     fetch: () => new Response(null, { status: 404 }),
   });

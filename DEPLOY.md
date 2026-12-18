@@ -28,7 +28,11 @@ merge to main ─► CI ─► publish images ─► deploy job ──ssh──�
 - **Secrets stay on the server.** `/opt/transit/transit.env` (mode 600, owned by `deploy`) holds the MoT
   SIRI key and settings. It is never committed and never sent to GitHub.
 - **Nothing listens publicly except SSH.** ufw allows only OpenSSH. The MCP endpoint is published on
-  `127.0.0.1:3000` only, and you reach it through an SSH tunnel. The relay has no published port.
+  `127.0.0.1:3000` only (for an SSH tunnel). The public URL is a **Cloudflare Tunnel**: `cloudflared`
+  connects _out_ to Cloudflare, so no inbound port is opened and the server's IP is not exposed, and
+  **Cloudflare Access** lets through only requests that carry your service token. The relay has no
+  published port. `/mcp` also refuses unknown `Host` names and any browser `Origin` (DNS-rebinding
+  protection; `ALLOWED_HOSTS` / `ALLOWED_ORIGINS`).
 - **Nothing runs as root.** Docker is installed **rootless**: the daemon runs as the unprivileged
   `deploy` user (a systemd user service), the root daemon is disabled and masked, and nobody is in the
   `docker` group. Every service also sets `user: "65532:65532"` (distroless `nonroot`) in compose, with a
@@ -171,9 +175,57 @@ No other secret is needed. Publishing to GHCR uses the built-in `GITHUB_TOKEN`, 
 To check everything end to end, go to **Actions → CD → Run workflow** on `main`, or merge any PR. The
 `Deploy to production` job should finish with both services `healthy`.
 
+### 7. Public URL with Cloudflare (optional)
+
+Gives the MCP a URL like `https://transit.<your-domain>/mcp`, protected by Cloudflare Access. The domain
+must be on Cloudflare. All of this is in the [Cloudflare dashboard](https://one.dash.cloudflare.com):
+
+1. **Create the tunnel.** _Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared_, name it
+   `transit`. On the install page, choose _Docker_ and copy only the token (the long string after
+   `--token`). Don't run the command shown: compose runs cloudflared.
+2. **Route the hostname.** In the tunnel's _Public Hostname_ tab, add hostname `transit` on your domain,
+   service type `HTTP`, URL `mcp-server:3000`. This creates the DNS record for you.
+3. **Create a service token.** _Zero Trust → Access → Service auth → Service Tokens → Create_, name it
+   `claude-code`. Copy the **Client ID** and **Client Secret** now: the secret is shown once.
+4. **Protect the hostname.** _Zero Trust → Access → Applications → Add → Self-hosted_: application
+   domain `transit.<your-domain>`. Add a policy with action **Service Auth**, including the service
+   token from step 3. Without this application, anyone who finds the URL could use the server, and
+   your MoT key with it.
+5. **On the server** (as `deploy`), add to `/opt/transit/transit.env`:
+
+   ```sh
+   CLOUDFLARE_TUNNEL_TOKEN=<token from step 1>
+   ALLOWED_HOSTS=localhost,127.0.0.1,transit.<your-domain>
+   ```
+
+   then run `transit-deploy`. It starts `cloudflared` whenever the token is set and waits for it to be
+   healthy. If the token is wrong, the deploy fails, but the MCP server keeps running. In the
+   dashboard, the tunnel shows _Healthy_.
+
+Check from your laptop: without the headers you get a Cloudflare 403; with them, the MCP answers.
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' https://transit.<your-domain>/mcp        # 403 (Access)
+```
+
+To turn the public URL off, empty `CLOUDFLARE_TUNNEL_TOKEN` and run `transit-deploy`, which removes
+`cloudflared`.
+
 ## Using it
 
-Tunnel to the MCP endpoint, then add it to Claude Code:
+**Over the public URL** (after step 7). The Access service token goes in two headers:
+
+```sh
+claude mcp add --transport http israel-transit https://transit.<your-domain>/mcp \
+  --header "CF-Access-Client-Id: <client id, ends in .access>" \
+  --header "CF-Access-Client-Secret: <client secret>"
+```
+
+These headers are your password: anyone who has them can use the server. Clients that can't send custom
+headers, such as claude.ai's custom connectors, can't pass a service token. They'd need a different
+Access setup (an OAuth login), which this guide doesn't cover.
+
+**Over SSH**, without Cloudflare:
 
 ```sh
 ssh -N -L 3000:127.0.0.1:3000 deploy@<server-ip>      # leave running
@@ -186,7 +238,7 @@ claude mcp add --transport http israel-transit http://127.0.0.1:3000/mcp
 transit-deploy                     # deploy the tip of main again (e.g. after editing transit.env)
 transit-deploy <40-char sha>       # roll back or forward to any commit on main
 docker compose -p transit ps       # status and health
-docker compose -p transit logs -f --tail=100 mcp-server
+docker compose -p transit logs -f --tail=100 mcp-server   # or cloudflared
 systemctl --user status docker transit   # rootless daemon and boot unit
 ```
 

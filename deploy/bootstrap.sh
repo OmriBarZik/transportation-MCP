@@ -257,8 +257,8 @@ Type=oneshot
 RemainAfterExit=yes
 Environment=DOCKER_HOST=unix://%t/docker.sock
 WorkingDirectory=$APP_DIR
-ExecStart=/usr/bin/docker compose --project-directory $APP_DIR --file $APP_DIR/repo/deploy/compose.yaml up --detach --remove-orphans
-ExecStop=/usr/bin/docker compose --project-directory $APP_DIR --file $APP_DIR/repo/deploy/compose.yaml stop
+ExecStart=/usr/bin/docker compose --project-directory $APP_DIR --env-file $APP_DIR/.env --env-file $APP_DIR/transit.env --file $APP_DIR/repo/deploy/compose.yaml up --detach --remove-orphans
+ExecStop=/usr/bin/docker compose --project-directory $APP_DIR --env-file $APP_DIR/.env --env-file $APP_DIR/transit.env --file $APP_DIR/repo/deploy/compose.yaml stop
 TimeoutStartSec=300
 
 [Install]

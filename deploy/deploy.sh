@@ -62,12 +62,22 @@ git -C "$REPO_DIR" checkout --quiet --detach "$commit"
 image_tag="sha-${commit:0:7}"
 echo "deploying ${commit} (${image_tag})"
 
-compose=(docker compose --project-directory "$APP_DIR" --file "$REPO_DIR/deploy/compose.yaml")
+# transit.env is also an --env-file so compose can read CLOUDFLARE_TUNNEL_TOKEN;
+# IMAGE_TAG and COMPOSE_PROFILES come from this script's environment.
+compose=(docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/transit.env"
+  --file "$REPO_DIR/deploy/compose.yaml")
 export IMAGE_TAG="$image_tag"
+# The Cloudflare Tunnel runs only when its token is set.
+if grep -Eq '^CLOUDFLARE_TUNNEL_TOKEN=.+' "$APP_DIR/transit.env"; then
+  export COMPOSE_PROFILES=tunnel
+else
+  export COMPOSE_PROFILES=""
+  "${compose[@]}" --profile tunnel rm --stop --force cloudflared >/dev/null 2>&1 || true
+fi
 "${compose[@]}" pull --quiet
 "${compose[@]}" up --detach --remove-orphans --wait --wait-timeout 180
 
-# Remember the running tag so a reboot or a manual `docker compose` uses it too.
-printf 'IMAGE_TAG=%s\n' "$image_tag" >"$APP_DIR/.env"
+# Remember what runs, so a reboot (transit.service) starts the same thing.
+printf 'IMAGE_TAG=%s\nCOMPOSE_PROFILES=%s\n' "$image_tag" "$COMPOSE_PROFILES" >"$APP_DIR/.env"
 docker image prune --force >/dev/null
 "${compose[@]}" ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'
