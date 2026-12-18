@@ -19,9 +19,37 @@ export DOCKER_HOST="${DOCKER_HOST:-unix:///run/user/$(id -u)/docker.sock}"
 # SSH_ORIGINAL_COMMAND; on the command line it is the first argument.
 requested="${SSH_ORIGINAL_COMMAND:-${1:-}}"
 
+readonly IMAGES=(omribarzik/transportation-mcp/mcp-server omribarzik/transportation-mcp/curlbus-relay)
+
+# True when CD has published both images for this commit (anonymous GHCR
+# manifest check: the packages are public).
+published() {
+  local image token
+  for image in "${IMAGES[@]}"; do
+    token="$(curl -fsS "https://ghcr.io/token?scope=repository:$image:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')" || return 1
+    curl -fsI -o /dev/null \
+      -H "Authorization: Bearer $token" \
+      -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json" \
+      "https://ghcr.io/v2/$image/manifests/sha-${1:0:7}" || return 1
+  done
+}
+
 git -C "$REPO_DIR" fetch --quiet origin main
 if [[ -z "$requested" ]]; then
-  commit="$(git -C "$REPO_DIR" rev-parse origin/main)"
+  # By hand: the newest commit on main whose images CD has already published
+  # (right after a merge, the tip's images may still be building).
+  commit=""
+  for candidate in $(git -C "$REPO_DIR" rev-list --first-parent --max-count=10 origin/main); do
+    if published "$candidate"; then
+      commit="$candidate"
+      break
+    fi
+    echo "images for ${candidate:0:7} are not published yet (CD still running?), trying the previous commit" >&2
+  done
+  if [[ -z "$commit" ]]; then
+    echo "no published images for the last 10 commits on main; check the CD workflow" >&2
+    exit 3
+  fi
 elif [[ "$requested" =~ ^[0-9a-f]{40}$ ]] \
   && git -C "$REPO_DIR" merge-base --is-ancestor "$requested" origin/main 2>/dev/null; then
   commit="$requested"
