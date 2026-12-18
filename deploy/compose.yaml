@@ -1,0 +1,45 @@
+# Production stack, run on the server by deploy/deploy.sh (never by hand with
+# another project name). Images come from GHCR, published by .github/workflows/cd.yml.
+#
+#   IMAGE_TAG   set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
+#   transit.env secrets and settings, on the server only (mode 600, never committed)
+name: transit
+
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  curlbus-relay:
+    <<: *hardening
+    image: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
+    environment:
+      LOG_FORMAT: json
+    # The image's HEALTHCHECK runs `curlbus-relay --healthcheck`.
+
+  mcp-server:
+    <<: *hardening
+    image: ghcr.io/omribarzik/transportation-mcp/mcp-server:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
+    env_file:
+      - path: transit.env
+        required: true
+    environment:
+      CURLBUS_RELAY_URL: http://curlbus-relay:3001
+      LOG_FORMAT: json
+    # Loopback only: reach it through an SSH tunnel (see DEPLOY.md). Docker
+    # publishes ports around ufw, so a public port here would bypass the firewall.
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - gtfs-cache:/app/.cache
+    depends_on:
+      curlbus-relay:
+        condition: service_healthy
+
+volumes:
+  gtfs-cache:

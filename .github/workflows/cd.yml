@@ -4,6 +4,7 @@ name: CD
 #   ghcr.io/<owner>/<repo>/mcp-server
 #   ghcr.io/<owner>/<repo>/curlbus-relay
 # Tags: `latest` and `sha-<commit>` from main; `1.2.3` / `1.2` from v* tags.
+# Then, on main, deploys that commit to the server over SSH (see DEPLOY.md).
 on:
   push:
     branches: [main]
@@ -70,3 +71,34 @@ jobs:
           subject-name: ${{ steps.image.outputs.name }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+
+  deploy:
+    name: Deploy to production
+    needs: publish
+    # Skipped (CD stays green) until the server is set up and DEPLOY_HOST is set.
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    permissions: {}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy ${{ github.sha }}
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        # The key may only run /usr/local/bin/transit-deploy on the server (forced
+        # command); the commit sha is its sole argument, checked to be on main.
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts \
+            -o ConnectTimeout=20 -o ServerAliveInterval=15 \
+            "deploy@${DEPLOY_HOST}" "$GITHUB_SHA"

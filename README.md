@@ -136,6 +136,11 @@ docker compose up -d        # MCP endpoint: http://127.0.0.1:3000/mcp
 the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-mcp/mcp-server` and
 `ghcr.io/omribarzik/transportation-mcp/curlbus-relay`.
 
+### Production server
+
+[DEPLOY.md](DEPLOY.md) sets up a server (Docker, firewall, SSH hardening, boot service) with
+`deploy/bootstrap.sh`; after that, every merge to `main` is deployed automatically by the CD workflow.
+
 ## Configuration (environment variables only)
 
 All configuration is via environment variables, validated at startup by each server's `src/config.ts`
