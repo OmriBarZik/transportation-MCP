@@ -1,0 +1,27 @@
+import { getDataSourcesStatus } from "./get-data-sources-status.ts";
+import { getLineSchedule } from "./get-line-schedule.ts";
+import { getLineStops } from "./get-line-stops.ts";
+import { getLineVehicles } from "./get-line-vehicles.ts";
+import { getStop } from "./get-stop.ts";
+import { getStopArrivals } from "./get-stop-arrivals.ts";
+import { getStopLines } from "./get-stop-lines.ts";
+import { getStopSchedule } from "./get-stop-schedule.ts";
+import { listOperators } from "./list-operators.ts";
+import { searchLines } from "./search-lines.ts";
+import { searchStops } from "./search-stops.ts";
+import type { TransitTool } from "./tool.types.ts";
+
+/** Every tool, in the order clients list them. */
+export const TOOLS: readonly TransitTool[] = [
+  searchStops,
+  getStop,
+  getStopArrivals,
+  getStopSchedule,
+  getStopLines,
+  searchLines,
+  getLineStops,
+  getLineSchedule,
+  getLineVehicles,
+  listOperators,
+  getDataSourcesStatus,
+];

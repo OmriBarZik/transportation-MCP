@@ -1,0 +1,150 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "bun:test";
+import { parseCurlbus } from "../src/sources/curlbus.ts";
+import { parseRouteLongName } from "../src/sources/gtfs-static.ts";
+import { StopNotFoundError } from "../src/sources/realtime-errors.ts";
+import { parseSiriStopMonitoring } from "../src/sources/siri.ts";
+import { parseCsv } from "../src/util/csv.ts";
+
+test("parseCsv handles BOM, quoted fields with commas/escaped quotes, CRLF", () => {
+  const rows = parseCsv('\uFEFFa,b,c\r\n1,"x, y","he said ""hi"""\r\n2,,z\r\n');
+  expect(rows).toEqual([
+    { a: "1", b: "x, y", c: 'he said "hi"' },
+    { a: "2", b: "", c: "z" },
+  ]);
+});
+
+test("parseCsv treats quotes inside unquoted fields literally (MOT abbreviations)", () => {
+  const rows = parseCsv(
+    'trans_id,lang,translation\n784/שדרות קק"ל,EN,KKL Blvd/784\nתל אביב יפו,EN,Tel Aviv Yafo\n',
+  );
+  expect(rows.length).toBe(2);
+  expect(rows[0].trans_id).toBe('784/שדרות קק"ל');
+  expect(rows[1].translation).toBe("Tel Aviv Yafo");
+});
+
+test("parseRouteLongName splits origin/destination stop and city", () => {
+  expect(
+    parseRouteLongName("דפנה/התדהר-רעננה<->ת.מרכזית תל אביב קומה 6/הורדה-תל אביב יפו-1#"),
+  ).toEqual({
+    originName: "דפנה/התדהר",
+    originCity: "רעננה",
+    destinationName: "ת.מרכזית תל אביב קומה 6/הורדה",
+    destinationCity: "תל אביב יפו",
+  });
+});
+
+test("parseRouteLongName keeps hyphens inside stop names", () => {
+  const endpoints = parseRouteLongName(
+    "ת. רכבת תל אביב - סבידור/דרך נמיר-תל אביב יפו<->מסוף רעננה-רעננה-2א",
+  );
+  expect(endpoints.originName).toBe("ת. רכבת תל אביב - סבידור/דרך נמיר");
+  expect(endpoints.destinationCity).toBe("רעננה");
+});
+
+const body: unknown = JSON.parse(
+  readFileSync(new URL("./fixtures/curlbus-21472.json", import.meta.url), "utf8"),
+);
+
+test("parseCurlbus normalises visits", () => {
+  const result = parseCurlbus("21472", body);
+  expect(result.visits.length).toBe(3);
+  const [visit] = result.visits;
+  expect(visit.lineNumber).toBe("347");
+  expect(visit.lineRef).toBe("10933");
+  expect(visit.operatorRef).toBe("15");
+  expect(visit.expectedArrival?.toISOString()).toBe("2026-12-15T07:38:00.000Z");
+  expect(visit.vehicleLocation).toEqual({ lat: 32.080928, lon: 34.794162 });
+});
+
+test("parseCurlbus maps invalid stop errors", () => {
+  expect(() => parseCurlbus("1", { errors: ["Invalid stop code 1\n"] })).toThrow(StopNotFoundError);
+});
+
+const sample = {
+  Siri: {
+    ServiceDelivery: {
+      ResponseTimestamp: "2026-12-15T09:36:00+02:00",
+      StopMonitoringDelivery: [
+        {
+          version: "2.8",
+          Status: "true",
+          MonitoredStopVisit: [
+            {
+              RecordedAtTime: "2026-12-15T09:35:40+02:00",
+              MonitoringRef: "21472",
+              MonitoredVehicleJourney: {
+                LineRef: "10933",
+                DirectionRef: "1",
+                FramedVehicleJourneyRef: {
+                  DataFrameRef: "2026-12-15",
+                  DatedVehicleJourneyRef: "585485663",
+                },
+                PublishedLineName: "347",
+                OperatorRef: "15",
+                DestinationRef: "28627",
+                OriginAimedDepartureTime: "2026-12-15T08:24:00+02:00",
+                VehicleLocation: { Longitude: "34.794162", Latitude: "32.080928" },
+                VehicleRef: "69546403",
+                MonitoredCall: {
+                  StopPointRef: "21472",
+                  ExpectedArrivalTime: "2026-12-15T09:38:00+02:00",
+                  DistanceFromStop: "850",
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+test("parseSiriStopMonitoring parses MOT SIRI JSON", () => {
+  const result = parseSiriStopMonitoring("21472", sample);
+  expect(result.visits.length).toBe(1);
+  const [visit] = result.visits;
+  expect(visit.lineNumber).toBe("347");
+  expect(visit.lineRef).toBe("10933");
+  expect(visit.operatorRef).toBe("15");
+  expect(visit.vehicleRef).toBe("69546403");
+  expect(visit.tripRef).toBe("585485663");
+  expect(visit.distanceFromStopMeters).toBe(850);
+  expect(visit.vehicleLocation).toEqual({ lat: 32.080928, lon: 34.794162 });
+  expect(visit.expectedArrival?.toISOString()).toBe("2026-12-15T07:38:00.000Z");
+});
+
+test("parseSiriStopMonitoring accepts single-object (non-array) deliveries and {value} wrappers", () => {
+  const alternative = {
+    Siri: {
+      ServiceDelivery: {
+        StopMonitoringDelivery: {
+          MonitoredStopVisit: {
+            MonitoredVehicleJourney: {
+              LineRef: { value: "1" },
+              PublishedLineName: ["5"],
+              MonitoredCall: { ExpectedArrivalTime: "2026-12-15T09:38:00+02:00" },
+            },
+          },
+        },
+      },
+    },
+  };
+  const result = parseSiriStopMonitoring("1", alternative);
+  expect(result.visits[0].lineRef).toBe("1");
+  expect(result.visits[0].lineNumber).toBe("5");
+});
+
+test("parseSiriStopMonitoring raises SIRI error conditions", () => {
+  expect(() =>
+    parseSiriStopMonitoring("1", {
+      Siri: {
+        ServiceDelivery: {
+          StopMonitoringDelivery: [
+            { Status: false, ErrorCondition: { Description: "Invalid key" } },
+          ],
+        },
+      },
+    }),
+  ).toThrow(/Invalid key/);
+});

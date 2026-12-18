@@ -1,0 +1,60 @@
+# Supply-chain hardening for `bun install`.
+[install]
+# Refuse to install a version published less than 3 days ago (most malicious
+# releases are caught and pulled within hours). Value in seconds.
+minimumReleaseAge = 259200
+# Each workspace sees only the dependencies it declares (no phantom deps).
+linker = "isolated"
+# Dependency lifecycle scripts never run: `trustedDependencies` in the root
+# package.json is empty, which also disables Bun's built-in allowlist.
+
+# `bun lint`: the rules that keep the code style in .claude/rules/code-style.md.
+[lint]
+typeAware = true
+plugins = ["typescript", "unicorn", "oxc", "import", "node", "promise"]
+ignorePatterns = ["node_modules", ".cache", "dist"]
+
+[lint.categories]
+correctness = "error"
+suspicious = "warn"
+
+[lint.rules]
+"curly" = ["error", "all"]
+"id-length" = ["error", { min = 2, properties = "never" }]
+"eqeqeq" = "error"
+"typescript/consistent-type-definitions" = ["error", "type"]
+"typescript/consistent-type-imports" = "error"
+"typescript/no-explicit-any" = "error"
+"promise/prefer-await-to-then" = "error"
+"promise/prefer-await-to-callbacks" = "off"
+"no-console" = "error"
+"typescript/no-floating-promises" = "error"
+"no-restricted-imports" = [
+  "error",
+  { paths = [
+    { name = "zod", message = "Validate with arktype (see .claude/rules/code-style.md)." },
+  ] },
+]
+
+[[lint.overrides]]
+files = ["packages/logger/src/**/*.ts"]
+rules = { "no-console" = "off" }
+
+# Tests: bun:test only, and no describe (see .claude/rules/testing.md).
+[[lint.overrides]]
+files = ["**/*.test.ts"]
+[lint.overrides.rules]
+"no-restricted-imports" = [
+  "error",
+  { paths = [
+    { name = "bun:test", importNames = ["describe"], message = "Use flat top-level test() calls (no describe): smaller diffs, fewer merge conflicts." },
+    { name = "node:test", message = "Tests run on bun:test." },
+    { name = "node:assert", message = "Use expect() from bun:test." },
+    { name = "node:assert/strict", message = "Use expect() from bun:test." },
+    { name = "zod", message = "Validate with arktype (see .claude/rules/code-style.md)." },
+  ] },
+]
+
+# `bun fmt`
+[fmt]
+printWidth = 100

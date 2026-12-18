@@ -1,0 +1,72 @@
+import { type } from "arktype";
+import type { Config } from "./config.types.ts";
+
+const port = type("string.integer.parse").to("1 <= number.integer <= 65535");
+const positiveNumber = type("string.numeric.parse").to("number > 0");
+const nonNegativeNumber = type("string.numeric.parse").to("number >= 0");
+const realtimeProvider = type("string")
+  .pipe((value) => value.toLowerCase())
+  .to("'auto' | 'siri' | 'curlbus'");
+
+/** Strip one trailing slash so paths can be appended with `${base}/path`. */
+function withoutTrailingSlash(url: string): string {
+  return url.replace(/\/$/, "");
+}
+
+/**
+ * Every environment variable the server reads, with its default, validated by
+ * arktype and mapped straight to the typed `Config` the code uses.
+ */
+const configSchema = type({
+  // Drop every variable not declared here.
+  "+": "delete",
+  HOST: "string = '127.0.0.1'",
+  PORT: port.default("3000"),
+  GTFS_URL: "string.url = 'https://gtfs.mot.gov.il/gtfsfiles/israel-public-transportation.zip'",
+  GTFS_MAX_AGE_HOURS: positiveNumber.default("24"),
+  TRANSIT_REALTIME_PROVIDER: realtimeProvider.default("auto"),
+  MOT_SIRI_URL: "string.url = 'http://moran.mot.gov.il:110/Channels/HTTPChannel/SmQuery/2.8/json'",
+  "MOT_SIRI_API_KEY?": "string",
+  CURLBUS_RELAY_URL: "string.url = 'http://127.0.0.1:3001'",
+  STRIDE_URL: "string.url = 'https://open-bus-stride-api.hasadna.org.il'",
+  REALTIME_CACHE_SECONDS: nonNegativeNumber.default("20"),
+  LOG_LEVEL: "'debug' | 'info' | 'warn' | 'error' = 'info'",
+  LOG_FORMAT: "'json' | 'pretty' = 'pretty'",
+}).pipe((env): Config => ({
+  host: env.HOST,
+  port: env.PORT,
+  gtfsUrl: env.GTFS_URL,
+  gtfsMaxAgeHours: env.GTFS_MAX_AGE_HOURS,
+  realtimeProvider: env.TRANSIT_REALTIME_PROVIDER,
+  motSiriUrl: env.MOT_SIRI_URL,
+  motSiriKey: env.MOT_SIRI_API_KEY,
+  curlbusRelayUrl: withoutTrailingSlash(env.CURLBUS_RELAY_URL),
+  strideUrl: withoutTrailingSlash(env.STRIDE_URL),
+  realtimeCacheSeconds: env.REALTIME_CACHE_SECONDS,
+  logLevel: env.LOG_LEVEL,
+  logFormat: env.LOG_FORMAT,
+}));
+
+/** Drop unset and empty variables so their defaults apply. */
+function withoutEmptyValues(source: Record<string, string | undefined>): Record<string, string> {
+  const present: Record<string, string> = {};
+  for (const [name, value] of Object.entries(source)) {
+    if (value !== undefined && value !== "") {
+      present[name] = value;
+    }
+  }
+  return present;
+}
+
+/**
+ * The only place in the code base that reads `process.env`. Validates every
+ * variable and throws one readable error listing all the invalid ones, so a
+ * misconfiguration fails at startup and not mid-request.
+ */
+export function readConfig(source: Record<string, string | undefined> = process.env): Config {
+  const result = configSchema(withoutEmptyValues(source));
+  if (result instanceof type.errors) {
+    throw new Error(`Invalid environment variables:\n${result.summary}`);
+  }
+  return result;
+}

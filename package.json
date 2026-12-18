@@ -1,0 +1,29 @@
+{
+  "name": "transportation-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Israeli public transport MCP server and its curlbus relay (Bun workspace)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/OmriBarZik/transportation-MCP.git"
+  },
+  "workspaces": [
+    "servers/*",
+    "packages/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "start": "bun --filter './servers/*' start",
+    "build": "bun --filter './servers/*' build",
+    "verify": "bun check && bun lint --max-warnings=0 && bun fmt --check && bun test",
+    "smoke": "bun --filter israel-transit-mcp smoke"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5"
+  },
+  "engines": {
+    "bun": ">=1.5.0-canary.1"
+  },
+  "trustedDependencies": []
+}

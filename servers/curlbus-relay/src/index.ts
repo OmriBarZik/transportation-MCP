@@ -1,0 +1,69 @@
+import { parseArgs } from "node:util";
+import { createLogger } from "@transit/logger";
+import { readConfig } from "./config.ts";
+import { CurlbusRelay, notFound } from "./relay.ts";
+
+/** Start the relay on RELAY_HOST:RELAY_PORT, routed by Bun's router (see `CurlbusRelay.routes`). */
+function serve(): void {
+  const config = readConfig();
+  const logger = createLogger({
+    scope: "curlbus-relay",
+    level: config.logLevel,
+    format: config.logFormat,
+  });
+  const relay = new CurlbusRelay({
+    curlbusUrl: config.curlbusUrl,
+    cacheSeconds: config.cacheSeconds,
+    upstreamTimeoutMs: config.upstreamTimeoutMs,
+    logger: logger.child("relay"),
+  });
+  const server = Bun.serve({
+    hostname: config.host,
+    port: config.port,
+    routes: relay.routes(),
+    fetch: notFound,
+  });
+  logger.info("listening", { url: server.url.href, upstream: config.curlbusUrl });
+}
+
+/**
+ * `--healthcheck [--url=…] [--timeout-ms=…]`: probe /health and exit 0/1.
+ * The image is distroless (no shell, curl or wget), so Docker's HEALTHCHECK
+ * runs the binary itself. Both settings are flags, so the probe needs no
+ * environment; by default it checks this relay's own address.
+ */
+async function healthcheck(options: { url?: string; timeoutMs: number }): Promise<number> {
+  const url = options.url ?? defaultHealthUrl();
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs) });
+    return response.ok ? 0 : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** This relay's own /health URL (0.0.0.0 is not connectable, so probe loopback instead). */
+function defaultHealthUrl(): string {
+  const config = readConfig();
+  const host = config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
+  return `http://${host}:${config.port}/health`;
+}
+
+const { values: flags } = parseArgs({
+  options: {
+    healthcheck: { type: "boolean", default: false },
+    url: { type: "string" },
+    "timeout-ms": { type: "string", default: "3000" },
+  },
+});
+
+if (flags.healthcheck) {
+  process.exit(await healthcheck({ url: flags.url, timeoutMs: Number(flags["timeout-ms"]) }));
+}
+
+try {
+  serve();
+} catch (error) {
+  createLogger({ scope: "curlbus-relay" }).error("fatal", { error });
+  process.exit(1);
+}

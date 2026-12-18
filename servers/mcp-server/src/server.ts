@@ -1,0 +1,78 @@
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import {
+  CallToolRequestSchema,
+  ErrorCode,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
+  ListResourcesRequestSchema,
+  ListToolsRequestSchema,
+  McpError,
+  ReadResourceRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
+import { PROMPTS } from "./prompts/index.ts";
+import { DATA_SOURCES_MD, DATA_SOURCES_RESOURCE } from "./resources/data-sources.ts";
+import { TOOLS } from "./tools/index.ts";
+import type { TransitService } from "./service.ts";
+
+export const SERVER_NAME = "israel-transit";
+export const SERVER_VERSION = "0.1.0";
+
+const INSTRUCTIONS = `Live and planned Israeli public transport data (buses, Israel Railways trains, light rail, share taxis) from the official Ministry of Transport feeds — the same sources used by Moovit, HopOn, Google Maps and Waze.
+
+Typical flow:
+1. search_stops — find a stop_code by name (Hebrew or English), city, or coordinates. The stop_code is the 5-digit number shown on the physical stop sign.
+2. get_stop_arrivals — LIVE ETAs at that stop (all lines, or filter with line="347"). This is what "when does the bus come" means.
+3. get_stop_schedule / get_line_schedule — PLANNED timetable (any date), useful for future trips or when no live data.
+4. search_lines → get_line_stops — the ordered stops of a line (to know where to get off, or whether a line passes from A to B).
+5. get_line_vehicles — recent positions of all vehicles on a line.
+
+Notes: All times are Israel local time (Asia/Jerusalem). A "line number" (e.g. 5) exists in many cities and operators; a line_ref identifies one specific route+direction. Service is reduced on Friday afternoon/Saturday (Shabbat) and holidays. Trains appear as operator "רכבת ישראל"; their line_number is the train number. This server does not compute routes — combine the tools to plan trips yourself.`;
+
+const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.listing.name, tool]));
+const PROMPTS_BY_NAME = new Map(PROMPTS.map((prompt) => [prompt.listing.name, prompt]));
+
+/**
+ * Build an MCP server with every tool, prompt and resource. It uses the SDK's
+ * low-level `Server` and our own registry (src/tools, src/prompts) so that
+ * schemas are arktype and their JSON Schema, with no zod in this package.
+ */
+export function createServer(service: TransitService): Server {
+  const server = new Server(
+    { name: SERVER_NAME, version: SERVER_VERSION },
+    { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: INSTRUCTIONS },
+  );
+  server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: TOOLS.map((tool) => tool.listing),
+  }));
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const tool = TOOLS_BY_NAME.get(request.params.name);
+    if (!tool) {
+      throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${request.params.name}`);
+    }
+    return await tool.call(service, request.params.arguments);
+  });
+  server.setRequestHandler(ListPromptsRequestSchema, () => ({
+    prompts: PROMPTS.map((prompt) => prompt.listing),
+  }));
+  server.setRequestHandler(GetPromptRequestSchema, (request) => {
+    const prompt = PROMPTS_BY_NAME.get(request.params.name);
+    if (!prompt) {
+      throw new McpError(ErrorCode.InvalidParams, `Unknown prompt: ${request.params.name}`);
+    }
+    return prompt.get(request.params.arguments);
+  });
+  server.setRequestHandler(ListResourcesRequestSchema, () => ({
+    resources: [DATA_SOURCES_RESOURCE],
+  }));
+  server.setRequestHandler(ReadResourceRequestSchema, (request) => {
+    if (request.params.uri !== DATA_SOURCES_RESOURCE.uri) {
+      throw new McpError(ErrorCode.InvalidParams, `Unknown resource: ${request.params.uri}`);
+    }
+    return {
+      contents: [
+        { uri: DATA_SOURCES_RESOURCE.uri, mimeType: "text/markdown", text: DATA_SOURCES_MD },
+      ],
+    };
+  });
+  return server;
+}

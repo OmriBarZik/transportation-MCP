@@ -1,0 +1,108 @@
+import { parseArgs } from "node:util";
+import { createLogger } from "@transit/logger";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { readConfig } from "./config.ts";
+import { errorMessage } from "./errors.ts";
+import { SERVER_NAME, SERVER_VERSION, createServer } from "./server.ts";
+import { TransitService } from "./service.ts";
+import type { Logger } from "@transit/logger";
+
+/** Handle one Streamable HTTP request in stateless mode (fresh server + transport per request). */
+async function handleMcpRequest(
+  service: TransitService,
+  logger: Logger,
+  request: Request,
+): Promise<Response> {
+  const server = createServer(service);
+  // JSON responses (no SSE stream) let each stateless request finish before the transport closes.
+  const transport = new WebStandardStreamableHTTPServerTransport({
+    sessionIdGenerator: undefined,
+    enableJsonResponse: true,
+  });
+  try {
+    await server.connect(transport);
+    return await transport.handleRequest(request);
+  } catch (error) {
+    logger.error("MCP request failed", { error: errorMessage(error) });
+    return new Response(null, { status: 500 });
+  } finally {
+    await transport.close();
+    await server.close();
+  }
+}
+
+/** Warm the GTFS cache in the background so the first tool call is fast. */
+async function warmGtfs(service: TransitService, logger: Logger): Promise<void> {
+  try {
+    await service.gtfs.ensureLoaded();
+  } catch (error) {
+    logger.error("initial GTFS load failed", { error: errorMessage(error) });
+  }
+}
+
+/**
+ * Serve MCP over Streamable HTTP on HOST:PORT. Routing is Bun's own router:
+ * `/mcp` (every method the transport handles), `/health`, anything else 404.
+ */
+function serve(): void {
+  const config = readConfig();
+  const logger = createLogger({
+    scope: SERVER_NAME,
+    level: config.logLevel,
+    format: config.logFormat,
+  });
+  const service = new TransitService(config, { logger });
+  void warmGtfs(service, logger);
+  const server = Bun.serve({
+    hostname: config.host,
+    port: config.port,
+    routes: {
+      "/health": Response.json({ ok: true }),
+      "/mcp": async (request) => await handleMcpRequest(service, logger, request),
+    },
+    fetch: () => new Response(null, { status: 404 }),
+  });
+  logger.info("listening", { version: SERVER_VERSION, url: new URL("/mcp", server.url).href });
+}
+
+/**
+ * `--healthcheck [--url=…] [--timeout-ms=…]`: probe /health and exit 0/1.
+ * The image is distroless (no shell, curl or wget), so Docker's HEALTHCHECK
+ * runs the binary itself. Both settings are flags, so the probe needs no
+ * environment; by default it checks this server's own address.
+ */
+async function healthcheck(options: { url?: string; timeoutMs: number }): Promise<number> {
+  const url = options.url ?? defaultHealthUrl();
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs) });
+    return response.ok ? 0 : 1;
+  } catch {
+    return 1;
+  }
+}
+
+/** This server's own /health URL (0.0.0.0 is not connectable, so probe loopback instead). */
+function defaultHealthUrl(): string {
+  const config = readConfig();
+  const host = config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
+  return `http://${host}:${config.port}/health`;
+}
+
+const { values: flags } = parseArgs({
+  options: {
+    healthcheck: { type: "boolean", default: false },
+    url: { type: "string" },
+    "timeout-ms": { type: "string", default: "3000" },
+  },
+});
+
+if (flags.healthcheck) {
+  process.exit(await healthcheck({ url: flags.url, timeoutMs: Number(flags["timeout-ms"]) }));
+}
+
+try {
+  serve();
+} catch (error) {
+  createLogger({ scope: SERVER_NAME }).error("fatal", { error });
+  process.exit(1);
+}

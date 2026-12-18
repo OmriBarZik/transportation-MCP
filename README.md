@@ -1,1 +1,232 @@
-# transportation-MCP
+# israel-transit-mcp 🚌🚆
+
+**MCP server for live Israeli public transport data** – real-time arrivals (SIRI), stops, lines, timetables and vehicle positions for every bus, train, light rail and share-taxi line in Israel. It gives LLMs and agents the same official raw data that Moovit, HopOn and Google Maps are built on, so they can plan trips themselves.
+
+> **בעברית:** שרת MCP שחושף למודלים ולאג'נטים את המידע החי של התחבורה הציבורית בישראל: מתי קו מגיע לתחנה, אילו קווים עוברים בתחנה, לו"ז מתוכנן, תחנות של קו ומיקומי רכבים. המידע מגיע מאותם מקורות רשמיים של משרד התחבורה (GTFS + SIRI) שמשמשים את מוביט, הופון ו-Google Maps. השרת לא מחשב את המסלול הטוב ביותר. הוא נותן למודל את המידע כדי לתכנן בעצמו. המחקר על מקורות המידע נמצא ב-[docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+
+Examples of what an agent can now answer:
+
+- "When does line 347 arrive at Azrieli Mall?" → `search_stops` → `get_stop_arrivals {stop_code, line: "347"}`
+- "Show me all the lines at this stop and when they arrive" → `get_stop_arrivals {stop_code}`
+- "Which train leaves Tel Aviv Center for Jerusalem next?" → `get_stop_arrivals {stop_code: "17038"}`
+- "Does line 480 pass through stop X before Y? How long is the ride?" → `search_lines` → `get_line_stops`
+- "What's the timetable of line 1 tomorrow?" → `get_line_schedule`
+
+## Tools
+
+| Tool                      | What it returns                                                                                             | Source                              |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                         | MOT GTFS (local index)              |
+| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                              | GTFS + Stride                       |
+| `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, live GPS position, optional line filter | **SIRI-SM** (MOT direct or curlbus) |
+| `get_stop_schedule`       | Planned departures at a stop for any date/time window                                                       | GTFS via Stride                     |
+| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                          | GTFS via Stride                     |
+| `search_lines`            | Lines by number / operator / origin-destination text / mode                                                 | GTFS (local index)                  |
+| `get_line_stops`          | Ordered stops of a line with planned minutes and km from start                                              | GTFS via Stride                     |
+| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                    | GTFS via Stride                     |
+| `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                  | SIRI archive (Stride)               |
+| `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                              | GTFS                                |
+| `get_data_sources_status` | Feed freshness and active real-time provider                                                                | –                                   |
+
+Also provided: resource `israel-transit://data-sources` (what the data is and where it comes from) and prompts `when-is-my-bus` and `plan-trip`.
+
+All times are Israel local time (`Asia/Jerusalem`), returned both as `HH:MM` and ISO 8601 with offset.
+
+## Data sources (short version)
+
+|                                  |                                                                                                                                                                                                                         |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Static**                       | MOT GTFS, `gtfs.mot.gov.il` (nightly). Only `agency`, `routes`, `stops`, `translations` (~2.5MB of the 140MB zip) are fetched with HTTP Range requests and cached on disk.                                              |
+| **Real-time**                    | MOT **SIRI-SM**. Used directly if you have a MOT key (`MOT_SIRI_API_KEY`). Otherwise the server uses [curlbus.app](https://curlbus.app), a public open-source proxy of the same feed, through the curlbus-relay server. |
+| **Timetables / vehicle history** | [Open Bus Stride](https://open-bus-stride-api.hasadna.org.il/docs) by Hasadna, a public database of all GTFS and SIRI data.                                                                                             |
+
+Full research (Hebrew): [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+
+## Architecture
+
+This repo is a **Bun workspace** with two independent servers (`servers/`), each its own process, and shared
+libraries (`packages/`):
+
+```
+┌──────────────┐  HTTP (/mcp)   ┌──────────────────────┐  HTTP (loopback)  ┌────────────────┐  HTTPS  ┌──────────────┐
+│  MCP client  │ ─────────────▶ │ servers/mcp-server   │ ────────────────▶ │ servers/       │ ──────▶ │ curlbus.app  │
+│ (Claude, …)  │                │  (israel-transit-mcp)│                   │ curlbus-relay  │         └──────────────┘
+└──────────────┘                └──────────┬───────────┘                   └────────────────┘
+                                           │ HTTPS: MOT GTFS, MOT SIRI (optional key), Open Bus Stride
+```
+
+- **`servers/mcp-server`** – the MCP server (tools, prompts, resource), served over **Streamable HTTP** at `/mcp`.
+  It never talks to curlbus directly.
+- **`servers/curlbus-relay`** – a tiny HTTP server whose only job is to fetch live arrivals from curlbus
+  (`GET /stops/<stop_code>`, `GET /health`). It validates the stop code, caches each stop for a few seconds
+  and de-duplicates concurrent requests, so every MCP server instance shares one upstream connection and cache.
+- **`packages/logger`** (`@transit/logger`) – the shared logger: levels (`debug` < `info` < `warn` < `error`),
+  `json` or `pretty` lines on the console, scoped child loggers (`israel-transit:gtfs`) and structured fields.
+
+### Runtime and security model
+
+Both servers run on **[Bun](https://bun.sh)**. For deployment each one is compiled ahead of time with
+`bun build --compile --minify --bytecode` into a single self-contained executable, and the Docker image contains
+only that file:
+
+- **No source, no `node_modules`, no package manager** in the image: the dependency tree is frozen into the binary at
+  build time, so nothing can be swapped or patched at runtime.
+- **Distroless, non-root** base (`gcr.io/distroless/cc-debian12:nonroot`): no shell, no `curl`/`wget`. The
+  container health check runs the binary itself (`--healthcheck`, configured by `--url` / `--timeout-ms` flags).
+- **Read-only** container filesystem with all Linux capabilities dropped (`compose.yaml`); everything at runtime,
+  binary included (mode `555`), belongs to `nonroot`. The MCP server's only writable path is its GTFS cache volume; the relay writes nothing.
+- **Fixed paths:** the GTFS cache path is fixed in code (`src/paths.ts`, next to the binary when compiled) and only
+  an allowlist of file names can be read or written there; no environment variable or tool argument can change it.
+
+Bun has no equivalent of Node's `--permission` flags, so isolation comes from the container (read-only rootfs,
+distroless, non-root, dropped capabilities) instead of the runtime.
+
+## Install & run
+
+Requires only **[Bun](https://bun.sh) canary** (`.bun-version`; `bun upgrade --canary`) until Bun 1.5 is released. Bun
+installs the workspace, runs the TypeScript sources directly, type checks, lints, formats, runs the tests, and `bun run build` compiles the deployable binaries. `bunfig.toml` refuses
+packages published less than 3 days ago, and no dependency install scripts run (`trustedDependencies: []`).
+
+```bash
+git clone https://github.com/OmriBarZik/transportation-MCP.git
+cd transportation-MCP
+bun install
+bun run start      # both servers: relay on :3001, MCP on http://127.0.0.1:3000/mcp
+```
+
+Or start each server separately, or build the binaries:
+
+```bash
+bun --filter curlbus-relay start
+bun --filter israel-transit-mcp start
+bun run build      # servers/*/dist/<server>: standalone executables
+```
+
+### Connect Claude Code (always over HTTP)
+
+The MCP server speaks **Streamable HTTP only** (there is no stdio mode). Start it (`bun run start` or
+`docker compose up -d`), then add it to Claude Code:
+
+```bash
+claude mcp add --transport http israel-transit http://127.0.0.1:3000/mcp
+```
+
+or commit it for the whole team in `.mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "israel-transit": {
+      "type": "http",
+      "url": "http://127.0.0.1:3000/mcp"
+    }
+  }
+}
+```
+
+Other clients (Claude Desktop, Cursor, …) connect the same way: use the URL `http://<host>:3000/mcp`.
+
+### Docker (both servers)
+
+```bash
+docker compose up -d        # MCP endpoint: http://127.0.0.1:3000/mcp
+```
+
+`compose.yaml` runs both images read-only, with all Linux capabilities dropped; the relay is only reachable from
+the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-mcp/mcp-server` and
+`ghcr.io/omribarzik/transportation-mcp/curlbus-relay`.
+
+## Configuration (environment variables only)
+
+All configuration is via environment variables, validated at startup by each server's `src/config.ts`
+([arktype](https://arktype.io)). An invalid value stops the server with a message listing every bad variable. Bun
+also loads a `.env` file from the server's directory if present (see `.env.example`).
+
+**mcp-server**
+
+| Variable                    | Default                                                             | Description                                                                  |
+| --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `HOST` / `PORT`             | `127.0.0.1` / `3000`                                                | Listen address (MCP endpoint at `/mcp`, health at `/health`)                 |
+| `TRANSIT_REALTIME_PROVIDER` | `auto`                                                              | `auto` (SIRI if a key is set, falling back to curlbus), `siri`, or `curlbus` |
+| `MOT_SIRI_API_KEY`          | –                                                                   | MOT SIRI key. It must be used from the IP address registered with the key.   |
+| `MOT_SIRI_URL`              | `http://moran.mot.gov.il:110/Channels/HTTPChannel/SmQuery/2.8/json` | SIRI-SM endpoint                                                             |
+| `CURLBUS_RELAY_URL`         | `http://127.0.0.1:3001`                                             | Where the curlbus-relay server listens                                       |
+| `STRIDE_URL`                | `https://open-bus-stride-api.hasadna.org.il`                        | Open Bus Stride API                                                          |
+| `GTFS_URL`                  | MOT GTFS zip                                                        | Static feed URL                                                              |
+| `GTFS_MAX_AGE_HOURS`        | `24`                                                                | Refresh interval for the GTFS cache                                          |
+| `REALTIME_CACHE_SECONDS`    | `20`                                                                | Per-stop cache for live arrivals                                             |
+| `LOG_LEVEL`                 | `info`                                                              | `debug` (also logs every Stride request), `info`, `warn` or `error`          |
+| `LOG_FORMAT`                | `pretty` (`json` in Docker)                                         | `pretty` for humans, `json` (one object per line) for log collectors         |
+
+**curlbus-relay**
+
+| Variable                    | Default                     | Description                         |
+| --------------------------- | --------------------------- | ----------------------------------- |
+| `RELAY_HOST` / `RELAY_PORT` | `127.0.0.1` / `3001`        | Listen address                      |
+| `CURLBUS_URL`               | `https://curlbus.app`       | Upstream (or a self-hosted curlbus) |
+| `RELAY_CACHE_SECONDS`       | `20`                        | Per-stop cache                      |
+| `RELAY_UPSTREAM_TIMEOUT_MS` | `20000`                     | Upstream request timeout            |
+| `LOG_LEVEL` / `LOG_FORMAT`  | `info` / `pretty` (`json`…) | Same as the MCP server              |
+
+Proxies: Bun's `fetch` honours `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` natively.
+
+## Development
+
+```bash
+bun run verify    # bun check + bun lint + bun fmt --check + bun test (what CI runs)
+bun check         # type check (same errors as tsc)
+bun lint --fix    # lint (type-aware; rules in bunfig.toml [lint])
+bun fmt           # format everything (TS, JSON, YAML, Markdown)
+bun run build     # bun build --compile for both servers
+bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
+```
+
+CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
+
+| Workflow    | When                    | What                                                                                                                 |
+| ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`    | every push to main, PRs | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`; compiles both servers and images |
+| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes both images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM                  |
+| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                          |
+
+Type checking, linting and formatting are all built into Bun (`bun check`, `bun lint`, `bun fmt`), configured in
+`tsconfig.json` and `bunfig.toml`, so there is no `typescript`, ESLint, Prettier or oxc package. Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md) and `.claude/rules/`.
+
+Layout:
+
+```
+packages/
+  logger/src/           @transit/logger: levels, json/pretty console output, child scopes
+servers/
+  curlbus-relay/src/
+    index.ts            entry: Bun.serve HTTP server
+    config.ts           readConfig(): all env vars, validated (arktype)
+    relay.ts            Bun routes: GET /stops/:code → curlbus, with cache + de-duplication
+  mcp-server/src/
+    index.ts            entry: Bun.serve, Streamable HTTP at /mcp
+    config.ts           readConfig(): all env vars, validated (arktype)
+    paths.ts            the fixed GTFS cache directory
+    server.ts           builds the MCP server
+    tools/              one file per tool (defineTool: arktype input → JSON Schema)
+    prompts/            one file per prompt (definePrompt)
+    resources/          data-sources resource
+    service.ts          high-level operations (what each tool returns)
+    realtime.ts         real-time provider selection + caching + fallback
+    sources/
+      gtfs-static.ts    MOT GTFS download (range requests), parsing, search indexes
+      zip-range.ts      reads single entries from a remote ZIP via HTTP Range
+      siri.ts           MOT SIRI-SM client + parser
+      curlbus.ts        client of the curlbus-relay + parser
+      stride.ts         Open Bus Stride API client
+```
+
+Every `*.ts` with types has a matching `*.types.ts`.
+
+## Scope / non-goals
+
+- **No routing.** Computing the best route is out of scope by design. The tools return raw building blocks (stops, lines, stop order, live ETAs, timetables) so the model can plan. The `plan-trip` prompt shows how.
+- Israel Railways' own API (platforms, delays, train load) and crowdsourced data are not included yet. Trains _are_ covered through GTFS and SIRI.
+
+## Credits
+
+Data © Israel Ministry of Transport, National Public Transport Authority. Real-time proxy by [curlbus](https://github.com/elad661/curlbus). Timetable and SIRI archive by [Hasadna Open Bus](https://github.com/hasadna/open-bus).

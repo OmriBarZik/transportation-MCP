@@ -1,0 +1,151 @@
+import { mkdtempSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test } from "bun:test";
+import { readConfig } from "../src/config.ts";
+import { errorMessage } from "../src/errors.ts";
+import { parseCurlbus } from "../src/sources/curlbus.ts";
+import { GtfsStatic, cacheFilePath } from "../src/sources/gtfs-static.ts";
+import { TransitService } from "../src/service.ts";
+import { fixtureFiles } from "./fixtures/gtfs.ts";
+import type { RealtimeSource } from "../src/service.types.ts";
+
+type Row = Record<string, unknown>;
+
+/** True for a JSON object row. */
+function isRow(value: unknown): value is Row {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The object rows of a JSON array (empty when it is not an array). */
+function rows(value: unknown): Row[] {
+  return Array.isArray(value) ? value.filter(isRow) : [];
+}
+
+/** The value a promise rejects with; fails the test if it resolves. */
+async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected the promise to reject");
+}
+
+/** A GtfsStatic loaded from the in-repo fixtures (no network, no disk). */
+function makeGtfs(): GtfsStatic {
+  const gtfs = new GtfsStatic({ url: "", maxAgeHours: 24 });
+  gtfs.ingest(fixtureFiles);
+  gtfs.loadedAt = new Date();
+  return gtfs;
+}
+
+const gtfs = makeGtfs();
+
+test("GtfsStatic indexes stops with translations and parsed address", () => {
+  const stop = gtfs.getStop("21472");
+  expect(stop).toBeTruthy();
+  expect(stop?.nameEn).toBe("Azrieli Mall/Menahem Begin Road");
+  expect(stop?.city).toBe("תל אביב יפו");
+  expect(stop?.cityEn).toBe("Tel Aviv Yafo");
+  expect(stop?.street).toBe("דרך מנחם בגין");
+});
+
+test("GtfsStatic searches in Hebrew and English, ignoring quote characters", () => {
+  const codes = gtfs.searchStops({ query: "עזריאלי" }).map((stop) => stop.code);
+  expect(codes.toSorted()).toEqual(["21472", "23014"]);
+  expect(gtfs.searchStops({ query: "azrieli mall" })[0].code).toBe("21472");
+  expect(gtfs.searchStops({ query: "קקל" })[0].code).toBe("30001");
+  expect(gtfs.searchStops({ query: "21472" })[0].code).toBe("21472");
+});
+
+test("GtfsStatic searches by proximity", () => {
+  const results = gtfs.searchStops({ lat: 32.0745, lon: 34.7906, radiusMeters: 100 });
+  expect(results.map((stop) => stop.code)).toEqual(["21472", "23014"]);
+  expect((results[0].distanceMeters ?? Infinity) < 20).toBeTruthy();
+});
+
+test("GtfsStatic searches routes by number, operator and text; trains use route_desc as number", () => {
+  expect(gtfs.searchRoutes({ lineNumber: "347" }).length).toBe(2);
+  expect(gtfs.searchRoutes({ lineNumber: "347", text: "Ra'anana" }).length).toBe(2);
+  expect(gtfs.searchRoutes({ operator: "dan" }).map((route) => route.id)).toEqual(["13428"]);
+  const train = gtfs.getRoute("30103");
+  expect(train?.shortName).toBe("406");
+  expect(train?.mode).toBe("rail");
+});
+
+const cacheDir = mkdtempSync(join(tmpdir(), "gtfs-cache-"));
+
+test("cacheFilePath allows only the fixed GTFS file names inside the cache directory", () => {
+  expect(cacheFilePath(cacheDir, "stops.txt")).toBe(join(cacheDir, "stops.txt"));
+  expect(cacheFilePath(cacheDir, "meta.json")).toBe(join(cacheDir, "meta.json"));
+  expect(() => cacheFilePath(cacheDir, "../../etc/passwd")).toThrow(/unexpected cache file/);
+  expect(() => cacheFilePath(cacheDir, "trips.txt")).toThrow(/unexpected cache file/);
+});
+
+const body: unknown = JSON.parse(
+  readFileSync(new URL("./fixtures/curlbus-21472.json", import.meta.url), "utf8"),
+);
+const config = readConfig({});
+const fakeRealtime: RealtimeSource = {
+  providerNames: ["fake"],
+  getStopVisits: (code: string) => {
+    const result = parseCurlbus(code, body);
+    // Shift ETAs so they are in the future relative to now.
+    const base = result.visits[0].expectedArrival?.getTime() ?? 0;
+    result.visits.forEach((visit, index) => {
+      const offset = (visit.expectedArrival?.getTime() ?? 0) - base;
+      visit.expectedArrival = new Date(Date.now() + (index + 1) * 120_000 + offset);
+    });
+    return Promise.resolve(result);
+  },
+};
+const service = new TransitService(config, {
+  gtfs: makeGtfs(),
+  realtime: fakeRealtime,
+});
+
+test("TransitService.getStopArrivals groups by line and enriches from GTFS", async () => {
+  const result = await service.getStopArrivals({ stop_code: "21472" });
+  expect(result).toMatchObject({
+    stop: { name: "קניון עזריאלי/דרך מנחם בגין" },
+    total_arrivals: 3,
+  });
+  const line347 = rows(result.lines).find((line) => line.line_number === "347");
+  expect(line347?.operator).toMatch(/מטרופולין/);
+  expect(line347?.destination).toMatch(/ת\.מרכזית תל אביב/);
+  const [firstArrival] = rows(line347?.arrivals);
+  expect(firstArrival?.minutes).toBeGreaterThanOrEqual(1);
+  expect(firstArrival?.vehicle_location).toBeTruthy();
+});
+
+test("TransitService.getStopArrivals filters by line number", async () => {
+  const result = await service.getStopArrivals({ stop_code: "21472", line: "347" });
+  expect(rows(result.lines)).toHaveLength(1);
+  expect(rows(result.lines)[0]?.line_ref).toBe("10933");
+});
+
+test("TransitService.getStopArrivals rejects unknown stops in tools that need GTFS", async () => {
+  const error = await rejectionOf(service.getStopSchedule({ stop_code: "99999" }));
+  expect(errorMessage(error)).toMatch(/not found/);
+});
+
+test("readConfig applies defaults and validates types", () => {
+  const defaults = readConfig({});
+  expect(defaults.host).toBe("127.0.0.1");
+  expect(defaults.port).toBe(3000);
+  expect(defaults.realtimeProvider).toBe("auto");
+  expect(defaults.curlbusRelayUrl).toBe("http://127.0.0.1:3001");
+  expect(readConfig({ TRANSIT_REALTIME_PROVIDER: "SIRI" }).realtimeProvider).toBe("siri");
+  expect(readConfig({ STRIDE_URL: "https://stride.example/" }).strideUrl).toBe(
+    "https://stride.example",
+  );
+  expect(() => readConfig({ PORT: "abc" })).toThrow(/PORT/);
+  expect(() => readConfig({ TRANSIT_REALTIME_PROVIDER: "carrier-pigeon" })).toThrow(
+    /TRANSIT_REALTIME_PROVIDER/,
+  );
+  expect(readConfig({ LOG_LEVEL: "debug" }).logLevel).toBe("debug");
+  expect(() => readConfig({ LOG_LEVEL: "loud" })).toThrow(/LOG_LEVEL/);
+  expect(readConfig({ MOT_SIRI_API_KEY: "" }).motSiriKey).toBeUndefined();
+});

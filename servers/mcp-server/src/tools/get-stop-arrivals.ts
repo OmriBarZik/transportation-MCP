@@ -1,0 +1,28 @@
+import { type } from "arktype";
+import { defineTool, documented } from "./tool.ts";
+import { lineRef, stopCode } from "./shared.ts";
+
+/** `get_stop_arrivals`: live SIRI ETAs at a stop. */
+export const getStopArrivals = defineTool({
+  name: "get_stop_arrivals",
+  title: "Live arrivals at a stop",
+  description:
+    "REAL-TIME arrivals at a stop from the MOT SIRI feed (the live GPS-based ETAs shown in Moovit/HopOn/stop displays). Returns every approaching line grouped by line, with minutes until arrival, ETA, vehicle id and live vehicle position. Filter with `line` (public number, e.g. '347') or `line_ref` to answer 'when does line X arrive at stop Y'.",
+  input: type({
+    stop_code: stopCode,
+    "line?": documented(
+      type("string"),
+      "Only this public line number (e.g. '5', '480', or a train number).",
+    ),
+    "line_ref?": lineRef,
+    "max_minutes?": documented(
+      type("1 <= number.integer <= 180"),
+      "Look-ahead window in minutes (default 60).",
+    ),
+    "limit_per_line?": documented(
+      type("1 <= number.integer <= 20"),
+      "Max upcoming arrivals listed per line (default 4).",
+    ),
+  }),
+  run: async (service, args) => await service.getStopArrivals(args),
+});

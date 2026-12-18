@@ -1,0 +1,29 @@
+{
+  "name": "israel-transit-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCP server exposing live Israeli public transport data (SIRI real-time arrivals, MOT GTFS static data, Open Bus Stride) to LLMs and agents",
+  "keywords": [
+    "bus",
+    "gtfs",
+    "israel",
+    "mcp",
+    "model-context-protocol",
+    "public-transport",
+    "siri",
+    "train"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/index.ts",
+    "build": "bun build --compile --format=esm --minify --sourcemap --bytecode src/index.ts --outfile dist/mcp-server",
+    "test": "bun test",
+    "smoke": "bun scripts/smoke.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@transit/logger": "workspace:*",
+    "arktype": "^3.0.9"
+  }
+}
