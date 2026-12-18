@@ -107,19 +107,45 @@ SOURCES
   systemctl disable --now docker.service docker.socket containerd.service 2>/dev/null || true
   systemctl mask docker.service docker.socket containerd.service
   rm -f /var/run/docker.sock
-  # Ubuntu restricts unprivileged user namespaces with AppArmor; rootlesskit
-  # needs them (profile as in Docker's rootless documentation).
-  cat >/etc/apparmor.d/usr.bin.rootlesskit <<'PROFILE'
+  allow_rootlesskit_userns
+}
+
+# Ubuntu (kernel.apparmor_restrict_unprivileged_userns=1) only lets programs
+# with an AppArmor profile that allows `userns` create user namespaces, which
+# rootlesskit needs. Ubuntu 24.04+ ships such a profile (/etc/apparmor.d/rootlesskit).
+# A second profile for the same path is a conflicting attachment: AppArmor then
+# applies neither and rootlesskit fails with "fork/exec /proc/self/exe:
+# permission denied". So use the distro profile, and only add one where none exists.
+allow_rootlesskit_userns() {
+  local bin own=/etc/apparmor.d/usr.bin.rootlesskit distro
+  bin="$(command -v rootlesskit)" || die "rootlesskit not found (docker-ce-rootless-extras)"
+  bin="$(readlink -f "$bin")"
+  if [[ "$(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" != 1 ]]; then
+    return
+  fi
+  distro="$(grep -lE "^profile rootlesskit [^ ]*$bin( |$)" /etc/apparmor.d/* 2>/dev/null | grep -vxF "$own" | head -n1 || true)"
+  if [[ -n "$distro" ]]; then
+    log "AppArmor: using $distro for $bin"
+    # Remove the duplicate profile earlier versions of this script installed.
+    if [[ -f "$own" ]]; then
+      apparmor_parser -R "$own" 2>/dev/null || true
+      rm -f "$own"
+    fi
+    apparmor_parser -r "$distro"
+  else
+    log "AppArmor: adding a userns profile for $bin"
+    cat >"$own" <<PROFILE
 abi <abi/4.0>,
 include <tunables/global>
 
-"/usr/bin/rootlesskit" flags=(unconfined) {
+profile transit-rootlesskit $bin flags=(unconfined) {
   userns,
 
   include if exists <local/usr.bin.rootlesskit>
 }
 PROFILE
-  apparmor_parser -r /etc/apparmor.d/usr.bin.rootlesskit
+    apparmor_parser -r "$own"
+  fi
 }
 
 create_deploy_user() {
@@ -196,6 +222,14 @@ setup_rootless_docker() {
 }
 JSON
   chown "$DEPLOY_USER:$DEPLOY_USER" "$home/.config/docker/daemon.json"
+  # Fail early, with the facts needed to debug, if user namespaces are blocked.
+  if ! as_deploy rootlesskit true; then
+    echo "rootlesskit cannot create a user namespace. Diagnostics:" >&2
+    sysctl kernel.apparmor_restrict_unprivileged_userns kernel.unprivileged_userns_clone 2>&1 >&2 || true
+    aa-status 2>/dev/null | grep -iE 'rootless|unprivileged_userns' >&2 || true
+    grep -lE 'rootlesskit' /etc/apparmor.d/* >&2 || true
+    die "rootless Docker cannot start (see above)"
+  fi
   as_deploy dockerd-rootless-setuptool.sh install
   as_deploy systemctl --user enable --now docker.service
   # Interactive logins as deploy talk to the rootless daemon too.
