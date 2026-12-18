@@ -7,10 +7,31 @@ to it automatically.
 ## How it works
 
 ```
-merge to main ─► CI ─► publish images ─► deploy job ──ssh──► transit-deploy <sha>
-                       ghcr.io/…:sha-<commit>               │ git checkout <sha> (deploy/compose.yaml)
-                                                             │ docker compose pull && up --wait
+merge to main ─► CI ─► publish images ─► deploy job ──ssh──► transit-deploy <sha>      (as deploy)
+                       ghcr.io/…:sha-<commit>               │ git checkout <sha>
+                                                             │ that commit's deploy/deploy.sh:
+                                                             │   sync transit.service, new settings
+                                                             │   docker compose pull && up --wait
+                                                             ▼ writes /opt/transit/.env
+                                              transit-update.path ─► bootstrap.sh update  (as root,
+                                              transit-update.timer (daily) ─┘     from main, not from CI)
 ```
+
+**Nothing is run by hand after the first setup.** Every merge to `main` updates everything on the
+server by itself, in two parts:
+
+- **As `deploy`, on every deploy:** `/usr/local/bin/transit-deploy` is a small, stable launcher. It
+  picks and checks out the commit, then runs _that commit's_ `deploy/deploy.sh`. So changes to the
+  deploy logic, `compose.yaml` and the `transit.service` boot unit take effect with the deploy that
+  brings them. New settings in `transit.env.example` are appended to `transit.env` commented out, so a
+  deploy never changes your settings.
+- **As root, after every deploy and daily:** `transit-update` runs `deploy/bootstrap.sh update` from
+  a root-owned clone of `main` (`/usr/local/lib/transit/repo`). Root never runs code from the
+  deploy-writable checkout. This applies packages, Docker, AppArmor, ufw, the launcher itself and the
+  SSH hardening. It never touches keys, passwords or `transit.env`. SSH changes are validated with
+  `sshd -t` first, and the previous config is kept if they fail, so an update can't lock you out.
+  - It is triggered when a deploy rewrites `/opt/transit/.env`, but it always fetches `main` itself, so
+    GitHub Actions can't choose what runs as root. CI has no root access at all.
 
 - **Push-based deploy over SSH.** After CD has pushed `sha-<commit>` images, the `deploy` job in
   `.github/workflows/cd.yml` connects as `deploy@<server>` with a dedicated CI key. On the server that
@@ -48,12 +69,14 @@ merge to main ─► CI ─► publish images ─► deploy job ──ssh──�
 - **The rest.** Unattended security upgrades are on, and Docker logs are rotated. 2 GB of swap is added
   because the server has 1 GB of RAM.
 
-| Path on the server              | What                                                            |
-| ------------------------------- | --------------------------------------------------------------- |
-| `/opt/transit/repo`             | Clone of this repo, checked out at the deployed commit          |
-| `/opt/transit/transit.env`      | Secrets and settings (edit this one)                            |
-| `/opt/transit/.env`             | `IMAGE_TAG` of the running deploy (written by `transit-deploy`) |
-| `/usr/local/bin/transit-deploy` | Deploy script (root-owned copy of `deploy/deploy.sh`)           |
+| Path on the server               | What                                                         |
+| -------------------------------- | ------------------------------------------------------------ |
+| `/opt/transit/repo`              | Clone of this repo, checked out at the deployed commit       |
+| `/opt/transit/transit.env`       | Secrets and settings (edit this one)                         |
+| `/opt/transit/.env`              | `IMAGE_TAG` and `COMPOSE_PROFILES` of the running deploy     |
+| `/usr/local/bin/transit-deploy`  | Deploy launcher (root-owned copy of `deploy/transit-deploy`) |
+| `/usr/local/lib/transit/repo`    | Root's own clone of `main`, used by `transit-update`         |
+| `/usr/local/sbin/transit-update` | Root-level update: `bootstrap.sh update` from `main`         |
 
 ## Setup, once
 
@@ -88,13 +111,22 @@ The script:
 - clones the repo to `/opt/transit/repo` and creates `transit.env`;
 - sets up rootless Docker for `deploy` (`dockerd-rootless-setuptool.sh`, lingering, and an AppArmor
   profile for `rootlesskit`, which Ubuntu requires);
-- installs the `transit.service` user unit;
 - enables ufw and unattended upgrades;
-- runs a first deploy of the current `main`.
+- installs the deploy launcher and the automatic root-level updates (`transit-update.timer` and
+  `transit-update.path`);
+- runs a first deploy of the current `main`, which installs the `transit.service` user unit.
 
 If it stops at "Setting up rootless Docker", it prints the AppArmor and sysctl state it found; fix
-what it names and run the same command again. It is safe to run again. Re-running `setup` also updates `/usr/local/bin/transit-deploy` after the
-deploy script itself changes.
+what it names and run the same command again. It is safe to run again. After this first run, you never
+need to run it again: `transit-update` keeps the server's setup in step with `main`.
+
+**Already set up before automatic updates existed?** Run the latest `setup` once more, as root. This is
+the last manual run:
+
+```sh
+curl -fsSLO https://raw.githubusercontent.com/OmriBarZik/transportation-MCP/main/deploy/bootstrap.sh
+bash bootstrap.sh setup
+```
 
 ### 3. Check the key login, then turn off passwords and root login
 
@@ -259,3 +291,11 @@ The images are tagged `sha-<first 7 chars of the commit>`, so the commit you dep
 has published, which is every commit merged to `main`.
 
 To revoke CI access, delete the `github-actions` line from `/home/deploy/.ssh/authorized_keys`.
+
+Root-level updates (`sudo` for the commands that change things):
+
+```sh
+systemctl list-timers transit-update.timer        # next daily run
+journalctl -u transit-update -n 50                # output of the last runs
+sudo systemctl start transit-update               # run it now
+```

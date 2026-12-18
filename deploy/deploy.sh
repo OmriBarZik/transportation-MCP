@@ -1,64 +1,48 @@
 #!/usr/bin/env bash
-# Deploy a commit of main: check it out, pull its images (sha-<commit>) and
-# restart the stack, waiting until every container is healthy.
+# Deploy the commit checked out in /opt/transit/repo. Run by transit-deploy
+# (deploy/transit-deploy) after it has validated and checked out the commit;
+# runs as the deploy user, never as root.
 #
-# Installed by bootstrap.sh as /usr/local/bin/transit-deploy (root-owned) and
-# run as the deploy user, either by hand or by the CI key's forced command.
-#
-#   transit-deploy            deploy the tip of origin/main
-#   transit-deploy <sha>      deploy that commit, if it is on main (CI sends the
-#                             full sha it built; anything else is refused)
+# 1. Syncs what the deploy user owns from this commit: the transit.service user
+#    unit, and new settings from transit.env.example (added commented out; the
+#    real transit.env is never changed otherwise).
+# 2. Pulls this commit's images (sha-<commit>) and restarts the stack, waiting
+#    until every container is healthy.
 set -euo pipefail
 
 readonly APP_DIR=/opt/transit
 readonly REPO_DIR="$APP_DIR/repo"
+commit="${1:?usage: deploy.sh <commit> (run transit-deploy instead)}"
+[[ "$(git -C "$REPO_DIR" rev-parse HEAD)" == "$commit" ]] \
+  || { echo "deploy.sh: $commit is not checked out; run transit-deploy" >&2; exit 2; }
+
 # Docker runs rootless as this user; its socket is in the user's runtime dir.
-export DOCKER_HOST="${DOCKER_HOST:-unix:///run/user/$(id -u)/docker.sock}"
+uid="$(id -u)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$uid}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+export DOCKER_HOST="${DOCKER_HOST:-unix://$XDG_RUNTIME_DIR/docker.sock}"
 
-# Over SSH the CI key's forced command passes what the client asked to run in
-# SSH_ORIGINAL_COMMAND; on the command line it is the first argument.
-requested="${SSH_ORIGINAL_COMMAND:-${1:-}}"
-
-readonly IMAGES=(omribarzik/transportation-mcp/mcp-server omribarzik/transportation-mcp/curlbus-relay)
-
-# True when CD has published both images for this commit (anonymous GHCR
-# manifest check: the packages are public).
-published() {
-  local image token
-  for image in "${IMAGES[@]}"; do
-    token="$(curl -fsS "https://ghcr.io/token?scope=repository:$image:pull" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')" || return 1
-    curl -fsI -o /dev/null \
-      -H "Authorization: Bearer $token" \
-      -H "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json" \
-      "https://ghcr.io/v2/$image/manifests/sha-${1:0:7}" || return 1
-  done
-}
-
-git -C "$REPO_DIR" fetch --quiet origin main
-if [[ -z "$requested" ]]; then
-  # By hand: the newest commit on main whose images CD has already published
-  # (right after a merge, the tip's images may still be building).
-  commit=""
-  for candidate in $(git -C "$REPO_DIR" rev-list --first-parent --max-count=10 origin/main); do
-    if published "$candidate"; then
-      commit="$candidate"
-      break
-    fi
-    echo "images for ${candidate:0:7} are not published yet (CD still running?), trying the previous commit" >&2
-  done
-  if [[ -z "$commit" ]]; then
-    echo "no published images for the last 10 commits on main; check the CD workflow" >&2
-    exit 3
-  fi
-elif [[ "$requested" =~ ^[0-9a-f]{40}$ ]] \
-  && git -C "$REPO_DIR" merge-base --is-ancestor "$requested" origin/main 2>/dev/null; then
-  commit="$requested"
-else
-  echo "refusing to deploy '$requested': not a full commit sha on main" >&2
-  exit 2
+# Boot unit: starts the stack at boot (lingering user session).
+unit_dir="$HOME/.config/systemd/user"
+if ! cmp -s "$REPO_DIR/deploy/transit.service" "$unit_dir/transit.service"; then
+  echo "updating transit.service"
+  install -d -m 755 "$unit_dir"
+  install -m 644 "$REPO_DIR/deploy/transit.service" "$unit_dir/transit.service"
+  systemctl --user daemon-reload
 fi
+systemctl --user enable --quiet transit.service
 
-git -C "$REPO_DIR" checkout --quiet --detach "$commit"
+# Settings added to transit.env.example since transit.env was created: append
+# them commented out, so nothing changes until you set them.
+while IFS= read -r line; do
+  name="${line%%=*}"
+  if ! grep -Eq "^#? ?${name}=" "$APP_DIR/transit.env"; then
+    echo "transit.env: adding new setting ${name} (commented out, see transit.env.example)"
+    printf '\n# Added by deploy %s, see deploy/transit.env.example:\n# %s\n' "${commit:0:7}" "$line" \
+      >>"$APP_DIR/transit.env"
+  fi
+done < <(grep -E '^[A-Z][A-Z0-9_]*=' "$REPO_DIR/deploy/transit.env.example")
+
 image_tag="sha-${commit:0:7}"
 echo "deploying ${commit} (${image_tag})"
 

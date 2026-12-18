@@ -1,17 +1,28 @@
 #!/usr/bin/env bash
-# One-time (and safely re-runnable) setup of a fresh Ubuntu 26.04 server for the
-# transit stack. Run as root. Steps, in order (see DEPLOY.md):
+# Setup of a fresh Ubuntu 26.04 server for the transit stack, and its automatic
+# updates. Run as root. By hand, once, in order (see DEPLOY.md):
 #
 #   bootstrap.sh setup "<your SSH public key>"   install everything, first deploy
-#   bootstrap.sh add-ci-key "<CI public key>"     let GitHub Actions deploy (forced command)
 #   bootstrap.sh harden-ssh                       keys only, no root login (after you
 #                                                 have logged in as deploy with your key)
+#   bootstrap.sh add-ci-key "<CI public key>"     let GitHub Actions deploy (forced command)
+#
+# Automatically, as root (transit-update.timer daily, transit-update.path after
+# every deploy), from a root-owned clone at the tip of origin/main:
+#
+#   bootstrap.sh update                           re-apply the root-level setup:
+#                                                 packages, Docker, AppArmor, ufw,
+#                                                 the deploy launcher, SSH hardening
+#                                                 (only if harden-ssh was run)
 set -euo pipefail
 
 readonly DEPLOY_USER=deploy
 readonly APP_DIR=/opt/transit
 readonly REPO_URL=https://github.com/OmriBarZik/transportation-MCP.git
 readonly DEPLOY_BIN=/usr/local/bin/transit-deploy
+# Root's own clone: root never runs code from the deploy-writable $APP_DIR/repo.
+readonly ROOT_REPO=/usr/local/lib/transit/repo
+readonly UPDATE_BIN=/usr/local/sbin/transit-update
 readonly SSH_HARDENING=/etc/ssh/sshd_config.d/00-transit-hardening.conf
 # Hybrid post-quantum key exchanges: ML-KEM (OpenSSH 9.9+) and sntrup761 (8.5+).
 readonly PQ_KEX_RE='mlkem768x25519-sha256|sntrup761x25519-sha512(@openssh\.com)?'
@@ -53,6 +64,24 @@ install_base_packages() {
   apt-get install -yq ca-certificates curl git ufw unattended-upgrades
 }
 
+readonly DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-compose-plugin
+  docker-ce-rootless-extras uidmap dbus-user-session slirp4netns)
+
+# Install the packages that are missing (upgrades are unattended-upgrades' job).
+ensure_packages() {
+  local missing=()
+  for package in "$@"; do
+    [[ "$(dpkg-query -W -f='${Status}' "$package" 2>/dev/null || true)" == "install ok installed" ]] \
+      || missing+=("$package")
+  done
+  if ((${#missing[@]})); then
+    log "Installing ${missing[*]}"
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get -o DPkg::Lock::Timeout=600 update -q
+    apt-get -o DPkg::Lock::Timeout=600 install -yq "${missing[@]}"
+  fi
+}
+
 enable_security_upgrades() {
   log "Enabling unattended security upgrades"
   cat >/etc/apt/apt.conf.d/20auto-upgrades <<'CONF'
@@ -80,7 +109,7 @@ add_swap() {
 
 # Docker Engine + compose plugin + rootless extras from Docker's official apt repository.
 install_docker() {
-  log "Installing Docker Engine, the compose plugin and rootless extras (download.docker.com)"
+  log "Docker Engine, the compose plugin and rootless extras (download.docker.com)"
   local codename arch
   # DOCKER_CODENAME overrides, e.g. if Docker has not published a new release yet.
   codename="${DOCKER_CODENAME:-$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")}"
@@ -98,14 +127,14 @@ Components: stable
 Architectures: $arch
 Signed-By: /etc/apt/keyrings/docker.asc
 SOURCES
-  apt-get update -q
-  apt-get install -yq docker-ce docker-ce-cli containerd.io docker-compose-plugin \
-    docker-ce-rootless-extras uidmap dbus-user-session slirp4netns
+  ensure_packages "${DOCKER_PACKAGES[@]}"
   # Rootless only: the root daemon never runs (masked, so package upgrades
   # cannot start it again) and nobody is in the docker group.
-  log "Disabling the root Docker daemon"
-  systemctl disable --now docker.service docker.socket containerd.service 2>/dev/null || true
-  systemctl mask docker.service docker.socket containerd.service
+  if [[ "$(systemctl is-enabled docker.service 2>/dev/null)" != masked ]]; then
+    log "Disabling the root Docker daemon"
+    systemctl disable --now docker.service docker.socket containerd.service 2>/dev/null || true
+    systemctl mask docker.service docker.socket containerd.service
+  fi
   rm -f /var/run/docker.sock
   allow_rootlesskit_userns
 }
@@ -183,8 +212,82 @@ install_app() {
     install -m 600 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \
       "$APP_DIR/repo/deploy/transit.env.example" "$APP_DIR/transit.env"
   fi
-  # Root-owned copy: what the CI key's forced command runs. Re-run `setup` to update it.
-  install -m 755 -o root -g root "$APP_DIR/repo/deploy/deploy.sh" "$DEPLOY_BIN"
+}
+
+# Root-owned clone of main, the only code root runs (setup excepted).
+sync_root_repo() {
+  if [[ -d "$ROOT_REPO/.git" ]]; then
+    git -C "$ROOT_REPO" fetch --quiet origin main
+  else
+    install -d -m 755 "$(dirname "$ROOT_REPO")"
+    git clone --quiet "$REPO_URL" "$ROOT_REPO"
+  fi
+  git -C "$ROOT_REPO" checkout --quiet --force --detach origin/main
+}
+
+# The CI key's forced command. A small, stable launcher: it checks out the
+# commit and runs that commit's deploy/deploy.sh as deploy (never as root).
+install_launcher() {
+  if ! cmp -s "$ROOT_REPO/deploy/transit-deploy" "$DEPLOY_BIN"; then
+    log "Installing $DEPLOY_BIN"
+    install -m 755 -o root -g root "$ROOT_REPO/deploy/transit-deploy" "$DEPLOY_BIN"
+  fi
+}
+
+# transit-update: `bootstrap.sh update` from the tip of origin/main, as root.
+# Runs daily, and after every deploy (deploy.sh rewrites /opt/transit/.env). CI
+# can trigger it but not change what it runs: it always fetches main itself.
+install_auto_update() {
+  log "Automatic updates (transit-update.timer, transit-update.path)"
+  cat >"$UPDATE_BIN" <<SCRIPT
+#!/usr/bin/env bash
+# Installed by deploy/bootstrap.sh: re-apply the root-level setup from main.
+set -euo pipefail
+git -C "$ROOT_REPO" fetch --quiet origin main
+git -C "$ROOT_REPO" checkout --quiet --force --detach origin/main
+echo "transit-update: applying \$(git -C "$ROOT_REPO" log -1 --format='%h %s')"
+exec bash "$ROOT_REPO/deploy/bootstrap.sh" update
+SCRIPT
+  chmod 755 "$UPDATE_BIN"
+  cat >/etc/systemd/system/transit-update.service <<UNIT
+[Unit]
+Description=Re-apply the transit server setup from main (deploy/bootstrap.sh update)
+Wants=network-online.target
+After=network-online.target
+# A burst of deploys runs it at most a few times.
+StartLimitIntervalSec=10min
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+ExecStart=$UPDATE_BIN
+TimeoutStartSec=30min
+UNIT
+  cat >/etc/systemd/system/transit-update.timer <<'UNIT'
+[Unit]
+Description=Daily transit server setup update
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+  cat >/etc/systemd/system/transit-update.path <<UNIT
+[Unit]
+Description=Run transit-update after each deploy
+
+[Path]
+PathChanged=$APP_DIR/.env
+Unit=transit-update.service
+
+[Install]
+WantedBy=paths.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable --quiet --now transit-update.timer transit-update.path
 }
 
 # Run a command as the deploy user inside its systemd user session (needed for
@@ -202,7 +305,7 @@ as_deploy() {
 # The rootless daemon is a systemd user service of deploy; lingering starts it
 # at boot without anyone logging in.
 setup_rootless_docker() {
-  log "Setting up rootless Docker for '$DEPLOY_USER'"
+  log "Rootless Docker for '$DEPLOY_USER'"
   local uid home
   uid="$(id -u "$DEPLOY_USER")"
   home="$(getent passwd "$DEPLOY_USER" | cut -d: -f6)"
@@ -214,14 +317,28 @@ setup_rootless_docker() {
   [[ -S "/run/user/$uid/bus" ]] || die "the systemd user session of '$DEPLOY_USER' did not start"
   # Log rotation and no privilege escalation for every container.
   install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$home/.config" "$home/.config/docker"
-  cat >"$home/.config/docker/daemon.json" <<'JSON'
+  local daemon_json
+  daemon_json="$(mktemp)"
+  cat >"$daemon_json" <<'JSON'
 {
   "log-driver": "json-file",
   "log-opts": { "max-size": "10m", "max-file": "3" },
   "no-new-privileges": true
 }
 JSON
-  chown "$DEPLOY_USER:$DEPLOY_USER" "$home/.config/docker/daemon.json"
+  local restart_docker=false
+  if ! cmp -s "$daemon_json" "$home/.config/docker/daemon.json"; then
+    install -m 644 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$daemon_json" "$home/.config/docker/daemon.json"
+    restart_docker=true
+  fi
+  rm -f "$daemon_json"
+  if [[ -f "$home/.config/systemd/user/docker.service" ]]; then
+    as_deploy systemctl --user enable --quiet --now docker.service
+    if $restart_docker; then
+      as_deploy systemctl --user restart docker.service
+    fi
+    return
+  fi
   # Fail early, with the facts needed to debug, if user namespaces are blocked.
   if ! as_deploy rootlesskit true; then
     echo "rootlesskit cannot create a user namespace. Diagnostics:" >&2
@@ -235,38 +352,6 @@ JSON
   # Interactive logins as deploy talk to the rootless daemon too.
   local line="export DOCKER_HOST=unix:///run/user/$uid/docker.sock"
   grep -qxF "$line" "$home/.bashrc" 2>/dev/null || echo "$line" >>"$home/.bashrc"
-}
-
-# The daemon restarts containers itself (restart: unless-stopped); this user
-# unit also brings the stack up at boot if it had been stopped with `down`.
-install_boot_unit() {
-  log "Installing transit.service (user unit of '$DEPLOY_USER', starts the stack at boot)"
-  local home unit_dir
-  home="$(getent passwd "$DEPLOY_USER" | cut -d: -f6)"
-  unit_dir="$home/.config/systemd/user"
-  rm -f /etc/systemd/system/transit.service
-  install -d -m 755 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$home/.config/systemd" "$unit_dir"
-  cat >"$unit_dir/transit.service" <<UNIT
-[Unit]
-Description=Israel transit MCP stack (docker compose, rootless)
-Requires=docker.service
-After=docker.service
-
-[Service]
-Type=oneshot
-RemainAfterExit=yes
-Environment=DOCKER_HOST=unix://%t/docker.sock
-WorkingDirectory=$APP_DIR
-ExecStart=/usr/bin/docker compose --project-directory $APP_DIR --env-file $APP_DIR/.env --env-file $APP_DIR/transit.env --file $APP_DIR/repo/deploy/compose.yaml up --detach --remove-orphans
-ExecStop=/usr/bin/docker compose --project-directory $APP_DIR --env-file $APP_DIR/.env --env-file $APP_DIR/transit.env --file $APP_DIR/repo/deploy/compose.yaml stop
-TimeoutStartSec=300
-
-[Install]
-WantedBy=default.target
-UNIT
-  chown "$DEPLOY_USER:$DEPLOY_USER" "$unit_dir/transit.service"
-  as_deploy systemctl --user daemon-reload
-  as_deploy systemctl --user enable transit.service
 }
 
 configure_firewall() {
@@ -298,12 +383,18 @@ cmd_setup() {
     add_authorized_key "$admin_key" "$admin_key"
   fi
   install_app
+  sync_root_repo
+  install_launcher
   setup_rootless_docker
-  install_boot_unit
   configure_firewall
+  # Keep the SSH hardening current if harden-ssh was already run.
+  if [[ -f "$SSH_HARDENING" ]]; then
+    apply_ssh_hardening
+  fi
   log "First deploy"
   as_deploy "$DEPLOY_BIN"
-  as_deploy systemctl --user start transit.service
+  # After the deploy, so its .env write doesn't start an update mid-setup.
+  install_auto_update
   cat <<NEXT
 
 Setup done. Next (DEPLOY.md):
@@ -312,6 +403,31 @@ Setup done. Next (DEPLOY.md):
   2. Only then, here as root:               $0 harden-ssh
   3. Add the CI key:                         $0 add-ci-key "<contents of the .pub file>"
 NEXT
+}
+
+# Non-interactive and idempotent: everything root owns, as setup left it, from
+# the commit this script came from (transit-update runs it from main). Never
+# touches authorized_keys, passwords or transit.env, never deploys, and only
+# re-applies the SSH hardening if harden-ssh was run.
+cmd_update() {
+  require_root update
+  cd /
+  if [[ ! -d "$APP_DIR/repo/.git" ]] || ! id "$DEPLOY_USER" >/dev/null 2>&1; then
+    die "run '$0 setup' first"
+  fi
+  ensure_packages ca-certificates curl git ufw unattended-upgrades
+  enable_security_upgrades
+  add_swap
+  install_docker
+  sync_root_repo
+  install_launcher
+  setup_rootless_docker
+  configure_firewall
+  install_auto_update
+  if [[ -f "$SSH_HARDENING" ]]; then
+    apply_ssh_hardening
+  fi
+  log "Server setup is up to date ($(git -C "$ROOT_REPO" log -1 --format='%h'))"
 }
 
 cmd_add_ci_key() {
@@ -336,6 +452,53 @@ GitHub repository settings (Settings → Environments → production):
 SECRETS
 }
 
+# Keys only, no root login, post-quantum key exchange only. Never leaves sshd
+# with a configuration `sshd -t` rejects: the previous file is restored, and
+# sshd is only reloaded when the file changed and validated.
+apply_ssh_hardening() {
+  # Post-quantum hybrid key exchange only, under whichever names this sshd knows.
+  local kex new
+  # ML-KEM (the NIST standard) first, then sntrup761 for older clients.
+  kex="$(ssh -Q kex | grep -xE "$PQ_KEX_RE" | sort -k1,1 -t- | awk '/^mlkem/ { print; next } { rest = rest $0 "\n" } END { printf "%s", rest }' | paste -sd, - || true)"
+  [[ -n "$kex" ]] || die "this OpenSSH offers no post-quantum key exchange"
+  # 00- sorts first, and for sshd the first value of a setting wins, so this
+  # overrides e.g. a cloud-init PasswordAuthentication=yes drop-in.
+  new="$(mktemp)"
+  cat >"$new" <<CONF
+KexAlgorithms $kex
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PubkeyAuthentication yes
+AuthenticationMethods publickey
+MaxAuthTries 3
+X11Forwarding no
+CONF
+  if cmp -s "$new" "$SSH_HARDENING"; then
+    rm -f "$new"
+    return
+  fi
+  log "SSH: keys only, no root login, post-quantum key exchange only ($kex)"
+  local backup=""
+  if [[ -f "$SSH_HARDENING" ]]; then
+    backup="$(mktemp)"
+    cp -p "$SSH_HARDENING" "$backup"
+  fi
+  install -m 644 "$new" "$SSH_HARDENING"
+  rm -f "$new"
+  if ! sshd -t; then
+    if [[ -n "$backup" ]]; then
+      install -m 644 "$backup" "$SSH_HARDENING"
+    else
+      rm -f "$SSH_HARDENING"
+    fi
+    rm -f "$backup"
+    die "sshd rejected the new configuration; the previous one is kept"
+  fi
+  rm -f "$backup"
+  systemctl try-reload-or-restart ssh.service
+}
+
 cmd_harden_ssh() {
   require_root harden-ssh
   local file
@@ -352,29 +515,7 @@ cmd_harden_ssh() {
   read -r -p "Logged in as '$DEPLOY_USER' with your key in another terminal, and sudo works? [y/N] " answer
   [[ "$answer" =~ ^[Yy]$ ]] || die "aborted; nothing changed"
 
-  # Post-quantum hybrid key exchange only, under whichever names this sshd knows.
-  local kex
-  kex="$(ssh -Q kex | grep -xE "$PQ_KEX_RE" | paste -sd, - || true)"
-  [[ -n "$kex" ]] || die "this OpenSSH offers no post-quantum key exchange"
-
-  log "SSH: keys only, no root login, post-quantum key exchange only ($kex)"
-  # 00- sorts first, and for sshd the first value of a setting wins, so this
-  # overrides e.g. a cloud-init PasswordAuthentication=yes drop-in.
-  cat >"$SSH_HARDENING" <<CONF
-KexAlgorithms $kex
-PermitRootLogin no
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-PubkeyAuthentication yes
-AuthenticationMethods publickey
-MaxAuthTries 3
-X11Forwarding no
-CONF
-  if ! sshd -t; then
-    rm -f "$SSH_HARDENING"
-    die "sshd rejected the configuration; nothing changed"
-  fi
-  systemctl try-reload-or-restart ssh.service
+  apply_ssh_hardening
   echo "Done. Keep this session open and check 'ssh $DEPLOY_USER@<server-ip>' once more in a new terminal."
 }
 
@@ -382,8 +523,9 @@ case "${1:-}" in
   setup) shift; cmd_setup "$@" ;;
   add-ci-key) shift; cmd_add_ci_key "$@" ;;
   harden-ssh) shift; cmd_harden_ssh "$@" ;;
+  update) shift; cmd_update "$@" ;;
   *)
-    sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
