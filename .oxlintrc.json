@@ -7,7 +7,7 @@
   },
   "env": {
     "node": true,
-    "es2024": true
+    "es2026": true
   },
   "rules": {
     "curly": ["error", "all"],
@@ -27,12 +27,47 @@
     "no-console": "error",
     "typescript/no-floating-promises": "error"
   },
-  "ignorePatterns": ["node_modules", ".cache"],
+  "ignorePatterns": ["node_modules", ".cache", "dist"],
   "overrides": [
     {
-      "files": ["packages/*/test/**/*.ts"],
+      "files": ["servers/*/test/**/*.ts", "packages/*/test/**/*.ts"],
       "rules": {
         "typescript/no-floating-promises": "off"
+      }
+    },
+    {
+      "files": ["packages/logger/src/**/*.ts"],
+      "rules": {
+        "no-console": "off"
+      }
+    },
+    {
+      "files": ["**/*.test.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "bun:test",
+                "importNames": ["describe"],
+                "message": "Use flat top-level test() calls (no describe): smaller diffs, fewer merge conflicts."
+              },
+              {
+                "name": "node:test",
+                "message": "Tests run on bun:test."
+              },
+              {
+                "name": "node:assert",
+                "message": "Use expect() from bun:test."
+              },
+              {
+                "name": "node:assert/strict",
+                "message": "Use expect() from bun:test."
+              }
+            ]
+          }
+        ]
       }
     }
   ]

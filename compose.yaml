@@ -5,7 +5,7 @@ services:
     image: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:latest
     build:
       context: .
-      dockerfile: packages/curlbus-relay/Dockerfile
+      dockerfile: servers/curlbus-relay/Dockerfile
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -15,7 +15,7 @@ services:
     image: ghcr.io/omribarzik/transportation-mcp/mcp-server:latest
     build:
       context: .
-      dockerfile: packages/mcp-server/Dockerfile
+      dockerfile: servers/mcp-server/Dockerfile
     environment:
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       MOT_SIRI_API_KEY: ${MOT_SIRI_API_KEY:-}

@@ -44,7 +44,7 @@
 
 ### curlbus – https://curlbus.app
 
-פרויקט קוד פתוח (github.com/elad661/curlbus) שמחזיק מפתח SIRI ומנגיש את SIRI-SM **בלי מפתח**, ב-JSON (`Accept: application/json`) או כטקסט לטרמינל (`curl curlbus.app/21472`). **זה ספק זמן-האמת ברירת המחדל של השרת**, כשלא הוגדר מפתח SIRI. השרת לא פונה ל-curlbus ישירות: הפנייה עוברת דרך שרת נפרד (`packages/curlbus-relay`) שהוא היחיד שמדבר עם curlbus, ומחזיק את המטמון.
+פרויקט קוד פתוח (github.com/elad661/curlbus) שמחזיק מפתח SIRI ומנגיש את SIRI-SM **בלי מפתח**, ב-JSON (`Accept: application/json`) או כטקסט לטרמינל (`curl curlbus.app/21472`). **זה ספק זמן-האמת ברירת המחדל של השרת**, כשלא הוגדר מפתח SIRI. השרת לא פונה ל-curlbus ישירות: הפנייה עוברת דרך שרת נפרד (`servers/curlbus-relay`) שהוא היחיד שמדבר עם curlbus, ומחזיק את המטמון.
 
 ### Open Bus Stride (הסדנא לידע ציבורי) – https://open-bus-stride-api.hasadna.org.il/docs
 

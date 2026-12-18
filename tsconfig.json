@@ -3,9 +3,9 @@
   "compilerOptions": {
     "target": "ESNext",
     "lib": ["ESNext"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "types": ["node"],
+    "module": "Preserve",
+    "moduleResolution": "bundler",
+    "types": ["bun"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
@@ -15,5 +15,12 @@
     "erasableSyntaxOnly": true,
     "isolatedModules": true
   },
-  "include": ["packages/*/src", "packages/*/test", "packages/*/scripts"]
+  "include": [
+    "servers/*/src",
+    "servers/*/test",
+    "servers/*/scripts",
+    "packages/*/src",
+    "packages/*/test",
+    "packages/*/scripts"
+  ]
 }

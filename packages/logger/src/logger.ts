@@ -1,0 +1,113 @@
+import type {
+  LogFields,
+  LogFormat,
+  LogLevel,
+  LogSink,
+  Logger,
+  LoggerOptions,
+} from "./logger.types.ts";
+
+export const LOG_LEVELS: readonly LogLevel[] = ["debug", "info", "warn", "error"];
+export const LOG_FORMATS: readonly LogFormat[] = ["json", "pretty"];
+
+const LEVEL_RANK: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 };
+
+/** True when a string is one of the log level names. */
+export function isLogLevel(value: string): value is LogLevel {
+  return Object.hasOwn(LEVEL_RANK, value);
+}
+
+/** Make a field value JSON-safe: errors become { name, message, stack }. */
+function serializeValue(value: unknown): unknown {
+  if (value instanceof Error) {
+    return { name: value.name, message: value.message, stack: value.stack };
+  }
+  return value;
+}
+
+/** Serialize every field value. */
+function serializeFields(fields: LogFields): LogFields {
+  const serialized: LogFields = {};
+  for (const [key, value] of Object.entries(fields)) {
+    serialized[key] = serializeValue(value);
+  }
+  return serialized;
+}
+
+/** One line of output in the configured format. */
+function formatLine(
+  format: LogFormat,
+  time: Date,
+  level: LogLevel,
+  scope: string,
+  message: string,
+  fields: LogFields,
+): string {
+  if (format === "json") {
+    return JSON.stringify({ time: time.toISOString(), level, scope, msg: message, ...fields });
+  }
+  const extra = Object.keys(fields).length ? ` ${JSON.stringify(fields)}` : "";
+  return `${time.toISOString()} ${level.toUpperCase().padEnd(5)} [${scope}] ${message}${extra}`;
+}
+
+/**
+ * Create a leveled logger that writes through the console
+ * (`console.debug` / `info` / `warn` / `error`).
+ */
+export function createLogger(options: LoggerOptions): Logger {
+  const level = options.level ?? "info";
+  const format = options.format ?? "pretty";
+  const sink: LogSink = options.sink ?? console;
+  const now = options.now ?? (() => new Date());
+  const baseFields = options.fields ?? {};
+
+  const isEnabled = (candidate: LogLevel) => LEVEL_RANK[candidate] >= LEVEL_RANK[level];
+
+  const write = (lineLevel: LogLevel, message: string, fields: LogFields = {}) => {
+    if (!isEnabled(lineLevel)) {
+      return;
+    }
+    const merged = serializeFields({ ...baseFields, ...fields });
+    sink[lineLevel](formatLine(format, now(), lineLevel, options.scope, message, merged));
+  };
+
+  return {
+    level,
+    scope: options.scope,
+    isEnabled,
+    debug: (message, fields) => {
+      write("debug", message, fields);
+    },
+    info: (message, fields) => {
+      write("info", message, fields);
+    },
+    warn: (message, fields) => {
+      write("warn", message, fields);
+    },
+    error: (message, fields) => {
+      write("error", message, fields);
+    },
+    child: (childScope, fields) =>
+      createLogger({
+        ...options,
+        level,
+        format,
+        sink,
+        now,
+        scope: `${options.scope}:${childScope}`,
+        fields: { ...baseFields, ...fields },
+      }),
+  };
+}
+
+/** Sink method that discards its input. */
+function ignore(): void {}
+
+/** A logger that drops everything (default for library code and tests). */
+export function silentLogger(scope = "silent"): Logger {
+  return createLogger({
+    scope,
+    level: "error",
+    sink: { debug: ignore, info: ignore, warn: ignore, error: ignore },
+  });
+}

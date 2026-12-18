@@ -1,0 +1,115 @@
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { Subprocess } from "bun";
+
+type ToolCall = { name: string; args: Record<string, unknown>; expectError?: boolean };
+
+const RELAY_PORT = "3101";
+const RELAY_URL = `http://127.0.0.1:${RELAY_PORT}`;
+const MCP_PORT = "3100";
+const MCP_URL = `http://127.0.0.1:${MCP_PORT}`;
+const PREVIEW_LENGTH = Number(process.env.SHOW ?? "800");
+const PACKAGE_DIR = new URL("..", import.meta.url).pathname;
+const RELAY_DIR = new URL("../../curlbus-relay/", import.meta.url).pathname;
+
+const CALLS: ToolCall[] = [
+  { name: "get_data_sources_status", args: {} },
+  { name: "search_stops", args: { query: "עזריאלי", city: "תל אביב", limit: 5 } },
+  { name: "search_stops", args: { query: "Azrieli", limit: 3 } },
+  { name: "search_stops", args: { lat: 32.0745, lon: 34.7906, radius_m: 200, limit: 5 } },
+  { name: "get_stop_arrivals", args: { stop_code: "21472", line: "347" } },
+  { name: "get_stop_arrivals", args: { stop_code: "21472", max_minutes: 15, limit_per_line: 2 } },
+  { name: "get_stop_schedule", args: { stop_code: "21472", line: "347", hours: 3 } },
+  { name: "get_stop_lines", args: { stop_code: "21472" } },
+  { name: "search_lines", args: { line_number: "347", text: "רעננה" } },
+  { name: "get_line_stops", args: { line_ref: "10933" } },
+  { name: "get_line_schedule", args: { line_ref: "10933" } },
+  { name: "get_line_vehicles", args: { line_ref: "10933" } },
+  { name: "get_stop", args: { stop_code: "21472", include_lines: false } },
+  { name: "list_operators", args: {} },
+  { name: "get_stop_arrivals", args: { stop_code: "99999" }, expectError: true },
+  { name: "search_lines", args: { line_number: "1", mode: "light_rail" } },
+];
+
+/** Text of an MCP content block, or "" for non-text blocks. */
+function textOf(block: unknown): string {
+  if (typeof block === "object" && block !== null && "text" in block) {
+    return typeof block.text === "string" ? block.text : "";
+  }
+  return "";
+}
+
+/** Write one line to stdout. */
+function print(line: string): void {
+  process.stdout.write(`${line}\n`);
+}
+
+/** Start `bun src/index.ts` in a server package and wait until its /health answers. */
+async function startServer(
+  name: string,
+  cwd: string,
+  baseUrl: string,
+  env: Record<string, string>,
+): Promise<Subprocess> {
+  const child = Bun.spawn([process.execPath, "src/index.ts"], {
+    cwd,
+    env: { ...process.env, ...env },
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  for (let attempt = 0; attempt < 100; attempt++) {
+    try {
+      const health = await fetch(`${baseUrl}/health`);
+      if (health.ok) {
+        return child;
+      }
+    } catch {
+      // Not listening yet.
+    }
+    await Bun.sleep(100);
+  }
+  child.kill();
+  throw new Error(`${name} did not start`);
+}
+
+/**
+ * Live end-to-end check: starts the relay and the MCP server, connects over
+ * Streamable HTTP and calls every tool against the real feeds.
+ * Exits non-zero if any call fails unexpectedly, so CI can run it on a schedule.
+ */
+async function main(): Promise<number> {
+  const relay = await startServer("curlbus-relay", RELAY_DIR, RELAY_URL, { RELAY_PORT });
+  const mcp = await startServer("mcp-server", PACKAGE_DIR, MCP_URL, {
+    PORT: MCP_PORT,
+    CURLBUS_RELAY_URL: RELAY_URL,
+  });
+  const client = new Client({ name: "smoke", version: "0" });
+  await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", MCP_URL)));
+  let failures = 0;
+  try {
+    const { tools } = await client.listTools();
+    print(`Tools: ${tools.map((tool) => tool.name).join(", ")}`);
+    for (const call of CALLS) {
+      const started = Date.now();
+      const result = await client.callTool({ name: call.name, arguments: call.args });
+      const isError = Boolean(result.isError);
+      const content: unknown[] = Array.isArray(result.content) ? result.content : [];
+      const text = content.map(textOf).join("\n");
+      const unexpected = isError !== Boolean(call.expectError);
+      if (unexpected) {
+        failures++;
+      }
+      print(
+        `\n### ${unexpected ? "FAIL" : "ok"} ${call.name} ${JSON.stringify(call.args)} — ${Date.now() - started}ms${isError ? " (error result)" : ""}`,
+      );
+      print(text.slice(0, PREVIEW_LENGTH));
+    }
+  } finally {
+    await client.close();
+    mcp.kill();
+    relay.kill();
+  }
+  print(`\n${CALLS.length - failures}/${CALLS.length} calls behaved as expected`);
+  return failures ? 1 : 0;
+}
+
+process.exitCode = await main();

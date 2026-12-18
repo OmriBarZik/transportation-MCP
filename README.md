@@ -44,73 +44,87 @@ Full research (Hebrew): [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Architecture
 
-This repo is a **pnpm workspace** with two independent servers, each its own process:
+This repo is a **Bun workspace** with two independent servers (`servers/`), each its own process, and shared
+libraries (`packages/`):
 
 ```
-┌──────────────┐  stdio / HTTP  ┌──────────────────────┐  HTTP (loopback)  ┌────────────────┐  HTTPS  ┌──────────────┐
-│  MCP client  │ ─────────────▶ │ packages/mcp-server  │ ────────────────▶ │ packages/      │ ──────▶ │ curlbus.app  │
+┌──────────────┐  HTTP (/mcp)   ┌──────────────────────┐  HTTP (loopback)  ┌────────────────┐  HTTPS  ┌──────────────┐
+│  MCP client  │ ─────────────▶ │ servers/mcp-server   │ ────────────────▶ │ servers/       │ ──────▶ │ curlbus.app  │
 │ (Claude, …)  │                │  (israel-transit-mcp)│                   │ curlbus-relay  │         └──────────────┘
 └──────────────┘                └──────────┬───────────┘                   └────────────────┘
                                            │ HTTPS: MOT GTFS, MOT SIRI (optional key), Open Bus Stride
 ```
 
-- **`packages/mcp-server`** – the MCP server (tools, prompts, resource). It never talks to curlbus directly.
-- **`packages/curlbus-relay`** – a tiny HTTP server whose only job is to fetch live arrivals from curlbus
+- **`servers/mcp-server`** – the MCP server (tools, prompts, resource), served over **Streamable HTTP** at `/mcp`.
+  It never talks to curlbus directly.
+- **`servers/curlbus-relay`** – a tiny HTTP server whose only job is to fetch live arrivals from curlbus
   (`GET /stops/<stop_code>`, `GET /health`). It validates the stop code, caches each stop for a few seconds
   and de-duplicates concurrent requests, so every MCP server instance shares one upstream connection and cache.
+- **`packages/logger`** (`@transit/logger`) – the shared logger: levels (`debug` < `info` < `warn` < `error`),
+  `json` or `pretty` lines on the console, scoped child loggers (`israel-transit:gtfs`) and structured fields.
 
-Both run under the Node.js **permission model** (`--permission`) with only the grants they need:
+### Runtime and security model
 
-| Server        | Network       | Reads                            | Writes                         | Child processes / workers / addons |
-| ------------- | ------------- | -------------------------------- | ------------------------------ | ---------------------------------- |
-| mcp-server    | `--allow-net` | its package dir + `node_modules` | `packages/mcp-server/.cache/*` | denied                             |
-| curlbus-relay | `--allow-net` | its package dir + `node_modules` | none                           | denied                             |
+Both servers run on **[Bun](https://bun.sh)**. For deployment each one is compiled ahead of time with
+`bun build --compile --minify --bytecode` into a single self-contained executable, and the Docker image contains
+only that file:
 
-The GTFS cache path is fixed in code (`src/paths.ts`) and only an allowlist of file names can be read or written
-there; no environment variable or tool argument can change it.
+- **No source, no `node_modules`, no package manager** in the image: the dependency tree is frozen into the binary at
+  build time, so nothing can be swapped or patched at runtime.
+- **Distroless, non-root** base (`gcr.io/distroless/cc-debian12:nonroot`): no shell, no `curl`/`wget`. The
+  container health check runs the binary itself (`--healthcheck`).
+- **Read-only** container filesystem with all Linux capabilities dropped (`compose.yaml`); the binary is mode `555`
+  and owned by root. The MCP server's only writable path is its GTFS cache volume; the relay writes nothing.
+- **Fixed paths:** the GTFS cache path is fixed in code (`src/paths.ts`, next to the binary when compiled) and only
+  an allowlist of file names can be read or written there; no environment variable or tool argument can change it.
+
+Bun has no equivalent of Node's `--permission` flags, so isolation comes from the container (read-only rootfs,
+distroless, non-root, dropped capabilities) instead of the runtime.
 
 ## Install & run
 
-Requires **Node.js 26 LTS** (`.nvmrc`) and **pnpm** (`packageManager` in `package.json`). Node runs the TypeScript
-sources natively, so there is no build step.
+Requires only **[Bun](https://bun.sh) 1.4.5+** (`.bun-version`): it installs the workspace, runs the TypeScript
+sources directly, runs the tests, and `bun run build` compiles the deployable binaries. `bunfig.toml` refuses
+packages published less than 3 days ago, and no dependency install scripts run (`trustedDependencies: []`).
 
 ```bash
 git clone https://github.com/OmriBarZik/transportation-MCP.git
 cd transportation-MCP
-pnpm install
-pnpm start          # starts both servers (relay on :3001, MCP on stdio by default)
+bun install
+bun run start      # both servers: relay on :3001, MCP on http://127.0.0.1:3000/mcp
 ```
 
-Or start each server separately:
+Or start each server separately, or build the binaries:
 
 ```bash
-pnpm --filter curlbus-relay start
-pnpm --filter israel-transit-mcp start
+bun --filter curlbus-relay start
+bun --filter israel-transit-mcp start
+bun run build      # servers/*/dist/<server>: standalone executables
 ```
 
-### Claude Code / Claude Desktop / Cursor (`mcpServers` config)
+### Connect Claude Code (always over HTTP)
 
-Start the relay first (`pnpm --filter curlbus-relay start`, e.g. as a system service), then point the client at the
-MCP server. Use absolute paths in the permission flags, since the client chooses the working directory:
+The MCP server speaks **Streamable HTTP only** (there is no stdio mode). Start it (`bun run start` or
+`docker compose up -d`), then add it to Claude Code:
+
+```bash
+claude mcp add --transport http israel-transit http://127.0.0.1:3000/mcp
+```
+
+or commit it for the whole team in `.mcp.json`:
 
 ```json
 {
   "mcpServers": {
     "israel-transit": {
-      "command": "node",
-      "args": [
-        "--use-env-proxy",
-        "--permission",
-        "--allow-net",
-        "--allow-fs-read=/abs/path/transportation-MCP",
-        "--allow-fs-write=/abs/path/transportation-MCP/packages/mcp-server/.cache/*",
-        "/abs/path/transportation-MCP/packages/mcp-server/src/index.ts"
-      ],
-      "env": { "MOT_SIRI_API_KEY": "optional" }
+      "type": "http",
+      "url": "http://127.0.0.1:3000/mcp"
     }
   }
 }
 ```
+
+Other clients (Claude Desktop, Cursor, …) connect the same way: use the URL `http://<host>:3000/mcp`.
 
 ### Docker (both servers)
 
@@ -122,78 +136,73 @@ docker compose up -d        # MCP endpoint: http://127.0.0.1:3000/mcp
 the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-mcp/mcp-server` and
 `ghcr.io/omribarzik/transportation-mcp/curlbus-relay`.
 
-### Remote / HTTP (Streamable HTTP transport)
-
-```bash
-TRANSIT_TRANSPORT=http PORT=3000 HOST=0.0.0.0 pnpm --filter israel-transit-mcp start
-# MCP endpoint: http://<host>:3000/mcp   health: /health
-```
-
 ## Configuration (environment variables only)
 
-All configuration is via environment variables, validated at startup by each server's `src/env.ts` (zod). An
-invalid value stops the server with a message listing every bad variable. Each package also loads a `.env` file
-next to its `package.json` if present (see `.env.example`).
+All configuration is via environment variables, validated at startup by each server's `src/env.ts`
+([arktype](https://arktype.io)). An invalid value stops the server with a message listing every bad variable. Bun
+also loads a `.env` file from the server's directory if present (see `.env.example`).
 
 **mcp-server**
 
 | Variable                    | Default                                                             | Description                                                                  |
 | --------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `TRANSIT_TRANSPORT`         | `stdio`                                                             | `stdio` or `http` (Streamable HTTP)                                          |
-| `HOST` / `PORT`             | `127.0.0.1` / `3000`                                                | Listen address when `TRANSIT_TRANSPORT=http`                                 |
+| `HOST` / `PORT`             | `127.0.0.1` / `3000`                                                | Listen address (MCP endpoint at `/mcp`, health at `/health`)                 |
 | `TRANSIT_REALTIME_PROVIDER` | `auto`                                                              | `auto` (SIRI if a key is set, falling back to curlbus), `siri`, or `curlbus` |
 | `MOT_SIRI_API_KEY`          | –                                                                   | MOT SIRI key. It must be used from the IP address registered with the key.   |
 | `MOT_SIRI_URL`              | `http://moran.mot.gov.il:110/Channels/HTTPChannel/SmQuery/2.8/json` | SIRI-SM endpoint                                                             |
 | `CURLBUS_RELAY_URL`         | `http://127.0.0.1:3001`                                             | Where the curlbus-relay server listens                                       |
 | `STRIDE_URL`                | `https://open-bus-stride-api.hasadna.org.il`                        | Open Bus Stride API                                                          |
-| `STRIDE_DEBUG`              | `false`                                                             | Log every Stride request URL                                                 |
 | `GTFS_URL`                  | MOT GTFS zip                                                        | Static feed URL                                                              |
 | `GTFS_MAX_AGE_HOURS`        | `24`                                                                | Refresh interval for the GTFS cache                                          |
 | `REALTIME_CACHE_SECONDS`    | `20`                                                                | Per-stop cache for live arrivals                                             |
+| `LOG_LEVEL`                 | `info`                                                              | `debug` (also logs every Stride request), `info`, `warn` or `error`          |
+| `LOG_FORMAT`                | `pretty` (`json` in Docker)                                         | `pretty` for humans, `json` (one object per line) for log collectors         |
 
 **curlbus-relay**
 
-| Variable                    | Default               | Description                         |
-| --------------------------- | --------------------- | ----------------------------------- |
-| `RELAY_HOST` / `RELAY_PORT` | `127.0.0.1` / `3001`  | Listen address                      |
-| `CURLBUS_URL`               | `https://curlbus.app` | Upstream (or a self-hosted curlbus) |
-| `RELAY_CACHE_SECONDS`       | `20`                  | Per-stop cache                      |
-| `RELAY_UPSTREAM_TIMEOUT_MS` | `20000`               | Upstream request timeout            |
+| Variable                    | Default                     | Description                         |
+| --------------------------- | --------------------------- | ----------------------------------- |
+| `RELAY_HOST` / `RELAY_PORT` | `127.0.0.1` / `3001`        | Listen address                      |
+| `CURLBUS_URL`               | `https://curlbus.app`       | Upstream (or a self-hosted curlbus) |
+| `RELAY_CACHE_SECONDS`       | `20`                        | Per-stop cache                      |
+| `RELAY_UPSTREAM_TIMEOUT_MS` | `20000`                     | Upstream request timeout            |
+| `LOG_LEVEL` / `LOG_FORMAT`  | `info` / `pretty` (`json`…) | Same as the MCP server              |
 
-Proxies: both servers start with Node's `--use-env-proxy`, so `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` are honoured
-by `fetch` natively (no `undici` dependency).
+Proxies: Bun's `fetch` honours `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` natively.
 
 ## Development
 
 ```bash
-pnpm check        # oxlint (type-aware + TypeScript type check) + oxfmt --check + node:test
-pnpm format       # format everything (TS, JSON, YAML, Markdown)
-pnpm smoke        # live end-to-end test: starts both servers and calls every tool
+bun run check     # oxlint (type-aware + TypeScript type check) + oxfmt --check + bun test
+bun run build     # bun build --compile for both servers
+bun run format    # format everything (TS, JSON, YAML, Markdown)
+bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
 ```
 
-CI/CD (`.github/workflows/`):
+CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
 
-| Workflow    | When                    | What                                                                                                          |
-| ----------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`    | every push to main, PRs | `pnpm lint` (type-aware oxlint + type check, warnings fail), `format:check`, tests; builds both Docker images |
-| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes both images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM           |
-| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                   |
+| Workflow    | When                    | What                                                                                                                         |
+| ----------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`    | every push to main, PRs | `bun run lint` (type-aware oxlint + type check, warnings fail), `format:check`, `bun test`, compiles both servers and images |
+| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes both images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM                          |
+| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                                  |
 
-Type checking is done by oxlint's type-aware mode (`oxlint-tsgolint`, the Go port of TypeScript), so there is still
-no `typescript` package or build step.
-Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Type checking is done by oxlint's type-aware mode (`oxlint-tsgolint`, the Go port of TypeScript), so there is no
+`typescript` package. Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md) and `.claude/rules/`.
 
 Layout:
 
 ```
 packages/
+  logger/src/           @transit/logger: levels, json/pretty console output, child scopes
+servers/
   curlbus-relay/src/
-    index.ts            entry: HTTP server
-    env.ts              all env vars, validated
+    index.ts            entry: Bun.serve HTTP server
+    env.ts              all env vars, validated (arktype)
     relay.ts            GET /stops/<code> → curlbus, with cache + de-duplication
   mcp-server/src/
-    index.ts            entry: stdio or HTTP (TRANSIT_TRANSPORT)
-    env.ts              all env vars, validated
+    index.ts            entry: Bun.serve, Streamable HTTP at /mcp
+    env.ts              all env vars, validated (arktype)
     paths.ts            the fixed GTFS cache directory
     server.ts           builds the MCP server
     tools/              one file per tool

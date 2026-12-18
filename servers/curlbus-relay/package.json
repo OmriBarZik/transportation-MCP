@@ -1,0 +1,17 @@
+{
+  "name": "curlbus-relay",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tiny HTTP relay that is the only process talking to curlbus.app; caches live stop arrivals for the israel-transit MCP server",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/index.ts",
+    "build": "bun build --compile --format=esm --minify --sourcemap --bytecode src/index.ts --outfile dist/curlbus-relay",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@transit/logger": "workspace:*",
+    "arktype": "^3.0.9"
+  }
+}
