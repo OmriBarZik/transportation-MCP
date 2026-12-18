@@ -2,9 +2,10 @@
 # another project name). Images come from GHCR, published by .github/workflows/cd.yml.
 #
 #   IMAGE_TAG         set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
-#   COMPOSE_PROFILES  set by deploy.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
+#   COMPOSE_PROFILES  set by deploy.sh: "proxy" when PUBLIC_HOSTNAME and the origin
+#                     certificate in /opt/transit/tls are set up
 #   transit.env       secrets and settings, on the server only (mode 600, never committed);
-#                     also passed as --env-file, for ${CLOUDFLARE_TUNNEL_TOKEN}
+#                     also passed as --env-file, for ${PUBLIC_HOSTNAME}
 name: transit
 
 x-hardening: &hardening
@@ -37,7 +38,7 @@ services:
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
     # Loopback only, for the SSH tunnel (see DEPLOY.md); the public URL goes
-    # through cloudflared over the compose network, so no port is ever public.
+    # through caddy over the compose network.
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
@@ -46,23 +47,34 @@ services:
       curlbus-relay:
         condition: service_healthy
 
-  # Cloudflare Tunnel: connects out to Cloudflare and forwards the public
-  # hostname to http://mcp-server:3000 (configured in the Cloudflare dashboard).
-  # That HTTP route must be its only one: no SSH/TCP route, no route to the
-  # host. SSH is reachable only at the server's IP (DEPLOY.md, step 7).
-  # No inbound port; only runs when CLOUDFLARE_TUNNEL_TOKEN is set.
-  cloudflared:
+  # Public HTTPS behind Cloudflare's proxy (orange-cloud DNS record): TLS with
+  # a Cloudflare Origin CA certificate, Authenticated Origin Pulls (only
+  # Cloudflare's client certificate is accepted), then mcp-server over the
+  # compose network. Port 443 is open in ufw to Cloudflare's IP ranges only
+  # (bootstrap.sh keeps them current). SSH is never proxied: it is reachable
+  # only at the server's IP.
+  caddy:
     <<: *hardening
-    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
-    profiles: [tunnel]
-    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: [proxy]
     environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+      PUBLIC_HOSTNAME: ${PUBLIC_HOSTNAME:-}
+    # IPv4 only (the DNS record is an A record), so ufw's IPv4 rules cover it.
+    ports:
+      - "0.0.0.0:443:8443"
+    volumes:
+      - ./repo/deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./repo/deploy/caddy/origin-pull-ca.pem:/etc/caddy/origin-pull-ca.pem:ro
+      - ./tls:/tls:ro
+    # Read-only filesystem; Caddy only needs scratch space for its state.
+    tmpfs:
+      - /data:uid=65532,gid=65532,mode=0700
+      - /config:uid=65532,gid=65532,mode=0700
     healthcheck:
-      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:20241", "ready"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 30s
       timeout: 5s
-      start_period: 30s
+      start_period: 10s
       retries: 3
     depends_on:
       mcp-server:

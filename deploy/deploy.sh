@@ -46,17 +46,35 @@ done < <(grep -E '^[A-Z][A-Z0-9_]*=' "$REPO_DIR/deploy/transit.env.example")
 image_tag="sha-${commit:0:7}"
 echo "deploying ${commit} (${image_tag})"
 
-# transit.env is also an --env-file so compose can read CLOUDFLARE_TUNNEL_TOKEN;
+# transit.env is also an --env-file so compose can read PUBLIC_HOSTNAME;
 # IMAGE_TAG and COMPOSE_PROFILES come from this script's environment.
 compose=(docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/transit.env"
   --file "$REPO_DIR/deploy/compose.yaml")
 export IMAGE_TAG="$image_tag"
-# The Cloudflare Tunnel runs only when its token is set.
-if grep -Eq '^CLOUDFLARE_TUNNEL_TOKEN=.+' "$APP_DIR/transit.env"; then
-  export COMPOSE_PROFILES=tunnel
+
+# The public HTTPS proxy (caddy) runs only when everything it needs is there.
+tls_dir="$APP_DIR/tls"
+proxy_missing=""
+if ! grep -Eq '^PUBLIC_HOSTNAME=.+' "$APP_DIR/transit.env"; then
+  proxy_missing="PUBLIC_HOSTNAME in transit.env"
+elif [[ ! -s "$tls_dir/origin.pem" || ! -s "$tls_dir/origin.key" ]]; then
+  proxy_missing="the origin certificate ($tls_dir/origin.pem and origin.key)"
+elif (($(sysctl -n net.ipv4.ip_unprivileged_port_start) > 443)); then
+  proxy_missing="port 443 for rootless Docker (transit-update sets it; run: sudo systemctl start transit-update)"
+fi
+if [[ -z "$proxy_missing" ]]; then
+  export COMPOSE_PROFILES=proxy
+  # Caddy runs as uid 65532, which is "other" on these files: the directory and
+  # files must be world-readable inside $APP_DIR, which only deploy can enter.
+  chmod 750 "$APP_DIR"
+  chmod 755 "$tls_dir"
+  chmod 644 "$tls_dir/origin.pem" "$tls_dir/origin.key"
 else
   export COMPOSE_PROFILES=""
-  "${compose[@]}" --profile tunnel rm --stop --force cloudflared >/dev/null 2>&1 || true
+  if grep -Eq '^PUBLIC_HOSTNAME=.+' "$APP_DIR/transit.env" || [[ -d "$tls_dir" ]]; then
+    echo "public URL not started: missing $proxy_missing" >&2
+  fi
+  "${compose[@]}" --profile proxy rm --stop --force caddy >/dev/null 2>&1 || true
 fi
 "${compose[@]}" pull --quiet
 "${compose[@]}" up --detach --remove-orphans --wait --wait-timeout 180

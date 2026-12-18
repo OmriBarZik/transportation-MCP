@@ -48,11 +48,14 @@ server by itself, in two parts:
   fine-grained token that only has `read:packages`.
 - **Secrets stay on the server.** `/opt/transit/transit.env` (mode 600, owned by `deploy`) holds the MoT
   SIRI key and settings. It is never committed and never sent to GitHub.
-- **Nothing listens publicly except SSH.** ufw allows only OpenSSH. The MCP endpoint is published on
-  `127.0.0.1:3000` only (for an SSH tunnel). The public URL is a **Cloudflare Tunnel**: `cloudflared`
-  connects _out_ to Cloudflare, so no inbound port is opened and the server's IP is not exposed, and
-  **Cloudflare Access** lets through only requests that carry your service token. The relay has no
-  published port. `/mcp` also refuses unknown `Host` names and any browser `Origin` (DNS-rebinding
+- **Only SSH is open to the world; HTTPS only to Cloudflare.** ufw allows OpenSSH, and port 443 only
+  from [Cloudflare's IP ranges](https://www.cloudflare.com/ips/). Each `transit-update` run refreshes
+  that list, and keeps the current rules if it can't fetch it. The public URL is a **proxied
+  (orange-cloud) Cloudflare DNS record**, so the server's IP is hidden behind Cloudflare. **Caddy**
+  terminates TLS on 443 with a Cloudflare Origin CA certificate, and with **Authenticated Origin
+  Pulls** it accepts only TLS clients that present Cloudflare's origin-pull certificate. **Cloudflare
+  Access** then lets through only requests that carry your service token. The MCP endpoint itself is
+  published on `127.0.0.1:3000` only (for an SSH tunnel), and the relay has no published port. `/mcp` also refuses unknown `Host` names and any browser `Origin` (DNS-rebinding
   protection; `ALLOWED_HOSTS` / `ALLOWED_ORIGINS`).
 - **Nothing runs as root.** Docker is installed **rootless**: the daemon runs as the unprivileged
   `deploy` user (a systemd user service), the root daemon is disabled and masked, and nobody is in the
@@ -209,52 +212,60 @@ To check everything end to end, go to **Actions → CD → Run workflow** on `ma
 
 ### 7. Public URL with Cloudflare (optional)
 
-Gives the MCP a URL like `https://transit.<your-domain>/mcp`, protected by Cloudflare Access. The domain
-must be on Cloudflare. All of this is in the [Cloudflare dashboard](https://one.dash.cloudflare.com):
+Gives the MCP a URL like `https://transit.<your-domain>/mcp`, behind Cloudflare's proxy and protected by
+Cloudflare Access. The domain must be on Cloudflare. Do steps 1 to 5 in the
+[Cloudflare dashboard](https://dash.cloudflare.com), for your domain:
 
-1. **Create the tunnel.** _Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared_, name it
-   `transit`. On the install page, choose _Docker_ and copy only the token (the long string after
-   `--token`). Don't run the command shown: compose runs cloudflared.
-2. **Route the hostname.** In the tunnel's _Public Hostname_ tab, add hostname `transit` on your domain,
-   service type `HTTP`, URL `mcp-server:3000`. This creates the DNS record for you. This must be the
-   tunnel's **only** route:
-   - no `SSH` or `TCP` service, and no route to `localhost`, the host or the server's IP;
-   - no other public hostnames;
-   - keep the default catch-all, `http_status:404`, which answers every other request.
-
-   The public URL then reaches only the MCP HTTP endpoint. SSH is never exposed through Cloudflare: you
-   reach it only at the server's IP (`ssh deploy@<server-ip>`), and the tunnel's DNS record is a
-   Cloudflare CNAME, so the URL doesn't reveal that IP. Don't add a DNS record for the server's IP
-   either.
-
-3. **Create a service token.** _Zero Trust → Access → Service auth → Service Tokens → Create_, name it
-   `claude-code`. Copy the **Client ID** and **Client Secret** now: the secret is shown once.
-4. **Protect the hostname.** _Zero Trust → Access → Applications → Add → Self-hosted_: application
-   domain `transit.<your-domain>`. Add a policy with action **Service Auth**, including the service
-   token from step 3. Without this application, anyone who finds the URL could use the server, and
-   your MoT key with it.
-5. **On the server** (as `deploy`), add to `/opt/transit/transit.env`:
+1. **DNS record.** _DNS → Records → Add record_: type **A**, name `transit`, IPv4 address = the
+   server's IP, proxy status **Proxied** (orange cloud). Add only this A record: no AAAA record, because
+   Caddy listens on IPv4 only, and no record of any kind that points at the server without the proxy.
+   - **SSH is never proxied.** Keep connecting with `ssh deploy@<server-ip>`. Cloudflare's proxy
+     carries only HTTP(S), so `transit.<your-domain>` can't be used for SSH, and the proxied record
+     doesn't reveal the IP.
+2. **Encryption mode.** _SSL/TLS → Overview_: **Full (strict)**.
+3. **Origin certificate.** _SSL/TLS → Origin Server → Create Certificate_: let Cloudflare generate the
+   key, hostname `transit.<your-domain>`, validity 15 years. Copy the **Origin Certificate** and the
+   **Private Key**: the key is shown only once.
+4. **Authenticated Origin Pulls.** _SSL/TLS → Origin Server → Authenticated Origin Pulls_: turn the
+   **Global** toggle **On**.
+   - Caddy refuses every TLS client without Cloudflare's origin-pull certificate. Until this is on,
+     Cloudflare's own requests fail too (error 525/526).
+   - Cloudflare's global origin-pull certificate is shared by all Cloudflare customers. Requests that
+     come through someone else's Cloudflare zone also get a 404, because Caddy and the MCP server
+     check the hostname. For a certificate that only your zone uses, set up zone-level Authenticated
+     Origin Pulls with your own CA instead.
+5. **Access.** _Zero Trust → Access → Service auth → Service Tokens → Create_, named `claude-code`.
+   Copy the **Client ID** and **Client Secret** now: the secret is shown once. Then _Zero Trust →
+   Access → Applications → Add → Self-hosted_, application domain `transit.<your-domain>`, with a policy
+   whose action is **Service Auth** and which includes that service token. Without this application,
+   anyone who finds the URL could use the server, and your MoT key with it.
+6. **On the server**, as `deploy`: save the certificate and key from step 3, and set the hostname.
 
    ```sh
-   CLOUDFLARE_TUNNEL_TOKEN=<token from step 1>
-   ALLOWED_HOSTS=localhost,127.0.0.1,transit.<your-domain>
+   mkdir -p /opt/transit/tls
+   nano /opt/transit/tls/origin.pem          # paste the Origin Certificate
+   nano /opt/transit/tls/origin.key          # paste the Private Key
+   nano /opt/transit/transit.env             # set the two lines below
+   #   PUBLIC_HOSTNAME=transit.<your-domain>
+   #   ALLOWED_HOSTS=localhost,127.0.0.1,transit.<your-domain>
+   transit-deploy
    ```
 
-   then run `transit-deploy`. It starts `cloudflared` whenever the token is set and waits for it to be
-   healthy. If the token is wrong, the deploy fails, but the MCP server keeps running. In the
-   dashboard, the tunnel shows _Healthy_.
+   `transit-deploy` starts Caddy once the hostname and both files are there, and waits for it to be
+   healthy. If anything is missing, it says what and starts everything else. Caddy runs as an
+   unprivileged user, so `transit-deploy` makes `tls/` readable inside `/opt/transit`, which only
+   `deploy` can open.
 
-Check from your laptop: without the headers you get a Cloudflare 403; with them, the MCP answers.
+Check from your laptop. Without the Access headers you get a 403 from Cloudflare. Straight to the
+server's IP, the connection is refused, because only Cloudflare may connect to 443.
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' https://transit.<your-domain>/mcp        # 403 (Access)
+curl -sk --max-time 5 https://<server-ip>/ ; echo "exit $?"                        # fails (ufw)
 ```
 
-The routes live in your Cloudflare account, not on the server. If you change the tunnel later, check
-that _Public Hostname_ still lists exactly one route: `transit.<your-domain>` → `HTTP mcp-server:3000`.
-
-To turn the public URL off, empty `CLOUDFLARE_TUNNEL_TOKEN` and run `transit-deploy`, which removes
-`cloudflared`.
+To turn the public URL off, empty `PUBLIC_HOSTNAME` and run `transit-deploy`, which removes Caddy. Then
+delete the DNS record.
 
 ## Using it
 
@@ -283,7 +294,7 @@ claude mcp add --transport http israel-transit http://127.0.0.1:3000/mcp
 transit-deploy                     # deploy the tip of main again (e.g. after editing transit.env)
 transit-deploy <40-char sha>       # roll back or forward to any commit on main
 docker compose -p transit ps       # status and health
-docker compose -p transit logs -f --tail=100 mcp-server   # or cloudflared
+docker compose -p transit logs -f --tail=100 mcp-server   # or caddy
 systemctl --user status docker transit   # rootless daemon and boot unit
 ```
 
