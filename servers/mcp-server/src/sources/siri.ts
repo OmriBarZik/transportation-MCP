@@ -6,20 +6,11 @@ import type {
   StopVisit,
   StopVisitsOptions,
 } from "./realtime.types.ts";
-import type { SiriJson } from "./siri.types.ts";
+import type { SiriJson, SiriObject } from "./siri.types.ts";
 
-/** Read a SIRI scalar that may be wrapped as `{ value }` or a one-item array. */
-function scalar(node: SiriJson): string | undefined {
-  if (node === undefined || node === null) {
-    return undefined;
-  }
-  if (Array.isArray(node)) {
-    return scalar(node[0]);
-  }
-  if (typeof node === "object") {
-    return scalar(node.value ?? node.Value ?? node._ ?? node["#text"]);
-  }
-  return String(node);
+/** True for a JSON object (not null, not an array). */
+function isObject(node: SiriJson): node is SiriObject {
+  return typeof node === "object" && node !== null && !Array.isArray(node);
 }
 
 /** Read a SIRI list that may be a single object instead of an array. */
@@ -27,54 +18,94 @@ function list(node: SiriJson): SiriJson[] {
   if (node === undefined || node === null) {
     return [];
   }
-  return Array.isArray(node) ? node : [node];
+  if (Array.isArray(node)) {
+    const items: SiriJson[] = node;
+    return items;
+  }
+  return [node];
+}
+
+/** Follow a path of object keys; `undefined` as soon as a step is missing. */
+function at(node: SiriJson, ...path: string[]): SiriJson {
+  let current = node;
+  for (const key of path) {
+    if (!isObject(current)) {
+      return undefined;
+    }
+    current = current[key];
+  }
+  return current;
+}
+
+/** Read a SIRI scalar that may be wrapped as `{ value }` or a one-item array. */
+function scalar(node: SiriJson): string | undefined {
+  if (node === undefined || node === null) {
+    return undefined;
+  }
+  if (Array.isArray(node)) {
+    return scalar(list(node)[0]);
+  }
+  if (isObject(node)) {
+    return scalar(node.value ?? node.Value ?? node._ ?? node["#text"]);
+  }
+  if (typeof node === "string") {
+    return node;
+  }
+  if (typeof node === "number" || typeof node === "boolean") {
+    return String(node);
+  }
+  return undefined;
 }
 
 /** Convert one SIRI MonitoredStopVisit to the provider-neutral `StopVisit`. */
 function toStopVisit(stopCode: string, monitoredVisit: SiriJson): StopVisit {
-  const journey = monitoredVisit.MonitoredVehicleJourney ?? {};
-  const call = journey.MonitoredCall ?? {};
-  const lat = Number(scalar(journey.VehicleLocation?.Latitude));
-  const lon = Number(scalar(journey.VehicleLocation?.Longitude));
-  const distance = Number(scalar(call.DistanceFromStop));
+  const journey = at(monitoredVisit, "MonitoredVehicleJourney");
+  const call = at(journey, "MonitoredCall");
+  const lat = Number(scalar(at(journey, "VehicleLocation", "Latitude")));
+  const lon = Number(scalar(at(journey, "VehicleLocation", "Longitude")));
+  const distance = Number(scalar(at(call, "DistanceFromStop")));
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0);
   return {
-    stopCode: scalar(call.StopPointRef) ?? scalar(monitoredVisit.MonitoringRef) ?? stopCode,
-    lineNumber: scalar(journey.PublishedLineName),
-    lineRef: scalar(journey.LineRef),
-    directionRef: scalar(journey.DirectionRef),
-    operatorRef: scalar(journey.OperatorRef),
-    destinationStopCode: scalar(journey.DestinationRef),
+    stopCode:
+      scalar(at(call, "StopPointRef")) ?? scalar(at(monitoredVisit, "MonitoringRef")) ?? stopCode,
+    lineNumber: scalar(at(journey, "PublishedLineName")),
+    lineRef: scalar(at(journey, "LineRef")),
+    directionRef: scalar(at(journey, "DirectionRef")),
+    operatorRef: scalar(at(journey, "OperatorRef")),
+    destinationStopCode: scalar(at(journey, "DestinationRef")),
     expectedArrival: parseTimestamp(
-      scalar(call.ExpectedArrivalTime) ?? scalar(call.ExpectedDepartureTime),
+      scalar(at(call, "ExpectedArrivalTime")) ?? scalar(at(call, "ExpectedDepartureTime")),
     ),
-    aimedArrival: parseTimestamp(scalar(call.AimedArrivalTime) ?? scalar(call.AimedDepartureTime)),
-    originAimedDeparture: parseTimestamp(scalar(journey.OriginAimedDepartureTime)),
-    vehicleRef: scalar(journey.VehicleRef),
+    aimedArrival: parseTimestamp(
+      scalar(at(call, "AimedArrivalTime")) ?? scalar(at(call, "AimedDepartureTime")),
+    ),
+    originAimedDeparture: parseTimestamp(scalar(at(journey, "OriginAimedDepartureTime"))),
+    vehicleRef: scalar(at(journey, "VehicleRef")),
     vehicleLocation: hasLocation ? { lat, lon } : undefined,
     distanceFromStopMeters: Number.isFinite(distance) ? distance : undefined,
-    tripRef: scalar(journey.FramedVehicleJourneyRef?.DatedVehicleJourneyRef),
-    recordedAt: parseTimestamp(scalar(monitoredVisit.RecordedAtTime)),
+    tripRef: scalar(at(journey, "FramedVehicleJourneyRef", "DatedVehicleJourneyRef")),
+    recordedAt: parseTimestamp(scalar(at(monitoredVisit, "RecordedAtTime"))),
   };
 }
 
 /** Parse a MOT SIRI-SM JSON response; SIRI error conditions are thrown. */
 export function parseSiriStopMonitoring(stopCode: string, body: SiriJson): StopMonitoringResult {
-  const siri = body?.Siri ?? body?.siri ?? body;
-  const delivery = siri?.ServiceDelivery ?? siri?.serviceDelivery;
-  if (!delivery) {
+  const siri = at(body, "Siri") ?? at(body, "siri") ?? body;
+  const delivery = at(siri, "ServiceDelivery") ?? at(siri, "serviceDelivery");
+  if (!isObject(delivery)) {
     throw new Error("SIRI: response has no ServiceDelivery");
   }
   const visits: StopVisit[] = [];
   for (const stopDelivery of list(delivery.StopMonitoringDelivery)) {
     const errorText =
-      scalar(stopDelivery?.ErrorCondition?.Description) ??
-      scalar(stopDelivery?.ErrorCondition?.OtherError?.ErrorText);
-    const failed = stopDelivery?.Status === false || stopDelivery?.Status === "false";
+      scalar(at(stopDelivery, "ErrorCondition", "Description")) ??
+      scalar(at(stopDelivery, "ErrorCondition", "OtherError", "ErrorText"));
+    const status = at(stopDelivery, "Status");
+    const failed = status === false || status === "false";
     if (failed && errorText) {
       throw new Error(`SIRI error: ${errorText}`);
     }
-    for (const monitoredVisit of list(stopDelivery.MonitoredStopVisit)) {
+    for (const monitoredVisit of list(at(stopDelivery, "MonitoredStopVisit"))) {
       visits.push(toStopVisit(stopCode, monitoredVisit));
     }
   }

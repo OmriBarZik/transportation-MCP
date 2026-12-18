@@ -2,20 +2,23 @@
 
 ## Toolchain
 
-- **[Bun](https://bun.sh) 1.4.5+** (see `.bun-version`) is the only tool you need: it manages the workspace
+- **[Bun](https://bun.sh) canary** (see `.bun-version`; `bun upgrade --canary`) until Bun 1.5 is released. It is
+  the only tool you need: it manages the workspace
   (`servers/*`, `packages/*`, `bun.lock`), runs the servers and the tests, and compiles each server into a
   standalone executable (`bun run build`) for deployment. Other lockfiles (npm, pnpm, yarn) are not accepted.
 - `bunfig.toml` refuses packages published less than 3 days ago and installs with the isolated linker; no
   dependency install scripts run (`trustedDependencies` is empty). Add a dependency with `bun add <pkg>` inside
   the workspace that uses it.
-- **oxlint** for linting and type checking (`--type-aware --type-check`, powered by `oxlint-tsgolint`; any warning
-  fails CI) and **oxfmt** for formatting (TS, JSON, YAML and Markdown).
+- Bun's own tooling does the rest: **`bun check`** type checks (the errors tsc reports), **`bun lint`** lints
+  (type-aware, rules in `bunfig.toml` → `[lint]`; any warning fails CI) and **`bun fmt`** formats TS, JSON, YAML
+  and Markdown (`[fmt]`).
 
 ```bash
 bun install
-bun run check   # lint + type check + format check + tests
+bun run verify  # bun check + bun lint + bun fmt --check + bun test
+bun lint --fix  # fix what the linter can
+bun fmt         # rewrite files in place
 bun run build   # compile both servers
-bun run format  # rewrite files in place
 ```
 
 ## Rules
@@ -28,7 +31,7 @@ humans follow the same files:
 - [`.claude/rules/testing.md`](.claude/rules/testing.md) – how tests are written (`bun:test`, **no `describe`**, flat
   top-level `test()` calls to minimise merge conflicts).
 
-Rules that a linter can check are enforced by `.oxlintrc.json` and fail CI.
+Rules that a linter can check are enforced by `bunfig.toml` (`[lint]`) and fail CI.
 
 ## Layout
 

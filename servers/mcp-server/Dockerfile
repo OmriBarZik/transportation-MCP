@@ -3,7 +3,8 @@
 #
 # Stage 1 installs the workspace with `bun install` and compiles the server ahead
 # of time with `bun build --compile --bytecode` into one self-contained executable.
-FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS build
+# Bun canary until Bun 1.5 is released (same channel as .bun-version), pinned by digest.
+FROM oven/bun:canary@sha256:73dac692ea1871243b4995c556362fa466c046440b89efe65c870cd83cb35c3e AS build
 WORKDIR /repo
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/logger/package.json packages/logger/

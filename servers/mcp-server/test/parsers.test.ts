@@ -42,7 +42,7 @@ test("parseRouteLongName keeps hyphens inside stop names", () => {
   expect(endpoints.destinationCity).toBe("רעננה");
 });
 
-const body = JSON.parse(
+const body: unknown = JSON.parse(
   readFileSync(new URL("./fixtures/curlbus-21472.json", import.meta.url), "utf8"),
 );
 

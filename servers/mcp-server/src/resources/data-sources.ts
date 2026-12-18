@@ -29,7 +29,7 @@ export function registerDataSourcesResource(server: McpServer): void {
       description: "Explanation of the Israeli public transport data sources",
       mimeType: "text/markdown",
     },
-    async (uri) => ({
+    (uri) => ({
       contents: [{ uri: uri.href, mimeType: "text/markdown", text: DATA_SOURCES_MD }],
     }),
   );

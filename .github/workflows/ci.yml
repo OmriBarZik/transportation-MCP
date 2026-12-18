@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    name: Lint (type-aware + type-check), format, test
+    name: Type check, lint, format, test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,10 +24,12 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
-      - name: oxlint --type-aware --type-check
-        run: bun run lint
-      - name: oxfmt --check
-        run: bun run format:check
+      - name: bun check (type check)
+        run: bun check
+      - name: bun lint (type-aware, warnings fail)
+        run: bun lint --max-warnings=0
+      - name: bun fmt --check
+        run: bun fmt --check
       - name: bun test
         run: bun test
       - name: bun build --compile (both servers)

@@ -12,7 +12,17 @@ import { TransitService } from "../src/service.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import type { RealtimeSource } from "../src/service.types.ts";
 
-type JsonRecord = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
+type Row = Record<string, unknown>;
+
+/** True for a JSON object row. */
+function isRow(value: unknown): value is Row {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The object rows of a JSON array (empty when it is not an array). */
+function rows(value: unknown): Row[] {
+  return Array.isArray(value) ? value.filter(isRow) : [];
+}
 
 /** The value a promise rejects with; fails the test if it resolves. */
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
@@ -75,13 +85,13 @@ test("cacheFilePath allows only the fixed GTFS file names inside the cache direc
   expect(() => cacheFilePath(cacheDir, "trips.txt")).toThrow(/unexpected cache file/);
 });
 
-const body = JSON.parse(
+const body: unknown = JSON.parse(
   readFileSync(new URL("./fixtures/curlbus-21472.json", import.meta.url), "utf8"),
 );
 const config = loadConfig(readEnv({}));
 const fakeRealtime: RealtimeSource = {
   providerNames: ["fake"],
-  getStopVisits: async (code: string) => {
+  getStopVisits: (code: string) => {
     const result = parseCurlbus(code, body);
     // Shift ETAs so they are in the future relative to now.
     const base = result.visits[0].expectedArrival?.getTime() ?? 0;
@@ -89,7 +99,7 @@ const fakeRealtime: RealtimeSource = {
       const offset = (visit.expectedArrival?.getTime() ?? 0) - base;
       visit.expectedArrival = new Date(Date.now() + (index + 1) * 120_000 + offset);
     });
-    return result;
+    return Promise.resolve(result);
   },
 };
 const service = new TransitService(config, {
@@ -98,20 +108,23 @@ const service = new TransitService(config, {
 });
 
 test("TransitService.getStopArrivals groups by line and enriches from GTFS", async () => {
-  const result: JsonRecord = await service.getStopArrivals({ stop_code: "21472" });
-  expect(result.stop.name).toBe("קניון עזריאלי/דרך מנחם בגין");
-  expect(result.total_arrivals).toBe(3);
-  const line347 = result.lines.find((line: JsonRecord) => line.line_number === "347");
-  expect(line347.operator).toMatch(/מטרופולין/);
-  expect(line347.destination).toMatch(/ת\.מרכזית תל אביב/);
-  expect(line347.arrivals[0].minutes >= 1).toBeTruthy();
-  expect(line347.arrivals[0].vehicle_location).toBeTruthy();
+  const result = await service.getStopArrivals({ stop_code: "21472" });
+  expect(result).toMatchObject({
+    stop: { name: "קניון עזריאלי/דרך מנחם בגין" },
+    total_arrivals: 3,
+  });
+  const line347 = rows(result.lines).find((line) => line.line_number === "347");
+  expect(line347?.operator).toMatch(/מטרופולין/);
+  expect(line347?.destination).toMatch(/ת\.מרכזית תל אביב/);
+  const [firstArrival] = rows(line347?.arrivals);
+  expect(firstArrival?.minutes).toBeGreaterThanOrEqual(1);
+  expect(firstArrival?.vehicle_location).toBeTruthy();
 });
 
 test("TransitService.getStopArrivals filters by line number", async () => {
-  const result: JsonRecord = await service.getStopArrivals({ stop_code: "21472", line: "347" });
-  expect(result.lines.length).toBe(1);
-  expect(result.lines[0].line_ref).toBe("10933");
+  const result = await service.getStopArrivals({ stop_code: "21472", line: "347" });
+  expect(rows(result.lines)).toHaveLength(1);
+  expect(rows(result.lines)[0]?.line_ref).toBe("10933");
 });
 
 test("TransitService.getStopArrivals rejects unknown stops in tools that need GTFS", async () => {

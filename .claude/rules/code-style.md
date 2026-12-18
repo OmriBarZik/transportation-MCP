@@ -6,7 +6,7 @@ paths:
 # Code style (TypeScript)
 
 These rules apply to every `.ts` file in `servers/` and `packages/`. Rules marked _(lint)_ are enforced by
-`.oxlintrc.json` and fail CI; the others are checked in review. Follow them when writing or changing code.
+`bunfig.toml` (`[lint]`, run by `bun lint`) and fail CI; the others are checked in review. Follow them when writing or changing code.
 
 1. **Always use braces** for `if`/`else`/`for`/`while`, even for one statement: `if (ready) { start(); }`, never
    `if (ready) start();`. _(lint: `curly: all`)_
@@ -34,4 +34,4 @@ These rules apply to every `.ts` file in `servers/` and `packages/`. Rules marke
     upstream data; write only to an allowlist of file names (`cacheFilePath`).
 13. **Prefer Bun and web-standard APIs** (`Bun.serve`, `fetch`, `Request`/`Response`, `Bun.sleep`) over `node:http`
     and other Node-only modules.
-14. Formatting is whatever `oxfmt` produces (`bun run format`); do not hand-format.
+14. Formatting is whatever `bun fmt` produces; do not hand-format.

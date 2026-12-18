@@ -83,8 +83,8 @@ distroless, non-root, dropped capabilities) instead of the runtime.
 
 ## Install & run
 
-Requires only **[Bun](https://bun.sh) 1.4.5+** (`.bun-version`): it installs the workspace, runs the TypeScript
-sources directly, runs the tests, and `bun run build` compiles the deployable binaries. `bunfig.toml` refuses
+Requires only **[Bun](https://bun.sh) canary** (`.bun-version`; `bun upgrade --canary`) until Bun 1.5 is released. Bun
+installs the workspace, runs the TypeScript sources directly, type checks, lints, formats, runs the tests, and `bun run build` compiles the deployable binaries. `bunfig.toml` refuses
 packages published less than 3 days ago, and no dependency install scripts run (`trustedDependencies: []`).
 
 ```bash
@@ -173,22 +173,24 @@ Proxies: Bun's `fetch` honours `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` nativel
 ## Development
 
 ```bash
-bun run check     # oxlint (type-aware + TypeScript type check) + oxfmt --check + bun test
+bun run verify    # bun check + bun lint + bun fmt --check + bun test (what CI runs)
+bun check         # type check (same errors as tsc)
+bun lint --fix    # lint (type-aware; rules in bunfig.toml [lint])
+bun fmt           # format everything (TS, JSON, YAML, Markdown)
 bun run build     # bun build --compile for both servers
-bun run format    # format everything (TS, JSON, YAML, Markdown)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
 ```
 
 CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
 
-| Workflow    | When                    | What                                                                                                                         |
-| ----------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`    | every push to main, PRs | `bun run lint` (type-aware oxlint + type check, warnings fail), `format:check`, `bun test`, compiles both servers and images |
-| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes both images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM                          |
-| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                                  |
+| Workflow    | When                    | What                                                                                                                 |
+| ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`    | every push to main, PRs | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`; compiles both servers and images |
+| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes both images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM                  |
+| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                          |
 
-Type checking is done by oxlint's type-aware mode (`oxlint-tsgolint`, the Go port of TypeScript), so there is no
-`typescript` package. Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md) and `.claude/rules/`.
+Type checking, linting and formatting are all built into Bun (`bun check`, `bun lint`, `bun fmt`), configured in
+`tsconfig.json` and `bunfig.toml`, so there is no `typescript`, ESLint, Prettier or oxc package. Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md) and `.claude/rules/`.
 
 Layout:
 
