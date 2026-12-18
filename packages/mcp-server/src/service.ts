@@ -1,4 +1,4 @@
-import { UserError } from "./errors.ts";
+import { UserError, errorMessage } from "./errors.ts";
 import { RealtimeService } from "./realtime.ts";
 import { GtfsStatic } from "./sources/gtfs-static.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
@@ -16,7 +16,12 @@ import {
 import type { Config } from "./config.types.ts";
 import type { Route, Stop, StopSearchResult } from "./sources/gtfs-static.types.ts";
 import type { StopMonitoringResult, StopVisit } from "./sources/realtime.types.ts";
-import type { StrideRideStop, StrideRoute, StrideVehicleLocation } from "./sources/stride.types.ts";
+import type {
+  StrideRide,
+  StrideRideStop,
+  StrideRoute,
+  StrideVehicleLocation,
+} from "./sources/stride.types.ts";
 import type {
   ArrivalGroup,
   GetLineScheduleArgs,
@@ -29,8 +34,10 @@ import type {
   JsonObject,
   LineFilter,
   SearchLinesArgs,
+  RealtimeSource,
   SearchStopsArgs,
   ServiceDependencies,
+  StopSchedule,
   StopLineSummary,
   TimeWindow,
 } from "./service.types.ts";
@@ -76,9 +83,13 @@ function parseLineFilter(line?: string, lineRef?: string): LineFilter {
 export class TransitService {
   readonly config: Config;
   readonly gtfs: GtfsStatic;
-  readonly realtime: RealtimeService;
+  readonly realtime: RealtimeSource;
   readonly stride: StrideClient;
-  private readonly strideCache = new TtlCache<unknown>(5 * 60_000);
+  // Stride responses are cached for 5 minutes (timetables rarely change).
+  private readonly rideStopsCache = new TtlCache<StrideRideStop[]>(5 * 60_000);
+  private readonly routesCache = new TtlCache<StrideRoute[]>(5 * 60_000);
+  private readonly ridesCache = new TtlCache<StrideRide[]>(5 * 60_000);
+  private readonly vehiclesCache = new TtlCache<StrideVehicleLocation[]>(5 * 60_000);
 
   constructor(
     config: Config,
@@ -92,11 +103,6 @@ export class TransitService {
     this.realtime = dependencies.realtime ?? new RealtimeService(config, log);
     this.stride =
       dependencies.stride ?? new StrideClient(config.strideUrl, { debug: config.strideDebug, log });
-  }
-
-  /** Cache Stride responses for 5 minutes (timetables rarely change). */
-  private async cachedStride<Result>(key: string, loader: () => Promise<Result>): Promise<Result> {
-    return (await this.strideCache.get(key, loader)) as Result;
   }
 
   /** Tool-facing representation of a stop. */
@@ -198,7 +204,7 @@ export class TransitService {
         const stopLines = await this.getStopLines({ stop_code: args.stop_code, date: args.date });
         output.lines = stopLines.lines;
       } catch (error) {
-        output.lines_error = (error as Error).message;
+        output.lines_error = errorMessage(error);
       }
     }
     return output;
@@ -368,13 +374,13 @@ export class TransitService {
   }
 
   /** get_stop_schedule */
-  async getStopSchedule(args: GetStopScheduleArgs): Promise<JsonObject> {
+  async getStopSchedule(args: GetStopScheduleArgs): Promise<StopSchedule> {
     await this.gtfs.ensureLoaded();
     const stop = this.requireStop(args.stop_code);
     const window = this.timeWindow(args.date, args.from_time, Math.min(args.hours ?? 2, 24));
     const limit = args.limit ?? 100;
     const cacheKey = `sched:${args.stop_code}:${args.line ?? ""}:${args.line_ref ?? ""}:${window.from.toISOString()}:${window.to.toISOString()}`;
-    const rows = await this.cachedStride(
+    const rows = await this.rideStopsCache.get(
       cacheKey,
       async () =>
         await this.stride.rideStops({
@@ -448,7 +454,7 @@ export class TransitService {
     const date = args.date ?? israelDate();
     const from = israelLocalToUtc(date, "00:00");
     const to = israelLocalToUtc(date, "27:59");
-    const rows = await this.cachedStride(
+    const rows = await this.rideStopsCache.get(
       `lines:${args.stop_code}:${date}`,
       async () =>
         await this.stride.rideStops({
@@ -505,7 +511,7 @@ export class TransitService {
     lineRef: string,
     date: string,
   ): Promise<{ route: StrideRoute; stops: StrideRideStop[] }> {
-    const routes = await this.cachedStride(
+    const routes = await this.routesCache.get(
       `route:${lineRef}:${date}`,
       async () => await this.stride.routes({ lineRefs: lineRef, date, limit: 1 }),
     );
@@ -515,7 +521,7 @@ export class TransitService {
         `line_ref ${lineRef} has no service in the GTFS feed on ${date}. Use search_lines to get valid line_refs.`,
       );
     }
-    const rides = await this.cachedStride(
+    const rides = await this.ridesCache.get(
       `rides:${route.id}`,
       async () => await this.stride.rides({ gtfsRouteId: route.id, limit: 1 }),
     );
@@ -523,7 +529,7 @@ export class TransitService {
     if (!ride) {
       throw new UserError(`No trips found for line_ref ${lineRef} on ${date}.`);
     }
-    const stops = await this.cachedStride(
+    const stops = await this.rideStopsCache.get(
       `ridestops:${ride.id}`,
       async () => await this.stride.rideStops({ rideId: ride.id, limit: 500 }),
     );
@@ -594,14 +600,13 @@ export class TransitService {
       limit: 300,
     });
     const route = this.gtfs.getRoute(args.line_ref);
-    const departures = (schedule.departures ?? []) as JsonObject[];
     return compact({
       line: route ? this.formatRoute(route) : { line_ref: args.line_ref },
       date,
       at_stop: schedule.stop,
       at_origin: args.stop_code ? undefined : true,
       count: schedule.count,
-      times: departures.map((departure) => departure.time),
+      times: schedule.departures.map((departure) => departure.time),
       source: schedule.source,
     });
   }
@@ -625,7 +630,7 @@ export class TransitService {
     const minutesBack = Math.min(args.minutes_back ?? 20, 120);
     const now = new Date();
     const since = new Date(now.getTime() - minutesBack * 60_000);
-    const rows = await this.cachedStride(
+    const rows = await this.vehiclesCache.get(
       `veh:${args.line_ref}:${minutesBack}:${Math.floor(now.getTime() / 60_000)}`,
       async () =>
         await this.stride.vehicleLocations({
@@ -704,7 +709,7 @@ export class TransitService {
         operators: this.gtfs.agencies.size,
       });
     } catch (error) {
-      gtfsInfo = { ok: false, error: (error as Error).message };
+      gtfsInfo = { ok: false, error: errorMessage(error) };
     }
     return {
       now: toIsraelIso(new Date()),

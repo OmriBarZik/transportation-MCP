@@ -4,9 +4,12 @@ import type { StrideClient } from "./sources/stride.ts";
 
 export type JsonObject = Record<string, unknown>;
 
+/** What the service needs from the real-time layer (lets tests pass a plain object). */
+export type RealtimeSource = Pick<RealtimeService, "providerNames" | "getStopVisits">;
+
 export type ServiceDependencies = {
   gtfs?: GtfsStatic;
-  realtime?: RealtimeService;
+  realtime?: RealtimeSource;
   stride?: StrideClient;
 };
 
@@ -72,6 +75,13 @@ export type StopLineSummary = {
   first: Date;
   last: Date;
   dropOffOnly: boolean;
+};
+
+export type StopSchedule = JsonObject & {
+  stop: JsonObject;
+  count: number;
+  source: string;
+  departures: JsonObject[];
 };
 
 export type ArrivalGroup = { info: JsonObject; arrivals: JsonObject[] };

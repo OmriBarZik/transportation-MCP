@@ -4,7 +4,15 @@ import { after, before, describe, it } from "node:test";
 import { crc32, deflateRawSync } from "node:zlib";
 import { RemoteZip } from "../src/sources/zip-range.ts";
 import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
+
+/** Port of a listening server (throws if it is not listening on TCP). */
+function listeningPort(server: Server): number {
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("server is not listening on a TCP port");
+  }
+  return address.port;
+}
 
 /** Build a small ZIP (deflate) in memory. */
 function buildZip(files: Record<string, string>): Buffer {
@@ -86,7 +94,7 @@ describe("RemoteZip", () => {
     await new Promise<void>((resolve) => {
       server.listen(0, "127.0.0.1", resolve);
     });
-    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/f.zip`;
+    url = `http://127.0.0.1:${listeningPort(server)}/f.zip`;
   });
 
   after(() => {

@@ -114,7 +114,7 @@ export class MotSiriProvider implements RealtimeProvider {
     if (options.lineRef) {
       params.set("LineRef", options.lineRef);
     }
-    const body = await fetchJson(`${this.url}?${params}`, { timeoutMs: 20_000 });
+    const body = await fetchJson(`${this.url}?${params.toString()}`, { timeoutMs: 20_000 });
     return parseSiriStopMonitoring(stopCode, body);
   }
 }

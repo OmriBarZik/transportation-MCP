@@ -11,14 +11,29 @@
   },
   "rules": {
     "curly": ["error", "all"],
-    "id-length": ["error", { "min": 2, "properties": "never" }],
+    "id-length": [
+      "error",
+      {
+        "min": 2,
+        "properties": "never"
+      }
+    ],
     "eqeqeq": "error",
     "typescript/consistent-type-definitions": ["error", "type"],
     "typescript/consistent-type-imports": "error",
     "typescript/no-explicit-any": "error",
     "promise/prefer-await-to-then": "error",
     "promise/prefer-await-to-callbacks": "off",
-    "no-console": "error"
+    "no-console": "error",
+    "typescript/no-floating-promises": "error"
   },
-  "ignorePatterns": ["node_modules", ".cache"]
+  "ignorePatterns": ["node_modules", ".cache"],
+  "overrides": [
+    {
+      "files": ["packages/*/test/**/*.ts"],
+      "rules": {
+        "typescript/no-floating-promises": "off"
+      }
+    }
+  ]
 }

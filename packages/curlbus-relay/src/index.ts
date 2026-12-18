@@ -27,6 +27,6 @@ function main(): void {
 try {
   main();
 } catch (error) {
-  log(`Fatal: ${(error as Error)?.stack ?? String(error)}`);
+  log(`Fatal: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`);
   process.exit(1);
 }

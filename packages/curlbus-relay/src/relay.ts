@@ -105,7 +105,7 @@ export class CurlbusRelay {
       });
       return { status: upstream.status, body: await upstream.text() };
     } catch (error) {
-      const message = `curlbus upstream failed: ${(error as Error).message}`;
+      const message = `curlbus upstream failed: ${error instanceof Error ? error.message : String(error)}`;
       this.log(message);
       return { status: 502, body: errorBody(message) };
     }

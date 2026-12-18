@@ -1,8 +1,10 @@
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
+import { errorMessage } from "../errors.ts";
 import { GTFS_CACHE_DIR } from "../paths.ts";
 import { parseCsv } from "../util/csv.ts";
 import { haversine } from "../util/geo.ts";
+import { parseJson } from "../util/http.ts";
 import { normalize, tokens } from "../util/text.ts";
 import { RemoteZip } from "./zip-range.ts";
 import type {
@@ -89,6 +91,26 @@ export function cacheFilePath(cacheDir: string, fileName: string): string {
     throw new Error(`Refusing to access "${fullPath}" outside the cache directory`);
   }
   return fullPath;
+}
+
+/** Load the four GTFS tables, in order, with one loader call per file. */
+async function loadTables(loader: (file: GtfsFile) => Promise<string>): Promise<GtfsTables> {
+  return {
+    "agency.txt": await loader("agency.txt"),
+    "routes.txt": await loader("routes.txt"),
+    "stops.txt": await loader("stops.txt"),
+    "translations.txt": await loader("translations.txt"),
+  };
+}
+
+/** True when meta.json has the fields this server wrote. */
+function isCacheMeta(value: unknown): value is GtfsCacheMeta {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "lastModified" in value &&
+    typeof value.lastModified === "string"
+  );
 }
 
 /** Split "<name>-<city>" on the last hyphen (stop names can contain hyphens). */
@@ -198,7 +220,7 @@ export class GtfsStatic {
       if (!hadData) {
         throw error;
       }
-      this.log(`GTFS refresh failed: ${(error as Error).message}`);
+      this.log(`GTFS refresh failed: ${errorMessage(error)}`);
     } finally {
       if (this.loading === loading) {
         this.loading = undefined;
@@ -215,11 +237,9 @@ export class GtfsStatic {
 
   /** Read all GTFS tables from the on-disk cache. */
   private async readCached(): Promise<GtfsTables> {
-    const tables = {} as GtfsTables;
-    for (const file of GTFS_FILES) {
-      tables[file] = await readFile(cacheFilePath(this.cacheDir, file), "utf8");
-    }
-    return tables;
+    return await loadTables(
+      async (file) => await readFile(cacheFilePath(this.cacheDir, file), "utf8"),
+    );
   }
 
   /** True when meta.json exists and is younger than the max age. Also restores feedDate. */
@@ -227,8 +247,8 @@ export class GtfsStatic {
     const metaPath = cacheFilePath(this.cacheDir, "meta.json");
     try {
       const metaStat = await stat(metaPath);
-      const meta = JSON.parse(await readFile(metaPath, "utf8")) as Partial<GtfsCacheMeta>;
-      if (meta.lastModified) {
+      const meta = parseJson(await readFile(metaPath, "utf8"));
+      if (isCacheMeta(meta)) {
         this.feedDate = new Date(meta.lastModified);
       }
       return !forceCheck && Date.now() - metaStat.mtimeMs < this.maxAgeMs;
@@ -242,14 +262,13 @@ export class GtfsStatic {
     this.log(`Downloading GTFS tables from ${this.url} ...`);
     await mkdir(this.cacheDir, { recursive: true });
     const zip = new RemoteZip(this.url);
-    const tables = {} as GtfsTables;
-    for (const file of GTFS_FILES) {
+    const tables = await loadTables(async (file) => {
       const buffer = await zip.read(file);
-      tables[file] = buffer.toString("utf8");
       const tempPath = cacheFilePath(this.cacheDir, `${file}.tmp`);
       await writeFile(tempPath, buffer);
       await rename(tempPath, cacheFilePath(this.cacheDir, file));
-    }
+      return buffer.toString("utf8");
+    });
     const lastModified = zip.lastModified ?? new Date().toISOString();
     this.feedDate = new Date(lastModified);
     const meta: GtfsCacheMeta = {
@@ -274,12 +293,12 @@ export class GtfsStatic {
     try {
       return await this.download();
     } catch (error) {
-      this.log(`GTFS download failed (${(error as Error).message}); trying cached copy.`);
+      this.log(`GTFS download failed (${errorMessage(error)}); trying cached copy.`);
       try {
         return await this.readCached();
       } catch {
         throw new Error(
-          `Could not download MOT GTFS data and no cached copy exists: ${(error as Error).message}`,
+          `Could not download MOT GTFS data and no cached copy exists: ${errorMessage(error)}`,
           { cause: error },
         );
       }
@@ -388,7 +407,7 @@ export class GtfsStatic {
 
   /** Stop by its public stop_code. */
   getStop(code: string): Stop | undefined {
-    return this.stopsByCode.get(String(code).trim());
+    return this.stopsByCode.get(code.trim());
   }
 
   /** Route by route_id / line_ref. */

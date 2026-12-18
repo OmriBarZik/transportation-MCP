@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from "node:http";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { loadConfig } from "./config.ts";
+import { errorMessage, errorStack } from "./errors.ts";
 import { readEnv } from "./env.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer } from "./server.ts";
 import { TransitService } from "./service.ts";
@@ -39,7 +40,7 @@ async function handleHttpRequest(
     await server.connect(transport);
     await transport.handleRequest(request, response);
   } catch (error) {
-    log(`HTTP request failed: ${(error as Error).message}`);
+    log(`HTTP request failed: ${errorMessage(error)}`);
     if (!response.headersSent) {
       response.writeHead(500).end();
     }
@@ -68,7 +69,7 @@ async function warmGtfs(service: TransitService): Promise<void> {
   try {
     await service.gtfs.ensureLoaded();
   } catch (error) {
-    log(`Initial GTFS load failed: ${(error as Error).message}`);
+    log(`Initial GTFS load failed: ${errorMessage(error)}`);
   }
 }
 
@@ -87,6 +88,6 @@ async function main(): Promise<void> {
 try {
   await main();
 } catch (error) {
-  log(`Fatal: ${(error as Error)?.stack ?? String(error)}`);
+  log(`Fatal: ${errorStack(error)}`);
   process.exit(1);
 }

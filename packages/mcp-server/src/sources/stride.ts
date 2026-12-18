@@ -11,6 +11,11 @@ import type {
   VehicleLocationsQuery,
 } from "./stride.types.ts";
 
+/** Stride `/list` endpoints return a JSON array of row objects. */
+function isRowList<Row>(value: unknown): value is Row[] {
+  return Array.isArray(value);
+}
+
 /**
  * Client for the Open Bus Stride API by Hasadna (The Public Knowledge
  * Workshop): https://open-bus-stride-api.hasadna.org.il/docs
@@ -43,11 +48,15 @@ export class StrideClient {
         query.set(name, String(value));
       }
     }
-    const url = `${this.baseUrl}${path}?${query}`;
+    const url = `${this.baseUrl}${path}?${query.toString()}`;
     if (this.debug) {
       this.log(`Stride: ${url}`);
     }
-    return await fetchJson<Row[]>(url, { timeoutMs });
+    const rows = await fetchJson(url, { timeoutMs });
+    if (!isRowList<Row>(rows)) {
+      throw new Error(`Stride: expected a JSON array from ${path}`);
+    }
+    return rows;
   }
 
   /** Planned (GTFS) stop calls in a time window, optionally filtered by stop and/or line. */

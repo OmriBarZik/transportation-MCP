@@ -10,7 +10,7 @@ import { parseCurlbus } from "../src/sources/curlbus.ts";
 import { GtfsStatic, cacheFilePath } from "../src/sources/gtfs-static.ts";
 import { TransitService } from "../src/service.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
-import type { RealtimeService } from "../src/realtime.ts";
+import type { RealtimeSource } from "../src/service.types.ts";
 
 type JsonRecord = Record<string, any>; // oxlint-disable-line typescript/no-explicit-any
 
@@ -80,7 +80,7 @@ describe("TransitService.getStopArrivals", () => {
     readFileSync(new URL("./fixtures/curlbus-21472.json", import.meta.url), "utf8"),
   );
   const config = loadConfig(readEnv({}));
-  const fakeRealtime = {
+  const fakeRealtime: RealtimeSource = {
     providerNames: ["fake"],
     getStopVisits: async (code: string) => {
       const result = parseCurlbus(code, body);
@@ -92,14 +92,14 @@ describe("TransitService.getStopArrivals", () => {
       });
       return result;
     },
-  } as unknown as RealtimeService;
+  };
   const service = new TransitService(config, () => {}, {
     gtfs: makeGtfs(),
     realtime: fakeRealtime,
   });
 
   it("groups by line and enriches from GTFS", async () => {
-    const result = (await service.getStopArrivals({ stop_code: "21472" })) as JsonRecord;
+    const result: JsonRecord = await service.getStopArrivals({ stop_code: "21472" });
     assert.equal(result.stop.name, "קניון עזריאלי/דרך מנחם בגין");
     assert.equal(result.total_arrivals, 3);
     const line347 = result.lines.find((line: JsonRecord) => line.line_number === "347");
@@ -110,10 +110,7 @@ describe("TransitService.getStopArrivals", () => {
   });
 
   it("filters by line number", async () => {
-    const result = (await service.getStopArrivals({
-      stop_code: "21472",
-      line: "347",
-    })) as JsonRecord;
+    const result: JsonRecord = await service.getStopArrivals({ stop_code: "21472", line: "347" });
     assert.equal(result.lines.length, 1);
     assert.equal(result.lines[0].line_ref, "10933");
   });

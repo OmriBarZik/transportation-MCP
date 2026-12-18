@@ -1,4 +1,4 @@
-import { fetchJson, HttpError } from "../util/http.ts";
+import { fetchJson, HttpError, parseJson } from "../util/http.ts";
 import { parseTimestamp } from "../util/time.ts";
 import { StopNotFoundError } from "./realtime-errors.ts";
 import type { CurlbusResponse, CurlbusVisit } from "./curlbus.types.ts";
@@ -26,8 +26,16 @@ function toStopVisit(stopCode: string, visit: CurlbusVisit): StopVisit {
   };
 }
 
+/** Minimal shape check of a curlbus response (an object; every field is optional). */
+function isCurlbusResponse(value: unknown): value is CurlbusResponse {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /** Parse a curlbus JSON response; "invalid stop" errors become `StopNotFoundError`. */
-export function parseCurlbus(stopCode: string, body: CurlbusResponse): StopMonitoringResult {
+export function parseCurlbus(stopCode: string, body: unknown): StopMonitoringResult {
+  if (!isCurlbusResponse(body)) {
+    throw new Error("curlbus: response is not a JSON object");
+  }
   if (body.errors?.length) {
     const message = body.errors.join("; ").trim();
     if (/invalid stop/i.test(message)) {
@@ -66,14 +74,14 @@ export class CurlbusProvider implements RealtimeProvider {
       throw new StopNotFoundError(`Invalid stop code ${stopCode}`);
     }
     try {
-      const body = await fetchJson<CurlbusResponse>(`${this.relayUrl}/stops/${stopCode}`, {
+      const body = await fetchJson(`${this.relayUrl}/stops/${stopCode}`, {
         timeoutMs: 20_000,
       });
       return parseCurlbus(stopCode, body);
     } catch (error) {
       if (error instanceof HttpError) {
         try {
-          return parseCurlbus(stopCode, JSON.parse(error.body) as CurlbusResponse);
+          return parseCurlbus(stopCode, parseJson(error.body));
         } catch (parseError) {
           if (parseError instanceof StopNotFoundError) {
             throw parseError;

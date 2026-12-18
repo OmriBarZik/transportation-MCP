@@ -3,14 +3,22 @@ import { createServer } from "node:http";
 import { after, before, describe, it } from "node:test";
 import { CurlbusRelay } from "../src/relay.ts";
 import type { Server } from "node:http";
-import type { AddressInfo } from "node:net";
+
+/** Port of a listening server (throws if it is not listening on TCP). */
+function listeningPort(server: Server): number {
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("server is not listening on a TCP port");
+  }
+  return address.port;
+}
 
 /** Start an HTTP server on a random port and return its base URL. */
 async function listen(server: Server): Promise<string> {
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
   });
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return `http://127.0.0.1:${listeningPort(server)}`;
 }
 
 describe("CurlbusRelay", () => {

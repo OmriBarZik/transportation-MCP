@@ -4,7 +4,6 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 type ToolCall = { name: string; args: Record<string, unknown>; expectError?: boolean };
-type TextContent = { type: string; text?: string };
 
 const RELAY_PORT = "3101";
 const RELAY_URL = `http://127.0.0.1:${RELAY_PORT}`;
@@ -37,6 +36,14 @@ const CALLS: ToolCall[] = [
   { name: "get_stop_arrivals", args: { stop_code: "99999" }, expectError: true },
   { name: "search_lines", args: { line_number: "1", mode: "light_rail" } },
 ];
+
+/** Text of an MCP content block, or "" for non-text blocks. */
+function textOf(block: unknown): string {
+  if (typeof block === "object" && block !== null && "text" in block) {
+    return typeof block.text === "string" ? block.text : "";
+  }
+  return "";
+}
 
 /** Write one line to stdout. */
 function print(line: string): void {
@@ -95,8 +102,8 @@ async function main(): Promise<number> {
       const started = Date.now();
       const result = await client.callTool({ name: call.name, arguments: call.args });
       const isError = Boolean(result.isError);
-      const content = (result.content ?? []) as TextContent[];
-      const text = content[0]?.text ?? "";
+      const content: unknown[] = Array.isArray(result.content) ? result.content : [];
+      const text = content.map(textOf).join("\n");
       const unexpected = isError !== Boolean(call.expectError);
       if (unexpected) {
         failures++;

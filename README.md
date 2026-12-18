@@ -112,6 +112,16 @@ MCP server. Use absolute paths in the permission flags, since the client chooses
 }
 ```
 
+### Docker (both servers)
+
+```bash
+docker compose up -d        # MCP endpoint: http://127.0.0.1:3000/mcp
+```
+
+`compose.yaml` runs both images read-only, with all Linux capabilities dropped; the relay is only reachable from
+the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-mcp/mcp-server` and
+`ghcr.io/omribarzik/transportation-mcp/curlbus-relay`.
+
 ### Remote / HTTP (Streamable HTTP transport)
 
 ```bash
@@ -156,12 +166,21 @@ by `fetch` natively (no `undici` dependency).
 ## Development
 
 ```bash
-pnpm check        # oxlint + oxfmt --check + node:test in every package
+pnpm check        # oxlint (type-aware + TypeScript type check) + oxfmt --check + node:test
 pnpm format       # format everything (TS, JSON, YAML, Markdown)
 pnpm smoke        # live end-to-end test: starts both servers and calls every tool
 ```
 
-CI runs `pnpm check` on every push and PR; `.github/workflows/smoke.yml` runs the live smoke test every 6 hours.
+CI/CD (`.github/workflows/`):
+
+| Workflow    | When                    | What                                                                                                          |
+| ----------- | ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`    | every push to main, PRs | `pnpm lint` (type-aware oxlint + type check, warnings fail), `format:check`, tests; builds both Docker images |
+| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes both images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM           |
+| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                   |
+
+Type checking is done by oxlint's type-aware mode (`oxlint-tsgolint`, the Go port of TypeScript), so there is still
+no `typescript` package or build step.
 Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Layout:

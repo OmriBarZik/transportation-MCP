@@ -1,3 +1,4 @@
+import { errorMessage } from "./errors.ts";
 import { CurlbusProvider } from "./sources/curlbus.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { MotSiriProvider } from "./sources/siri.ts";
@@ -65,7 +66,7 @@ export class RealtimeService {
           throw error;
         }
         lastError = error;
-        this.log(`Real-time provider ${provider.name} failed: ${(error as Error).message}`);
+        this.log(`Real-time provider ${provider.name} failed: ${errorMessage(error)}`);
       }
     }
     throw lastError instanceof Error ? lastError : new Error(String(lastError));
