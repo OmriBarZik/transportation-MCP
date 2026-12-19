@@ -5,7 +5,7 @@ import { GtfsStatic } from "./sources/gtfs-static.ts";
 import { GtfsTimetable, TimetableNotReadyError } from "./sources/gtfs-timetable.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { StrideClient } from "./sources/stride.ts";
-import { TtlCache } from "./util/cache.ts";
+import { Cache, jsonSize } from "./util/cache.ts";
 import { haversine } from "./util/geo.ts";
 import {
   israelDate,
@@ -84,8 +84,23 @@ export class TransitService {
   readonly realtime: RealtimeSource;
   readonly stride: StrideClient;
   readonly timetable: GtfsTimetable;
-  // Stride vehicle positions are cached for 5 minutes.
-  private readonly vehiclesCache = new TtlCache<StrideVehicleLocation[]>(5 * 60_000);
+  // Stride vehicle positions: one minute (Stride records a position per minute).
+  private readonly vehiclesCache = new Cache<StrideVehicleLocation[]>({ ttlMs: 60_000, max: 200 });
+  // Tool results that come only from the GTFS feed and the timetable index.
+  // Keys include both versions, so a new feed is never answered from the old
+  // one; entries also expire after 6 hours, and all together stay under 8 MB.
+  private readonly results = new Cache<JsonObject>({
+    ttlMs: 6 * 3_600_000,
+    max: 5000,
+    maxSize: 8 * 1024 * 1024,
+    sizeOf: jsonSize,
+  });
+  private readonly schedules = new Cache<StopSchedule>({
+    ttlMs: 6 * 3_600_000,
+    max: 2000,
+    maxSize: 8 * 1024 * 1024,
+    sizeOf: jsonSize,
+  });
 
   constructor(config: Config, dependencies: ServiceDependencies = {}) {
     this.config = config;
@@ -105,6 +120,13 @@ export class TransitService {
         maxAgeHours: config.gtfsMaxAgeHours,
         logger: logger.child("timetable"),
       });
+  }
+
+  /** Cache key of a tool call: tool, feed versions, arguments. */
+  private resultKey(tool: string, args: object): string {
+    const gtfsVersion = this.gtfs.loadedAt?.getTime() ?? 0;
+    const timetableVersion = this.timetable.status().builtAt ?? "";
+    return `${tool}|${gtfsVersion}|${timetableVersion}|${JSON.stringify(args)}`;
   }
 
   /** Run a timetable query; "still indexing" becomes a message for the model. */
@@ -190,6 +212,14 @@ export class TransitService {
     if (!args.query && !args.city && (args.lat === undefined || args.lon === undefined)) {
       throw new UserError("Provide at least one of: query, city, or lat+lon.");
     }
+    return await this.results.get(
+      this.resultKey("search_stops", args),
+      async () => await Promise.resolve(this.computeSearchStops(args)),
+    );
+  }
+
+  /** search_stops, uncached. */
+  private computeSearchStops(args: SearchStopsArgs): JsonObject {
     const results = this.gtfs.searchStops({
       query: args.query,
       city: args.city,
@@ -368,7 +398,8 @@ export class TransitService {
       }
       from = israelLocalToUtc(serviceDate, fromTime);
     } else if (!date || serviceDate === israelDate()) {
-      from = new Date(Date.now() - 5 * 60_000);
+      // Whole minutes, so repeated "from now" questions share a cache entry.
+      from = new Date(Math.floor((Date.now() - 5 * 60_000) / 60_000) * 60_000);
     } else {
       from = israelLocalToUtc(serviceDate, "00:00");
     }
@@ -407,6 +438,23 @@ export class TransitService {
     await this.gtfs.ensureLoaded();
     const stop = this.requireStop(args.stop_code);
     const window = this.timeWindow(args.date, args.from_time, Math.min(args.hours ?? 2, 28));
+    const key = this.resultKey("get_stop_schedule", {
+      ...args,
+      from: window.from.toISOString(),
+      to: window.to.toISOString(),
+    });
+    return await this.schedules.get(
+      key,
+      async () => await this.computeStopSchedule(args, stop, window),
+    );
+  }
+
+  /** get_stop_schedule for a resolved stop and window, uncached. */
+  private async computeStopSchedule(
+    args: GetStopScheduleArgs,
+    stop: Stop,
+    window: TimeWindow,
+  ): Promise<StopSchedule> {
     const limit = args.limit ?? 100;
     const filter = parseLineFilter(args.line, args.line_ref);
     const calls = await this.fromTimetable(
@@ -469,6 +517,14 @@ export class TransitService {
     await this.gtfs.ensureLoaded();
     const stop = this.requireStop(args.stop_code);
     const date = this.serviceDate(args.date);
+    return await this.results.get(
+      this.resultKey("get_stop_lines", { stop: stop.code, date }),
+      async () => await this.computeStopLines(stop, date),
+    );
+  }
+
+  /** get_stop_lines for a resolved stop and date, uncached. */
+  private async computeStopLines(stop: Stop, date: string): Promise<JsonObject> {
     const calls = await this.fromTimetable(
       async () => await this.timetable.callsOnServiceDates(stop.id, [date]),
     );
@@ -514,6 +570,14 @@ export class TransitService {
     if (!args.line_number && !args.text && !args.operator) {
       throw new UserError("Provide line_number, text, or operator.");
     }
+    return await this.results.get(
+      this.resultKey("search_lines", args),
+      async () => await Promise.resolve(this.computeSearchLines(args)),
+    );
+  }
+
+  /** search_lines, uncached. */
+  private computeSearchLines(args: SearchLinesArgs): JsonObject {
     const routes = this.gtfs.searchRoutes({
       lineNumber: args.line_number,
       operator: args.operator,
@@ -549,6 +613,14 @@ export class TransitService {
   async getLineStops(args: GetLineStopsArgs): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     const date = this.serviceDate(args.date);
+    return await this.results.get(
+      this.resultKey("get_line_stops", { line_ref: args.line_ref, date }),
+      async () => await this.computeLineStops(args, date),
+    );
+  }
+
+  /** get_line_stops for a resolved date, uncached. */
+  private async computeLineStops(args: GetLineStopsArgs, date: string): Promise<JsonObject> {
     const stops = await this.lineStops(args.line_ref, date);
     const route = this.gtfs.getRoute(args.line_ref);
     return {

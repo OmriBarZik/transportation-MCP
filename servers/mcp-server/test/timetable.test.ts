@@ -277,3 +277,18 @@ test("GtfsTimetable reloads its index from disk and rebuilds only when the feed 
   await changed.waitForBuild();
   expect(changed.status().feedPublished).toBe("2026-12-19T02:00:00.000Z");
 });
+
+test("TransitService caches feed-only results until the feed changes", async () => {
+  const first = await service.getStopLines({ stop_code: "28627", date: "2026-12-20" });
+  expect(await service.getStopLines({ stop_code: "28627", date: "2026-12-20" })).toBe(first);
+  const schedule = await service.getStopSchedule({
+    stop_code: "17038",
+    date: "2026-12-20",
+    from_time: "09:00",
+  });
+  expect(
+    await service.getStopSchedule({ stop_code: "17038", date: "2026-12-20", from_time: "09:00" }),
+  ).toBe(schedule);
+  const search = await service.searchStops({ query: "עזריאלי" });
+  expect(await service.searchStops({ query: "עזריאלי" })).toBe(search);
+});

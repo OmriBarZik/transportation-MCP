@@ -5,6 +5,7 @@ import { renameSync } from "node:fs";
 import { errorMessage } from "../errors.ts";
 import { GTFS_CACHE_DIR } from "../paths.ts";
 import { parseCsv } from "../util/csv.ts";
+import { Cache } from "../util/cache.ts";
 import { parseJson } from "../util/http.ts";
 import { israelDate, israelLocalToUtc } from "../util/time.ts";
 import {
@@ -340,6 +341,15 @@ export class GtfsTimetable {
   private readonly maxAgeMs: number;
   private readonly cacheDir: string;
   private readonly logger: Logger;
+  /**
+   * The calls at a stop, as raw shard records, until the index is rebuilt
+   * (cleared then). Bounded to 32 MB: two million stop calls.
+   */
+  private readonly stopRecords = new Cache<Buffer>({
+    max: 50_000,
+    maxSize: 32 * 1024 * 1024,
+    sizeOf: (records) => records.byteLength,
+  });
 
   /** Configure; nothing is read or downloaded until the first query. */
   constructor(options: GtfsTimetableOptions) {
@@ -543,6 +553,7 @@ export class GtfsTimetable {
       renameSync(cacheFilePath(this.cacheDir, `${file}.tmp`), cacheFilePath(this.cacheDir, file));
     }
     this.data = this.makeData(meta, keys, trips, patterns);
+    this.stopRecords.clear();
     this.logger.info("timetable index built", {
       trips: meta.trips,
       stopCalls,
@@ -664,20 +675,27 @@ export class GtfsTimetable {
     if (stop === undefined) {
       return [];
     }
-    const bytes = await readFile(
-      cacheFilePath(this.cacheDir, timetableShardName(stop % TIMETABLE_SHARD_COUNT)),
-    );
+    const bytes = await this.stopRecords.get(`${data.meta.builtAt}|${stop}`, async () => {
+      const shard = await readFile(
+        cacheFilePath(this.cacheDir, timetableShardName(stop % TIMETABLE_SHARD_COUNT)),
+      );
+      const matching: Buffer[] = [];
+      for (let offset = 0; offset + RECORD_SIZE <= shard.length; offset += RECORD_SIZE) {
+        if (shard.readUInt32LE(offset) === stop) {
+          matching.push(shard.subarray(offset, offset + RECORD_SIZE));
+        }
+      }
+      return Buffer.concat(matching);
+    });
     const records = [];
     for (let offset = 0; offset + RECORD_SIZE <= bytes.length; offset += RECORD_SIZE) {
-      if (bytes.readUInt32LE(offset) === stop) {
-        records.push({
-          trip: bytes.readUInt32LE(offset + 4),
-          seconds: bytes.readUInt32LE(offset + 8),
-          sequence: bytes.readUInt16LE(offset + 12),
-          pickup: bytes.readUInt8(offset + 14),
-          dropOff: bytes.readUInt8(offset + 15),
-        });
-      }
+      records.push({
+        trip: bytes.readUInt32LE(offset + 4),
+        seconds: bytes.readUInt32LE(offset + 8),
+        sequence: bytes.readUInt16LE(offset + 12),
+        pickup: bytes.readUInt8(offset + 14),
+        dropOff: bytes.readUInt8(offset + 15),
+      });
     }
     return records;
   }
