@@ -1,13 +1,13 @@
 import { silentLogger } from "@transit/logger";
 import type { Logger } from "@transit/logger";
 import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { join, relative, isAbsolute } from "node:path";
 import { errorMessage } from "../errors.ts";
 import { GTFS_CACHE_DIR } from "../paths.ts";
 import { parseCsv } from "../util/csv.ts";
 import { haversine } from "../util/geo.ts";
 import { parseJson } from "../util/http.ts";
 import { normalize, tokens } from "../util/text.ts";
+import { GTFS_FILES, cacheFilePath } from "./gtfs-cache.ts";
 import { RemoteZip } from "./zip-range.ts";
 import type {
   Agency,
@@ -23,20 +23,6 @@ import type {
   StopSearchQuery,
   StopSearchResult,
 } from "./gtfs-static.types.ts";
-
-export const GTFS_FILES: readonly GtfsFile[] = [
-  "agency.txt",
-  "routes.txt",
-  "stops.txt",
-  "translations.txt",
-];
-
-/** Every file name the cache may contain. Nothing else is ever read or written. */
-const CACHE_FILE_NAMES: ReadonlySet<string> = new Set([
-  ...GTFS_FILES,
-  ...GTFS_FILES.map((file) => `${file}.tmp`),
-  "meta.json",
-]);
 
 /** English names of operators (the MOT translations table lacks most of them). */
 const OPERATOR_EN: Record<string, string> = {
@@ -78,22 +64,6 @@ export const ROUTE_TYPES: Record<string, string> = {
   "8": "share_taxi",
   "715": "demand_responsive",
 };
-
-/**
- * Resolve a cache file path, refusing any name outside the fixed allowlist
- * and any result that would land outside the cache directory.
- */
-export function cacheFilePath(cacheDir: string, fileName: string): string {
-  if (!CACHE_FILE_NAMES.has(fileName)) {
-    throw new Error(`Refusing to access unexpected cache file "${fileName}"`);
-  }
-  const fullPath = join(cacheDir, fileName);
-  const fromCacheDir = relative(cacheDir, fullPath);
-  if (fromCacheDir.startsWith("..") || isAbsolute(fromCacheDir)) {
-    throw new Error(`Refusing to access "${fullPath}" outside the cache directory`);
-  }
-  return fullPath;
-}
 
 /** Load the four GTFS tables, in order, with one loader call per file. */
 async function loadTables(loader: (file: GtfsFile) => Promise<string>): Promise<GtfsTables> {
@@ -167,7 +137,7 @@ function parseStopDesc(description: string): StopAddress {
  *
  * Only the small tables (agency, routes, stops, translations) are downloaded,
  * via HTTP Range requests, and cached on disk under the fixed GTFS_CACHE_DIR.
- * Time-dependent data (trips / stop_times) is queried from Open Bus Stride.
+ * The timetable (calendar, trips, stop_times) is indexed by GtfsTimetable.
  */
 export class GtfsStatic {
   agencies = new Map<string, Agency>();
@@ -570,3 +540,5 @@ export class GtfsStatic {
     return sorted.slice(0, query.limit ?? 50);
   }
 }
+
+export { GTFS_FILES, cacheFilePath };

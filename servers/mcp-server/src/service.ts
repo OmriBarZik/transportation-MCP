@@ -2,6 +2,7 @@ import { silentLogger } from "@transit/logger";
 import { UserError, errorMessage } from "./errors.ts";
 import { RealtimeService } from "./realtime.ts";
 import { GtfsStatic } from "./sources/gtfs-static.ts";
+import { GtfsTimetable, TimetableNotReadyError } from "./sources/gtfs-timetable.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { StrideClient } from "./sources/stride.ts";
 import { TtlCache } from "./util/cache.ts";
@@ -16,13 +17,9 @@ import {
 } from "./util/time.ts";
 import type { Config } from "./config.types.ts";
 import type { Route, Stop, StopSearchResult } from "./sources/gtfs-static.types.ts";
+import type { PatternStop, StopCall } from "./sources/gtfs-timetable.types.ts";
 import type { StopMonitoringResult, StopVisit } from "./sources/realtime.types.ts";
-import type {
-  StrideRide,
-  StrideRideStop,
-  StrideRoute,
-  StrideVehicleLocation,
-} from "./sources/stride.types.ts";
+import type { StrideVehicleLocation } from "./sources/stride.types.ts";
 import type {
   ArrivalGroup,
   GetLineScheduleArgs,
@@ -86,10 +83,8 @@ export class TransitService {
   readonly gtfs: GtfsStatic;
   readonly realtime: RealtimeSource;
   readonly stride: StrideClient;
-  // Stride responses are cached for 5 minutes (timetables rarely change).
-  private readonly rideStopsCache = new TtlCache<StrideRideStop[]>(5 * 60_000);
-  private readonly routesCache = new TtlCache<StrideRoute[]>(5 * 60_000);
-  private readonly ridesCache = new TtlCache<StrideRide[]>(5 * 60_000);
+  readonly timetable: GtfsTimetable;
+  // Stride vehicle positions are cached for 5 minutes.
   private readonly vehiclesCache = new TtlCache<StrideVehicleLocation[]>(5 * 60_000);
 
   constructor(config: Config, dependencies: ServiceDependencies = {}) {
@@ -103,6 +98,34 @@ export class TransitService {
       );
     this.realtime = dependencies.realtime ?? new RealtimeService(config, logger.child("realtime"));
     this.stride = dependencies.stride ?? new StrideClient(config.strideUrl, logger.child("stride"));
+    this.timetable =
+      dependencies.timetable ??
+      new GtfsTimetable({
+        url: config.gtfsUrl,
+        maxAgeHours: config.gtfsMaxAgeHours,
+        logger: logger.child("timetable"),
+      });
+  }
+
+  /** Run a timetable query; "still indexing" becomes a message for the model. */
+  private async fromTimetable<Result>(query: () => Promise<Result>): Promise<Result> {
+    try {
+      return await query();
+    } catch (error) {
+      if (error instanceof TimetableNotReadyError) {
+        throw new UserError(error.message, { cause: error });
+      }
+      throw error;
+    }
+  }
+
+  /** A note when the date is outside the feed's validity period, else undefined. */
+  private async coverageNote(date: string): Promise<string | undefined> {
+    const coverage = await this.fromTimetable(async () => await this.timetable.coverage());
+    if (date < coverage.from || date > coverage.to) {
+      return `${date} is outside the current MoT GTFS feed, which covers ${coverage.from} to ${coverage.to}. The feed is published daily; dates further ahead appear as it is extended.`;
+    }
+    return undefined;
   }
 
   /** Tool-facing representation of a stop. */
@@ -353,23 +376,29 @@ export class TransitService {
     return { date: serviceDate, from, to };
   }
 
-  /** One planned stop call (departure) from Stride. */
-  private formatRideStop(rideStop: StrideRideStop): JsonObject {
-    const route = this.gtfs.getRoute(rideStop.gtfs_route__line_ref);
-    const time = parseTimestamp(rideStop.arrival_time ?? rideStop.departure_time);
+  /** True when a planned call matches a line filter (public number and/or line_refs). */
+  private matchesLine(call: StopCall, filter: LineFilter): boolean {
+    if (filter.lineRefs && !filter.lineRefs.has(call.routeId)) {
+      return false;
+    }
+    return !filter.lineNumber || this.gtfs.getRoute(call.routeId)?.shortName === filter.lineNumber;
+  }
+
+  /** One planned stop call (departure) from the timetable. Trains show their train number. */
+  private formatCall(call: StopCall): JsonObject {
+    const route = this.gtfs.getRoute(call.routeId);
     return compact({
-      time: time ? toIsraelHHMM(time) : undefined,
-      time_iso: time ? toIsraelIso(time) : undefined,
-      line_number: rideStop.gtfs_route__route_short_name || route?.shortName,
-      line_ref: String(rideStop.gtfs_route__line_ref),
-      operator:
-        this.gtfs.agencyName(rideStop.gtfs_route__operator_ref) ?? rideStop.gtfs_route__agency_name,
+      time: toIsraelHHMM(call.time),
+      time_iso: toIsraelIso(call.time),
+      line_number: route?.shortName,
+      line_ref: call.routeId,
+      mode: route?.mode,
+      operator: this.gtfs.agencyName(route?.agencyId),
       to: withCity(route?.destinationName, route?.destinationCity),
-      stop_sequence: rideStop.stop_sequence,
-      drop_off_only: rideStop.pickup_type === 1 ? true : undefined,
-      boarding_only:
-        rideStop.drop_off_type === 1 && rideStop.stop_sequence !== 1 ? true : undefined,
-      journey_ref: rideStop.gtfs_ride__journey_ref ?? undefined,
+      to_en: this.englishPlace(route?.destinationName, route?.destinationCity),
+      stop_sequence: call.stopSequence,
+      drop_off_only: call.pickupType === 1 ? true : undefined,
+      boarding_only: call.dropOffType === 1 && call.stopSequence !== 1 ? true : undefined,
     });
   }
 
@@ -377,70 +406,58 @@ export class TransitService {
   async getStopSchedule(args: GetStopScheduleArgs): Promise<StopSchedule> {
     await this.gtfs.ensureLoaded();
     const stop = this.requireStop(args.stop_code);
-    const window = this.timeWindow(args.date, args.from_time, Math.min(args.hours ?? 2, 24));
+    const window = this.timeWindow(args.date, args.from_time, Math.min(args.hours ?? 2, 28));
     const limit = args.limit ?? 100;
-    const cacheKey = `sched:${args.stop_code}:${args.line ?? ""}:${args.line_ref ?? ""}:${window.from.toISOString()}:${window.to.toISOString()}`;
-    const rows = await this.rideStopsCache.get(
-      cacheKey,
-      async () =>
-        await this.stride.rideStops({
-          stopCode: args.stop_code,
-          date: window.date,
-          fromUtc: window.from,
-          toUtc: window.to,
-          lineRefs: args.line_ref,
-          routeShortName: args.line,
-          limit: 3000,
-        }),
+    const filter = parseLineFilter(args.line, args.line_ref);
+    const calls = await this.fromTimetable(
+      async () => await this.timetable.callsBetween(stop.id, window.from, window.to),
     );
-    const departures = rows.map((row) => this.formatRideStop(row));
-    const dropOffOnly = rows.filter((row) => row.pickup_type === 1).length;
+    const matching = calls.filter((call) => this.matchesLine(call, filter));
+    const departures = matching.map((call) => this.formatCall(call));
+    const dropOffOnly = matching.filter((call) => call.pickupType === 1).length;
+    const outside = departures.length ? undefined : await this.coverageNote(window.date);
     return compact({
       stop: this.formatStop(stop),
       date: window.date,
       from: toIsraelHHMM(window.from),
       to: toIsraelHHMM(window.to),
-      source: "MOT GTFS planned timetable (via Open Bus Stride)",
+      source: "MOT GTFS planned timetable",
       count: departures.length,
       departures: departures.slice(0, limit),
       truncated: departures.length > limit ? true : undefined,
       note:
-        "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs." +
+        (outside ??
+          "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs.") +
         (dropOffOnly
           ? ` ${dropOffOnly} entries are drop_off_only: passengers can get off but NOT board there.`
           : ""),
     });
   }
 
-  /** Group a day of stop calls by line: trip count, first/last time, drop-off-only flag. */
-  private summarizeLines(rows: StrideRideStop[]): StopLineSummary[] {
+  /** Group a service day of stop calls by line: trip count, first/last time, drop-off-only flag. */
+  private summarizeLines(calls: StopCall[]): StopLineSummary[] {
     const byLine = new Map<string, StopLineSummary>();
-    for (const row of rows) {
-      const time = parseTimestamp(row.arrival_time ?? row.departure_time);
-      if (!time) {
-        continue;
-      }
-      const lineRef = String(row.gtfs_route__line_ref);
-      const summary = byLine.get(lineRef);
+    for (const call of calls) {
+      const summary = byLine.get(call.routeId);
       if (!summary) {
-        byLine.set(lineRef, {
-          lineRef,
-          shortName: row.gtfs_route__route_short_name,
+        byLine.set(call.routeId, {
+          lineRef: call.routeId,
+          shortName: this.gtfs.getRoute(call.routeId)?.shortName ?? "",
           count: 1,
-          first: time,
-          last: time,
-          dropOffOnly: row.pickup_type === 1,
+          first: call.time,
+          last: call.time,
+          dropOffOnly: call.pickupType === 1,
         });
         continue;
       }
       summary.count++;
-      if (time < summary.first) {
-        summary.first = time;
+      if (call.time < summary.first) {
+        summary.first = call.time;
       }
-      if (time > summary.last) {
-        summary.last = time;
+      if (call.time > summary.last) {
+        summary.last = call.time;
       }
-      if (row.pickup_type !== 1) {
+      if (call.pickupType !== 1) {
         summary.dropOffOnly = false;
       }
     }
@@ -451,21 +468,11 @@ export class TransitService {
   async getStopLines(args: GetStopLinesArgs): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     const stop = this.requireStop(args.stop_code);
-    const date = args.date ?? israelDate();
-    const from = israelLocalToUtc(date, "00:00");
-    const to = israelLocalToUtc(date, "27:59");
-    const rows = await this.rideStopsCache.get(
-      `lines:${args.stop_code}:${date}`,
-      async () =>
-        await this.stride.rideStops({
-          stopCode: args.stop_code,
-          date,
-          fromUtc: from,
-          toUtc: to,
-          limit: 5000,
-        }),
+    const date = this.serviceDate(args.date);
+    const calls = await this.fromTimetable(
+      async () => await this.timetable.callsOnServiceDates(stop.id, [date]),
     );
-    const lines = this.summarizeLines(rows)
+    const lines = this.summarizeLines(calls)
       .map((summary) => {
         const route = this.gtfs.getRoute(summary.lineRef);
         return compact<JsonObject>({
@@ -483,7 +490,22 @@ export class TransitService {
           numeric: true,
         }),
       );
-    return { stop: this.formatStop(stop), date, count: lines.length, lines };
+    return compact({
+      stop: this.formatStop(stop),
+      date,
+      count: lines.length,
+      lines,
+      note: lines.length ? undefined : await this.coverageNote(date),
+    });
+  }
+
+  /** A YYYY-MM-DD service date, today in Israel by default. */
+  private serviceDate(date?: string): string {
+    const serviceDate = date ?? israelDate();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate)) {
+      throw new UserError("date must be YYYY-MM-DD");
+    }
+    return serviceDate;
   }
 
   /** search_lines */
@@ -506,72 +528,47 @@ export class TransitService {
     };
   }
 
-  /** The Stride route of a line on a date and the stops of one sample trip. */
-  private async lineRide(
-    lineRef: string,
-    date: string,
-  ): Promise<{ route: StrideRoute; stops: StrideRideStop[] }> {
-    const routes = await this.routesCache.get(
-      `route:${lineRef}:${date}`,
-      async () => await this.stride.routes({ lineRefs: lineRef, date, limit: 1 }),
-    );
-    const [route] = routes;
-    if (!route) {
+  /** The stops of a line (one sample trip), checking that it runs on the date. */
+  private async lineStops(lineRef: string, date: string): Promise<PatternStop[]> {
+    const stops = await this.fromTimetable(async () => await this.timetable.routePattern(lineRef));
+    if (!stops.length) {
       throw new UserError(
-        `line_ref ${lineRef} has no service in the GTFS feed on ${date}. Use search_lines to get valid line_refs.`,
+        `line_ref ${lineRef} has no trips in the current MoT GTFS feed. Use search_lines to get valid line_refs.`,
       );
     }
-    const rides = await this.ridesCache.get(
-      `rides:${route.id}`,
-      async () => await this.stride.rides({ gtfsRouteId: route.id, limit: 1 }),
-    );
-    const [ride] = rides;
-    if (!ride) {
-      throw new UserError(`No trips found for line_ref ${lineRef} on ${date}.`);
+    if (!(await this.timetable.routeRunsOn(lineRef, date))) {
+      throw new UserError(
+        (await this.coverageNote(date)) ??
+          `line_ref ${lineRef} has no service on ${date} (it may not run on that weekday). Try another date, or get_stop_lines for the lines at a stop.`,
+      );
     }
-    const stops = await this.rideStopsCache.get(
-      `ridestops:${ride.id}`,
-      async () => await this.stride.rideStops({ rideId: ride.id, limit: 500 }),
-    );
-    return { route, stops };
+    return stops;
   }
 
   /** get_line_stops */
   async getLineStops(args: GetLineStopsArgs): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
-    const date = args.date ?? israelDate();
-    const { route: strideRoute, stops } = await this.lineRide(args.line_ref, date);
-    const start = parseTimestamp(stops[0]?.departure_time ?? stops[0]?.arrival_time);
+    const date = this.serviceDate(args.date);
+    const stops = await this.lineStops(args.line_ref, date);
     const route = this.gtfs.getRoute(args.line_ref);
     return {
-      line: route
-        ? this.formatRoute(route)
-        : {
-            line_ref: args.line_ref,
-            line_number: strideRoute.route_short_name,
-            long_name: strideRoute.route_long_name,
-          },
+      line: route ? this.formatRoute(route) : { line_ref: args.line_ref },
       date,
       stop_count: stops.length,
-      stops: stops.map((rideStop) => {
-        const time = parseTimestamp(rideStop.arrival_time ?? rideStop.departure_time);
-        const localStop = this.gtfs.getStop(String(rideStop.gtfs_stop__code));
+      stops: stops.map((patternStop) => {
+        const stop = this.gtfs.stopsById.get(patternStop.stopId);
         return compact({
-          seq: rideStop.stop_sequence,
-          stop_code: String(rideStop.gtfs_stop__code),
-          name: rideStop.gtfs_stop__name,
-          name_en: localStop?.nameEn,
-          city: rideStop.gtfs_stop__city,
-          lat: rideStop.gtfs_stop__lat,
-          lon: rideStop.gtfs_stop__lon,
-          minutes_from_start: time && start ? Math.round(minutesBetween(start, time)) : undefined,
-          km_from_start:
-            typeof rideStop.shape_dist_traveled === "number"
-              ? Math.round(rideStop.shape_dist_traveled / 100) / 10
-              : undefined,
-          drop_off_only: rideStop.pickup_type === 1 ? true : undefined,
+          seq: patternStop.stopSequence,
+          stop_code: stop?.code,
+          name: stop?.name,
+          name_en: stop?.nameEn,
+          city: stop?.city,
+          lat: stop?.lat,
+          lon: stop?.lon,
+          minutes_from_start: Math.round(patternStop.secondsFromStart / 60),
+          drop_off_only: patternStop.pickupType === 1 ? true : undefined,
           boarding_only:
-            rideStop.drop_off_type === 1 && rideStop.stop_sequence !== 1 ? true : undefined,
+            patternStop.dropOffType === 1 && patternStop.stopSequence !== 1 ? true : undefined,
         });
       }),
       note: "minutes_from_start is the planned travel time from the first stop (from one sample trip; varies by time of day).",
@@ -581,15 +578,16 @@ export class TransitService {
   /** get_line_schedule */
   async getLineSchedule(args: GetLineScheduleArgs): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
-    const date = args.date ?? israelDate();
+    const date = this.serviceDate(args.date);
     let stopCode = args.stop_code;
     if (!stopCode) {
-      const { stops } = await this.lineRide(args.line_ref, date);
-      const [origin] = stops;
-      if (!origin) {
-        throw new UserError(`No stops found for line_ref ${args.line_ref}`);
+      const [origin] = await this.lineStops(args.line_ref, date);
+      stopCode = this.gtfs.stopsById.get(origin.stopId)?.code;
+      if (!stopCode) {
+        throw new UserError(
+          `The first stop of line_ref ${args.line_ref} is not in the stops table.`,
+        );
       }
-      stopCode = String(origin.gtfs_stop__code);
     }
     const schedule = await this.getStopSchedule({
       stop_code: stopCode,
@@ -608,6 +606,7 @@ export class TransitService {
       count: schedule.count,
       times: schedule.departures.map((departure) => departure.time),
       source: schedule.source,
+      note: schedule.count ? undefined : schedule.note,
     });
   }
 
@@ -720,7 +719,11 @@ export class TransitService {
         mot_siri_key_configured: Boolean(this.config.motSiriKey),
         curlbus_relay_url: this.config.curlbusRelayUrl,
       },
-      timetables_and_vehicle_history: { stride_url: this.config.strideUrl },
+      planned_timetable: compact({
+        source: "MOT GTFS feed (calendar, trips, stop_times)",
+        ...this.timetable.status(),
+      }),
+      vehicle_history: { stride_url: this.config.strideUrl },
     };
   }
 }

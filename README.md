@@ -17,13 +17,13 @@ Examples of what an agent can now answer:
 | Tool                      | What it returns                                                                                             | Source                              |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                         | MOT GTFS (local index)              |
-| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                              | GTFS + Stride                       |
+| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                              | GTFS                                |
 | `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, live GPS position, optional line filter | **SIRI-SM** (MOT direct or curlbus) |
-| `get_stop_schedule`       | Planned departures at a stop for any date/time window                                                       | GTFS via Stride                     |
-| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                          | GTFS via Stride                     |
+| `get_stop_schedule`       | Planned departures at a stop for any date/time window                                                       | GTFS                                |
+| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                          | GTFS                                |
 | `search_lines`            | Lines by number / operator / origin-destination text / mode                                                 | GTFS (local index)                  |
-| `get_line_stops`          | Ordered stops of a line with planned minutes and km from start                                              | GTFS via Stride                     |
-| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                    | GTFS via Stride                     |
+| `get_line_stops`          | Ordered stops of a line with planned minutes from start                                                     | GTFS                                |
+| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                    | GTFS                                |
 | `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                  | SIRI archive (Stride)               |
 | `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                              | GTFS                                |
 | `get_data_sources_status` | Feed freshness and active real-time provider                                                                | –                                   |
@@ -34,11 +34,11 @@ All times are Israel local time (`Asia/Jerusalem`), returned both as `HH:MM` and
 
 ## Data sources (short version)
 
-|                                  |                                                                                                                                                                                                                         |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Static**                       | MOT GTFS, `gtfs.mot.gov.il` (nightly). Only `agency`, `routes`, `stops`, `translations` (~2.5MB of the 140MB zip) are fetched with HTTP Range requests and cached on disk.                                              |
-| **Real-time**                    | MOT **SIRI-SM**. Used directly if you have a MOT key (`MOT_SIRI_API_KEY`). Otherwise the server uses [curlbus.app](https://curlbus.app), a public open-source proxy of the same feed, through the curlbus-relay server. |
-| **Timetables / vehicle history** | [Open Bus Stride](https://open-bus-stride-api.hasadna.org.il/docs) by Hasadna, a public database of all GTFS and SIRI data.                                                                                             |
+|                     |                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Static**          | MOT GTFS, `gtfs.mot.gov.il` (nightly). `agency`, `routes`, `stops`, `translations` (~2.5MB of the 140MB zip) are fetched with HTTP Range requests and cached on disk. The timetable (`calendar`, `trips`, `stop_times`) is streamed once per feed into an on-disk index (a few hundred MB): planned times for every date the feed covers, about two months ahead. |
+| **Real-time**       | MOT **SIRI-SM**. Used directly if you have a MOT key (`MOT_SIRI_API_KEY`). Otherwise the server uses [curlbus.app](https://curlbus.app), a public open-source proxy of the same feed, through the curlbus-relay server.                                                                                                                                           |
+| **Vehicle history** | [Open Bus Stride](https://open-bus-stride-api.hasadna.org.il/docs) by Hasadna, a public database of all GTFS and SIRI data (its timetables cover only past days, so they are not used).                                                                                                                                                                           |
 
 Full research (Hebrew): [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
@@ -221,10 +221,12 @@ servers/
     realtime.ts         real-time provider selection + caching + fallback
     sources/
       gtfs-static.ts    MOT GTFS download (range requests), parsing, search indexes
+      gtfs-timetable.ts MOT GTFS timetable: streams stop_times into an on-disk index
+      gtfs-cache.ts     the allowlist of cache file names
       zip-range.ts      reads single entries from a remote ZIP via HTTP Range
       siri.ts           MOT SIRI-SM client + parser
       curlbus.ts        client of the curlbus-relay + parser
-      stride.ts         Open Bus Stride API client
+      stride.ts         Open Bus Stride API client (vehicle positions)
 ```
 
 Every `*.ts` with types has a matching `*.types.ts`.

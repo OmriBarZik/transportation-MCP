@@ -1,0 +1,279 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { readConfig } from "../src/config.ts";
+import { errorMessage } from "../src/errors.ts";
+import { cacheFilePath } from "../src/sources/gtfs-cache.ts";
+import { GtfsStatic } from "../src/sources/gtfs-static.ts";
+import {
+  GtfsTimetable,
+  addDays,
+  gtfsSeconds,
+  serviceRunsOn,
+  splitCsvLine,
+} from "../src/sources/gtfs-timetable.ts";
+import { TransitService } from "../src/service.ts";
+import { fixtureFiles } from "./fixtures/gtfs.ts";
+import { buildZip } from "./fixtures/zip.ts";
+import type { RealtimeSource } from "../src/service.types.ts";
+import type { Server } from "bun";
+
+type Row = Record<string, unknown>;
+
+/** True for a JSON object row. */
+function isRow(value: unknown): value is Row {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The object rows of a JSON array (empty when it is not an array). */
+function rows(value: unknown): Row[] {
+  return Array.isArray(value) ? value.filter(isRow) : [];
+}
+
+/** The value a promise rejects with; fails the test if it resolves. */
+async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected the promise to reject");
+}
+
+// Service 1 runs Sunday to Thursday, service 2 on Fridays, from 2026-12-15 to 2027-02-15.
+// Trip t1: train 406 (route 30103) at Tel Aviv Merkaz (stop 37358, code 17038).
+// Trips t2/t3: bus 347 (route 10933) from HaTidhar (942, code 39907) via Azrieli (13103, code 21472)
+// to the central station (5000, code 28627), where t2 is drop-off only.
+// Trip t4: a late train whose times pass midnight (24:30, 25:10).
+const timetableFiles = {
+  "calendar.txt": `\uFEFFservice_id,sunday,monday,tuesday,wednesday,thursday,friday,saturday,start_date,end_date
+1,1,1,1,1,1,0,0,20261215,20270215
+2,0,0,0,0,0,1,0,20261215,20270215
+`,
+  "trips.txt": `\uFEFFroute_id,service_id,trip_id,trip_headsign,direction_id,shape_id
+30103,1,t1,"כרמיאל, ""מרכז""",0,1
+10933,1,t2,ת"א,0,2
+10933,2,t3,ת"א,0,2
+30103,1,t4,כרמיאל,0,1
+`,
+  "stop_times.txt": `\uFEFFtrip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type,shape_dist_traveled
+t1,09:03:00,09:03:00,37358,1,0,1,0
+t1,09:20:00,09:20:00,5000,2,1,0,9000
+t2,08:00:00,08:00:00,942,1,0,1,0
+t2,08:30:00,08:31:00,13103,2,0,0,12000
+t2,08:50:00,08:50:00,5000,3,1,0,15000
+t3,10:00:00,10:00:00,942,1,0,1,0
+t3,10:40:00,10:40:00,13103,2,0,0,12000
+t4,24:30:00,24:30:00,37358,1,0,1,0
+t4,25:10:00,25:10:00,5000,2,1,0,9000
+`,
+};
+
+const zip = buildZip({ ...fixtureFiles, ...timetableFiles });
+let lastModified = "Fri, 18 Dec 2026 02:00:00 GMT";
+let server: Server<undefined>;
+let url: string;
+const ranges: string[] = [];
+
+/** Serve the fixture feed with HEAD and Range support, like gtfs.mot.gov.il. */
+function serveZip(request: Request): Response {
+  if (request.method === "HEAD") {
+    return new Response(null, {
+      headers: { "Content-Length": String(zip.length), "Last-Modified": lastModified },
+    });
+  }
+  const match = /bytes=(\d+)-(\d+)/.exec(request.headers.get("range") ?? "");
+  if (!match) {
+    return new Response(zip);
+  }
+  ranges.push(match[0]);
+  const start = Number(match[1]);
+  const end = Math.min(Number(match[2]), zip.length - 1);
+  return new Response(zip.subarray(start, end + 1), {
+    status: 206,
+    headers: { "Content-Range": `bytes ${start}-${end}/${zip.length}` },
+  });
+}
+
+const cacheDir = mkdtempSync(join(tmpdir(), "gtfs-timetable-"));
+let timetable: GtfsTimetable;
+let service: TransitService;
+
+const realtime: RealtimeSource = {
+  providerNames: ["test"],
+  getStopVisits: async () => await Promise.reject(new Error("no live data in this test")),
+};
+
+beforeAll(async () => {
+  server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: serveZip });
+  url = new URL("/israel-public-transportation.zip", server.url).href;
+  timetable = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir });
+  const gtfs = new GtfsStatic({ url: "", maxAgeHours: 24 });
+  gtfs.ingest(fixtureFiles);
+  gtfs.loadedAt = new Date();
+  service = new TransitService(readConfig({}), { gtfs, realtime, timetable });
+  // The first query starts the build and says the timetable is not ready yet.
+  const error = await rejectionOf(service.getStopSchedule({ stop_code: "17038" }));
+  expect(errorMessage(error)).toMatch(/being indexed/);
+  await timetable.waitForBuild();
+});
+
+afterAll(async () => {
+  await server.stop(true);
+});
+
+test("GtfsTimetable helpers parse GTFS times, dates, calendars and quoted CSV", () => {
+  expect(gtfsSeconds("09:03:00")).toBe(9 * 3600 + 3 * 60);
+  expect(gtfsSeconds("25:10:00")).toBe(25 * 3600 + 10 * 60);
+  expect(gtfsSeconds("")).toBeUndefined();
+  expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  expect(splitCsvLine('30103,1,t1,"כרמיאל, ""מרכז""",0')).toEqual([
+    "30103",
+    "1",
+    "t1",
+    'כרמיאל, "מרכז"',
+    "0",
+  ]);
+  const weekdays = {
+    id: "1",
+    days: 0b0011111,
+    start: "20261215",
+    end: "20270215",
+    added: [],
+    removed: [],
+  };
+  expect(serviceRunsOn(weekdays, "2026-12-20")).toBe(true); // Sunday
+  expect(serviceRunsOn(weekdays, "2026-12-25")).toBe(false); // Friday
+  expect(serviceRunsOn(weekdays, "2027-03-01")).toBe(false); // after end_date
+  expect(serviceRunsOn({ ...weekdays, removed: ["20261220"] }, "2026-12-20")).toBe(false);
+  expect(serviceRunsOn({ ...weekdays, added: ["20261226"] }, "2026-12-26")).toBe(true);
+});
+
+test("GtfsTimetable streams the feed with range requests and indexes it on disk", async () => {
+  expect(ranges.length > 0).toBeTruthy();
+  const status = timetable.status();
+  expect(status.state).toBe("ready");
+  expect(status.trips).toBe(4);
+  expect(status.stopCalls).toBe(9);
+  expect(status.coverage).toEqual({ from: "2026-12-15", to: "2027-02-15" });
+  expect(await Bun.file(cacheFilePath(cacheDir, "timetable-meta.json")).exists()).toBe(true);
+  expect(() => cacheFilePath(cacheDir, "timetable-shard-256.bin")).toThrow(/unexpected cache file/);
+});
+
+test("TransitService get_stop_schedule returns planned departures for a future date, with train numbers", async () => {
+  // A Sunday after the feed was published (Stride has no timetable for days that haven't happened).
+  const schedule = await service.getStopSchedule({
+    stop_code: "17038",
+    date: "2026-12-20",
+    from_time: "09:00",
+    hours: 1,
+  });
+  expect(schedule.count).toBe(1);
+  expect(schedule.source).toBe("MOT GTFS planned timetable");
+  const [departure] = rows(schedule.departures);
+  expect(departure.time).toBe("09:03");
+  expect(departure.time_iso).toBe("2026-12-20T09:03:00+02:00");
+  expect(departure.line_number).toBe("406");
+  expect(departure.line_ref).toBe("30103");
+  expect(departure.mode).toBe("rail");
+  expect(JSON.stringify(schedule)).not.toContain("NaN");
+});
+
+test("TransitService get_stop_schedule follows the calendar, line filters and drop-off-only calls", async () => {
+  const friday = await service.getStopSchedule({
+    stop_code: "39907",
+    date: "2026-12-25",
+    from_time: "06:00",
+    hours: 12,
+  });
+  expect(rows(friday.departures).map((departure) => departure.time)).toEqual(["10:00"]);
+  const sunday = await service.getStopSchedule({
+    stop_code: "28627",
+    date: "2026-12-20",
+    from_time: "08:00",
+    hours: 2,
+  });
+  expect(rows(sunday.departures).map((departure) => departure.line_number)).toEqual(["347", "406"]);
+  expect(rows(sunday.departures).every((departure) => departure.drop_off_only === true)).toBe(true);
+  expect(String(sunday.note)).toMatch(/2 entries are drop_off_only/);
+  const onlyTrain = await service.getStopSchedule({
+    stop_code: "28627",
+    date: "2026-12-20",
+    from_time: "08:00",
+    hours: 2,
+    line: "406",
+  });
+  expect(rows(onlyTrain.departures).map((departure) => departure.line_ref)).toEqual(["30103"]);
+});
+
+test("GtfsTimetable puts trips after midnight on the previous service day", async () => {
+  const night = await service.getStopSchedule({
+    stop_code: "17038",
+    date: "2026-12-21",
+    from_time: "00:00",
+    hours: 1,
+  });
+  const [departure] = rows(night.departures);
+  expect(departure.time_iso).toBe("2026-12-21T00:30:00+02:00");
+  // Saturday night: service 1 does not run on Saturday, so nothing after midnight on Sunday.
+  const saturdayNight = await service.getStopSchedule({
+    stop_code: "17038",
+    date: "2026-12-20",
+    from_time: "00:00",
+    hours: 1,
+  });
+  expect(saturdayNight.count).toBe(0);
+});
+
+test("TransitService explains dates outside the feed instead of an empty list", async () => {
+  const schedule = await service.getStopSchedule({ stop_code: "17038", date: "2027-03-01" });
+  expect(schedule.count).toBe(0);
+  expect(String(schedule.note)).toMatch(/covers 2026-12-15 to 2027-02-15/);
+});
+
+test("TransitService get_stop_lines summarizes a future service day", async () => {
+  const result = await service.getStopLines({ stop_code: "28627", date: "2026-12-20" });
+  const lines = rows(result.lines);
+  expect(lines.map((line) => line.line_number)).toEqual(["347", "406"]);
+  const train = lines.find((line) => line.line_ref === "30103");
+  expect(train?.trips_today).toBe(2);
+  expect(train?.first).toBe("09:20");
+  expect(train?.last).toBe("01:10");
+  expect(train?.drop_off_only).toBe(true);
+});
+
+test("TransitService get_line_stops and get_line_schedule use the timetable", async () => {
+  const stops = await service.getLineStops({ line_ref: "10933", date: "2026-12-20" });
+  expect(rows(stops.stops).map((stop) => [stop.stop_code, stop.minutes_from_start])).toEqual([
+    ["39907", 0],
+    ["21472", 30],
+    ["28627", 50],
+  ]);
+  const friday = await service.getLineSchedule({ line_ref: "10933", date: "2026-12-25" });
+  expect(friday.at_origin).toBe(true);
+  expect(friday.times).toEqual(["10:00"]);
+  const error = await rejectionOf(service.getLineStops({ line_ref: "10933", date: "2026-12-26" }));
+  expect(errorMessage(error)).toMatch(/no service on 2026-12-26/);
+});
+
+test("GtfsTimetable reloads its index from disk and rebuilds only when the feed changes", async () => {
+  const fromDisk = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir });
+  await fromDisk.ensureReady();
+  const calls = await fromDisk.callsOnServiceDates("37358", ["2026-12-20"]);
+  expect(calls.map((call) => call.time.toISOString())).toEqual([
+    "2026-12-20T07:03:00.000Z",
+    "2026-12-20T22:30:00.000Z",
+  ]);
+  const before = ranges.length;
+  const stale = new GtfsTimetable({ url, maxAgeHours: 0, cacheDir });
+  await stale.ensureReady();
+  await stale.waitForBuild();
+  // Only HEAD and the central directory were fetched: the feed had not changed.
+  expect(ranges.length - before).toBeLessThanOrEqual(2);
+  lastModified = "Sat, 19 Dec 2026 02:00:00 GMT";
+  const changed = new GtfsTimetable({ url, maxAgeHours: 0, cacheDir });
+  await changed.ensureReady();
+  await changed.waitForBuild();
+  expect(changed.status().feedPublished).toBe("2026-12-19T02:00:00.000Z");
+});

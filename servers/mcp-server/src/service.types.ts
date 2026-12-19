@@ -1,6 +1,7 @@
 import type { Logger } from "@transit/logger";
 import type { GtfsStatic } from "./sources/gtfs-static.ts";
 import type { RealtimeService } from "./realtime.ts";
+import type { GtfsTimetable } from "./sources/gtfs-timetable.ts";
 import type { StrideClient } from "./sources/stride.ts";
 
 export type JsonObject = Record<string, unknown>;
@@ -13,6 +14,7 @@ export type ServiceDependencies = {
   gtfs?: GtfsStatic;
   realtime?: RealtimeSource;
   stride?: StrideClient;
+  timetable?: GtfsTimetable;
 };
 
 export type LineFilter = { lineNumber?: string; lineRefs?: Set<string> };

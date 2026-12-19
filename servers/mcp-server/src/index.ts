@@ -32,12 +32,20 @@ async function handleMcpRequest(
   }
 }
 
-/** Warm the GTFS cache in the background so the first tool call is fast. */
+/**
+ * Warm the GTFS cache in the background so the first tool call is fast, and
+ * start indexing the timetable (minutes on the first start; then from disk).
+ */
 async function warmGtfs(service: TransitService, logger: Logger): Promise<void> {
   try {
     await service.gtfs.ensureLoaded();
   } catch (error) {
     logger.error("initial GTFS load failed", { error: errorMessage(error) });
+  }
+  try {
+    await service.timetable.ensureReady();
+  } catch {
+    // Not built yet: ensureReady started the build, which logs its own outcome.
   }
 }
 
