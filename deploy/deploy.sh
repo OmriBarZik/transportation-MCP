@@ -6,8 +6,9 @@
 # 1. Syncs what the deploy user owns from this commit: the transit.service user
 #    unit, and new settings from transit.env.example (added commented out; the
 #    real transit.env is never changed otherwise).
-# 2. Pulls this commit's images (sha-<commit>) and restarts the stack, waiting
-#    until every container is healthy.
+# 2. Pulls this commit's images (sha-<commit>) and restarts the stack through
+#    stack.sh (secrets from Bitwarden or transit.env), waiting until every
+#    container is healthy.
 set -euo pipefail
 
 readonly APP_DIR=/opt/transit
@@ -46,22 +47,15 @@ done < <(grep -E '^[A-Z][A-Z0-9_]*=' "$REPO_DIR/deploy/transit.env.example")
 image_tag="sha-${commit:0:7}"
 echo "deploying ${commit} (${image_tag})"
 
-# transit.env is also an --env-file so compose can read CLOUDFLARE_TUNNEL_TOKEN;
-# IMAGE_TAG and COMPOSE_PROFILES come from this script's environment.
-compose=(docker compose --project-directory "$APP_DIR" --env-file "$APP_DIR/transit.env"
-  --file "$REPO_DIR/deploy/compose.yaml")
+# stack.sh runs compose with the secrets: from Bitwarden Secrets Manager when
+# /opt/transit/bws.token exists, otherwise from transit.env. It also starts the
+# Cloudflare Tunnel only when its token is set.
+stack=(bash "$REPO_DIR/deploy/stack.sh")
 export IMAGE_TAG="$image_tag"
-# The Cloudflare Tunnel runs only when its token is set.
-if grep -Eq '^CLOUDFLARE_TUNNEL_TOKEN=.+' "$APP_DIR/transit.env"; then
-  export COMPOSE_PROFILES=tunnel
-else
-  export COMPOSE_PROFILES=""
-  "${compose[@]}" --profile tunnel rm --stop --force cloudflared >/dev/null 2>&1 || true
-fi
-"${compose[@]}" pull --quiet
-"${compose[@]}" up --detach --remove-orphans --wait --wait-timeout 180
+"${stack[@]}" pull --quiet
+"${stack[@]}" up --detach --remove-orphans --wait --wait-timeout 180
 
 # Remember what runs, so a reboot (transit.service) starts the same thing.
-printf 'IMAGE_TAG=%s\nCOMPOSE_PROFILES=%s\n' "$image_tag" "$COMPOSE_PROFILES" >"$APP_DIR/.env"
+printf 'IMAGE_TAG=%s\n' "$image_tag" >"$APP_DIR/.env"
 docker image prune --force >/dev/null
-"${compose[@]}" ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'
+docker compose --project-name transit ps --format 'table {{.Service}}\t{{.Image}}\t{{.Status}}'

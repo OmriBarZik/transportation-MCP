@@ -2,9 +2,11 @@
 # another project name). Images come from GHCR, published by .github/workflows/cd.yml.
 #
 #   IMAGE_TAG         set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
-#   COMPOSE_PROFILES  set by deploy.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
-#   transit.env       secrets and settings, on the server only (mode 600, never committed);
-#                     also passed as --env-file, for ${CLOUDFLARE_TUNNEL_TOKEN}
+#   COMPOSE_PROFILES  set by stack.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
+#   transit.env       settings, and the secrets unless Bitwarden is used; on the server
+#                     only (mode 600, never committed); also passed as --env-file
+#   secrets           MOT_SIRI_API_KEY and CLOUDFLARE_TUNNEL_TOKEN: from Bitwarden
+#                     Secrets Manager (`bws run`, see stack.sh) or from transit.env
 name: transit
 
 x-hardening: &hardening
@@ -34,6 +36,8 @@ services:
       - path: transit.env
         required: true
     environment:
+      # From Bitwarden (stack.sh) when it is used, otherwise from transit.env.
+      MOT_SIRI_API_KEY: ${MOT_SIRI_API_KEY:-}
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
     # Loopback only, for the SSH tunnel (see DEPLOY.md); the public URL goes
