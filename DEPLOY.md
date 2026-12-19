@@ -261,21 +261,17 @@ from your laptop.
 In the repository: **Settings → Environments → New environment → `production`**.
 
 - Optional: under _Deployment branches and tags_, choose _Selected branches_ and add `main`.
-- Add two **environment secrets**:
+- Add three **environment secrets**:
 
 | Name                 | Value                                                                                      |
 | -------------------- | ------------------------------------------------------------------------------------------ |
+| `DEPLOY_HOST`        | `<server-ip>`, the address you SSH to                                                      |
 | `DEPLOY_SSH_KEY`     | Full contents of the private `transit-deploy` file, including the `-----BEGIN`/`END` lines |
 | `DEPLOY_KNOWN_HOSTS` | The line `add-ci-key` printed: `<server-ip> ssh-ed25519 AAAA...`                           |
 
-Then go to **Settings → Secrets and variables → Actions → Variables → New repository variable**:
-
-| Name          | Value         |
-| ------------- | ------------- |
-| `DEPLOY_HOST` | `<server-ip>` |
-
-`DEPLOY_HOST` must be a **repository** variable, not an environment variable, because the job's `if:`
-reads it before the environment is loaded. Until it is set, the deploy job is skipped and CD stays green.
+`DEPLOY_HOST` is a secret, not a variable, so the server's address stays private: GitHub masks it in the
+logs, and the workflow never prints it. Until all three are set, the deploy step says so in a notice and
+succeeds, so CD stays green.
 
 No other secret is needed. Publishing to GHCR uses the built-in `GITHUB_TOKEN`, and pulls are anonymous.
 

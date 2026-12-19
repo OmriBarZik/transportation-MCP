@@ -497,7 +497,7 @@ cmd_add_ci_key() {
 GitHub repository settings (Settings → Environments → production):
   secret   DEPLOY_SSH_KEY       the PRIVATE key file that goes with this public key
   secret   DEPLOY_KNOWN_HOSTS   <server-ip> $host_key
-  variable DEPLOY_HOST          <server-ip>
+  secret   DEPLOY_HOST          <server-ip>
 (<server-ip> is the address you SSH to; this server's addresses: $(hostname -I))
 SECRETS
 }
