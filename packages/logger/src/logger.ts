@@ -68,7 +68,18 @@ export function createLogger(options: LoggerOptions): Logger {
       return;
     }
     const merged = serializeFields({ ...baseFields, ...fields });
-    sink[lineLevel](formatLine(format, now(), lineLevel, options.scope, message, merged));
+    const line = formatLine(format, now(), lineLevel, options.scope, message, merged);
+    // Each method is named in full: an indexed call such as sink[lineLevel] hides
+    // which console method runs, which stops `bun compile --trim` from trimming.
+    if (lineLevel === "debug") {
+      sink.debug(line);
+    } else if (lineLevel === "info") {
+      sink.info(line);
+    } else if (lineLevel === "warn") {
+      sink.warn(line);
+    } else {
+      sink.error(line);
+    }
   };
 
   return {

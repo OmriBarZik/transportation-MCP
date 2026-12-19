@@ -32,8 +32,17 @@ jobs:
         run: bun fmt --check
       - name: bun test
         run: bun test
-      - name: bun build --compile (both servers)
+      - name: bun compile --trim (both servers)
         run: bun run build
+      # bun test runs the sources; a trimmed executable can still miss an API, so
+      # start each binary and probe it with its own --healthcheck.
+      - name: Run the compiled servers
+        run: |
+          RELAY_PORT=3101 servers/curlbus-relay/dist/curlbus-relay &
+          PORT=3100 servers/mcp-server/dist/mcp-server &
+          sleep 2
+          servers/curlbus-relay/dist/curlbus-relay --healthcheck --url=http://127.0.0.1:3101/health
+          servers/mcp-server/dist/mcp-server --healthcheck --url=http://127.0.0.1:3100/health
 
   docker:
     name: Build image (${{ matrix.package }})
