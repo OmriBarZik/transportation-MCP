@@ -3,10 +3,9 @@
 #
 #   IMAGE_TAG         set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
 #   COMPOSE_PROFILES  set by stack.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
-#   transit.env       settings, and the secrets unless Bitwarden is used; on the server
-#                     only (mode 600, never committed); also passed as --env-file
-#   secrets           MOT_SIRI_API_KEY and CLOUDFLARE_TUNNEL_TOKEN: from Bitwarden
-#                     Secrets Manager (`bws run`, see stack.sh) or from transit.env
+#   transit.env       settings that are not secret, on the server only (mode 600)
+#   secrets           MOT_SIRI_API_KEY and CLOUDFLARE_TUNNEL_TOKEN: only from Bitwarden
+#                     Secrets Manager, in the environment (`bws run`, see stack.sh)
 name: transit
 
 x-hardening: &hardening
@@ -36,7 +35,7 @@ services:
       - path: transit.env
         required: true
     environment:
-      # From Bitwarden (stack.sh) when it is used, otherwise from transit.env.
+      # From Bitwarden (stack.sh); overrides anything in transit.env.
       MOT_SIRI_API_KEY: ${MOT_SIRI_API_KEY:-}
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
@@ -54,7 +53,7 @@ services:
   # hostname to http://mcp-server:3000 (configured in the Cloudflare dashboard).
   # That HTTP route must be its only one: no SSH/TCP route, no route to the
   # host. SSH is reachable only at the server's IP (DEPLOY.md, step 7).
-  # No inbound port; only runs when CLOUDFLARE_TUNNEL_TOKEN is set.
+  # No inbound port; only runs when the Bitwarden project has CLOUDFLARE_TUNNEL_TOKEN.
   cloudflared:
     <<: *hardening
     image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4

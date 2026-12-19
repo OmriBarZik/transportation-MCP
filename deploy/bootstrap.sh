@@ -428,8 +428,13 @@ cmd_setup() {
   if [[ -f "$SSH_HARDENING" ]]; then
     apply_ssh_hardening
   fi
-  log "First deploy"
-  as_deploy "$DEPLOY_BIN"
+  # The secrets come only from Bitwarden: the first deploy needs its access token.
+  local deployed=false
+  if [[ -f "$APP_DIR/bws.token" ]]; then
+    log "First deploy"
+    as_deploy "$DEPLOY_BIN"
+    deployed=true
+  fi
   # After the deploy, so its .env write doesn't start an update mid-setup.
   install_auto_update
   cat <<NEXT
@@ -440,6 +445,13 @@ Setup done. Next (DEPLOY.md):
   2. Only then, here as root:               $0 harden-ssh
   3. Add the CI key:                         $0 add-ci-key "<contents of the .pub file>"
 NEXT
+  if ! $deployed; then
+    cat <<NEXT
+  Not deployed yet: the secrets come only from Bitwarden. Put the access token
+  in $APP_DIR/bws.token and BWS_PROJECT_ID in $APP_DIR/transit.env, then run
+  transit-deploy as $DEPLOY_USER (DEPLOY.md, step 4).
+NEXT
+  fi
 }
 
 # Non-interactive and idempotent: everything root owns, as setup left it, from

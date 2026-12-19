@@ -6,20 +6,19 @@
 #   stack.sh up --detach --remove-orphans --wait
 #   stack.sh ps
 #
-# Secrets (MOT_SIRI_API_KEY, CLOUDFLARE_TUNNEL_TOKEN):
-#   /opt/transit/bws.token exists  from Bitwarden Secrets Manager: `bws run` puts
-#                                  the project's secrets (BWS_PROJECT_ID in
-#                                  transit.env) in compose's environment. If
-#                                  that fails, nothing is started.
-#   no token file                  from /opt/transit/transit.env, as before.
-# Settings that are not secret always come from transit.env. A value from
-# Bitwarden overrides the same name in transit.env.
+# The secrets (MOT_SIRI_API_KEY, CLOUDFLARE_TUNNEL_TOKEN) come only from
+# Bitwarden Secrets Manager: `bws run`, with the access token in
+# /opt/transit/bws.token, puts the project's secrets (BWS_PROJECT_ID in
+# transit.env) in compose's environment. Without the token, or if bws fails,
+# nothing is started. transit.env holds only settings that are not secret, and
+# a secret found there is refused.
 set -euo pipefail
 
 readonly APP_DIR=/opt/transit
 readonly REPO_DIR="$APP_DIR/repo"
 readonly ENV_FILE="$APP_DIR/transit.env"
 readonly TOKEN_FILE="$APP_DIR/bws.token"
+readonly SECRETS=(MOT_SIRI_API_KEY CLOUDFLARE_TUNNEL_TOKEN)
 readonly UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
 die() { printf 'stack.sh: %s\n' "$*" >&2; exit 1; }
@@ -37,7 +36,15 @@ export DOCKER_HOST="${DOCKER_HOST:-unix://$XDG_RUNTIME_DIR/docker.sock}"
 
 [[ -f "$ENV_FILE" ]] || die "$ENV_FILE is missing"
 
-if [[ "${1:-}" != --with-secrets && -e "$TOKEN_FILE" ]]; then
+for name in "${SECRETS[@]}"; do
+  [[ -z "$(setting "$name")" ]] \
+    || die "$name is set in $ENV_FILE: secrets come only from Bitwarden. Add it to the Bitwarden project, then delete the line"
+done
+
+[[ -e "$TOKEN_FILE" ]] \
+  || die "$TOKEN_FILE is missing: the secrets come from Bitwarden Secrets Manager (DEPLOY.md, step 4)"
+
+if [[ "${1:-}" != --with-secrets ]]; then
   # The token unlocks the secrets: only deploy may read it, and nobody may write it.
   read -r owner mode < <(stat -L -c '%u %a' "$TOKEN_FILE")
   [[ "$owner" == "$uid" && "$mode" =~ ^[46]00$ ]] \
@@ -45,7 +52,7 @@ if [[ "${1:-}" != --with-secrets && -e "$TOKEN_FILE" ]]; then
   command -v bws >/dev/null || die "bws is not installed (bootstrap.sh installs it; run: sudo systemctl start transit-update)"
   project_id="$(setting BWS_PROJECT_ID)"
   [[ "$project_id" =~ $UUID_RE ]] \
-    || die "set BWS_PROJECT_ID in $ENV_FILE to the Bitwarden project's id (see DEPLOY.md), or remove $TOKEN_FILE"
+    || die "set BWS_PROJECT_ID in $ENV_FILE to the Bitwarden project's id (DEPLOY.md, step 4)"
   server_url="$(setting BWS_SERVER_URL)"
   if [[ -n "$server_url" ]]; then
     [[ "$server_url" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?/?$ ]] || die "BWS_SERVER_URL must be https://<host>"
@@ -62,21 +69,21 @@ if [[ "${1:-}" != --with-secrets && -e "$TOKEN_FILE" ]]; then
     exec bash "$(printf '%q' "$REPO_DIR/deploy/stack.sh")" --with-secrets
 fi
 
-if [[ "${1:-}" == --with-secrets ]]; then
-  # Our own printf %q output, from above.
-  eval "set -- ${TRANSIT_STACK_ARGS:-}"
-  unset TRANSIT_STACK_ARGS
-fi
+# Only reached through `bws run` above, with the arguments it passed on.
+[[ "${1:-}" == --with-secrets && -n "${TRANSIT_STACK_ARGS+set}" ]] || die "run without --with-secrets"
+# Our own printf %q output, from above.
+eval "set -- ${TRANSIT_STACK_ARGS:-}"
+unset TRANSIT_STACK_ARGS
 
-# transit.env is an --env-file so compose can read ${CLOUDFLARE_TUNNEL_TOKEN} and
-# ${MOT_SIRI_API_KEY}; values in the environment (from Bitwarden) take precedence.
-# .env holds IMAGE_TAG of the running deploy (deploy.sh exports a newer one).
+# ${MOT_SIRI_API_KEY} and ${CLOUDFLARE_TUNNEL_TOKEN} in compose.yaml come from
+# this environment (Bitwarden) only. .env holds IMAGE_TAG of the running deploy
+# (deploy.sh exports a newer one).
 compose=(docker compose --project-directory "$APP_DIR")
 [[ -f "$APP_DIR/.env" ]] && compose+=(--env-file "$APP_DIR/.env")
-compose+=(--env-file "$ENV_FILE" --file "$REPO_DIR/deploy/compose.yaml")
+compose+=(--file "$REPO_DIR/deploy/compose.yaml")
 
-# The Cloudflare Tunnel runs only when its token is set, wherever it comes from.
-if [[ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" || -n "$(setting CLOUDFLARE_TUNNEL_TOKEN)" ]]; then
+# The Cloudflare Tunnel runs only when its secret is in the Bitwarden project.
+if [[ -n "${CLOUDFLARE_TUNNEL_TOKEN:-}" ]]; then
   export COMPOSE_PROFILES=tunnel
 else
   export COMPOSE_PROFILES=""
