@@ -75,8 +75,7 @@ jobs:
   deploy:
     name: Deploy to production
     needs: publish
-    # Skipped (CD stays green) until the server is set up and DEPLOY_HOST is set.
-    if: github.ref == 'refs/heads/main' && vars.DEPLOY_HOST != ''
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -85,9 +84,13 @@ jobs:
       group: deploy-production
       cancel-in-progress: false
     steps:
+      # DEPLOY_HOST is a secret so the server's address is never public. A job-level
+      # `if:` cannot read secrets, so the step checks them itself: until the server
+      # is set up it says so and succeeds, and CD stays green. GitHub masks secret
+      # values in the log; the step never prints the host itself either.
       - name: Deploy ${{ github.sha }}
         env:
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         # The key may only run /usr/local/bin/transit-deploy on the server (forced
@@ -95,12 +98,16 @@ jobs:
         # The server accepts only post-quantum key exchange; the runner's OpenSSH
         # (9.6+) negotiates sntrup761x25519-sha512 by default.
         run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "::notice title=Deploy skipped::DEPLOY_HOST, DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS must all be set as secrets of the production environment (see DEPLOY.md)."
+            exit 0
+          fi
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key \
-            -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o LogLevel=ERROR \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts \
             -o ConnectTimeout=20 -o ServerAliveInterval=15 \
             "deploy@${DEPLOY_HOST}" "$GITHUB_SHA"
