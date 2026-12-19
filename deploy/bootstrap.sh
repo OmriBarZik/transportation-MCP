@@ -11,9 +11,9 @@
 # every deploy), from a root-owned clone at the tip of origin/main:
 #
 #   bootstrap.sh update                           re-apply the root-level setup:
-#                                                 packages, Docker, AppArmor, ufw,
-#                                                 the deploy launcher, SSH hardening
-#                                                 (only if harden-ssh was run)
+#                                                 packages, Docker, AppArmor, bws,
+#                                                 ufw, the deploy launcher, SSH
+#                                                 hardening (only if harden-ssh was run)
 set -euo pipefail
 
 readonly DEPLOY_USER=deploy
@@ -26,6 +26,13 @@ readonly UPDATE_BIN=/usr/local/sbin/transit-update
 readonly SSH_HARDENING=/etc/ssh/sshd_config.d/00-transit-hardening.conf
 # Hybrid post-quantum key exchanges: ML-KEM (OpenSSH 9.9+) and sntrup761 (8.5+).
 readonly PQ_KEX_RE='mlkem768x25519-sha256|sntrup761x25519-sha512(@openssh\.com)?'
+# Bitwarden Secrets Manager CLI (github.com/bitwarden/sdk-sm releases). To update:
+# new version, and the sha256 of both linux-gnu zips from bws-sha256-checksums-<version>.txt.
+readonly BWS_VERSION=2.1.0
+readonly BWS_SHA256_X86_64=ba8233c3a4aee5d43e3c73bbd04d99e9bc5aba13bbbfd06d89b073abe732b860
+readonly BWS_SHA256_AARCH64=18253757286e119d450133a87eb463bf8c1ce418ce24c834f4f250d60cba6f9e
+readonly BWS_BIN=/usr/local/bin/bws
+readonly BWS_STAMP=/usr/local/lib/transit/bws.installed
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
@@ -61,7 +68,7 @@ install_base_packages() {
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -q
   apt-get upgrade -yq
-  apt-get install -yq ca-certificates curl git ufw unattended-upgrades
+  apt-get install -yq ca-certificates curl git ufw unattended-upgrades unzip
 }
 
 readonly DOCKER_PACKAGES=(docker-ce docker-ce-cli containerd.io docker-compose-plugin
@@ -175,6 +182,35 @@ profile transit-rootlesskit $bin flags=(unconfined) {
 PROFILE
     apparmor_parser -r "$own"
   fi
+}
+
+# bws, pinned: the zip must match the sha256 above, or nothing is installed. The
+# stamp records what was installed (version, target, sha256 of the binary), so
+# a matching binary is left alone and a changed one is replaced.
+install_bws() {
+  local target sha256 dir
+  case "$(dpkg --print-architecture)" in
+    amd64) target=x86_64-unknown-linux-gnu sha256="$BWS_SHA256_X86_64" ;;
+    arm64) target=aarch64-unknown-linux-gnu sha256="$BWS_SHA256_AARCH64" ;;
+    *) die "no bws build for $(dpkg --print-architecture)" ;;
+  esac
+  if [[ -x "$BWS_BIN" && -f "$BWS_STAMP" ]] \
+    && [[ "$(cat "$BWS_STAMP")" == "$BWS_VERSION $target $(sha256sum "$BWS_BIN" | cut -d' ' -f1)" ]]; then
+    return
+  fi
+  log "Bitwarden Secrets Manager CLI (bws $BWS_VERSION)"
+  dir="$(mktemp -d)"
+  curl -fsSL -o "$dir/bws.zip" \
+    "https://github.com/bitwarden/sdk-sm/releases/download/bws-v$BWS_VERSION/bws-$target-$BWS_VERSION.zip"
+  if ! sha256sum --quiet --check - <<<"$sha256  $dir/bws.zip"; then
+    rm -rf "$dir"
+    die "bws-$target-$BWS_VERSION.zip does not match its pinned sha256; nothing installed"
+  fi
+  unzip -q -o "$dir/bws.zip" bws -d "$dir"
+  install -m 755 -o root -g root "$dir/bws" "$BWS_BIN"
+  rm -rf "$dir"
+  install -d -m 755 "$(dirname "$BWS_STAMP")"
+  echo "$BWS_VERSION $target $(sha256sum "$BWS_BIN" | cut -d' ' -f1)" >"$BWS_STAMP"
 }
 
 create_deploy_user() {
@@ -377,6 +413,7 @@ cmd_setup() {
   enable_security_upgrades
   add_swap
   install_docker
+  install_bws
   create_deploy_user
   if [[ -n "$admin_key" ]]; then
     log "Authorizing your key for '$DEPLOY_USER'"
@@ -391,8 +428,13 @@ cmd_setup() {
   if [[ -f "$SSH_HARDENING" ]]; then
     apply_ssh_hardening
   fi
-  log "First deploy"
-  as_deploy "$DEPLOY_BIN"
+  # The secrets come only from Bitwarden: the first deploy needs its access token.
+  local deployed=false
+  if [[ -f "$APP_DIR/bws.token" ]]; then
+    log "First deploy"
+    as_deploy "$DEPLOY_BIN"
+    deployed=true
+  fi
   # After the deploy, so its .env write doesn't start an update mid-setup.
   install_auto_update
   cat <<NEXT
@@ -403,6 +445,13 @@ Setup done. Next (DEPLOY.md):
   2. Only then, here as root:               $0 harden-ssh
   3. Add the CI key:                         $0 add-ci-key "<contents of the .pub file>"
 NEXT
+  if ! $deployed; then
+    cat <<NEXT
+  Not deployed yet: the secrets come only from Bitwarden. Put the access token
+  in $APP_DIR/bws.token and BWS_PROJECT_ID in $APP_DIR/transit.env, then run
+  transit-deploy as $DEPLOY_USER (DEPLOY.md, step 4).
+NEXT
+  fi
 }
 
 # Non-interactive and idempotent: everything root owns, as setup left it, from
@@ -415,10 +464,11 @@ cmd_update() {
   if [[ ! -d "$APP_DIR/repo/.git" ]] || ! id "$DEPLOY_USER" >/dev/null 2>&1; then
     die "run '$0 setup' first"
   fi
-  ensure_packages ca-certificates curl git ufw unattended-upgrades
+  ensure_packages ca-certificates curl git ufw unattended-upgrades unzip
   enable_security_upgrades
   add_swap
   install_docker
+  install_bws
   sync_root_repo
   install_launcher
   setup_rootless_docker
