@@ -11,7 +11,7 @@ merge to main ─► CI ─► publish images ─► deploy job ──ssh──�
                        ghcr.io/…:sha-<commit>               │ git checkout <sha>
                                                              │ that commit's deploy/deploy.sh:
                                                              │   sync transit.service, new settings
-                                                             │   stack.sh: bws run → compose pull, up --wait
+                                                             │   stack.sh: bws run → compose pull, rollout, up
                                                              ▼ writes /opt/transit/.env
                                               transit-update.path ─► bootstrap.sh update  (as root,
                                               transit-update.timer (daily) ─┘     from main, not from CI)
@@ -37,8 +37,20 @@ server by itself, in two parts:
   `.github/workflows/cd.yml` connects as `deploy@<server>` with a dedicated CI key. On the server that
   key is locked to one command (`restrict,command="/usr/local/bin/transit-deploy"` in
   `authorized_keys`), so it cannot open a shell, forward ports or run anything else. The script accepts
-  only a full commit sha that is on `main`, then pulls those images and restarts the stack, and waits
-  until both health checks pass. If they don't pass, the job fails.
+  only a full commit sha that is on `main`, then pulls those images and updates the stack without
+  downtime (next point). If a new container doesn't pass its health check, the job fails and the
+  old version keeps running.
+- **Updates without downtime.** `deploy/rollout.sh` replaces the services one at a time
+  (`curlbus-relay`, `mcp-server`, then `cloudflared` if its image changed): it starts a second
+  container with the new image next to the old one (`compose up --no-recreate --scale <service>=2`),
+  waits until Docker reports it `healthy`, and only then stops the old one with SIGTERM, which lets
+  requests in flight finish. While both run, the service name (`mcp-server:3000`, what cloudflared
+  calls) resolves to both, so a request always reaches a container that is up. A new container that is
+  not healthy within 180 s is removed and the old one keeps serving. A plain `compose up` stops the
+  old container first: the server was unreachable until the new one was healthy. At most one extra
+  container runs at a time (tens of MB), which the 1 GB server has room for. Services with a fixed
+  host port can't run twice, so `mcp-server` publishes none: the SSH tunnel's `127.0.0.1:3000` is a
+  small `loopback` service (socat) that forwards to `mcp-server:3000` and is not touched by deploys.
   - Why this option: it deploys seconds after the images exist, a failed deploy shows up red in the
     Actions tab, and it adds no new software on the server. A pull-based updater (Watchtower or a
     polling timer) would need nothing from GitHub, but it deploys late, fails silently, and adds one
@@ -55,7 +67,7 @@ server by itself, in two parts:
   `bootstrap.sh` at a pinned version, checked against a pinned sha256, and kept in place by
   `transit-update`.
 - **Nothing listens publicly except SSH.** ufw allows only OpenSSH. The MCP endpoint is published on
-  `127.0.0.1:3000` only (for an SSH tunnel). The public URL is a **Cloudflare Tunnel**: `cloudflared`
+  `127.0.0.1:3000` only (for an SSH tunnel, through the `loopback` service). The public URL is a **Cloudflare Tunnel**: `cloudflared`
   connects _out_ to Cloudflare, so no inbound port is opened and the server's IP is not exposed, and
   **Cloudflare Access** lets through only requests that carry your service token. The relay has no
   published port. `/mcp` also refuses unknown `Host` names and any browser `Origin` (DNS-rebinding

@@ -2,6 +2,25 @@ import { parseArgs } from "node:util";
 import { createLogger } from "@transit/logger";
 import { readConfig } from "./config.ts";
 import { CurlbusRelay, notFound } from "./relay.ts";
+import type { Server } from "bun";
+import type { Logger } from "@transit/logger";
+
+/**
+ * On SIGTERM (`docker stop`, e.g. when a rollout retires this container) or
+ * SIGINT: stop accepting connections, let the requests in flight finish, then
+ * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
+ * mid-request when Docker's stop timeout runs out.
+ */
+function stopOnSignal(server: Server<undefined>, logger: Logger): void {
+  const stop = async (signal: NodeJS.Signals): Promise<void> => {
+    logger.info("stopping", { signal });
+    await server.stop();
+    process.exit(0);
+  };
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => void stop(signal));
+  }
+}
 
 /** Start the relay on RELAY_HOST:RELAY_PORT, routed by Bun's router (see `CurlbusRelay.routes`). */
 function serve(): void {
@@ -23,6 +42,7 @@ function serve(): void {
     routes: relay.routes(),
     fetch: notFound,
   });
+  stopOnSignal(server, logger);
   logger.info("listening", { url: server.url.href, upstream: config.curlbusUrl });
 }
 

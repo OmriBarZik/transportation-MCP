@@ -3,6 +3,7 @@
 # deploy.sh and by the transit.service boot unit; runs as the deploy user.
 #
 #   stack.sh pull --quiet
+#   stack.sh rollout mcp-server ...   rolling update, no downtime (rollout.sh)
 #   stack.sh up --detach --remove-orphans --wait
 #   stack.sh ps
 #
@@ -90,6 +91,13 @@ else
   if [[ "${1:-}" == up ]]; then
     "${compose[@]}" --profile tunnel rm --stop --force cloudflared >/dev/null 2>&1 || true
   fi
+fi
+
+# `rollout <service>...`: replace those services' containers one by one, each
+# only once its successor is healthy (rollout.sh).
+if [[ "${1:-}" == rollout ]]; then
+  shift
+  exec bash "$REPO_DIR/deploy/rollout.sh" "$@" -- "${compose[@]}"
 fi
 
 exec "${compose[@]}" "$@"

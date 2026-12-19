@@ -6,6 +6,7 @@ import { errorMessage } from "./errors.ts";
 import { guardRequest } from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer } from "./server.ts";
 import { TransitService } from "./service.ts";
+import type { Server } from "bun";
 import type { Logger } from "@transit/logger";
 
 /** Handle one Streamable HTTP request in stateless mode (fresh server + transport per request). */
@@ -42,6 +43,23 @@ async function warmGtfs(service: TransitService, logger: Logger): Promise<void> 
 }
 
 /**
+ * On SIGTERM (`docker stop`, e.g. when a rollout retires this container) or
+ * SIGINT: stop accepting connections, let the requests in flight finish, then
+ * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
+ * mid-request when Docker's stop timeout runs out.
+ */
+function stopOnSignal(server: Server<undefined>, logger: Logger): void {
+  const stop = async (signal: NodeJS.Signals): Promise<void> => {
+    logger.info("stopping", { signal });
+    await server.stop();
+    process.exit(0);
+  };
+  for (const signal of ["SIGTERM", "SIGINT"] as const) {
+    process.once(signal, () => void stop(signal));
+  }
+}
+
+/**
  * Serve MCP over Streamable HTTP on HOST:PORT. Routing is Bun's own router:
  * `/mcp` (every method the transport handles), `/health`, anything else 404.
  */
@@ -73,6 +91,7 @@ function serve(): void {
     },
     fetch: () => new Response(null, { status: 404 }),
   });
+  stopOnSignal(server, logger);
   logger.info("listening", { version: SERVER_VERSION, url: new URL("/mcp", server.url).href });
 }
 
