@@ -414,7 +414,7 @@ export class GtfsTimetable {
   /** Run a build, record its error, and clear the handle. */
   private async rebuild(): Promise<void> {
     try {
-      await this.build();
+      await this.buildFiles();
       this.lastError = undefined;
     } catch (error) {
       this.lastError = errorMessage(error);
@@ -475,7 +475,7 @@ export class GtfsTimetable {
    * Download the timetable tables and write a new index, unless the feed has
    * not changed since the current one was built (then only its age is reset).
    */
-  private async build(): Promise<void> {
+  private async buildFiles(): Promise<void> {
     const zip = new RemoteZip(this.url);
     await zip.list();
     const lastModified = zip.lastModified ?? new Date().toISOString();

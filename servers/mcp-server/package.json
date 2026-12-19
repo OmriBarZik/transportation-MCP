@@ -17,7 +17,7 @@
   "type": "module",
   "scripts": {
     "start": "bun src/index.ts",
-    "build": "bun build --compile --format=esm --minify --sourcemap --bytecode src/index.ts --outfile dist/mcp-server",
+    "build": "bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts --outfile dist/mcp-server",
     "test": "bun test",
     "smoke": "bun scripts/smoke.ts"
   },

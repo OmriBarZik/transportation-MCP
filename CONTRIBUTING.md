@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-- **[Bun](https://bun.sh) canary** (see `.bun-version`; `bun upgrade --canary`) until Bun 1.5 is released. It is
+- **[Bun](https://bun.sh) 1.5.0** (see `.bun-version`). It is
   the only tool you need: it manages the workspace
   (`servers/*`, `packages/*`, `bun.lock`), runs the servers and the tests, and compiles each server into a
   standalone executable (`bun run build`) for deployment. Other lockfiles (npm, pnpm, yarn) are not accepted.

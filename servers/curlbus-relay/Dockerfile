@@ -1,10 +1,12 @@
 # Build context: repository root.
 #   docker build -f servers/curlbus-relay/Dockerfile -t curlbus-relay .
 #
-# Stage 1 installs the workspace with `bun install` and compiles the server ahead
-# of time with `bun build --compile --bytecode` into one self-contained executable.
-# Bun canary until Bun 1.5 is released (same channel as .bun-version), pinned by digest.
-FROM oven/bun:canary@sha256:73dac692ea1871243b4995c556362fa466c046440b89efe65c870cd83cb35c3e AS build
+# Stage 1 installs the workspace with `bun install` and compiles the server to
+# machine code with `bun compile --trim` (see `build` in its package.json): one
+# self-contained executable without the bun CLI, the JIT or the Bun APIs the
+# server never calls. Bun 1.5.0 (same version as .bun-version), pinned by digest.
+# `bun compile` builds for the platform it runs on, so the image is built per arch.
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
 WORKDIR /repo
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/logger/package.json packages/logger/
@@ -18,8 +20,9 @@ RUN bun --filter curlbus-relay build \
   && cp servers/curlbus-relay/dist/curlbus-relay /out/curlbus-relay
 
 # Stage 2: distroless (no shell, no package manager, no runtime to tamper with),
-# non-root, read-only binary. Only the executable is copied in.
-FROM gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+# non-root, read-only binary. Only the executable is copied in. It links only
+# glibc (Bun carries its own TLS), so the base is glibc without OpenSSL or libstdc++.
+FROM gcr.io/distroless/base-nossl-debian12:nonroot@sha256:be40c00dfabd86576d92666e87e406714d5618342de1a0c213ad232de255172e
 ENV RELAY_HOST=0.0.0.0 \
     RELAY_PORT=3001 \
     LOG_FORMAT=json
