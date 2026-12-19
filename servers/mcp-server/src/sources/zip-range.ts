@@ -184,11 +184,7 @@ export class RemoteZip {
    * directory's, so header and data are fetched together with some slack.
    */
   async read(name: string): Promise<Buffer> {
-    const entries = await this.list();
-    const entry = entries.find((candidate) => candidate.name === name);
-    if (!entry) {
-      throw new Error(`${name} not found in ${this.url}`);
-    }
+    const entry = await this.entry(name);
     const slack = 30 + 1024;
     const raw = await fetchRange(
       this.url,
@@ -209,5 +205,56 @@ export class RemoteZip {
       return inflateRawSync(data);
     }
     throw new Error(`Unsupported ZIP compression method ${entry.method} for ${name}`);
+  }
+
+  /** True when the archive has an entry with this name. */
+  async has(name: string): Promise<boolean> {
+    return (await this.list()).some((candidate) => candidate.name === name);
+  }
+
+  /** The central-directory entry of `name`; throws when the archive has none. */
+  private async entry(name: string): Promise<ZipEntry> {
+    const entries = await this.list();
+    const entry = entries.find((candidate) => candidate.name === name);
+    if (!entry) {
+      throw new Error(`${name} not found in ${this.url}`);
+    }
+    return entry;
+  }
+
+  /**
+   * Stream one entry, decompressed, without holding it in memory: for
+   * stop_times.txt, which is far larger than the server's RAM once inflated.
+   * The local header is read first (its length varies), then the compressed
+   * bytes come in one Range request and are inflated as they arrive.
+   */
+  async stream(name: string, timeoutMs = 30 * 60_000): Promise<ReadableStream<Uint8Array>> {
+    const entry = await this.entry(name);
+    const header = await fetchRange(
+      this.url,
+      entry.localHeaderOffset,
+      entry.localHeaderOffset + 29,
+    );
+    if (header.readUInt32LE(0) !== LOCAL_HEADER_SIGNATURE) {
+      throw new Error(`Corrupt local header for ${name}`);
+    }
+    if (entry.method !== 0 && entry.method !== 8) {
+      throw new Error(`Unsupported ZIP compression method ${entry.method} for ${name}`);
+    }
+    const dataStart =
+      entry.localHeaderOffset + 30 + header.readUInt16LE(26) + header.readUInt16LE(28);
+    if (entry.compressedSize === 0) {
+      return new Blob([]).stream();
+    }
+    const response = await fetchWithTimeout(this.url, {
+      headers: { Range: `bytes=${dataStart}-${dataStart + entry.compressedSize - 1}` },
+      timeoutMs,
+    });
+    if (response.status !== 206 || !response.body) {
+      throw new Error(`Range request failed for ${this.url}: HTTP ${response.status}`);
+    }
+    return entry.method === 0
+      ? response.body
+      : response.body.pipeThrough(new DecompressionStream("deflate-raw"));
   }
 }
