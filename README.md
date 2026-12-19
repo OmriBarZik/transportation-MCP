@@ -65,13 +65,16 @@ libraries (`packages/`):
 
 ### Runtime and security model
 
-Both servers run on **[Bun](https://bun.sh)**. For deployment each one is compiled ahead of time with
-`bun build --compile --minify --bytecode` into a single self-contained executable, and the Docker image contains
-only that file:
+Both servers run on **[Bun](https://bun.sh)**. For deployment each one is compiled to machine code with
+`bun compile --trim` (Bun 1.5's ahead-of-time compiler, still marked experimental) into a single self-contained
+executable, and the Docker image contains only that file:
 
 - **No source, no `node_modules`, no package manager** in the image: the dependency tree is frozen into the binary at
   build time, so nothing can be swapped or patched at runtime.
-- **Distroless, non-root** base (`gcr.io/distroless/cc-debian12:nonroot`): no shell, no `curl`/`wget`. The
+- **No interpreter, no JIT, no `bun` CLI** in the binary: `--trim` leaves out every Bun and Node.js API the server
+  never calls, and `--disallow-code-generation-from-strings` makes `eval` / `new Function` throw, so the executable
+  cannot run code that was not compiled into it.
+- **Distroless, non-root** base (`gcr.io/distroless/base-nossl-debian12:nonroot`: glibc only): no shell, no `curl`/`wget`. The
   container health check runs the binary itself (`--healthcheck`, configured by `--url` / `--timeout-ms` flags).
 - **Read-only** container filesystem with all Linux capabilities dropped (`compose.yaml`); everything at runtime,
   binary included (mode `555`), belongs to `nonroot`. The MCP server's only writable path is its GTFS cache volume; the relay writes nothing.
@@ -89,7 +92,7 @@ distroless, non-root, dropped capabilities) instead of the runtime.
 
 ## Install & run
 
-Requires only **[Bun](https://bun.sh) canary** (`.bun-version`; `bun upgrade --canary`) until Bun 1.5 is released. Bun
+Requires only **[Bun](https://bun.sh) 1.5.0** (`.bun-version`). Bun
 installs the workspace, runs the TypeScript sources directly, type checks, lints, formats, runs the tests, and `bun run build` compiles the deployable binaries. `bunfig.toml` refuses
 packages published less than 3 days ago, and no dependency install scripts run (`trustedDependencies: []`).
 
@@ -190,7 +193,7 @@ bun run verify    # bun check + bun lint + bun fmt --check + bun test (what CI r
 bun check         # type check (same errors as tsc)
 bun lint --fix    # lint (type-aware; rules in bunfig.toml [lint])
 bun fmt           # format everything (TS, JSON, YAML, Markdown)
-bun run build     # bun build --compile for both servers
+bun run build     # bun compile --trim for both servers (dist/)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
 ```
 

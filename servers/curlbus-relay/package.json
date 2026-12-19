@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "start": "bun src/index.ts",
-    "build": "bun build --compile --format=esm --minify --sourcemap --bytecode src/index.ts --outfile dist/curlbus-relay",
+    "build": "bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts --outfile dist/curlbus-relay",
     "test": "bun test"
   },
   "dependencies": {
