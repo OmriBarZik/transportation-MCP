@@ -75,6 +75,12 @@ only that file:
   container health check runs the binary itself (`--healthcheck`, configured by `--url` / `--timeout-ms` flags).
 - **Read-only** container filesystem with all Linux capabilities dropped (`compose.yaml`); everything at runtime,
   binary included (mode `555`), belongs to `nonroot`. The MCP server's only writable path is its GTFS cache volume; the relay writes nothing.
+- **In-memory caching** (the `lru-cache` package, pinned): every cache has an expiry and a size bound, and
+  concurrent requests for the same key share one upstream call. Live arrivals: `REALTIME_CACHE_SECONDS` (20 s).
+  Stride vehicle positions: 1 minute. Stop searches, line lookups and planned schedules: until the GTFS feed or
+  the timetable index changes (both are part of the key), 6 hours at most, 8 MB per cache. A stop's timetable
+  calls: until the index is rebuilt, 32 MB in all. No Redis: there is one server process, so an external cache
+  would add memory and a service to secure without sharing anything.
 - **Fixed paths:** the GTFS cache path is fixed in code (`src/paths.ts`, next to the binary when compiled) and only
   an allowlist of file names can be read or written there; no environment variable or tool argument can change it.
 
@@ -161,7 +167,7 @@ also loads a `.env` file from the server's directory if present (see `.env.examp
 | `STRIDE_URL`                | `https://open-bus-stride-api.hasadna.org.il`                        | Open Bus Stride API                                                                                                   |
 | `GTFS_URL`                  | MOT GTFS zip                                                        | Static feed URL                                                                                                       |
 | `GTFS_MAX_AGE_HOURS`        | `24`                                                                | Refresh interval for the GTFS cache                                                                                   |
-| `REALTIME_CACHE_SECONDS`    | `20`                                                                | Per-stop cache for live arrivals                                                                                      |
+| `REALTIME_CACHE_SECONDS`    | `20`                                                                | Per-stop cache for live arrivals (`0` turns it off)                                                                   |
 | `LOG_LEVEL`                 | `info`                                                              | `debug` (also logs every Stride request), `info`, `warn` or `error`                                                   |
 | `LOG_FORMAT`                | `pretty` (`json` in Docker)                                         | `pretty` for humans, `json` (one object per line) for log collectors                                                  |
 

@@ -4,7 +4,7 @@ import { errorMessage } from "./errors.ts";
 import { CurlbusProvider } from "./sources/curlbus.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { MotSiriProvider } from "./sources/siri.ts";
-import { TtlCache } from "./util/cache.ts";
+import { Cache } from "./util/cache.ts";
 import type { Config } from "./config.types.ts";
 import type { RealtimeProvider, StopMonitoringResult } from "./sources/realtime.types.ts";
 
@@ -34,12 +34,13 @@ function selectProviders(config: Config): RealtimeProvider[] {
  */
 export class RealtimeService {
   private readonly providers: RealtimeProvider[];
-  private readonly cache: TtlCache<StopMonitoringResult>;
+  private readonly cache: Cache<StopMonitoringResult>;
   private readonly logger: Logger;
 
   constructor(config: Config, logger: Logger = silentLogger()) {
     this.providers = selectProviders(config);
-    this.cache = new TtlCache(config.realtimeCacheSeconds * 1000);
+    // Buses move: live arrivals are kept for REALTIME_CACHE_SECONDS (20 s by default).
+    this.cache = new Cache({ ttlMs: config.realtimeCacheSeconds * 1000, max: 2000 });
     this.logger = logger;
   }
 
