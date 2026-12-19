@@ -24,6 +24,8 @@ type Container = {
   image?: string;
   state?: string;
   health?: string;
+  /** Sortable creation time; newer is larger. */
+  created?: number;
 };
 
 let state = "";
@@ -64,6 +66,7 @@ function container(id: string, spec: Container): void {
     `ref-${spec.service}`,
     spec.state ?? "running",
     spec.health ?? "healthy",
+    String(spec.created ?? 1000),
   ].join(" ");
   writeFileSync(join(state, "containers", id), `${line}\n`);
 }
@@ -135,7 +138,7 @@ test("rollout rolls services one at a time, in the order given", () => {
   expect(rollout(["curlbus-relay", "mcp-server"]).code).toBe(0);
 
   const ups = commands()
-    .map((line, index) => (line.includes(" up ") ? index : -1))
+    .map((line, index) => (line.includes(" up --detach ") ? index : -1))
     .filter((index) => index >= 0);
   expect(ups.length).toBe(2);
   expect(ups[0]).toBe(
@@ -184,7 +187,7 @@ test("rollout stops at the first service that fails and leaves the later ones al
   expect(rollout(["curlbus-relay", "mcp-server"]).code).toBe(1);
 
   expect(containerIds()).toEqual(["relay-old", "server-old"]);
-  expect(commands().filter((line) => line.includes(" up ")).length).toBe(1);
+  expect(commands().filter((line) => line.includes(" up --detach ")).length).toBe(1);
 });
 
 test("rollout does nothing when the container is already current", () => {
@@ -196,7 +199,7 @@ test("rollout does nothing when the container is already current", () => {
   expect(code).toBe(0);
   expect(output).toContain("mcp-server is up to date");
   expect(containerIds()).toEqual(["cur1"]);
-  expect(commands().some((line) => / up | stop | rm /.test(` ${line} `))).toBe(false);
+  expect(commands().some((line) => / up --detach | stop | rm /.test(` ${line} `))).toBe(false);
 });
 
 test("rollout replaces a container whose image changed under the same tag", () => {
@@ -219,16 +222,44 @@ test("rollout replaces a current but stopped container", () => {
   expect(containerIds()).not.toContain("old1");
 });
 
-test("rollout finishes an interrupted rollout: keeps the current container, removes the rest", () => {
+test("rollout finishes an interrupted rollout: keeps the newest healthy container", () => {
   want("mcp-server", "new-hash");
-  container("old1", { service: "mcp-server", hash: "old-hash" });
-  container("cur1", { service: "mcp-server", hash: "new-hash" });
-  container("cur2", { service: "mcp-server", hash: "new-hash" });
+  container("old1", { service: "mcp-server", hash: "old-hash", created: 1000 });
+  container("cur1", { service: "mcp-server", hash: "new-hash", created: 2000 });
+  container("cur2", { service: "mcp-server", hash: "new-hash", created: 3000, health: "starting" });
+
+  const { code, output } = rollout(["mcp-server"]);
+
+  expect(code).toBe(0);
+  expect(containerIds()).toEqual(["cur1"]);
+  expect(indexOf("compose --file compose.yaml up --detach")).toBe(-1);
+  expect(output).toContain("mcp-server is up to date");
+});
+
+test("rollout replaces the kept container of an interrupted rollout if it is out of date", () => {
+  want("mcp-server", "new-hash");
+  container("old1", { service: "mcp-server", hash: "old-hash", created: 1000 });
+  container("old2", { service: "mcp-server", hash: "old-hash", created: 2000 });
 
   expect(rollout(["mcp-server"]).code).toBe(0);
 
-  expect(containerIds()).toEqual(["cur1"]);
-  expect(indexOf("compose --file compose.yaml up")).toBe(-1);
+  const created = readFileSync(join(state, "created"), "utf8").trim();
+  expect(containerIds()).toEqual([created]);
+  // old1 goes first (not the newest), then old2 once the new container is healthy.
+  expect(indexOf("stop old1")).toBeLessThan(indexOf("compose --file compose.yaml up --detach"));
+  expect(indexOf("stop old2")).toBeGreaterThan(indexOf("compose --file compose.yaml up --detach"));
+});
+
+test("rollout decides with compose's own dry run, not config --hash", () => {
+  want("mcp-server", "same-hash");
+  container("cur1", { service: "mcp-server", hash: "same-hash" });
+
+  expect(rollout(["mcp-server"]).code).toBe(0);
+
+  expect(
+    indexOf("compose --file compose.yaml up --dry-run --detach --no-deps mcp-server"),
+  ).toBeGreaterThan(-1);
+  expect(commands().some((line) => line.includes("config --hash"))).toBe(false);
 });
 
 test("rollout leaves a service with no container to the up that follows", () => {

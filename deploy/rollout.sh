@@ -41,14 +41,28 @@ containers() {
   "${compose[@]}" ps --all --quiet "$1"
 }
 
-# True when the container runs the service's current config and image: the same
-# config hash compose would give it now, and the image its reference points to.
+# True when the service's one container is up to date: running, on the image
+# its tag points to now, and with nothing `compose up` would recreate. That last
+# part is compose's own decision (a dry run), not `config --hash`, whose hash
+# differs from the one `up` records for some services in some compose versions
+# (5.1.3 with env_file).
 is_current() {
-  local id="$1" want_hash="$2" hash image ref state
-  read -r hash image ref state < <(docker inspect --format \
-    '{{index .Config.Labels "com.docker.compose.config-hash"}} {{.Image}} {{.Config.Image}} {{.State.Status}}' "$id")
-  [[ "$hash" == "$want_hash" && "$state" == running ]] || return 1
-  [[ "$(docker image inspect --format '{{.Id}}' "$ref" 2>/dev/null)" == "$image" ]]
+  local service="$1" id="$2" image ref state plan
+  read -r image ref state < <(docker inspect --format '{{.Image}} {{.Config.Image}} {{.State.Status}}' "$id")
+  [[ "$state" == running ]] || return 1
+  [[ "$(docker image inspect --format '{{.Id}}' "$ref" 2>/dev/null)" == "$image" ]] || return 1
+  # Captured, not piped into grep -q (which could end compose early: SIGPIPE).
+  plan="$("${compose[@]}" up --dry-run --detach --no-deps "$service" 2>&1)" \
+    || die "$service: compose up --dry-run failed: $plan"
+  ! grep -qw Recreate <<<"$plan"
+}
+
+# The newest container of these that is healthy (or running, with no health
+# check); nothing if none is.
+newest_healthy() {
+  docker inspect --format \
+    '{{.Created}} {{.Id}} {{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$@" \
+    | sort -r | awk '$3 == "healthy" || $3 == "running" { print $2; exit }'
 }
 
 # Wait until the container is healthy (or running, if it has no health check).
@@ -78,50 +92,50 @@ retire() {
 }
 
 roll() {
-  local service="$1" want_hash old=() current=() stale=() after=() new=() id keep
+  local service="$1" old=() after=() new=() id keep
 
   mapfile -t old < <(containers "$service")
   if ((${#old[@]} == 0)); then
     log "$service has no container yet; up starts it"
     return 0
   fi
-  want_hash="$("${compose[@]}" config --hash "$service" | awk -v s="$service" '$1 == s { print $2 }')"
-  [[ -n "$want_hash" ]] || die "no config hash for $service"
 
-  for id in "${old[@]}"; do
-    if is_current "$id" "$want_hash"; then current+=("$id"); else stale+=("$id"); fi
-  done
-
-  if ((${#current[@]} == 0)); then
-    log "$service: starting a new container next to the old one"
-    # --no-recreate keeps the old container(s) as they are; the extra one gets
-    # the new config. --no-deps leaves every other service alone.
-    "${compose[@]}" up --detach --no-deps --no-recreate --scale "$service=$((${#old[@]} + 1))" "$service"
-    mapfile -t after < <(containers "$service")
-    for id in "${after[@]}"; do
-      [[ " ${old[*]} " == *" $id "* ]] || new+=("$id")
-    done
-    ((${#new[@]} == 1)) || die "$service: expected one new container, found ${#new[@]}"
-    keep="${new[0]}"
-    log "$service: waiting for ${keep:0:12} to be healthy"
-    if ! wait_healthy "$keep"; then
-      docker logs --tail 50 "$keep" >&2 || true
-      # Gracefully: it may already be answering requests under the service name.
-      retire "$keep" || docker rm --force "$keep" >/dev/null || true
-      die "$service: the new container is not healthy; removed it, the old one keeps running"
+  if ((${#old[@]} > 1)); then
+    # An earlier rollout was interrupted: keep the newest healthy container,
+    # then treat it like any single container below.
+    keep="$(newest_healthy "${old[@]}")"
+    if [[ -n "$keep" ]]; then
+      for id in "${old[@]}"; do
+        [[ "$id" == "$keep" ]] || retire "$id"
+      done
+      old=("$keep")
     fi
-  else
-    # Already current (an earlier rollout that was interrupted, or nothing changed).
-    keep="${current[0]}"
-    stale+=("${current[@]:1}")
-    if ((${#stale[@]} == 0)); then
-      log "$service is up to date"
-      return 0
-    fi
-    wait_healthy "$keep" || die "$service: ${keep:0:12} is not healthy; left everything running"
   fi
 
-  for id in "${stale[@]}"; do
+  if ((${#old[@]} == 1)) && is_current "$service" "${old[0]}"; then
+    log "$service is up to date"
+    return 0
+  fi
+
+  log "$service: starting a new container next to the old one"
+  # --no-recreate keeps the old container(s) as they are; the extra one gets
+  # the new config. --no-deps leaves every other service alone.
+  "${compose[@]}" up --detach --no-deps --no-recreate --scale "$service=$((${#old[@]} + 1))" "$service"
+  mapfile -t after < <(containers "$service")
+  for id in "${after[@]}"; do
+    [[ " ${old[*]} " == *" $id "* ]] || new+=("$id")
+  done
+  ((${#new[@]} == 1)) || die "$service: expected one new container, found ${#new[@]}"
+  keep="${new[0]}"
+  log "$service: waiting for ${keep:0:12} to be healthy"
+  if ! wait_healthy "$keep"; then
+    docker logs --tail 50 "$keep" >&2 || true
+    # Gracefully: it may already be answering requests under the service name.
+    retire "$keep" || docker rm --force "$keep" >/dev/null || true
+    die "$service: the new container is not healthy; removed it, the old one keeps running"
+  fi
+
+  for id in "${old[@]}"; do
     retire "$id"
   done
   log "$service: now on ${keep:0:12}"
