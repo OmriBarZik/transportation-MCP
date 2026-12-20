@@ -170,11 +170,11 @@ test("server keeps the text result and adds structured data with a GeoJSON map",
     ...data,
     map: {
       type: "FeatureCollection",
-      bbox: [34.790607, 32.074584, 34.790607, 32.074584],
+      bbox: [34.79061, 32.07458, 34.79061, 32.07458],
       features: [
         {
           type: "Feature",
-          geometry: { type: "Point", coordinates: [34.790607, 32.074584] },
+          geometry: { type: "Point", coordinates: [34.79061, 32.07458] },
           properties: { kind: "stop", stop_code: "21472", focus: true },
         },
       ],

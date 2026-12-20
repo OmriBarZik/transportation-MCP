@@ -42,13 +42,13 @@ function isObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Successful tool result: pretty JSON as text, which every client gets as
+ * Successful tool result: compact JSON as text, which every client gets as
  * before. For a tool with a view, the same data is also `structuredContent`
  * for the view, plus `map`: its places as GeoJSON for any client map.
  */
 function toolSuccess(data: unknown, view: boolean): CallToolResult {
   const result: CallToolResult = {
-    content: [{ type: "text", text: JSON.stringify(data, null, 1) }],
+    content: [{ type: "text", text: JSON.stringify(data) }],
   };
   if (view && isObject(data)) {
     const map = mapData(data);

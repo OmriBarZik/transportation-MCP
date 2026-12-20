@@ -5,20 +5,20 @@ test("mapData draws a line's stops and its path through them in order", () => {
   const map = mapData({
     line: { line_ref: "10933", line_number: "347", to: "תל אביב" },
     stops: [
-      { seq: 1, stop_code: "39907", name: "התדהר/התעשיה", lat: 32.196211, lon: 34.88436 },
-      { seq: 2, stop_code: "21472", name: "קניון עזריאלי", lat: 32.074584, lon: 34.790607 },
+      { seq: 1, stop_code: "39907", name: "התדהר/התעשיה", lat: 32.19621, lon: 34.88436 },
+      { seq: 2, stop_code: "21472", name: "קניון עזריאלי", lat: 32.07458, lon: 34.79061 },
       { seq: 3, stop_code: "99999", name: "no coordinates" },
     ],
   });
-  expect(map?.bbox).toEqual([34.790607, 32.074584, 34.88436, 32.196211]);
+  expect(map?.bbox).toEqual([34.79061, 32.07458, 34.88436, 32.19621]);
   expect(map?.features.map((feature) => feature.properties.kind)).toEqual(["line", "stop", "stop"]);
   expect(map?.features[0]).toEqual({
     type: "Feature",
     geometry: {
       type: "LineString",
       coordinates: [
-        [34.88436, 32.196211],
-        [34.790607, 32.074584],
+        [34.88436, 32.19621],
+        [34.79061, 32.07458],
       ],
     },
     properties: {
@@ -39,7 +39,7 @@ test("mapData draws a line's stops and its path through them in order", () => {
 
 test("mapData shows the stop and the live vehicles approaching it", () => {
   const map = mapData({
-    stop: { stop_code: "21472", name: "Azrieli", lat: 32.074584, lon: 34.790607 },
+    stop: { stop_code: "21472", name: "Azrieli", lat: 32.07458, lon: 34.79061 },
     lines: [
       {
         line_number: "480",
