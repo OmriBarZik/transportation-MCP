@@ -129,6 +129,17 @@
       .empty {
         color: var(--fg2);
       }
+      .more {
+        margin-top: 6px;
+        font-size: 12px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .map a {
+        color: var(--accent);
+        text-decoration: none;
+      }
     </style>
   </head>
   <body>
@@ -139,6 +150,10 @@
       const pending = new Map();
       let nextId = 1;
       let lastSize = "";
+      /** Rows of a table (and times of a line) shown before "Show all". */
+      const ROW_LIMIT = 8;
+      const TIME_LIMIT = 24;
+      const TILE_URL = "https://tile.openstreetmap.org";
 
       /** Send a JSON-RPC message to the host. */
       function post(message) {
@@ -174,6 +189,7 @@
         const body = node.createTBody();
         for (const cells of rows) {
           const row = body.insertRow();
+          row.className = "item";
           for (const cell of cells) {
             const td = row.insertCell();
             td.dir = "auto";
@@ -187,7 +203,36 @@
             }
           }
         }
-        return node;
+        return collapsible(node, "tr.item", ROW_LIMIT);
+      }
+
+      /**
+       * Show only the first `limit` items (`selector`) of a long list, with a
+       * "Show all (N)" button that expands and collapses it.
+       */
+      function collapsible(node, selector, limit) {
+        const items = [...node.querySelectorAll(selector)];
+        if (items.length <= limit) {
+          return node;
+        }
+        const wrapper = el("div");
+        const toggle = el("button", "more");
+        let expanded = false;
+        const update = () => {
+          items.forEach((item, index) => {
+            item.hidden = !expanded && index >= limit;
+          });
+          toggle.textContent = expanded ? "Show fewer" : `Show all (${items.length})`;
+          toggle.setAttribute("aria-expanded", String(expanded));
+          reportSize();
+        };
+        toggle.addEventListener("click", () => {
+          expanded = !expanded;
+          update();
+        });
+        wrapper.append(node, toggle);
+        update();
+        return wrapper;
       }
 
       /** A stop's display name, with its code. */
@@ -286,7 +331,11 @@
           for (const time of data.times) {
             times.append(el("span", "", time));
           }
-          parts.push(data.times.length ? times : el("p", "empty", "No departures."));
+          parts.push(
+            data.times.length
+              ? collapsible(times, "span", TIME_LIMIT)
+              : el("p", "empty", "No departures."),
+          );
         } else if (Array.isArray(data.vehicles)) {
           title(lineTitle, `Vehicle positions · ${data.source ?? ""}`);
           parts.push(
@@ -346,29 +395,79 @@
         return parts;
       }
 
-      /** A vector map of the result's GeoJSON: line paths, stops and vehicles, with no tiles. */
+      /** Web Mercator pixel position of a [lon, lat] at a zoom level (256 px tiles). */
+      function mercator([lon, lat], zoom) {
+        const world = 256 * 2 ** zoom;
+        const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+        return [
+          ((lon + 180) / 360) * world,
+          (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * world,
+        ];
+      }
+
+      /**
+       * A map of the result's GeoJSON (line paths, stops, vehicles) over
+       * OpenStreetMap tiles. Without tiles (blocked or offline) the shapes are
+       * still drawn on a plain background.
+       */
       function renderMap(map) {
         const ns = "http://www.w3.org/2000/svg";
         const [west, south, east, north] = map.bbox;
-        const cosLat = Math.cos(((south + north) / 2) * (Math.PI / 180));
         const width = 600;
         const height = 260;
-        const pad = 24;
-        // At least ~200 m across, so a single stop is not zoomed in without limit.
-        const scale = Math.min(
-          (width - pad * 2) / Math.max((east - west) * cosLat, 0.002),
-          (height - pad * 2) / Math.max(north - south, 0.002),
-        );
-        const offsetX = (width - (east - west) * cosLat * scale) / 2;
-        const offsetY = (height - (north - south) * scale) / 2;
-        const project = ([lon, lat]) => [
-          offsetX + (lon - west) * cosLat * scale,
-          offsetY + (north - lat) * scale,
-        ];
+        const pad = 28;
+        // The closest zoom at which the whole bbox fits; at most 16 (a single stop).
+        let zoom = 16;
+        while (zoom > 3) {
+          const [left, bottom] = mercator([west, south], zoom);
+          const [right, top] = mercator([east, north], zoom);
+          if (right - left <= width - pad * 2 && bottom - top <= height - pad * 2) {
+            break;
+          }
+          zoom--;
+        }
+        const [minX, maxY] = mercator([west, south], zoom);
+        const [maxX, minY] = mercator([east, north], zoom);
+        const originX = (minX + maxX) / 2 - width / 2;
+        const originY = (minY + maxY) / 2 - height / 2;
+        const project = (position) => {
+          const [x, y] = mercator(position, zoom);
+          return [x - originX, y - originY];
+        };
         const svg = document.createElementNS(ns, "svg");
         svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
         svg.setAttribute("role", "img");
         svg.setAttribute("aria-label", "Map");
+        const tiles = document.createElementNS(ns, "g");
+        svg.append(tiles);
+        const attribution = el("span");
+        const copyright = el("a", "", "© OpenStreetMap contributors");
+        copyright.href = "https://www.openstreetmap.org/copyright";
+        attribution.append(copyright);
+        let tilesFailed = false;
+        const lastTile = 2 ** zoom - 1;
+        for (let tileX = Math.floor(originX / 256); tileX * 256 < originX + width; tileX++) {
+          for (let tileY = Math.floor(originY / 256); tileY * 256 < originY + height; tileY++) {
+            if (tileX < 0 || tileY < 0 || tileX > lastTile || tileY > lastTile) {
+              continue;
+            }
+            const image = document.createElementNS(ns, "image");
+            image.setAttribute("href", `${TILE_URL}/${zoom}/${tileX}/${tileY}.png`);
+            image.setAttribute("x", String(tileX * 256 - originX));
+            image.setAttribute("y", String(tileY * 256 - originY));
+            image.setAttribute("width", "256");
+            image.setAttribute("height", "256");
+            image.addEventListener("error", () => {
+              // Blocked by the host's CSP or offline: keep the plain map, drop the credit.
+              if (!tilesFailed) {
+                tilesFailed = true;
+                tiles.replaceChildren();
+                attribution.hidden = true;
+              }
+            });
+            tiles.append(image);
+          }
+        }
         const shape = (tag, attributes, label) => {
           const node = document.createElementNS(ns, tag);
           for (const [key, value] of Object.entries(attributes)) {
@@ -386,6 +485,7 @@
         const accent = style.getPropertyValue("--accent").trim() || "#1a6fd1";
         const live = style.getPropertyValue("--live").trim() || "#1e7d32";
         const fg = style.getPropertyValue("--fg").trim() || "#1d1f23";
+        const halo = style.getPropertyValue("--bg").trim() || "#fff";
         const stops = map.features.filter((feature) => feature.properties.kind === "stop");
         for (const feature of map.features) {
           const props = feature.properties;
@@ -446,7 +546,16 @@
               [props.name, props.stop_code].filter(Boolean).join(" · "),
             );
             if (focus || stops.length <= 8) {
-              const text = shape("text", { x: x + 9, y: y + 4, "font-size": 11, fill: fg });
+              const text = shape("text", {
+                x: x + 9,
+                y: y + 4,
+                "font-size": 11,
+                fill: fg,
+                // A halo keeps the name readable over the map tiles.
+                stroke: halo,
+                "stroke-width": 3,
+                "paint-order": "stroke",
+              });
               text.textContent = props.name ?? "";
             }
           }
@@ -454,21 +563,44 @@
         const container = el("div", "map");
         container.append(svg);
         const bar = el("div", "bar");
-        const legend = el("span", "", "● stop  ■ vehicle  — line (straight between stops)");
-        const centerLat = (south + north) / 2;
-        const centerLon = (west + east) / 2;
-        const span = Math.max(east - west, north - south);
-        const zoom =
-          span < 0.003 ? 17 : Math.max(8, Math.min(16, Math.round(Math.log2(360 / span)) - 1));
-        const url = `https://www.openstreetmap.org/?mlat=${centerLat.toFixed(5)}&mlon=${centerLon.toFixed(5)}#map=${zoom}/${centerLat.toFixed(5)}/${centerLon.toFixed(5)}`;
-        const open = el("button", "", "Open in OpenStreetMap ↗");
-        open.addEventListener("click", () => {
-          request("ui/open-link", { url }).catch(() => window.open(url, "_blank", "noopener"));
-        });
-        bar.append(legend, open);
+        const legend = el("span", "", "● stop  ■ vehicle  — line");
+        const centerLat = ((south + north) / 2).toFixed(5);
+        const centerLon = ((west + east) / 2).toFixed(5);
+        const url = `https://www.openstreetmap.org/?mlat=${centerLat}&mlon=${centerLon}#map=${zoom}/${centerLat}/${centerLon}`;
+        const open = el("a", "", "Open in OpenStreetMap ↗");
+        open.href = url;
+        open.target = "_blank";
+        open.rel = "noopener";
+        bar.append(legend, attribution, open);
         container.append(bar);
         return container;
       }
+
+      /**
+       * Open a link through the host (ui/open-link), which sandboxed views need;
+       * when there is no host or it refuses, open it in a new tab.
+       */
+      async function openLink(url) {
+        try {
+          if (window.parent === window) {
+            throw new Error("no host");
+          }
+          const result = await request("ui/open-link", { url });
+          if (result && result.isError) {
+            throw new Error("host refused");
+          }
+        } catch {
+          window.open(url, "_blank", "noopener");
+        }
+      }
+
+      document.addEventListener("click", (event) => {
+        const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+        if (link) {
+          event.preventDefault();
+          void openLink(link.href);
+        }
+      });
 
       /** The data of a tool result: its structuredContent, else its JSON text. */
       function resultData(result) {
