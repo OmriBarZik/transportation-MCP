@@ -716,6 +716,7 @@ export class GtfsTimetable {
           continue;
         }
         calls.push({
+          stopId,
           routeId: data.keys.routes[data.trips[record.trip * 2]],
           serviceDate,
           time: new Date(dayStart + record.seconds * 1000),
@@ -775,6 +776,23 @@ export class GtfsTimetable {
         pickupType: pattern[index + 3],
         dropOffType: pattern[index + 4],
       });
+    }
+    return stops;
+  }
+
+  /** Every stop_id that a sample trip of any of these routes calls at. */
+  async stopsServedBy(routeIds: Iterable<string>): Promise<Set<string>> {
+    const data = await this.ensureReady();
+    const stops = new Set<string>();
+    for (const routeId of routeIds) {
+      const route = data.routeIndex.get(routeId);
+      const pattern = route === undefined ? undefined : data.patterns[String(route)];
+      if (!pattern) {
+        continue;
+      }
+      for (let index = 0; index + 4 < pattern.length; index += 5) {
+        stops.add(data.keys.stops[pattern[index]]);
+      }
     }
     return stops;
   }

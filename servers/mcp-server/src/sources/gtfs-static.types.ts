@@ -58,6 +58,12 @@ export type StopSearchResult = Stop & {
   score?: number;
 };
 
+/** GTFS stop_ids that train lines and light-rail/subway lines call at. */
+export type StationStops = {
+  rail: Iterable<string>;
+  lightRail: Iterable<string>;
+};
+
 export type StopSearchQuery = {
   query?: string;
   city?: string;

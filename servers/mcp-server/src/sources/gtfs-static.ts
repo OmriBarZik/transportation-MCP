@@ -21,6 +21,7 @@ import type {
   Stop,
   StopAddress,
   StopSearchQuery,
+  StationStops,
   StopSearchResult,
 } from "./gtfs-static.types.ts";
 
@@ -142,7 +143,13 @@ function parseStopDesc(description: string): StopAddress {
 export class GtfsStatic {
   agencies = new Map<string, Agency>();
   stops: Stop[] = [];
-  stopsByCode = new Map<string, Stop>();
+  /** Every stop behind a stop_code: a parent station, its platforms and its children. */
+  stopsByCode = new Map<string, Stop[]>();
+  /** stop_ids called at by trains, and by light rail or subway. */
+  private railStopIds = new Set<string>();
+  private lightRailStopIds = new Set<string>();
+  /** Train station stops, for linking "ת. רכבת …" bus stops to their station. */
+  private railStations: Stop[] = [];
   stopsById = new Map<string, Stop>();
   routes = new Map<string, Route>();
   /** Hebrew text -> { EN, AR } */
@@ -369,17 +376,72 @@ export class GtfsStatic {
       };
       this.stops.push(stop);
       this.stopsById.set(stop.id, stop);
-      if (stop.code) {
-        this.stopsByCode.set(stop.code, stop);
-      }
       const searchable = [stop.name, stop.nameEn, stop.street, stop.city, stop.cityEn];
       this.searchIndex.push({ stop, text: normalize(searchable.filter(Boolean).join(" ")) });
     }
+    this.groupStopsByCode();
+    this.setStations({ rail: this.railStopIds, lightRail: this.lightRailStopIds });
   }
 
-  /** Stop by its public stop_code. */
+  /**
+   * Group stops by stop_code. A MOT bus terminal is a parent station whose
+   * platforms share its code, so one code can stand for many stop_ids; a child
+   * with its own code (or none) also belongs to its parent's group.
+   */
+  private groupStopsByCode(): void {
+    for (const stop of this.stops) {
+      if (!stop.code) {
+        continue;
+      }
+      const group = this.stopsByCode.get(stop.code);
+      if (group) {
+        group.push(stop);
+      } else {
+        this.stopsByCode.set(stop.code, [stop]);
+      }
+    }
+    for (const stop of this.stops) {
+      const parent = stop.parentStation ? this.stopsById.get(stop.parentStation) : undefined;
+      const group = parent?.code ? this.stopsByCode.get(parent.code) : undefined;
+      if (group && !group.includes(stop)) {
+        group.push(stop);
+      }
+    }
+  }
+
+  /** The stop a stop_code stands for: the parent station of its group, else its first stop. */
   getStop(code: string): Stop | undefined {
-    return this.stopsByCode.get(code.trim());
+    const group = this.stopsByCode.get(code.trim());
+    return group?.find((stop) => stop.locationType === 1) ?? group?.[0];
+  }
+
+  /** Every GTFS stop_id behind a stop_code (one, or a station and its platforms). */
+  stopIds(code: string): string[] {
+    return (this.stopsByCode.get(code.trim()) ?? []).map((stop) => stop.id);
+  }
+
+  /** The platform numbers behind a stop_code, when it has more than one. */
+  platforms(code: string): string[] {
+    const platforms = (this.stopsByCode.get(code.trim()) ?? [])
+      .map((stop) => stop.platform)
+      .filter((platform) => platform !== undefined);
+    const unique = [...new Set(platforms)].toSorted((first, second) =>
+      first.localeCompare(second, "he", { numeric: true }),
+    );
+    return unique.length > 1 ? unique : [];
+  }
+
+  /** Record which stops trains and light rail call at (from the timetable). */
+  setStations(stations: StationStops): void {
+    this.railStopIds = new Set(stations.rail);
+    this.lightRailStopIds = new Set(stations.lightRail);
+    this.railStations = this.stops.filter((stop) => this.railStopIds.has(stop.id));
+  }
+
+  /** True for a train, light-rail or subway station: a stop such a line calls at. */
+  isStation(stop: Stop): boolean {
+    const ids = stop.code ? this.stopIds(stop.code) : [stop.id];
+    return ids.some((id) => this.railStopIds.has(id) || this.lightRailStopIds.has(id));
   }
 
   /** Route by route_id / line_ref. */
@@ -419,11 +481,61 @@ export class GtfsStatic {
     } else if (normalizedName.includes(fullQuery)) {
       score += 5;
     }
-    // Prefer real stops/stations over entrances etc.
-    if (stop.locationType === 1) {
-      score += 2;
+    // A train or light-rail station is usually what a query for its name means.
+    if (this.isStation(stop)) {
+      score += 3;
     }
     return score;
+  }
+
+  /** True when the stop's city, or for a stop without one (train stations) its name, matches. */
+  private matchesCity(stop: Stop, normalizedCity: string): boolean {
+    const place = stop.city || stop.cityEn ? `${stop.city ?? ""} ${stop.cityEn ?? ""}` : "";
+    const text = place || `${stop.name} ${stop.nameEn ?? ""}`;
+    return normalize(text).includes(normalizedCity);
+  }
+
+  /**
+   * The train station a bus stop named after it serves ("ת. רכבת תל אביב - סבידור",
+   * "… Train Station"): the nearest train station within 500 m, or undefined.
+   * Station names often differ from the name people use (Savidor is "תל אביב מרכז").
+   */
+  private stationNamedBy(stop: Stop): Stop | undefined {
+    const namesStation =
+      /רכבת(?!\s*קלה)/.test(stop.name) || /\b(train|railway)\b/i.test(stop.nameEn ?? "");
+    if (!namesStation || this.railStopIds.has(stop.id)) {
+      return undefined;
+    }
+    let nearest: { station: Stop; distance: number } | undefined;
+    for (const station of this.railStations) {
+      const distance = haversine(stop.lat, stop.lon, station.lat, station.lon);
+      if (distance <= 500 && (!nearest || distance < nearest.distance)) {
+        nearest = { station, distance };
+      }
+    }
+    return nearest?.station;
+  }
+
+  /**
+   * One result per stop_code, shown as the code's own stop (the parent station
+   * of a terminal, not one of its platforms), with its best score and distance.
+   */
+  private oneResultPerCode(results: StopSearchResult[]): StopSearchResult[] {
+    const byKey = new Map<string, StopSearchResult>();
+    for (const result of results) {
+      const key = result.code || `id:${result.id}`;
+      const kept = byKey.get(key);
+      const better =
+        !kept ||
+        (result.score ?? 0) > (kept.score ?? 0) ||
+        ((result.score ?? 0) === (kept.score ?? 0) &&
+          (result.distanceMeters ?? Infinity) < (kept.distanceMeters ?? Infinity));
+      if (better) {
+        const stop = (result.code ? this.getStop(result.code) : undefined) ?? result;
+        byKey.set(key, { ...stop, distanceMeters: result.distanceMeters, score: result.score });
+      }
+    }
+    return [...byKey.values()];
   }
 
   /** Search stops by free text (Hebrew or English name / street / city) and/or proximity. */
@@ -448,10 +560,7 @@ export class GtfsStatic {
 
     const results: StopSearchResult[] = [];
     for (const { stop, text } of this.searchIndex) {
-      if (
-        normalizedCity &&
-        !normalize(`${stop.city ?? ""} ${stop.cityEn ?? ""}`).includes(normalizedCity)
-      ) {
+      if (normalizedCity && !this.matchesCity(stop, normalizedCity)) {
         continue;
       }
       let distance: number | undefined;
@@ -475,7 +584,21 @@ export class GtfsStatic {
         score,
       });
     }
-    const sorted = results.toSorted((first, second) => {
+    const linked: StopSearchResult[] = [];
+    for (const result of queryTokens.length ? results : []) {
+      const station = this.stationNamedBy(result);
+      if (station) {
+        const distance = center
+          ? haversine(center.lat, center.lon, station.lat, station.lon)
+          : undefined;
+        linked.push({
+          ...station,
+          distanceMeters: distance === undefined ? undefined : Math.round(distance),
+          score: (result.score ?? 0) + 1,
+        });
+      }
+    }
+    const sorted = this.oneResultPerCode([...results, ...linked]).toSorted((first, second) => {
       if (queryTokens.length && second.score !== first.score) {
         return (second.score ?? 0) - (first.score ?? 0);
       }
