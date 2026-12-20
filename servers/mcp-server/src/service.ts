@@ -84,6 +84,8 @@ export class TransitService {
   readonly realtime: RealtimeSource;
   readonly stride: StrideClient;
   readonly timetable: GtfsTimetable;
+  /** Timetable build the station stops were last read from. */
+  private stationsBuiltAt: string | undefined;
   // Stride vehicle positions: one minute (Stride records a position per minute).
   private readonly vehiclesCache = new Cache<StrideVehicleLocation[]>({ ttlMs: 60_000, max: 200 });
   // Tool results that come only from the GTFS feed and the timetable index.
@@ -129,6 +131,46 @@ export class TransitService {
     return `${tool}|${gtfsVersion}|${timetableVersion}|${JSON.stringify(args)}`;
   }
 
+  /**
+   * Tell GtfsStatic which stops trains and light rail call at, once per
+   * timetable build. Until the timetable is ready no stop is a station, and
+   * search, lookups and live arrivals still work.
+   */
+  private async refreshStations(): Promise<void> {
+    const builtAt = this.timetable.status().builtAt;
+    if (!builtAt || builtAt === this.stationsBuiltAt) {
+      return;
+    }
+    const routeIds = (modes: string[]): string[] =>
+      [...this.gtfs.routes.values()]
+        .filter((route) => modes.includes(route.mode))
+        .map((route) => route.id);
+    try {
+      this.gtfs.setStations({
+        rail: await this.timetable.stopsServedBy(routeIds(["rail"])),
+        lightRail: await this.timetable.stopsServedBy(routeIds(["light_rail", "subway"])),
+      });
+      this.stationsBuiltAt = builtAt;
+    } catch (error) {
+      if (!(error instanceof TimetableNotReadyError)) {
+        throw error;
+      }
+    }
+  }
+
+  /**
+   * Planned calls at every stop_id behind a stop (a terminal's platforms
+   * included), merged in time order.
+   */
+  private async stopCalls(
+    stop: Stop,
+    query: (stopId: string) => Promise<StopCall[]>,
+  ): Promise<StopCall[]> {
+    const ids = stop.code ? this.gtfs.stopIds(stop.code) : [stop.id];
+    const calls = await Promise.all(ids.map(async (stopId) => await query(stopId)));
+    return calls.flat().toSorted((first, second) => first.time.getTime() - second.time.getTime());
+  }
+
   /** Run a timetable query; "still indexing" becomes a message for the model. */
   private async fromTimetable<Result>(query: () => Promise<Result>): Promise<Result> {
     try {
@@ -152,6 +194,7 @@ export class TransitService {
 
   /** Tool-facing representation of a stop. */
   formatStop(stop: Stop | StopSearchResult): JsonObject {
+    const platforms = stop.code ? this.gtfs.platforms(stop.code) : [];
     return compact({
       stop_code: stop.code,
       name: stop.name,
@@ -160,10 +203,11 @@ export class TransitService {
       city_en: stop.cityEn,
       street: stop.street,
       platform: stop.platform,
+      platforms: platforms.length ? platforms : undefined,
       floor: stop.floor,
       lat: stop.lat,
       lon: stop.lon,
-      is_station: stop.locationType === 1 ? true : undefined,
+      is_station: this.gtfs.isStation(stop) ? true : undefined,
       distance_m: (stop as StopSearchResult).distanceMeters,
     });
   }
@@ -209,6 +253,7 @@ export class TransitService {
   /** search_stops */
   async searchStops(args: SearchStopsArgs): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
+    await this.refreshStations();
     if (!args.query && !args.city && (args.lat === undefined || args.lon === undefined)) {
       throw new UserError("Provide at least one of: query, city, or lat+lon.");
     }
@@ -240,6 +285,7 @@ export class TransitService {
   /** get_stop */
   async getStop(args: GetStopArgs): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
+    await this.refreshStations();
     const stop = this.requireStop(args.stop_code);
     const nearby = this.gtfs
       .searchStops({ lat: stop.lat, lon: stop.lon, radiusMeters: 150, limit: 12 })
@@ -283,6 +329,7 @@ export class TransitService {
   /** get_stop_arrivals */
   async getStopArrivals(args: GetStopArrivalsArgs): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
+    await this.refreshStations();
     const stop = this.gtfs.getStop(args.stop_code);
     const maxMinutes = args.max_minutes ?? 60;
     const limitPerLine = args.limit_per_line ?? 4;
@@ -427,6 +474,7 @@ export class TransitService {
       operator: this.gtfs.agencyName(route?.agencyId),
       to: withCity(route?.destinationName, route?.destinationCity),
       to_en: this.englishPlace(route?.destinationName, route?.destinationCity),
+      platform: this.gtfs.stopsById.get(call.stopId)?.platform,
       stop_sequence: call.stopSequence,
       drop_off_only: call.pickupType === 1 ? true : undefined,
       boarding_only: call.dropOffType === 1 && call.stopSequence !== 1 ? true : undefined,
@@ -436,6 +484,7 @@ export class TransitService {
   /** get_stop_schedule */
   async getStopSchedule(args: GetStopScheduleArgs): Promise<StopSchedule> {
     await this.gtfs.ensureLoaded();
+    await this.refreshStations();
     const stop = this.requireStop(args.stop_code);
     const window = this.timeWindow(args.date, args.from_time, Math.min(args.hours ?? 2, 28));
     const key = this.resultKey("get_stop_schedule", {
@@ -458,7 +507,11 @@ export class TransitService {
     const limit = args.limit ?? 100;
     const filter = parseLineFilter(args.line, args.line_ref);
     const calls = await this.fromTimetable(
-      async () => await this.timetable.callsBetween(stop.id, window.from, window.to),
+      async () =>
+        await this.stopCalls(
+          stop,
+          async (stopId) => await this.timetable.callsBetween(stopId, window.from, window.to),
+        ),
     );
     const matching = calls.filter((call) => this.matchesLine(call, filter));
     const departures = matching.map((call) => this.formatCall(call));
@@ -515,6 +568,7 @@ export class TransitService {
   /** get_stop_lines */
   async getStopLines(args: GetStopLinesArgs): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
+    await this.refreshStations();
     const stop = this.requireStop(args.stop_code);
     const date = this.serviceDate(args.date);
     return await this.results.get(
@@ -526,7 +580,11 @@ export class TransitService {
   /** get_stop_lines for a resolved stop and date, uncached. */
   private async computeStopLines(stop: Stop, date: string): Promise<JsonObject> {
     const calls = await this.fromTimetable(
-      async () => await this.timetable.callsOnServiceDates(stop.id, [date]),
+      async () =>
+        await this.stopCalls(
+          stop,
+          async (stopId) => await this.timetable.callsOnServiceDates(stopId, [date]),
+        ),
     );
     const lines = this.summarizeLines(calls)
       .map((summary) => {

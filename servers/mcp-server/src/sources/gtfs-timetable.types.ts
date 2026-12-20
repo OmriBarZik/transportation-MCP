@@ -55,6 +55,8 @@ export type TimetableData = {
 
 /** One planned call of a trip at a stop, on a service date. */
 export type StopCall = {
+  /** GTFS stop_id: one of the platforms when a stop_code covers several. */
+  stopId: string;
   routeId: string;
   /** Service date (YYYY-MM-DD); times after midnight still belong to it. */
   serviceDate: string;

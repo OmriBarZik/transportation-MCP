@@ -46,6 +46,8 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
 // Trips t2/t3: bus 347 (route 10933) from HaTidhar (942, code 39907) via Azrieli (13103, code 21472)
 // to the central station (5000, code 28627), where t2 is drop-off only.
 // Trip t4: a late train whose times pass midnight (24:30, 25:10).
+// Trips t5/t6: buses from platforms 3 and 6 of the Savidor terminal (stop_code 24068, a
+// parent station whose platforms share its code), about 300 m from the train station.
 const timetableFiles = {
   "calendar.txt": `\uFEFFservice_id,sunday,monday,tuesday,wednesday,thursday,friday,saturday,start_date,end_date
 1,1,1,1,1,1,0,0,20261215,20270215
@@ -56,6 +58,8 @@ const timetableFiles = {
 10933,1,t2,ת"א,0,2
 10933,2,t3,ת"א,0,2
 30103,1,t4,כרמיאל,0,1
+13428,1,t5,בת ים,0,3
+10934,1,t6,רעננה,1,4
 `,
   "stop_times.txt": `\uFEFFtrip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type,shape_dist_traveled
 t1,09:03:00,09:03:00,37358,1,0,1,0
@@ -67,6 +71,10 @@ t3,10:00:00,10:00:00,942,1,0,1,0
 t3,10:40:00,10:40:00,13103,2,0,0,12000
 t4,24:30:00,24:30:00,37358,1,0,1,0
 t4,25:10:00,25:10:00,5000,2,1,0,9000
+t5,08:10:00,08:10:00,60001,1,0,1,0
+t5,08:30:00,08:30:00,13103,2,1,0,2000
+t6,08:20:00,08:20:00,60002,1,0,1,0
+t6,09:00:00,09:00:00,942,2,1,0,20000
 `,
 };
 
@@ -154,8 +162,8 @@ test("GtfsTimetable streams the feed with range requests and indexes it on disk"
   expect(ranges.length > 0).toBeTruthy();
   const status = timetable.status();
   expect(status.state).toBe("ready");
-  expect(status.trips).toBe(4);
-  expect(status.stopCalls).toBe(9);
+  expect(status.trips).toBe(6);
+  expect(status.stopCalls).toBe(13);
   expect(status.coverage).toEqual({ from: "2026-12-15", to: "2027-02-15" });
   expect(await Bun.file(cacheFilePath(cacheDir, "timetable-meta.json")).exists()).toBe(true);
   expect(() => cacheFilePath(cacheDir, "timetable-shard-256.bin")).toThrow(/unexpected cache file/);
@@ -291,4 +299,51 @@ test("TransitService caches feed-only results until the feed changes", async () 
   ).toBe(schedule);
   const search = await service.searchStops({ query: "עזריאלי" });
   expect(await service.searchStops({ query: "עזריאלי" })).toBe(search);
+});
+
+test("GtfsStatic keeps every platform behind a stop_code and shows the code once", () => {
+  const gtfs = new GtfsStatic({ url: "", maxAgeHours: 24 });
+  gtfs.ingest(fixtureFiles);
+  const terminal = gtfs.getStop("24068");
+  expect(terminal?.id).toBe("60000");
+  expect(gtfs.stopIds("24068")).toEqual(["60000", "60001", "60002"]);
+  expect(gtfs.platforms("24068")).toEqual(["3", "6"]);
+  expect(gtfs.platforms("21472")).toEqual([]);
+  const codes = gtfs.searchStops({ query: "סבידור" }).map((stop) => stop.code);
+  expect(codes).toEqual(["24068"]);
+  // Without the timetable nothing is known to be a train station.
+  expect(terminal ? gtfs.isStation(terminal) : undefined).toBe(false);
+});
+
+test("TransitService get_stop_schedule covers every platform behind a stop_code", async () => {
+  const schedule = await service.getStopSchedule({
+    stop_code: "24068",
+    date: "2026-12-20",
+    from_time: "08:00",
+    hours: 2,
+  });
+  const departures = rows(schedule.departures);
+  expect(departures.map((departure) => [departure.time, departure.line_number])).toEqual([
+    ["08:10", "1"],
+    ["08:20", "347"],
+  ]);
+  expect(departures.map((departure) => departure.platform)).toEqual(["3", "6"]);
+  const lines = await service.getStopLines({ stop_code: "24068", date: "2026-12-20" });
+  expect(rows(lines.lines).map((line) => line.line_ref)).toEqual(["13428", "10934"]);
+});
+
+test("TransitService search_stops puts the train station first for the name people use", async () => {
+  const english = rows((await service.searchStops({ query: "Savidor" })).stops);
+  expect(english.map((stop) => stop.stop_code)).toEqual(["17038", "24068"]);
+  expect(english[0].is_station).toBe(true);
+  // The bus terminal is not a station, and its platforms are one result.
+  expect(english[1].is_station).toBeUndefined();
+  expect(english[1].platforms).toEqual(["3", "6"]);
+  const hebrew = rows((await service.searchStops({ query: "תל אביב סבידור" })).stops);
+  expect(hebrew[0].stop_code).toBe("17038");
+  // Train stations have no city in the feed: a city filter matches their name instead.
+  const inCity = rows(
+    (await service.searchStops({ query: "תל אביב מרכז", city: "תל אביב" })).stops,
+  );
+  expect(inCity[0].stop_code).toBe("17038");
 });
