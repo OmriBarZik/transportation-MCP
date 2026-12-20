@@ -5,7 +5,10 @@ import type { ReadResourceResult, Resource } from "@modelcontextprotocol/sdk/typ
 export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 
 /** The resource meta every host reads: a host-drawn border, and no outside origins at all. */
-const VIEW_META = { ui: { prefersBorder: true } };
+/** The view loads OpenStreetMap tiles (images only); everything else is inline. */
+const VIEW_META = {
+  ui: { prefersBorder: true, csp: { resourceDomains: ["https://tile.openstreetmap.org"] } },
+};
 
 /**
  * The timetable and map view, one self-contained page with no external

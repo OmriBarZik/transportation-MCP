@@ -132,7 +132,7 @@ test("server links the timetable and map tools to the MCP Apps view", async () =
   });
 });
 
-test("server serves the view as a self-contained MCP Apps resource", async () => {
+test("server serves the view as a self-contained MCP Apps resource that declares its tile domain", async () => {
   const { resources } = await client.listResources();
   const listed = resources.find((resource) => resource.uri.startsWith("ui://"));
   expect(listed?.mimeType).toBe("text/html;profile=mcp-app");
@@ -140,14 +140,19 @@ test("server serves the view as a self-contained MCP Apps resource", async () =>
   const [view] = contents;
   expect(view).toMatchObject({
     mimeType: "text/html;profile=mcp-app",
-    _meta: { ui: { prefersBorder: true } },
+    _meta: {
+      ui: { prefersBorder: true, csp: { resourceDomains: ["https://tile.openstreetmap.org"] } },
+    },
   });
   const html = "text" in view && typeof view.text === "string" ? view.text : "";
   expect(html.startsWith("<!doctype html>")).toBe(true);
   expect(html).toContain('"ui/initialize"');
   expect(html).toContain('"ui/notifications/tool-result"');
-  // No outside requests: nothing for the host's CSP to allow.
+  // No outside scripts or styles; the only outside requests are map tiles, from the declared domain.
   expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)=["']https?:/);
+  expect(html).toContain('"https://tile.openstreetmap.org"');
+  expect(html).toContain("© OpenStreetMap contributors");
+  expect(html).toContain("Show all (");
   expect(html.length).toBeLessThan(32 * 1024);
 });
 
