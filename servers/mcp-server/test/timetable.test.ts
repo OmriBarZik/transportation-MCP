@@ -406,3 +406,37 @@ test("TransitService explains an empty schedule on Shabbat", async () => {
   const lines = await service.getStopLines({ stop_code: "17038", date: "2026-12-19" });
   expect(String(lines.note)).toMatch(/on this date.*Shabbat/);
 });
+
+test("TransitService get_stop_schedule suggests the open station when a station is closed at night", async () => {
+  // HaShalom (17046) has no trains; train 406 (trip t4, 24:30 on 15 Dec) stops at Savidor at 00:30.
+  const night = await service.getStopSchedule({
+    stop_code: "17046",
+    date: "2026-12-16",
+    from_time: "00:00",
+    hours: 1,
+  });
+  expect(night.count).toBe(0);
+  expect(night.alternative).toMatchObject({
+    stop_code: "17038",
+    name: "תל אביב מרכז",
+    count: 1,
+    departures: [{ time: "00:30", line_number: "406" }],
+  });
+  expect(String(night.note)).toMatch(/closed then.*17038/);
+  // No trains at Savidor either (11:00-12:00): nothing to suggest.
+  const midday = await service.getStopSchedule({
+    stop_code: "17046",
+    date: "2026-12-16",
+    from_time: "11:00",
+    hours: 1,
+  });
+  expect(midday.alternative).toBeUndefined();
+  // A station that is not on the list gets no suggestion.
+  const savidor = await service.getStopSchedule({
+    stop_code: "17038",
+    date: "2026-12-16",
+    from_time: "11:00",
+    hours: 1,
+  });
+  expect(savidor.alternative).toBeUndefined();
+});

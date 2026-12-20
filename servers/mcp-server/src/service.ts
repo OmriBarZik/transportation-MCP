@@ -3,6 +3,7 @@ import { UserError, errorMessage } from "./errors.ts";
 import { RealtimeService } from "./realtime.ts";
 import { GtfsStatic } from "./sources/gtfs-static.ts";
 import { GtfsTimetable, TimetableNotReadyError } from "./sources/gtfs-timetable.ts";
+import { NIGHT_ALTERNATIVES } from "./sources/night-stations.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { StrideClient } from "./sources/stride.ts";
 import { Cache, jsonSize } from "./util/cache.ts";
@@ -595,6 +596,10 @@ export class TransitService {
     const matching = calls.filter((call) => this.matchesLine(call, filter));
     const departures = matching.map((call) => this.formatCall(call));
     const dropOffOnly = matching.filter((call) => call.pickupType === 1).length;
+    const alternative =
+      departures.length || filter.lineNumber || filter.lineRefs
+        ? undefined
+        : await this.openStationNearby(stop, window);
     const empty = departures.length
       ? undefined
       : await this.noServiceNote(window.date, "in this window");
@@ -607,12 +612,43 @@ export class TransitService {
       count: departures.length,
       departures: departures.slice(0, limit),
       truncated: departures.length > limit ? true : undefined,
+      alternative,
       note:
-        (empty ??
-          "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs.") +
+        (alternative
+          ? `No trains stop here in this window: the station is closed then. The nearest open station, ${String(alternative.name)} (stop_code ${String(alternative.stop_code)}), has trains; see alternative.`
+          : (empty ??
+            "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs.")) +
         (dropOffOnly
           ? ` ${dropOffOnly} entries are drop_off_only: passengers can get off but NOT board there.`
           : ""),
+    });
+  }
+
+  /**
+   * For a train station that closes at night: the nearby station that stays
+   * open, with its train departures in the same window. Undefined when the
+   * station is not on the list or the open one has no trains then either.
+   */
+  private async openStationNearby(stop: Stop, window: TimeWindow): Promise<JsonObject | undefined> {
+    const open = this.gtfs.getStop(NIGHT_ALTERNATIVES[stop.code] ?? "");
+    if (!open) {
+      return undefined;
+    }
+    const calls = await this.stopCalls(
+      open,
+      async (stopId) => await this.timetable.callsBetween(stopId, window.from, window.to),
+    );
+    const trains = calls.filter(
+      (call) => call.pickupType !== 1 && this.gtfs.getRoute(call.routeId)?.mode === "rail",
+    );
+    if (!trains.length) {
+      return undefined;
+    }
+    return compact({
+      ...this.formatStop(open),
+      distance_m: Math.round(haversine(stop.lat, stop.lon, open.lat, open.lon)),
+      count: trains.length,
+      departures: trains.slice(0, 10).map((call) => this.formatCall(call)),
     });
   }
 
