@@ -3,7 +3,12 @@ import { createLogger } from "@transit/logger";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { readConfig } from "./config.ts";
 import { errorMessage } from "./errors.ts";
-import { guardRequest } from "./request-guard.ts";
+import {
+  ConcurrencyLimit,
+  MAX_MCP_BODY_BYTES,
+  guardBodySize,
+  guardRequest,
+} from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer } from "./server.ts";
 import { TransitService } from "./service.ts";
 import type { Config } from "./config.types.ts";
@@ -96,6 +101,9 @@ function stopOnSignal(server: Server<undefined>, logger: Logger): void {
   }
 }
 
+/** Most `/mcp` requests handled at once (see `ConcurrencyLimit`). */
+const MAX_CONCURRENT_MCP_REQUESTS = 32;
+
 /**
  * Serve MCP over Streamable HTTP on HOST:PORT. Routing is Bun's own router:
  * `/mcp` (every method the transport handles), `/health`, anything else 404.
@@ -110,9 +118,12 @@ function serve(): void {
   const service = new TransitService(config, { logger });
   void warmGtfs(service, logger);
   scheduleBackups(service, config, logger);
+  const limit = new ConcurrencyLimit(MAX_CONCURRENT_MCP_REQUESTS);
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,
+    // Backstop for bodies sent without (or with a false) Content-Length.
+    maxRequestBodySize: MAX_MCP_BODY_BYTES,
     routes: {
       "/health": Response.json({ ok: true }),
       "/mcp": async (request) => {
@@ -124,7 +135,11 @@ function serve(): void {
           });
           return refused;
         }
-        return await handleMcpRequest(service, logger, request);
+        const tooLarge = guardBodySize(request);
+        if (tooLarge) {
+          return tooLarge;
+        }
+        return await limit.run(async () => await handleMcpRequest(service, logger, request));
       },
     },
     fetch: () => new Response(null, { status: 404 }),

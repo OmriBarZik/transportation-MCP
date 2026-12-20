@@ -664,6 +664,11 @@
       }
 
       window.addEventListener("message", (event) => {
+        // Only the host that embeds the view may drive it: ignore messages
+        // from any other window (another frame, a popup, the view itself).
+        if (event.source !== window.parent || window.parent === window) {
+          return;
+        }
         const message = event.data;
         if (!message || message.jsonrpc !== "2.0") {
           return;

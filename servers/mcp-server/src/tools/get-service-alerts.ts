@@ -12,8 +12,11 @@ export const getServiceAlerts = defineTool({
   input: type({
     "stop_code?": stopCode,
     "line_ref?": lineRef,
-    "line?": documented(type("string"), 'Line number as on the sign, e.g. "480".'),
-    "operator?": documented(type("string"), "Operator name or operator_id (see list_operators)."),
+    "line?": documented(type("string <= 200"), 'Line number as on the sign, e.g. "480".'),
+    "operator?": documented(
+      type("string <= 200"),
+      "Operator name or operator_id (see list_operators).",
+    ),
     "include_upcoming?": documented(
       type("boolean"),
       "Also return alerts that start later. Default false.",

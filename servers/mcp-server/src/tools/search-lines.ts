@@ -20,15 +20,15 @@ export const searchLines = defineTool({
     "Find lines (routes) by public number and/or operator and/or text in origin/destination (e.g. line_number='480', text='ירושלים'). Each direction/variant has its own line_ref. mode can be bus, rail, light_rail, share_taxi, cable_car.",
   input: type({
     "line_number?": documented(
-      type("string"),
+      type("string <= 200"),
       "Public line number, e.g. '1', '480', or a train number.",
     ),
     "operator?": documented(
-      type("string"),
+      type("string <= 200"),
       "Operator name (Hebrew/English) or operator_id, e.g. 'Egged', 'דן', '3'.",
     ),
     "text?": documented(
-      type("string"),
+      type("string <= 200"),
       "Words that must appear in origin/destination (city or stop), Hebrew or English.",
     ),
     "mode?": type.enumerated(...MODES),

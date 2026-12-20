@@ -14,7 +14,7 @@ export const serviceDate = documented(
 );
 
 export const lineRef = documented(
-  type(/^\d+(,\d+)*$/),
+  type(/^\d{1,12}(,\d{1,12}){0,49}$/),
   "line_ref (GTFS route_id / SIRI LineRef) from search_lines, get_stop_lines or get_stop_arrivals.",
   "a numeric line_ref, e.g. 10933",
 );

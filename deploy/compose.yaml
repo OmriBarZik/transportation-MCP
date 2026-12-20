@@ -21,6 +21,14 @@ x-hardening: &hardening
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
+  # A runaway or attacked container can't fork-bomb the host or eat all of
+  # its RAM (1 GB + swap). Rootless Docker applies the memory and pids limits
+  # through the deploy user's delegated cgroup (systemd delegates both).
+  pids_limit: 128
+  # The root filesystem is read-only; /tmp is a small RAM disk that can't hold
+  # executables (SQLite and Bun may put temporary files there).
+  tmpfs:
+    - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
   restart: unless-stopped
   logging:
     driver: json-file
@@ -32,6 +40,10 @@ services:
     image: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
     environment:
       LOG_FORMAT: json
+    mem_limit: 128m
+    # Only the MCP server can reach the relay: cloudflared and loopback are
+    # not on this network, so no tunnel route can ever expose it.
+    networks: [relay]
     # The image's HEALTHCHECK runs `curlbus-relay --healthcheck`; this checks a
     # new container every 2s while it starts, so a rollout needn't wait 30s.
     healthcheck: &fast-start
@@ -57,6 +69,11 @@ services:
       BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
+    # Ceiling against a runaway process; GTFS indexing streams and fits well
+    # below it. Rollouts run two of these side by side for a moment.
+    mem_limit: 768m
+    # default: reached by cloudflared and loopback; relay: reaches the relay.
+    networks: [default, relay]
     # No host port: two containers run side by side during a rollout. The SSH
     # tunnel's 127.0.0.1:3000 is the loopback service below; cloudflared and
     # loopback reach whichever containers are up as http://mcp-server:3000.
@@ -81,6 +98,7 @@ services:
     <<: *hardening
     image: alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908
     command: ["TCP-LISTEN:3000,fork,reuseaddr,max-children=32", "TCP:mcp-server:3000"]
+    mem_limit: 64m
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
@@ -104,6 +122,7 @@ services:
     image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
     profiles: [tunnel]
     command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
+    mem_limit: 256m
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     healthcheck:
@@ -118,6 +137,10 @@ services:
     depends_on:
       mcp-server:
         condition: service_healthy
+
+networks:
+  default:
+  relay:
 
 volumes:
   gtfs-cache:

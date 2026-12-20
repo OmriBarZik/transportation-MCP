@@ -36,6 +36,9 @@ jobs:
         package: [mcp-server, curlbus-relay]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No GitHub token left in .git/config for later steps to read.
+          persist-credentials: false
       - name: Image name (lowercase)
         id: image
         run: echo "name=ghcr.io/${GITHUB_REPOSITORY,,}/${{ matrix.package }}" >> "$GITHUB_OUTPUT"

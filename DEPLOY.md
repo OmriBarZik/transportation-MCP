@@ -66,25 +66,31 @@ server by itself, in two parts:
   secret is set in `/opt/transit/transit.env`, which holds only settings. The `bws` CLI is installed by
   `bootstrap.sh` at a pinned version, checked against a pinned sha256, and kept in place by
   `transit-update`.
-- **Nothing listens publicly except SSH.** ufw allows only OpenSSH. The MCP endpoint is published on
+- **Nothing listens publicly except SSH.** ufw allows only OpenSSH, rate-limited (`ufw limit`). The MCP endpoint is published on
   `127.0.0.1:3000` only (for an SSH tunnel, through the `loopback` service). The public URL is a **Cloudflare Tunnel**: `cloudflared`
   connects _out_ to Cloudflare, so no inbound port is opened and the server's IP is not exposed, and
   **Cloudflare Access** lets through only requests that carry your service token. The relay has no
-  published port. `/mcp` also refuses unknown `Host` names and any browser `Origin` (DNS-rebinding
-  protection; `ALLOWED_HOSTS` / `ALLOWED_ORIGINS`).
+  published port, and it sits on its own compose network (`relay`) shared only with `mcp-server`, so
+  neither `cloudflared` nor `loopback` can reach it. `/mcp` also refuses unknown `Host` names and any
+  browser `Origin` (DNS-rebinding protection; `ALLOWED_HOSTS` / `ALLOWED_ORIGINS`), bodies over 64 KiB
+  (413), and more than 32 requests at once (503).
 - **Nothing runs as root.** Docker is installed **rootless**: the daemon runs as the unprivileged
   `deploy` user (a systemd user service), the root daemon is disabled and masked, and nobody is in the
   `docker` group. Every service also sets `user: "65532:65532"` (distroless `nonroot`) in compose, with a
-  read-only filesystem, all capabilities dropped and `no-new-privileges`. A container escape, or a
+  read-only filesystem (plus a small `noexec` tmpfs on `/tmp`), all capabilities dropped,
+  `no-new-privileges`, and memory and process-count limits. A container escape, or a
   leaked CI key, therefore lands as an unprivileged user rather than root.
 - **Starts on boot.** `deploy` has lingering enabled, so its rootless Docker daemon starts at boot and
   restarts the containers (`restart: unless-stopped`). The `transit.service` user unit runs
   `docker compose up` at boot as well.
-- **SSH.** Keys only, no root login, and only post-quantum hybrid key exchange
+- **SSH.** Keys only, only the `deploy` user, no root login, no forwarding except the local one the
+  tunnel needs, and only post-quantum hybrid key exchange
   (`mlkem768x25519-sha256`, `sntrup761x25519-sha512`), so recorded traffic can't be decrypted later by
   a quantum computer. Your SSH client must be **OpenSSH 9.0 or newer** (see step 3). The GitHub runner's
   OpenSSH supports `sntrup761x25519-sha512`.
-- **The rest.** Unattended security upgrades are on, and Docker logs are rotated. 2 GB of swap is added
+- **The rest.** Unattended security upgrades are on, Docker logs are rotated, and kernel settings that
+  hide kernel pointers and logs, block unprivileged eBPF and ignore ICMP redirects are in
+  `/etc/sysctl.d/90-transit-hardening.conf`. 2 GB of swap is added
   because the server has 1 GB of RAM.
 
 | Path on the server               | What                                                         |
@@ -131,7 +137,7 @@ The script:
 - clones the repo to `/opt/transit/repo` and creates `transit.env`;
 - sets up rootless Docker for `deploy` (`dockerd-rootless-setuptool.sh`, lingering, and an AppArmor
   profile for `rootlesskit`, which Ubuntu requires);
-- enables ufw and unattended upgrades;
+- enables ufw (SSH only, rate-limited), unattended upgrades and the kernel hardening settings;
 - installs the deploy launcher and the automatic root-level updates (`transit-update.timer` and
   `transit-update.path`);
 - runs a first deploy of the current `main` only if `/opt/transit/bws.token` already exists. On a new
@@ -171,7 +177,7 @@ bash bootstrap.sh harden-ssh
 ```
 
 `harden-ssh` refuses to run if `deploy` has no key or no password. It turns off passwords and root
-login, allows only the post-quantum key exchanges this server's OpenSSH offers, asks for confirmation,
+login, lets only `deploy` log in, turns off agent, X11 and remote forwarding, allows only the post-quantum key exchanges this server's OpenSSH offers, asks for confirmation,
 validates the config with `sshd -t`, and only then reloads SSH. Run `ssh deploy@<server-ip>` once more from a new
 terminal before you close the root session. From now on, log in as `deploy` and use `sudo`.
 
