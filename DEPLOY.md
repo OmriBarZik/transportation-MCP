@@ -192,10 +192,12 @@ cloud):
 3. **Add the secrets**, in project `transit`: _New → Secret_. The **name** is the variable name, so type
    it exactly:
 
-   | Name                      | Value                                                                           |
-   | ------------------------- | ------------------------------------------------------------------------------- |
-   | `MOT_SIRI_API_KEY`        | Your MoT SIRI key (leave out the secret if you don't have one: curlbus is used) |
-   | `CLOUDFLARE_TUNNEL_TOKEN` | The tunnel token from step 7 (add it then; without it there is no public URL)   |
+   | Name                          | Value                                                                           |
+   | ----------------------------- | ------------------------------------------------------------------------------- |
+   | `MOT_SIRI_API_KEY`            | Your MoT SIRI key (leave out the secret if you don't have one: curlbus is used) |
+   | `CLOUDFLARE_TUNNEL_TOKEN`     | The tunnel token from step 7 (add it then; without it there is no public URL)   |
+   | `BACKUP_S3_ACCESS_KEY_ID`     | Optional: the backup bucket's access key (see "Backups" below)                  |
+   | `BACKUP_S3_SECRET_ACCESS_KEY` | Optional: the backup bucket's secret key                                        |
 
    Don't create two secrets with the same name in the project: `bws run` then refuses to start.
    Settings that aren't secret (`ALLOWED_HOSTS`, `LOG_LEVEL`, …) stay in `transit.env`.
@@ -373,6 +375,32 @@ systemctl --user status docker transit   # rootless daemon and boot unit
 
 The images are tagged `sha-<first 7 chars of the commit>`, so the commit you deploy must be one that CD
 has published, which is every commit merged to `main`.
+
+### Backups
+
+The only data the server can't download again is the train platforms it learns from live SIRI data
+(`/app/.data/platforms.sqlite` on the `transit-data` volume). It stays empty and unused until
+`MOT_SIRI_API_KEY` is set. Once a day the server writes a consistent copy next to it
+(`platforms.backup.sqlite`, via SQLite's `VACUUM INTO`) and, when a bucket is set, uploads it as
+`platforms/platforms-<date>.sqlite` and `platforms/latest.sqlite`.
+
+To send it off the server, use a Cloudflare R2 bucket (free at this size):
+
+1. In Cloudflare: _R2 → Create bucket_ `transit-backups`. Add a lifecycle rule that deletes objects
+   under `platforms/platforms-` after 30 days.
+2. _R2 → Manage API tokens → Create token_ with **Object Read & Write** on that bucket only.
+3. In Bitwarden (project `transit`) add `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY`.
+4. In `transit.env` set `BACKUP_S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com` and
+   `BACKUP_S3_BUCKET=transit-backups`, then `transit-deploy`.
+
+To restore, copy a backup over the database while the server is stopped:
+
+```sh
+docker compose -p transit stop mcp-server
+docker run --rm -v transit_transit-data:/data -v "$PWD":/in alpine \
+  sh -c 'cp /in/platforms-<date>.sqlite /data/platforms.sqlite && rm -f /data/platforms.sqlite-wal /data/platforms.sqlite-shm && chown 65532:65532 /data/platforms.sqlite'
+transit-deploy
+```
 
 To revoke CI access, delete the `github-actions` line from `/home/deploy/.ssh/authorized_keys`.
 

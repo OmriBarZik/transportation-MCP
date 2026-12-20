@@ -19,3 +19,15 @@ export const DATA_ROOT = isCompiledBinary()
  * var or a tool argument), and is the only writable mount in the container.
  */
 export const GTFS_CACHE_DIR = resolve(DATA_ROOT, ".cache", "gtfs");
+
+/**
+ * Data the server keeps between runs (learned train platforms): its own
+ * volume in the container, separate from the re-downloadable GTFS cache.
+ */
+export const DATA_DIR = resolve(DATA_ROOT, ".data");
+
+/** SQLite database of train platforms learned from live data. */
+export const PLATFORM_DB_FILE = resolve(DATA_DIR, "platforms.sqlite");
+
+/** The latest consistent copy of the platform database (VACUUM INTO), the file sent off the server. */
+export const PLATFORM_BACKUP_FILE = resolve(DATA_DIR, "platforms.backup.sqlite");

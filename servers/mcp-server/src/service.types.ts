@@ -1,3 +1,4 @@
+import type { PlatformStore } from "./sources/platform-store.ts";
 import type { Logger } from "@transit/logger";
 import type { GtfsStatic } from "./sources/gtfs-static.ts";
 import type { RealtimeService } from "./realtime.ts";
@@ -15,6 +16,8 @@ export type ServiceDependencies = {
   realtime?: RealtimeSource;
   stride?: StrideClient;
   timetable?: GtfsTimetable;
+  /** Learned train platforms; null for none (tests). */
+  platforms?: PlatformStore | null;
 };
 
 export type LineFilter = { lineNumber?: string; lineRefs?: Set<string> };

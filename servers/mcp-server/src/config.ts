@@ -40,6 +40,12 @@ const configSchema = type({
   CURLBUS_RELAY_URL: "string.url = 'http://127.0.0.1:3001'",
   STRIDE_URL: "string.url = 'https://open-bus-stride-api.hasadna.org.il'",
   REALTIME_CACHE_SECONDS: nonNegativeNumber.default("20"),
+  // Off-server copy of the learned platform database (any S3-compatible bucket, e.g. Cloudflare R2).
+  "BACKUP_S3_ENDPOINT?": "string.url",
+  "BACKUP_S3_BUCKET?": "string",
+  BACKUP_S3_REGION: "string = 'auto'",
+  "BACKUP_S3_ACCESS_KEY_ID?": "string",
+  "BACKUP_S3_SECRET_ACCESS_KEY?": "string",
   LOG_LEVEL: "'debug' | 'info' | 'warn' | 'error' = 'info'",
   LOG_FORMAT: "'json' | 'pretty' = 'pretty'",
 }).pipe((env): Config => ({
@@ -55,6 +61,19 @@ const configSchema = type({
   curlbusRelayUrl: withoutTrailingSlash(env.CURLBUS_RELAY_URL),
   strideUrl: withoutTrailingSlash(env.STRIDE_URL),
   realtimeCacheSeconds: env.REALTIME_CACHE_SECONDS,
+  backupTarget:
+    env.BACKUP_S3_ENDPOINT &&
+    env.BACKUP_S3_BUCKET &&
+    env.BACKUP_S3_ACCESS_KEY_ID &&
+    env.BACKUP_S3_SECRET_ACCESS_KEY
+      ? {
+          endpoint: env.BACKUP_S3_ENDPOINT,
+          bucket: env.BACKUP_S3_BUCKET,
+          region: env.BACKUP_S3_REGION,
+          accessKeyId: env.BACKUP_S3_ACCESS_KEY_ID,
+          secretAccessKey: env.BACKUP_S3_SECRET_ACCESS_KEY,
+        }
+      : undefined,
   logLevel: env.LOG_LEVEL,
   logFormat: env.LOG_FORMAT,
 }));

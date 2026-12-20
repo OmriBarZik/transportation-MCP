@@ -6,6 +6,7 @@ import { errorMessage } from "./errors.ts";
 import { guardRequest } from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer } from "./server.ts";
 import { TransitService } from "./service.ts";
+import type { Config } from "./config.types.ts";
 import type { Server } from "bun";
 import type { Logger } from "@transit/logger";
 
@@ -50,6 +51,34 @@ async function warmGtfs(service: TransitService, logger: Logger): Promise<void> 
   }
 }
 
+/** How often the learned platform database is copied (and uploaded, when a bucket is set). */
+const BACKUP_INTERVAL_MS = 24 * 3_600_000;
+
+/**
+ * Back up the learned platform database once a day: a consistent copy on the
+ * data volume, uploaded to the configured bucket. Nothing runs while the
+ * server has no platform database.
+ */
+function scheduleBackups(service: TransitService, config: Config, logger: Logger): void {
+  const store = service.platforms;
+  if (!store) {
+    return;
+  }
+  const backUp = async (): Promise<void> => {
+    try {
+      const file = await store.backup(config.backupTarget);
+      logger.info("platform backup written", {
+        file,
+        platforms: store.size,
+        uploaded: Boolean(config.backupTarget),
+      });
+    } catch (error) {
+      logger.error("platform backup failed", { error: errorMessage(error) });
+    }
+  };
+  setInterval(() => void backUp(), BACKUP_INTERVAL_MS);
+}
+
 /**
  * On SIGTERM (`docker stop`, e.g. when a rollout retires this container) or
  * SIGINT: stop accepting connections, let the requests in flight finish, then
@@ -80,6 +109,7 @@ function serve(): void {
   });
   const service = new TransitService(config, { logger });
   void warmGtfs(service, logger);
+  scheduleBackups(service, config, logger);
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,
