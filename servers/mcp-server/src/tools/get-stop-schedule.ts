@@ -8,7 +8,6 @@ export const getStopSchedule = defineTool({
   title: "Planned timetable at a stop",
   description:
     "PLANNED (scheduled) departures at a stop from the official MOT GTFS timetable, for now or any date/time. Use for future trips, or to compare with live data.",
-  view: true,
   input: type({
     stop_code: stopCode,
     "line?": documented(type("string <= 200"), "Only this public line number."),
@@ -18,7 +17,7 @@ export const getStopSchedule = defineTool({
       "Start time HH:MM Israel time (default: now for today, 00:00 otherwise).",
     ),
     "hours?": documented(type("0.25 <= number <= 24"), "Window length in hours (default 2)."),
-    "limit?": documented(type("1 <= number.integer <= 500"), "Max departures (default 100)."),
+    "limit?": documented(type("1 <= number.integer <= 500"), "Max departures (default 30)."),
   }),
   run: async (service, args) => await service.getStopSchedule(args),
 });

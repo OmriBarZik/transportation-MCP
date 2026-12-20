@@ -8,7 +8,6 @@ export const getStop = defineTool({
   title: "Stop details",
   description:
     "Details of one stop: name, address, coordinates, nearby stops (e.g. the stop across the street), and all lines that serve it on a date with first/last times.",
-  view: true,
   input: type({
     stop_code: stopCode,
     "include_lines?": documented(

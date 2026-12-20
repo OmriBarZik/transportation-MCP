@@ -586,12 +586,16 @@ export class TransitService {
     return !filter.lineNumber || this.gtfs.getRoute(call.routeId)?.shortName === filter.lineNumber;
   }
 
-  /** One planned stop call (departure) from the timetable. Trains show their train number. */
-  private formatCall(call: StopCall): JsonObject {
+  /**
+   * One planned stop call (departure) from the timetable. Trains show their
+   * train number. Kept short, since a schedule lists many: the time is HH:MM,
+   * with `next_day` for a call after midnight of the service date.
+   */
+  private formatCall(call: StopCall, date: string): JsonObject {
     const route = this.gtfs.getRoute(call.routeId);
     return compact({
       time: toIsraelHHMM(call.time),
-      time_iso: toIsraelIso(call.time),
+      next_day: israelDate(call.time) === date ? undefined : true,
       line_number: route?.shortName,
       line_ref: call.routeId,
       mode: route?.mode,
@@ -599,7 +603,6 @@ export class TransitService {
       to: withCity(route?.destinationName, route?.destinationCity),
       to_en: this.englishPlace(route?.destinationName, route?.destinationCity),
       ...this.callPlatform(call, route),
-      stop_sequence: call.stopSequence,
       drop_off_only: call.pickupType === 1 ? true : undefined,
       boarding_only: call.dropOffType === 1 && call.stopSequence !== 1 ? true : undefined,
     });
@@ -644,7 +647,7 @@ export class TransitService {
     stop: Stop,
     window: TimeWindow,
   ): Promise<StopSchedule> {
-    const limit = args.limit ?? 100;
+    const limit = args.limit ?? 30;
     const filter = parseLineFilter(args.line, args.line_ref);
     const calls = await this.fromTimetable(
       async () =>
@@ -654,7 +657,7 @@ export class TransitService {
         ),
     );
     const matching = calls.filter((call) => this.matchesLine(call, filter));
-    const departures = matching.map((call) => this.formatCall(call));
+    const departures = matching.map((call) => this.formatCall(call, window.date));
     const dropOffOnly = matching.filter((call) => call.pickupType === 1).length;
     const alternative =
       departures.length || filter.lineNumber || filter.lineRefs
@@ -708,7 +711,7 @@ export class TransitService {
       ...this.formatStop(open),
       distance_m: Math.round(haversine(stop.lat, stop.lon, open.lat, open.lon)),
       count: trains.length,
-      departures: trains.slice(0, 10).map((call) => this.formatCall(call)),
+      departures: trains.slice(0, 10).map((call) => this.formatCall(call, window.date)),
     });
   }
 

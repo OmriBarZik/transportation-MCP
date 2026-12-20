@@ -25,6 +25,11 @@ function finite(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+/** A coordinate to 5 decimals (about 1 m), which is all a map needs. */
+function rounded(degrees: number): number {
+  return Math.round(degrees * 1e5) / 1e5;
+}
+
 /** The [lon, lat] position of an object with `lat` and `lon`, if both are valid. */
 function positionOf(fields: Fields): Position | undefined {
   const lat = finite(fields.lat);
@@ -32,7 +37,7 @@ function positionOf(fields: Fields): Position | undefined {
   if (lat === undefined || lon === undefined || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     return undefined;
   }
-  return [lon, lat];
+  return [rounded(lon), rounded(lat)];
 }
 
 /** The listed fields that are strings, numbers or booleans, under the same names. */

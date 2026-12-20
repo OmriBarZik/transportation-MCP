@@ -106,7 +106,7 @@
       .map svg {
         display: block;
         width: 100%;
-        height: 260px;
+        height: 180px;
       }
       .map .bar {
         display: flex;
@@ -151,8 +151,8 @@
       let nextId = 1;
       let lastSize = "";
       /** Rows of a table (and times of a line) shown before "Show all". */
-      const ROW_LIMIT = 8;
-      const TIME_LIMIT = 24;
+      const ROW_LIMIT = 5;
+      const TIME_LIMIT = 12;
       const TILE_URL = "https://tile.openstreetmap.org";
 
       /** Send a JSON-RPC message to the host. */
@@ -389,7 +389,8 @@
         if (data.note) {
           parts.push(el("p", "note", data.note));
         }
-        if (data.map && Array.isArray(data.map.features) && data.map.features.length) {
+        // A map of one stop adds nothing to its name and address: draw it from two places up.
+        if (data.map && Array.isArray(data.map.features) && data.map.features.length > 1) {
           parts.push(renderMap(data.map));
         }
         return parts;
@@ -414,7 +415,7 @@
         const ns = "http://www.w3.org/2000/svg";
         const [west, south, east, north] = map.bbox;
         const width = 600;
-        const height = 260;
+        const height = 180;
         const pad = 28;
         // The closest zoom at which the whole bbox fits; at most 16 (a single stop).
         let zoom = 16;

@@ -191,7 +191,7 @@ test("TransitService get_stop_schedule returns planned departures for a future d
   expect(schedule.source).toBe("MOT GTFS planned timetable");
   const [departure] = rows(schedule.departures);
   expect(departure.time).toBe("09:03");
-  expect(departure.time_iso).toBe("2026-12-20T09:03:00+02:00");
+  expect(departure.next_day).toBeUndefined();
   expect(departure.line_number).toBe("406");
   expect(departure.line_ref).toBe("30103");
   expect(departure.mode).toBe("rail");
@@ -233,7 +233,8 @@ test("GtfsTimetable puts trips after midnight on the previous service day", asyn
     hours: 1,
   });
   const [departure] = rows(night.departures);
-  expect(departure.time_iso).toBe("2026-12-21T00:30:00+02:00");
+  expect(departure.time).toBe("00:30");
+  expect(departure.next_day).toBeUndefined();
   // Saturday night: service 1 does not run on Saturday, so nothing after midnight on Sunday.
   const saturdayNight = await service.getStopSchedule({
     stop_code: "17038",
