@@ -30,6 +30,14 @@
         "lru-cache": "11.5.4",
       },
     },
+    "servers/website": {
+      "name": "transit-website",
+      "version": "0.1.0",
+      "dependencies": {
+        "@transit/logger": "workspace:*",
+        "arktype": "^3.0.9",
+      },
+    },
   },
   "trustedDependencies": [],
   "packages": {
@@ -216,6 +224,8 @@
     "statuses": ["statuses@2.0.2", "", {}, "sha512-DvEy55V3DB7uknRo+4iOGT5fP1slR8wQohVdknigZPMpMstaKJQWhwiYBACJE3Ul2pTnATihhBYnRhZQHGBiRw=="],
 
     "toidentifier": ["toidentifier@1.0.1", "", {}, "sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA=="],
+
+    "transit-website": ["transit-website@workspace:servers/website"],
 
     "type-is": ["type-is@2.1.0", "", { "dependencies": { "content-type": "^2.0.0", "media-typer": "^1.1.0", "mime-types": "^3.0.0" } }, "sha512-faYHw0anBbc/kWF3zFTEnxSFOAGUX9GFbOBthvDdLsIlEoWOFOtS0zgCiQYwIskL9iGXZL3kAXD8OoZ4GmMATA=="],
 

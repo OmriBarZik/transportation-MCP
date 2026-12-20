@@ -47,7 +47,7 @@ Full research (Hebrew): [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Architecture
 
-This repo is a **Bun workspace** with two independent servers (`servers/`), each its own process, and shared
+This repo is a **Bun workspace** with three independent servers (`servers/`), each its own process, and shared
 libraries (`packages/`):
 
 ```
@@ -63,12 +63,16 @@ libraries (`packages/`):
 - **`servers/curlbus-relay`** – a tiny HTTP server whose only job is to fetch live arrivals from curlbus
   (`GET /stops/<stop_code>`, `GET /health`). It validates the stop code, caches each stop for a few seconds
   and de-duplicates concurrent requests, so every MCP server instance shares one upstream connection and cache.
+- **`servers/website`** – the public website (Hebrew at `/`, English at `/en`): what the project is, where the
+  data comes from and how to connect an agent. Static pages embedded in the binary, no scripts or cookies, strict
+  CSP. Its public address and the MCP address it shows are settings (`SITE_PUBLIC_URL`, `SITE_MCP_URL`,
+  optional `SITE_SOURCE_URL`), so the domain can change without a release. See DEPLOY.md, "Website".
 - **`packages/logger`** (`@transit/logger`) – the shared logger: levels (`debug` < `info` < `warn` < `error`),
   `json` or `pretty` lines on the console, scoped child loggers (`israel-transit:gtfs`) and structured fields.
 
 ### Runtime and security model
 
-Both servers run on **[Bun](https://bun.sh)**. For deployment each one is compiled to machine code with
+All servers run on **[Bun](https://bun.sh)**. For deployment each one is compiled to machine code with
 `bun compile --trim` (Bun 1.5's ahead-of-time compiler, still marked experimental) into a single self-contained
 executable, and the Docker image contains only that file:
 

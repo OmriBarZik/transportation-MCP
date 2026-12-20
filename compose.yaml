@@ -1,5 +1,6 @@
-# Runs both servers: the MCP server (Streamable HTTP on :3000/mcp) and the
-# curlbus relay, which is only reachable from the MCP server's network.
+# Runs the servers: the MCP server (Streamable HTTP on :3000/mcp), the curlbus
+# relay, which is only reachable from the MCP server's network, and the public
+# website on :3002.
 # The same hardening as production (deploy/compose.yaml), minus the rollout.
 x-hardening: &hardening
   user: "65532:65532"
@@ -38,6 +39,18 @@ services:
     mem_limit: 768m
     networks: [default, relay]
     depends_on: [curlbus-relay]
+
+  website:
+    <<: *hardening
+    image: ghcr.io/omribarzik/transportation-mcp/website:latest
+    build:
+      context: .
+      dockerfile: servers/website/Dockerfile
+    environment:
+      SITE_MCP_URL: http://127.0.0.1:3000/mcp
+    ports:
+      - "127.0.0.1:3002:3002"
+    mem_limit: 64m
 
 networks:
   default:

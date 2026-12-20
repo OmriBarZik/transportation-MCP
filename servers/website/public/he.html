@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>תחבורה ציבורית לעוזר ה-AI שלכם</title>
+    <meta
+      name="description"
+      content="שאלו את Claude, ChatGPT או כל עוזר AI מתי מגיע האוטובוס או הרכבת, ותקבלו תשובה מהמידע הרשמי של משרד התחבורה. חינם, בלי הרשמה."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="he_IL" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:title" content="תחבורה ציבורית לעוזר ה-AI שלכם" />
+    <meta
+      property="og:description"
+      content="מתי מגיע האוטובוס? שאלו את העוזר שלכם, והוא יענה מהמידע הרשמי של משרד התחבורה."
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="שאלו את עוזר ה-AI מתי מגיע האוטובוס" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="תחבורה ציבורית לעוזר ה-AI שלכם" />
+    <meta
+      name="twitter:description"
+      content="מתי מגיע האוטובוס? שאלו את העוזר שלכם, והוא יענה מהמידע הרשמי של משרד התחבורה."
+    />
+    {{HEAD_LINKS}}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap bar">
+        <span class="brand">🚌 תחבורה ציבורית ל-AI</span>
+        <a href="/en" hreflang="en" lang="en">English</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <h1>שאלו את עוזר ה-AI מתי מגיע האוטובוס</h1>
+        <p class="lead">
+          חברו את Claude, ChatGPT או עוזר AI אחר למידע הרשמי של משרד התחבורה, ושאלו אותו בשפה רגילה:
+          מתי מגיע הקו, מה לוח הזמנים של הרכבת, ואיפה הקו עוצר. חינם, בלי הרשמה ובלי אפליקציה.
+        </p>
+        <a class="button" href="#connect">איך מתחברים</a>
+      </section>
+
+      <section>
+        <h2>מה אפשר לשאול</h2>
+        <ul class="examples">
+          <li>"מתי מגיע 480 לתחנה בעזריאלי?"</li>
+          <li>"מה הרכבת הבאה מתל אביב מרכז לחיפה?"</li>
+          <li>"קו 5 בבאר שבע עובר ליד הקניון?"</li>
+          <li>"מתי יוצא האוטובוס האחרון של קו 480 הלילה?"</li>
+        </ul>
+        <p>
+          העוזר מחפש את התחנה, בודק את זמני ההגעה בזמן אמת ואת לוח הזמנים המתוכנן, ועונה לכם במשפט
+          פשוט.
+        </p>
+      </section>
+
+      <section>
+        <h2>מה זה בעצם?</h2>
+        <p>
+          עוזרי AI יודעים לדבר, אבל לא יודעים איפה האוטובוס נמצא עכשיו. הפרויקט הזה הוא "שרת MCP":
+          מעין שקע סטנדרטי שדרכו העוזר יכול לשאול שאלות על התחבורה הציבורית ולקבל תשובות עדכניות.
+          <bdi>MCP (Model Context Protocol)</bdi> הוא תקן פתוח שנתמך היום ב-Claude, ב-ChatGPT,
+          ב-Codex ובכלים רבים אחרים.
+        </p>
+        <p>
+          השרת לא מתכנן מסלולים בעצמו: הוא נותן לעוזר את העובדות (תחנות, קווים, זמנים), והעוזר מרכיב
+          מהן תשובה.
+        </p>
+      </section>
+
+      <section>
+        <h2>מאיפה המידע מגיע</h2>
+        <p>מאותם מקורות שמשמשים את מוביט, Google Maps ושלטי התחנות:</p>
+        <dl class="sources">
+          <dt>לוח זמנים מתוכנן: GTFS של משרד התחבורה</dt>
+          <dd>
+            כל הקווים, התחנות והזמנים של אוטובוסים, רכבת ישראל, רכבות קלות ומוניות שירות. מתעדכן כל
+            לילה, כחודשיים קדימה.
+          </dd>
+          <dt>זמן אמת: SIRI של משרד התחבורה</dt>
+          <dd>זמני ההגעה לפי ה-GPS של הרכבים, כמו בשלטים האלקטרוניים בתחנות.</dd>
+          <dt>curlbus</dt>
+          <dd>
+            פרויקט קוד פתוח שמנגיש את מידע זמן האמת של משרד התחבורה, ומשמש כשאין לשרת גישה ישירה.
+          </dd>
+          <dt>Open Bus של הסדנא לידע ציבורי</dt>
+          <dd>ארכיון פתוח של מיקומי הרכבים, לשאלות כמו "איפה האוטובוסים של הקו עכשיו".</dd>
+          <dt>OpenStreetMap</dt>
+          <dd>המפות, כשמבקשים לראות קו או תחנה על מפה. © תורמי OpenStreetMap.</dd>
+        </dl>
+        <p class="note">
+          זה פרויקט עצמאי ואינו של משרד התחבורה. כמו בכל אפליקציה, רכב שה-GPS שלו כבוי לא יופיע בזמן
+          אמת, ולכן כדאי להשוות גם ללוח הזמנים.
+        </p>
+      </section>
+
+      <section id="connect">
+        <h2>איך מתחברים</h2>
+        <p>כתובת השרת:</p>
+        <p class="url" dir="ltr"><code>{{MCP_URL}}</code></p>
+        <div class="cards">
+          <article class="card">
+            <h3>Claude (אתר, מחשב, טלפון)</h3>
+            <ol>
+              <li>פתחו את <b>Settings ← Connectors</b>.</li>
+              <li>לחצו <b>Add custom connector</b>.</li>
+              <li>תנו שם (למשל "תחבורה ציבורית") והדביקו את הכתובת למעלה.</li>
+            </ol>
+          </article>
+          <article class="card wide">
+            <h3>Claude Code</h3>
+            <p>הריצו בטרמינל:</p>
+            <pre
+              dir="ltr"
+            ><code>claude mcp add --transport http israel-transit {{MCP_URL}}</code></pre>
+          </article>
+          <article class="card">
+            <h3>Codex</h3>
+            <p>הוסיפו לקובץ <code dir="ltr">~/.codex/config.toml</code>:</p>
+            <pre dir="ltr"><code>[mcp_servers.israel-transit]
+url = "{{MCP_URL}}"</code></pre>
+          </article>
+          <article class="card">
+            <h3>עוזרים אחרים</h3>
+            <p>
+              כל כלי שתומך ב-MCP מרוחק <bdi>(Streamable HTTP)</bdi> מתחבר עם אותה כתובת. אין צורך
+              במפתח או בחשבון.
+            </p>
+          </article>
+        </div>
+        <p>
+          אחרי החיבור פשוט שאלו, למשל: "מתי מגיע האוטובוס הבא לתחנה 21472?". מבקשים "תראה לי את
+          הלוח" כדי לקבל טבלה ומפה.
+        </p>
+      </section>
+
+      <section>
+        <h2>פרטיות</h2>
+        <p>
+          אין הרשמה ואין עוגיות. האתר הזה לא טוען שום דבר מאתרים אחרים. השרת מקבל מהעוזר רק את מה
+          שצריך כדי לחפש (שם תחנה, מספר קו) ולא שומר את השאלות שלכם.
+        </p>
+      </section>
+    </main>
+    <footer class="wrap foot">
+      {{SOURCE_LINK}}<span
+        >המידע: משרד התחבורה (GTFS, SIRI), curlbus, Open Bus, ‏© תורמי OpenStreetMap.</span
+      >
+    </footer>
+  </body>
+</html>

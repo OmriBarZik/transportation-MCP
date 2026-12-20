@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Israeli public transport for your AI assistant</title>
+    <meta
+      name="description"
+      content="Ask Claude, ChatGPT or any AI assistant when the bus or train arrives, and get an answer from the official Israeli Ministry of Transport data. Free, no sign-up."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="he_IL" />
+    <meta property="og:title" content="Israeli public transport for your AI assistant" />
+    <meta
+      property="og:description"
+      content="When does the bus come? Ask your assistant, and it answers from the official Ministry of Transport data."
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Ask your AI assistant when the bus comes" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Israeli public transport for your AI assistant" />
+    <meta
+      name="twitter:description"
+      content="When does the bus come? Ask your assistant, and it answers from the official Ministry of Transport data."
+    />
+    {{HEAD_LINKS}}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/site.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap bar">
+        <span class="brand">🚌 Transit for AI</span>
+        <a href="/" hreflang="he" lang="he">עברית</a>
+      </div>
+    </header>
+    <main class="wrap">
+      <section class="hero">
+        <h1>Ask your AI assistant when the bus comes</h1>
+        <p class="lead">
+          Connect Claude, ChatGPT or another AI assistant to the official Israeli Ministry of
+          Transport data, and ask in plain words: when does the line arrive, when is the next train,
+          where does the line stop. Free, no sign-up, no app.
+        </p>
+        <a class="button" href="#connect">How to connect</a>
+      </section>
+
+      <section>
+        <h2>What you can ask</h2>
+        <ul class="examples">
+          <li>"When does the 480 reach the Azrieli stop?"</li>
+          <li>"What's the next train from Tel Aviv Center to Haifa?"</li>
+          <li>"Does line 5 in Beer Sheva pass the mall?"</li>
+          <li>"When does the last 480 leave tonight?"</li>
+        </ul>
+        <p>
+          The assistant finds the stop, checks the live arrival times and the planned timetable, and
+          answers you in a sentence.
+        </p>
+      </section>
+
+      <section>
+        <h2>What is it?</h2>
+        <p>
+          AI assistants can talk, but they don't know where the bus is right now. This project is an
+          "MCP server": a standard socket through which the assistant can ask about public transport
+          and get up-to-date answers. MCP (Model Context Protocol) is an open standard supported by
+          Claude, ChatGPT, Codex and many other tools.
+        </p>
+        <p>
+          It doesn't plan routes itself: it gives the assistant the facts (stops, lines, times), and
+          the assistant puts the answer together.
+        </p>
+      </section>
+
+      <section>
+        <h2>Where the data comes from</h2>
+        <p>The same sources that Moovit, Google Maps and the stop displays use:</p>
+        <dl class="sources">
+          <dt>Planned timetable: Ministry of Transport GTFS</dt>
+          <dd>
+            Every line, stop and time for buses, Israel Railways, light rail and share taxis.
+            Updated nightly, about two months ahead.
+          </dd>
+          <dt>Real time: Ministry of Transport SIRI</dt>
+          <dd>Arrival times from the vehicles' GPS, as on the electronic signs at stops.</dd>
+          <dt>curlbus</dt>
+          <dd>
+            An open-source project that makes the Ministry's real-time data available, used when the
+            server has no direct access.
+          </dd>
+          <dt>Open Bus by the Public Knowledge Workshop (Hasadna)</dt>
+          <dd>
+            An open archive of vehicle positions, for questions like "where are this line's buses
+            now".
+          </dd>
+          <dt>OpenStreetMap</dt>
+          <dd>
+            The maps, when you ask to see a line or a stop on a map. © OpenStreetMap contributors.
+          </dd>
+        </dl>
+        <p class="note">
+          This is an independent project, not run by the Ministry of Transport. As with any app, a
+          vehicle whose GPS is off won't show in real time, so compare with the timetable too.
+        </p>
+      </section>
+
+      <section id="connect">
+        <h2>How to connect</h2>
+        <p>The server's address:</p>
+        <p class="url"><code>{{MCP_URL}}</code></p>
+        <div class="cards">
+          <article class="card">
+            <h3>Claude (web, desktop, mobile)</h3>
+            <ol>
+              <li>Open <b>Settings → Connectors</b>.</li>
+              <li>Click <b>Add custom connector</b>.</li>
+              <li>Give it a name (e.g. "Israel transit") and paste the address above.</li>
+            </ol>
+          </article>
+          <article class="card wide">
+            <h3>Claude Code</h3>
+            <p>Run in a terminal:</p>
+            <pre><code>claude mcp add --transport http israel-transit {{MCP_URL}}</code></pre>
+          </article>
+          <article class="card">
+            <h3>Codex</h3>
+            <p>Add to <code>~/.codex/config.toml</code>:</p>
+            <pre><code>[mcp_servers.israel-transit]
+url = "{{MCP_URL}}"</code></pre>
+          </article>
+          <article class="card">
+            <h3>Other assistants</h3>
+            <p>
+              Any tool that supports remote MCP (Streamable HTTP) connects with the same address. No
+              key or account needed.
+            </p>
+          </article>
+        </div>
+        <p>
+          Then just ask, for example: "When is the next bus at stop 21472?". Ask "show me the board"
+          to get a table and a map.
+        </p>
+      </section>
+
+      <section>
+        <h2>Privacy</h2>
+        <p>
+          No sign-up and no cookies. This site loads nothing from other sites. The server gets from
+          the assistant only what it needs to search (a stop name, a line number) and doesn't store
+          your questions.
+        </p>
+      </section>
+    </main>
+    <footer class="wrap foot">
+      {{SOURCE_LINK}}<span
+        >Data: Israeli Ministry of Transport (GTFS, SIRI), curlbus, Open Bus, © OpenStreetMap
+        contributors.</span
+      >
+    </footer>
+  </body>
+</html>

@@ -88,6 +88,25 @@ services:
       curlbus-relay:
         condition: service_healthy
 
+  # The public website (servers/website): what the project is, where the data
+  # comes from, how to connect an agent. Static pages, no secrets: it reads only
+  # the SITE_* settings in transit.env. cloudflared reaches it as
+  # http://website:3002 on its own public hostname (DEPLOY.md, "Website"), so
+  # the MCP hostname and its Host/Origin guard are untouched. Not on the relay
+  # network, and no host port (rollouts run two side by side).
+  website:
+    <<: *hardening
+    image: ghcr.io/omribarzik/transportation-mcp/website:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
+    env_file:
+      - path: transit.env
+        required: true
+    environment:
+      LOG_FORMAT: json
+    mem_limit: 64m
+    networks: [default]
+    healthcheck: *fast-start
+    stop_grace_period: 15s
+
   # 127.0.0.1:3000 on the host, for the SSH tunnel (see DEPLOY.md), forwarded to
   # http://mcp-server:3000 (the name is looked up for each connection, so it
   # follows a rollout). Its config never changes with a deploy, so it keeps
@@ -113,9 +132,10 @@ services:
         condition: service_healthy
 
   # Cloudflare Tunnel: connects out to Cloudflare and forwards the public
-  # hostname to http://mcp-server:3000 (configured in the Cloudflare dashboard).
-  # That HTTP route must be its only one: no SSH/TCP route, no route to the
-  # host. SSH is reachable only at the server's IP (DEPLOY.md, step 7).
+  # hostnames (configured in the Cloudflare dashboard): the MCP hostname to
+  # http://mcp-server:3000 and the website's hostname to http://website:3002.
+  # Those two HTTP routes must be its only ones: no SSH/TCP route, no route to
+  # the host. SSH is reachable only at the server's IP (DEPLOY.md, step 7).
   # No inbound port; only runs when the Bitwarden project has CLOUDFLARE_TUNNEL_TOKEN.
   cloudflared:
     <<: *hardening

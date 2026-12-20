@@ -41,7 +41,7 @@ server by itself, in two parts:
   downtime (next point). If a new container doesn't pass its health check, the job fails and the
   old version keeps running.
 - **Updates without downtime.** `deploy/rollout.sh` replaces the services one at a time
-  (`curlbus-relay`, `mcp-server`, then `cloudflared` if its image changed): it starts a second
+  (`curlbus-relay`, `mcp-server`, `website`, then `cloudflared` if its image changed): it starts a second
   container with the new image next to the old one (`compose up --no-recreate --scale <service>=2`),
   waits until Docker reports it `healthy`, and only then stops the old one with SIGTERM, which lets
   requests in flight finish. While both run, the service name (`mcp-server:3000`, what cloudflared
@@ -308,8 +308,8 @@ must be on Cloudflare. All of this is in the [Cloudflare dashboard](https://one.
    `transit`. On the install page, choose _Docker_ and copy only the token (the long string after
    `--token`). Don't run the command shown: compose runs cloudflared.
 2. **Route the hostname.** In the tunnel's _Public Hostname_ tab, add hostname `transit` on your domain,
-   service type `HTTP`, URL `mcp-server:3000`. This creates the DNS record for you. This must be the
-   tunnel's **only** route:
+   service type `HTTP`, URL `mcp-server:3000`. This creates the DNS record for you. Besides the
+   website's route ("Website" below), this must be the tunnel's **only** route:
    - no `SSH` or `TCP` service, and no route to `localhost`, the host or the server's IP;
    - no other public hostnames;
    - keep the default catch-all, `http_status:404`, which answers every other request.
@@ -344,7 +344,8 @@ curl -s -o /dev/null -w '%{http_code}\n' https://transit.<your-domain>/mcp      
 ```
 
 The routes live in your Cloudflare account, not on the server. If you change the tunnel later, check
-that _Public Hostname_ still lists exactly one route: `transit.<your-domain>` → `HTTP mcp-server:3000`.
+that _Public Hostname_ lists only `transit.<your-domain>` → `HTTP mcp-server:3000` and, if you set up
+the website, its hostname → `HTTP website:3002`.
 
 To turn the public URL off, delete the `CLOUDFLARE_TUNNEL_TOKEN` secret in Bitwarden and run
 `transit-deploy`, which removes `cloudflared`.
@@ -408,6 +409,37 @@ docker run --rm -v transit_transit-data:/data -v "$PWD":/in alpine \
   sh -c 'cp /in/platforms-<date>.sqlite /data/platforms.sqlite && rm -f /data/platforms.sqlite-wal /data/platforms.sqlite-shm && chown 65532:65532 /data/platforms.sqlite'
 transit-deploy
 ```
+
+### Website
+
+The `website` container serves a public page (Hebrew at `/`, English at `/en`): what the project is,
+where the data comes from, and how to connect an agent. It has no secrets, no scripts and no cookies,
+and it reads only the `SITE_*` settings. It gets its own hostname on the same tunnel, so the MCP
+hostname, its Cloudflare Access application and its `ALLOWED_HOSTS` guard stay as they are.
+
+1. **Pick the hostname.** The site's domain is a setting, not code; any domain on your Cloudflare
+   account works (for example the apex of a project domain, `<project-domain>`, with the MCP on
+   `mcp.<project-domain>`).
+2. **Route it.** In the tunnel's _Public Hostname_ tab: _Add a public hostname_, your site hostname,
+   service type `HTTP`, URL `website:3002`. Don't put a Cloudflare Access application on it: it's
+   the public page.
+3. **On the server**, in `/opt/transit/transit.env` (a deploy adds these lines commented out):
+
+   ```sh
+   SITE_PUBLIC_URL=https://<site hostname>
+   SITE_MCP_URL=https://<MCP hostname>/mcp
+   # optional: SITE_SOURCE_URL=https://github.com/<owner>/<repo>
+   ```
+
+   then `transit-deploy`. Without them the site still works; it shows a placeholder for the MCP address
+   and has no absolute links for social previews.
+
+Check: `curl -sI https://<site hostname>/ | grep -i content-security-policy`. To preview how a link
+will look when shared, paste it into a social network's post preview (or a card validator).
+
+The MCP hostname shown on the site is protected by Cloudflare Access (step 7.4), so people can't
+connect with it until that is changed. Making the MCP open to everyone is a separate decision (it
+spends your MoT key's quota on their requests).
 
 ### Service alerts
 
