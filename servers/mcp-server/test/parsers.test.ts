@@ -5,6 +5,7 @@ import { parseRouteLongName } from "../src/sources/gtfs-static.ts";
 import { StopNotFoundError } from "../src/sources/realtime-errors.ts";
 import { parseSiriStopMonitoring } from "../src/sources/siri.ts";
 import { parseCsv } from "../src/util/csv.ts";
+import { delayMinutes, isCancelled, matchPlanned } from "../src/live-delay.ts";
 
 test("parseCsv handles BOM, quoted fields with commas/escaped quotes, CRLF", () => {
   const rows = parseCsv('\uFEFFa,b,c\r\n1,"x, y","he said ""hi"""\r\n2,,z\r\n');
@@ -147,4 +148,52 @@ test("parseSiriStopMonitoring raises SIRI error conditions", () => {
       },
     }),
   ).toThrow(/Invalid key/);
+});
+
+test("parseSiriStopMonitoring reads the arrival status, platform and planned time", () => {
+  const call = {
+    StopPointRef: "17038",
+    AimedArrivalTime: "2026-12-15T09:03:00+02:00",
+    ArrivalStatus: "cancelled",
+    ArrivalPlatformName: "3",
+  };
+  const cancelledBody = {
+    Siri: {
+      ServiceDelivery: {
+        StopMonitoringDelivery: {
+          MonitoredStopVisit: {
+            MonitoredVehicleJourney: {
+              LineRef: "30103",
+              PublishedLineName: "406",
+              MonitoredCall: call,
+            },
+          },
+        },
+      },
+    },
+  };
+  const [visit] = parseSiriStopMonitoring("17038", cancelledBody).visits;
+  expect(visit.status).toBe("cancelled");
+  expect(visit.platform).toBe("3");
+  expect(visit.aimedArrival?.toISOString()).toBe("2026-12-15T07:03:00.000Z");
+  expect(visit.expectedArrival).toBeUndefined();
+});
+
+/** An instant on 16 Dec 2026, Israel time. */
+function at(time: string): Date {
+  return new Date(`2026-12-16T${time}:00+02:00`);
+}
+
+test("matchPlanned picks the nearest planned call a live ETA can belong to", () => {
+  const planned = [at("05:00"), at("08:50"), at("09:03"), at("09:30")];
+  expect(matchPlanned(at("09:10"), planned)).toEqual(at("09:03"));
+  // Running late: the only planned call is hours earlier, but within 4 hours.
+  expect(matchPlanned(at("11:00"), [at("08:50")])).toEqual(at("08:50"));
+  // Too far either way: no match rather than a wrong one.
+  expect(matchPlanned(at("10:00"), [at("05:00"), at("10:30")])).toBeUndefined();
+  expect(delayMinutes(at("09:10"), at("09:03"))).toBe(7);
+  expect(delayMinutes(at("09:01"), at("09:03"))).toBe(-2);
+  expect(isCancelled("Cancelled")).toBe(true);
+  expect(isCancelled("onTime")).toBe(false);
+  expect(isCancelled(undefined)).toBe(false);
 });

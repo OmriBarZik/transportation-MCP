@@ -85,6 +85,8 @@ function toStopVisit(stopCode: string, monitoredVisit: SiriJson): StopVisit {
     distanceFromStopMeters: Number.isFinite(distance) ? distance : undefined,
     tripRef: scalar(at(journey, "FramedVehicleJourneyRef", "DatedVehicleJourneyRef")),
     recordedAt: parseTimestamp(scalar(at(monitoredVisit, "RecordedAtTime"))),
+    status: scalar(at(call, "ArrivalStatus")) ?? scalar(at(call, "DepartureStatus")),
+    platform: scalar(at(call, "ArrivalPlatformName")) ?? scalar(at(call, "DeparturePlatformName")),
   };
 }
 

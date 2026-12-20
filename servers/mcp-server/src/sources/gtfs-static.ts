@@ -154,6 +154,8 @@ export class GtfsStatic {
   routes = new Map<string, Route>();
   /** Hebrew text -> { EN, AR } */
   translations = new Map<string, Record<string, string>>();
+  /** The same translations keyed by normalised text, for spellings that differ only in quotes. */
+  private readonly looseTranslations = new Map<string, Record<string, string>>();
   loadedAt?: Date;
   feedDate?: Date;
 
@@ -286,7 +288,14 @@ export class GtfsStatic {
 
   /** Translate a Hebrew feed string (EN or AR); undefined when there is no translation. */
   translate(hebrew: string | undefined, language = "EN"): string | undefined {
-    return hebrew ? this.translations.get(hebrew)?.[language] : undefined;
+    if (!hebrew) {
+      return undefined;
+    }
+    // MOT writes gershayim as '' in some tables and " in others (נתב''ג / נתב"ג).
+    return (
+      this.translations.get(hebrew)?.[language] ??
+      this.looseTranslations.get(normalize(hebrew))?.[language]
+    );
   }
 
   /** Build in-memory indexes from raw CSV text (public for tests). */
@@ -300,6 +309,7 @@ export class GtfsStatic {
   /** Old-style MOT translations: trans_id (Hebrew source text), lang, translation. */
   private ingestTranslations(csv: string): void {
     this.translations.clear();
+    this.looseTranslations.clear();
     for (const row of parseCsv(csv)) {
       const key = row.trans_id ?? row.field_value;
       const language = (row.lang ?? row.language ?? "").toUpperCase();
@@ -312,6 +322,10 @@ export class GtfsStatic {
         this.translations.set(key, byLanguage);
       }
       byLanguage[language] = row.translation;
+      const loose = normalize(key);
+      if (!this.looseTranslations.has(loose)) {
+        this.looseTranslations.set(loose, byLanguage);
+      }
     }
   }
 
