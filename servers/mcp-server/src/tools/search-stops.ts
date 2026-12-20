@@ -7,7 +7,6 @@ export const searchStops = defineTool({
   title: "Search stops & stations",
   description:
     "Find bus stops, train stations and light-rail stations in Israel by name (Hebrew or English, e.g. 'עזריאלי' / 'Azrieli'), street, city, or by proximity to coordinates. Returns stop_code values used by every other tool. Tip: names are usually '<street>/<cross street>' or '<landmark>/<street>'.",
-  view: true,
   input: type({
     "query?": documented(type("string"), "Free text: stop name, landmark, street, or a stop code."),
     "city?": documented(

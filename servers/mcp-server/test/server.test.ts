@@ -5,6 +5,8 @@ import { readConfig } from "../src/config.ts";
 import { createServer } from "../src/server.ts";
 import { TransitService } from "../src/service.ts";
 import { GtfsStatic } from "../src/sources/gtfs-static.ts";
+import { defineTool } from "../src/tools/tool.ts";
+import { type } from "arktype";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 
@@ -107,24 +109,16 @@ test("server serves the data-sources resource", async () => {
   expect(JSON.stringify(contents)).toContain("Israeli public transport data sources");
 });
 
-test("server links the timetable and map tools to the MCP Apps view", async () => {
+test("server links only live arrivals and the line map to the MCP Apps view", async () => {
   const { tools } = await client.listTools();
   const withView = tools
     .filter(({ _meta: meta }) => meta?.ui !== undefined)
     .map((tool) => tool.name)
     .toSorted();
-  expect(withView).toEqual([
-    "get_line_schedule",
-    "get_line_stops",
-    "get_line_vehicles",
-    "get_stop",
-    "get_stop_arrivals",
-    "get_stop_lines",
-    "get_stop_schedule",
-    "search_stops",
-  ]);
-  const schedule = tools.find((tool) => tool.name === "get_stop_schedule");
-  expect(schedule).toMatchObject({
+  // The view is shown once or twice in a conversation, not on every answer.
+  expect(withView).toEqual(["get_line_stops", "get_stop_arrivals"]);
+  const arrivals = tools.find((tool) => tool.name === "get_stop_arrivals");
+  expect(arrivals).toMatchObject({
     _meta: {
       ui: { resourceUri: "ui://israel-transit/transit-view.html" },
       "openai/outputTemplate": "ui://israel-transit/transit-view.html",
@@ -156,11 +150,17 @@ test("server serves the view as a self-contained MCP Apps resource that declares
   expect(html.length).toBeLessThan(32 * 1024);
 });
 
-test("server keeps the text result and adds structured data with a GeoJSON map", async () => {
-  const result = await client.callTool({
-    name: "get_stop",
-    arguments: { stop_code: "21472", include_lines: false },
+test("defineTool keeps the text result of a view tool and adds structured data with a GeoJSON map", async () => {
+  const stop = { stop_code: "21472", name: "קניון עזריאלי", lat: 32.074584, lon: 34.790607 };
+  const tool = defineTool({
+    name: "view_tool",
+    title: "View tool",
+    description: "A tool with the view.",
+    view: true,
+    input: type({}),
+    run: async () => await Promise.resolve({ stop, count: 0 }),
   });
+  const result = await tool.call(new TransitService(readConfig({}), { platforms: null }), {});
   const text: unknown = JSON.parse(firstText(result.content));
   const data = typeof text === "object" && text !== null ? text : {};
   const structured: unknown = result.structuredContent;
@@ -180,6 +180,10 @@ test("server keeps the text result and adds structured data with a GeoJSON map",
       ],
     },
   });
-  const operators = await client.callTool({ name: "list_operators", arguments: {} });
-  expect(operators.structuredContent).toBeUndefined();
+  // Tools without the view return text only.
+  const plain = await client.callTool({
+    name: "get_stop",
+    arguments: { stop_code: "21472", include_lines: false },
+  });
+  expect(plain.structuredContent).toBeUndefined();
 });

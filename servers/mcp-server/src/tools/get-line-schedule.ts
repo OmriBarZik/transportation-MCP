@@ -8,7 +8,6 @@ export const getLineSchedule = defineTool({
   title: "Line timetable",
   description:
     "All planned departure times of a line on a date — from its first stop by default, or the passing times at a given stop_code.",
-  view: true,
   input: type({
     line_ref: lineRef,
     "date?": serviceDate,
