@@ -391,12 +391,64 @@ JSON
 }
 
 configure_firewall() {
-  log "Firewall: deny incoming except SSH"
+  log "Firewall: deny incoming except SSH (rate-limited)"
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
-  ufw allow OpenSSH >/dev/null
+  # limit: an address that opens 6+ connections in 30s is dropped for a while
+  # (brute force, scanners); a deploy or an admin session opens one. ufw
+  # updates the earlier `allow OpenSSH` rule in place.
+  ufw limit OpenSSH >/dev/null
   ufw --force enable
   ufw status verbose
+}
+
+# Kernel settings that narrow what a local foothold (e.g. a container escape
+# as an unprivileged user) can learn or exploit. Nothing here touches user
+# namespaces, which rootless Docker needs. Keys this kernel lacks (no IPv6)
+# are skipped.
+readonly SYSCTL_HARDENING=/etc/sysctl.d/90-transit-hardening.conf
+harden_kernel() {
+  local new
+  new="$(mktemp)"
+  cat >"$new" <<'CONF'
+# Installed by deploy/bootstrap.sh.
+# Hide kernel pointers and the kernel log from unprivileged users.
+kernel.kptr_restrict = 2
+kernel.dmesg_restrict = 1
+# No unprivileged eBPF; harden the BPF JIT.
+kernel.unprivileged_bpf_disabled = 1
+net.core.bpf_jit_harden = 2
+# Processes may only ptrace their own descendants.
+kernel.yama.ptrace_scope = 1
+# No core dumps of setuid programs; safer links, FIFOs and files in sticky dirs.
+fs.suid_dumpable = 0
+fs.protected_symlinks = 1
+fs.protected_hardlinks = 1
+fs.protected_fifos = 2
+fs.protected_regular = 2
+# Ignore ICMP redirects and source-routed packets; this host routes nothing.
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv4.conf.all.secure_redirects = 0
+net.ipv4.conf.default.secure_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.default.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.conf.default.accept_source_route = 0
+net.ipv6.conf.all.accept_redirects = 0
+net.ipv6.conf.default.accept_redirects = 0
+net.ipv6.conf.all.accept_source_route = 0
+net.ipv6.conf.default.accept_source_route = 0
+net.ipv4.tcp_syncookies = 1
+CONF
+  if cmp -s "$new" "$SYSCTL_HARDENING"; then
+    rm -f "$new"
+    return
+  fi
+  log "Kernel hardening ($SYSCTL_HARDENING)"
+  install -m 644 "$new" "$SYSCTL_HARDENING"
+  rm -f "$new"
+  sysctl -q -e -p "$SYSCTL_HARDENING" >/dev/null || echo "warning: some kernel settings were not applied" >&2
 }
 
 cmd_setup() {
@@ -412,6 +464,7 @@ cmd_setup() {
   install_base_packages
   enable_security_upgrades
   add_swap
+  harden_kernel
   install_docker
   install_bws
   create_deploy_user
@@ -467,6 +520,7 @@ cmd_update() {
   ensure_packages ca-certificates curl git ufw unattended-upgrades unzip
   enable_security_upgrades
   add_swap
+  harden_kernel
   install_docker
   install_bws
   sync_root_repo
@@ -522,7 +576,21 @@ KbdInteractiveAuthentication no
 PubkeyAuthentication yes
 AuthenticationMethods publickey
 MaxAuthTries 3
+LoginGraceTime 30
+# Only the deploy user may log in (your key, and the CI key's forced command).
+AllowUsers $DEPLOY_USER
+# The SSH tunnel to 127.0.0.1:3000 (DEPLOY.md) needs local forwarding; nothing
+# else is forwarded: no remote ports, agent, X11, Unix sockets or tun devices.
+AllowTcpForwarding local
+GatewayPorts no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+PermitTunnel no
 X11Forwarding no
+PermitUserEnvironment no
+# Drop dead sessions after ~10 minutes.
+ClientAliveInterval 300
+ClientAliveCountMax 2
 CONF
   if cmp -s "$new" "$SSH_HARDENING"; then
     rm -f "$new"

@@ -39,6 +39,8 @@ function serve(): void {
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,
+    // GET only: no request needs a body.
+    maxRequestBodySize: 1024,
     routes: relay.routes(),
     fetch: notFound,
   });

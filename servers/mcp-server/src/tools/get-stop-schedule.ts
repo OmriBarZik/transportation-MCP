@@ -11,7 +11,7 @@ export const getStopSchedule = defineTool({
   view: true,
   input: type({
     stop_code: stopCode,
-    "line?": documented(type("string"), "Only this public line number."),
+    "line?": documented(type("string <= 200"), "Only this public line number."),
     "line_ref?": lineRef,
     "date?": serviceDate,
     "from_time?": clockTime(

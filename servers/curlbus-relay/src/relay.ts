@@ -6,6 +6,35 @@ const STOP_CODE = /^\d{1,6}$/;
 const USER_AGENT =
   "israel-transit-curlbus-relay/0.1 (+https://github.com/OmriBarZik/transportation-MCP)";
 const MAX_CACHE_ENTRIES = 2000;
+/**
+ * Largest curlbus reply relayed (real ones are a few KB). Bounds what one
+ * reply, and so the cache, can hold if the upstream misbehaves.
+ */
+const MAX_UPSTREAM_BYTES = 1024 * 1024;
+
+/** The upstream body as text, or an error once it passes `MAX_UPSTREAM_BYTES`. */
+async function readUpstreamText(upstream: Response): Promise<string> {
+  const tooLarge = new Error(`reply larger than ${MAX_UPSTREAM_BYTES} bytes`);
+  if (Number(upstream.headers.get("content-length") ?? 0) > MAX_UPSTREAM_BYTES) {
+    await upstream.body?.cancel();
+    throw tooLarge;
+  }
+  if (!upstream.body) {
+    return "";
+  }
+  const body: ReadableStream<Uint8Array> = upstream.body;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  // Leaving the loop early (the throw) cancels the stream.
+  for await (const chunk of body) {
+    total += chunk.byteLength;
+    if (total > MAX_UPSTREAM_BYTES) {
+      throw tooLarge;
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
 
 /** A JSON response with a status code. */
 function jsonResponse(status: number, body: string): Response {
@@ -120,7 +149,7 @@ export class CurlbusRelay {
         headers: { Accept: "application/json", "User-Agent": USER_AGENT },
         signal: AbortSignal.timeout(this.options.upstreamTimeoutMs),
       });
-      return { status: upstream.status, body: await upstream.text() };
+      return { status: upstream.status, body: await readUpstreamText(upstream) };
     } catch (error) {
       const message = `curlbus upstream failed: ${error instanceof Error ? error.message : String(error)}`;
       this.logger.warn("curlbus upstream failed", { stopCode, error });

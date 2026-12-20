@@ -12,7 +12,7 @@ export const getStopArrivals = defineTool({
   input: type({
     stop_code: stopCode,
     "line?": documented(
-      type("string"),
+      type("string <= 200"),
       "Only this public line number (e.g. '5', '480', or a train number).",
     ),
     "line_ref?": lineRef,

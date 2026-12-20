@@ -12,6 +12,12 @@ const MAX_EOCD_LENGTH = 22 + 65_535;
 /** ZIP64 EOCD locator (20 bytes) sits right before the EOCD. */
 const ZIP64_LOCATOR_LENGTH = 20;
 const ZIP64_EOCD_LENGTH = 56;
+/**
+ * Largest entry inflated in memory (`read`). The small GTFS tables are a few
+ * MB; the cap stops a corrupt or hostile archive (a "zip bomb") from inflating
+ * into gigabytes. stop_times.txt is streamed (`stream`), never held whole.
+ */
+const MAX_INFLATED_ENTRY_BYTES = 256 * 1024 * 1024;
 
 /**
  * Download bytes `start..endInclusive` of a remote file with an HTTP Range
@@ -202,7 +208,8 @@ export class RemoteZip {
       return Buffer.from(data);
     }
     if (entry.method === 8) {
-      return inflateRawSync(data);
+      // Throws (ERR_BUFFER_TOO_LARGE) rather than inflate past the cap.
+      return inflateRawSync(data, { maxOutputLength: MAX_INFLATED_ENTRY_BYTES });
     }
     throw new Error(`Unsupported ZIP compression method ${entry.method} for ${name}`);
   }

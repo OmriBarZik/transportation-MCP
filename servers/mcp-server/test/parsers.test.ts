@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { parseCurlbus } from "../src/sources/curlbus.ts";
 import { parseRouteLongName } from "../src/sources/gtfs-static.ts";
 import { StopNotFoundError } from "../src/sources/realtime-errors.ts";
+import { readTextLimited } from "../src/util/http.ts";
 import { parseSiriStopMonitoring } from "../src/sources/siri.ts";
 import { parseCsv } from "../src/util/csv.ts";
 import { delayMinutes, isCancelled, matchPlanned } from "../src/live-delay.ts";
@@ -197,3 +198,28 @@ test("matchPlanned picks the nearest planned call a live ETA can belong to", () 
   expect(isCancelled("onTime")).toBe(false);
   expect(isCancelled(undefined)).toBe(false);
 });
+
+test("readTextLimited reads bodies up to the cap and refuses larger ones", async () => {
+  expect(await readTextLimited(new Response("hello"), 5, "test")).toBe("hello");
+  const declared = new Response("x", { headers: { "content-length": "999" } });
+  expect(await rejectionMessage(readTextLimited(declared, 5, "test"))).toContain("larger than 5");
+  const streamed = new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode("abc"));
+        controller.enqueue(new TextEncoder().encode("def"));
+        controller.close();
+      },
+    }),
+  );
+  expect(await rejectionMessage(readTextLimited(streamed, 5, "test"))).toContain("larger than 5");
+});
+
+async function rejectionMessage(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return "(resolved)";
+}

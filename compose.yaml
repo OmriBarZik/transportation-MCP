@@ -1,17 +1,28 @@
 # Runs both servers: the MCP server (Streamable HTTP on :3000/mcp) and the
 # curlbus relay, which is only reachable from the MCP server's network.
+# The same hardening as production (deploy/compose.yaml), minus the rollout.
+x-hardening: &hardening
+  user: "65532:65532"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  tmpfs:
+    - /tmp:size=32m,mode=1777,noexec,nosuid,nodev
+  restart: unless-stopped
+
 services:
   curlbus-relay:
+    <<: *hardening
     image: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:latest
     build:
       context: .
       dockerfile: servers/curlbus-relay/Dockerfile
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
-    restart: unless-stopped
+    mem_limit: 128m
+    networks: [relay]
 
   mcp-server:
+    <<: *hardening
     image: ghcr.io/omribarzik/transportation-mcp/mcp-server:latest
     build:
       context: .
@@ -23,11 +34,15 @@ services:
       - "127.0.0.1:3000:3000"
     volumes:
       - gtfs-cache:/app/.cache
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+      - transit-data:/app/.data
+    mem_limit: 768m
+    networks: [default, relay]
     depends_on: [curlbus-relay]
-    restart: unless-stopped
+
+networks:
+  default:
+  relay:
 
 volumes:
   gtfs-cache:
+  transit-data:

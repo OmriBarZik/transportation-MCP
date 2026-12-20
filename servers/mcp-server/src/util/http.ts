@@ -16,6 +16,45 @@ export class HttpError extends Error {
   }
 }
 
+/**
+ * Largest JSON response read from an upstream feed. The real ones are well
+ * under 1 MiB; the cap stops a broken or hostile upstream from filling memory.
+ */
+export const MAX_JSON_RESPONSE_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Read a response body as text, failing once it passes `maxBytes` (checked
+ * against Content-Length first, then while streaming, since it may be absent
+ * or wrong).
+ */
+export async function readTextLimited(
+  response: Response,
+  maxBytes: number,
+  label: string,
+): Promise<string> {
+  const tooLarge = (): Error =>
+    new Error(`Response from ${label} is larger than ${maxBytes} bytes`);
+  if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
+    await response.body?.cancel();
+    throw tooLarge();
+  }
+  if (!response.body) {
+    return "";
+  }
+  const body: ReadableStream<Uint8Array> = response.body;
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  // Leaving the loop early (the throw) cancels the stream.
+  for await (const chunk of body) {
+    total += chunk.byteLength;
+    if (total > maxBytes) {
+      throw tooLarge();
+    }
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** `JSON.parse` typed as `unknown` (the built-in returns `any`). */
 export function parseJson(text: string): unknown {
   const parsed: unknown = JSON.parse(text);
@@ -59,7 +98,7 @@ export async function fetchJson(url: string, options: FetchOptions = {}): Promis
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
   const response = await fetchWithTimeout(url, { ...options, headers });
-  const text = await response.text();
+  const text = await readTextLimited(response, MAX_JSON_RESPONSE_BYTES, redact(url));
   if (!response.ok) {
     throw new HttpError(
       response.status,
