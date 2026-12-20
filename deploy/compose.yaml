@@ -1,6 +1,11 @@
 # Production stack, run on the server by deploy/deploy.sh (never by hand with
 # another project name). Images come from GHCR, published by .github/workflows/cd.yml.
 #
+# Updates roll out without downtime (deploy/rollout.sh): a second container of
+# a service starts next to the old one, and the old one is stopped only once the
+# new one is healthy. So no service but loopback may publish a host port or set
+# container_name (either would stop two containers from running at once).
+#
 #   IMAGE_TAG         set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
 #   COMPOSE_PROFILES  set by stack.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
 #   transit.env       settings that are not secret, on the server only (mode 600)
@@ -26,7 +31,16 @@ services:
     image: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
     environment:
       LOG_FORMAT: json
-    # The image's HEALTHCHECK runs `curlbus-relay --healthcheck`.
+    # The image's HEALTHCHECK runs `curlbus-relay --healthcheck`; this checks a
+    # new container every 2s while it starts, so a rollout needn't wait 30s.
+    healthcheck: &fast-start
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    # SIGTERM lets requests in flight finish before the process exits.
+    stop_grace_period: 15s
 
   mcp-server:
     <<: *hardening
@@ -39,14 +53,39 @@ services:
       MOT_SIRI_API_KEY: ${MOT_SIRI_API_KEY:-}
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
-    # Loopback only, for the SSH tunnel (see DEPLOY.md); the public URL goes
-    # through cloudflared over the compose network, so no port is ever public.
-    ports:
-      - "127.0.0.1:3000:3000"
+    # No host port: two containers run side by side during a rollout. The SSH
+    # tunnel's 127.0.0.1:3000 is the loopback service below; cloudflared and
+    # loopback reach whichever containers are up as http://mcp-server:3000.
     volumes:
       - gtfs-cache:/app/.cache
+    # The image's HEALTHCHECK runs `mcp-server --healthcheck` (GET /health).
+    healthcheck: *fast-start
+    stop_grace_period: 15s
     depends_on:
       curlbus-relay:
+        condition: service_healthy
+
+  # 127.0.0.1:3000 on the host, for the SSH tunnel (see DEPLOY.md), forwarded to
+  # http://mcp-server:3000 (the name is looked up for each connection, so it
+  # follows a rollout). Its config never changes with a deploy, so it keeps
+  # running; it is recreated, briefly closing the port, only when this file
+  # changes it. Loopback only: the public URL goes through cloudflared over the
+  # compose network, so no port is ever public.
+  loopback:
+    <<: *hardening
+    image: alpine/socat:1.8.1.3@sha256:9377a8c05fe81402d2f68885eb417d485c02c1456b9ca6b8b60ce09064252908
+    command: ["TCP-LISTEN:3000,fork,reuseaddr,max-children=32", "TCP:mcp-server:3000"]
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 2s
+    depends_on:
+      mcp-server:
         condition: service_healthy
 
   # Cloudflare Tunnel: connects out to Cloudflare and forwards the public
@@ -66,7 +105,10 @@ services:
       interval: 30s
       timeout: 5s
       start_period: 30s
+      start_interval: 2s
       retries: 3
+    # cloudflared finishes requests in flight on SIGTERM (its --grace-period is 30s).
+    stop_grace_period: 35s
     depends_on:
       mcp-server:
         condition: service_healthy

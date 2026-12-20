@@ -6,9 +6,11 @@
 # 1. Syncs what the deploy user owns from this commit: the transit.service user
 #    unit, and new settings from transit.env.example (added commented out; the
 #    real transit.env is never changed otherwise).
-# 2. Pulls this commit's images (sha-<commit>) and restarts the stack through
-#    stack.sh (secrets from Bitwarden or transit.env), waiting until every
-#    container is healthy.
+# 2. Pulls this commit's images (sha-<commit>) and updates the stack through
+#    stack.sh (secrets from Bitwarden) without downtime: each service gets a new
+#    container next to the old one, and the old one is stopped only once the new
+#    one is healthy (rollout.sh). If a new container is not healthy, the old one
+#    keeps serving and the deploy fails.
 set -euo pipefail
 
 readonly APP_DIR=/opt/transit
@@ -47,12 +49,18 @@ done < <(grep -E '^[A-Z][A-Z0-9_]*=' "$REPO_DIR/deploy/transit.env.example")
 image_tag="sha-${commit:0:7}"
 echo "deploying ${commit} (${image_tag})"
 
-# stack.sh runs compose with the secrets: from Bitwarden Secrets Manager when
-# /opt/transit/bws.token exists, otherwise from transit.env. It also starts the
-# Cloudflare Tunnel only when its token is set.
+# stack.sh runs compose with the secrets from Bitwarden Secrets Manager. It
+# also starts the Cloudflare Tunnel only when its token is set.
 stack=(bash "$REPO_DIR/deploy/stack.sh")
 export IMAGE_TAG="$image_tag"
 "${stack[@]}" pull --quiet
+# One service at a time, in dependency order; at most one extra container runs
+# at once (the server has 1 CPU and 1 GB). A plain `up` would stop each old
+# container before starting its successor: the MCP server was unreachable until
+# the new one was healthy.
+"${stack[@]}" rollout curlbus-relay mcp-server cloudflared
+# Then the rest: services that aren't running yet (first deploy), loopback, and
+# removed services. The containers rolled above are current, so `up` keeps them.
 "${stack[@]}" up --detach --remove-orphans --wait --wait-timeout 180
 
 # Remember what runs, so a reboot (transit.service) starts the same thing.
