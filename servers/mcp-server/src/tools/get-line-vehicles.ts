@@ -8,6 +8,7 @@ export const getLineVehicles = defineTool({
   title: "Vehicle positions on a line",
   description:
     "Recent GPS positions of all vehicles currently running on a line (from SIRI, via the Open Bus archive; typically a few minutes delayed). Shows how far along each trip is.",
+  view: true,
   input: type({
     line_ref: lineRef,
     "minutes_back?": documented(

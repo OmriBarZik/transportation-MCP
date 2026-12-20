@@ -12,6 +12,7 @@ import {
 import { PROMPTS } from "./prompts/index.ts";
 import { DATA_SOURCES_MD, DATA_SOURCES_RESOURCE } from "./resources/data-sources.ts";
 import { TOOLS } from "./tools/index.ts";
+import { TRANSIT_VIEW_RESOURCE, readTransitView } from "./ui/view.ts";
 import type { TransitService } from "./service.ts";
 
 export const SERVER_NAME = "israel-transit";
@@ -62,9 +63,12 @@ export function createServer(service: TransitService): Server {
     return prompt.get(request.params.arguments);
   });
   server.setRequestHandler(ListResourcesRequestSchema, () => ({
-    resources: [DATA_SOURCES_RESOURCE],
+    resources: [DATA_SOURCES_RESOURCE, TRANSIT_VIEW_RESOURCE],
   }));
   server.setRequestHandler(ReadResourceRequestSchema, (request) => {
+    if (request.params.uri === TRANSIT_VIEW_RESOURCE.uri) {
+      return readTransitView();
+    }
     if (request.params.uri !== DATA_SOURCES_RESOURCE.uri) {
       throw new McpError(ErrorCode.InvalidParams, `Unknown resource: ${request.params.uri}`);
     }

@@ -9,6 +9,11 @@ export type ToolDefinition<Input extends object> = {
   description: string;
   /** Validates the arguments; its JSON Schema is what clients see as `inputSchema`. */
   input: Type<Input>;
+  /**
+   * Show the result in the timetable and map view (MCP Apps). The result then
+   * also carries its data, with a GeoJSON `map`, as `structuredContent`.
+   */
+  view?: boolean;
   run: (service: TransitService, args: Type<Input>["infer"]) => Promise<unknown>;
 };
 
