@@ -1,0 +1,147 @@
+/**
+ * Other names people use for train stations, by stop_code: common and former
+ * names and other English spellings. The feed's own names are often not the
+ * ones people say ("Savidor" is "תל אביב מרכז", the airport is "נתב''ג").
+ * Kept by hand; checked against the MOT feed of December 2026.
+ */
+export const STATION_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  "17000": ["פאתי מודיעין", "Pa'ate Modi'in", "Modiin Outskirts"],
+  "17002": ["מודיעין", "Modiin Center", "Modi'in Center", "Modiin"],
+  "17004": ["Kiryat Haim", "Kiryat Hayim"],
+  "17008": [
+    "המפרץ",
+    "מרכזית המפרץ",
+    "לב המפרץ",
+    "HaMifratz Central",
+    "Haifa Hamifratz",
+    "Lev HaMifratz",
+  ],
+  "17010": ["חוצות המפרץ", "Hutzot HaMifratz"],
+  "17012": ["Akko", "Acco", "Akko Center"],
+  "17016": ["חיפה מרכז השמונה", "השמונה", "Haifa Center HaShmona", "Haifa Merkaz"],
+  "17018": ["חיפה בת גלים", "Haifa Bat Galim"],
+  "17020": ["חיפה חוף הכרמל", "Haifa Hof HaCarmel", "Hof HaCarmel"],
+  "17024": ["Binyamina Giv'at Ada"],
+  "17026": ["קיסריה", "פרדס חנה", "Caesarea", "Pardes Hanna", "Caesarea Pardes Hanna"],
+  "17028": ["חדרה", "Hadera", "Hadera West"],
+  "17032": ["Beit Yehoshua"],
+  "17034": ["Herzliya"],
+  "17036": [
+    "אוניברסיטת תל אביב",
+    "האוניברסיטה",
+    "אקספו",
+    "גני התערוכה",
+    "Tel Aviv University",
+    "Expo",
+  ],
+  "17038": [
+    "סבידור",
+    "תל אביב סבידור",
+    "סבידור מרכז",
+    "ארלוזרוב",
+    "תל אביב ארלוזרוב",
+    "Savidor",
+    "Tel Aviv Savidor",
+    "Tel Aviv Savidor Center",
+    "Arlozorov",
+    "Tel Aviv Merkaz",
+    "Tel Aviv Central",
+  ],
+  "17040": ["Bnei Brak"],
+  "17042": ["Kiryat Arye", "Kiryat Aryeh"],
+  "17044": ["פתח תקווה סגולה", "Petah Tikva Segula"],
+  "17046": ["תל אביב השלום", "עזריאלי", "Tel Aviv HaShalom", "HaShalom", "Azrieli"],
+  "17048": ["Holon Junction"],
+  "17050": ["Holon Wolfson"],
+  "17052": ["בת ים יוספטל", "אלי כהן", "Bat Yam Yoseftal", "Eli Cohen"],
+  "17054": ["Bat Yam Komemiyut"],
+  "17056": ["Kfar Chabad"],
+  "17062": ["Lod Ganei Aviv"],
+  "17066": ["Be'er Ya'akov", "Beer Yaakov"],
+  "17068": ["Yavne East", "Yavne Mizrah"],
+  "17070": ["אשדוד", "מטרופול", "Ashdod", "Ashdod Ad Halom"],
+  "17076": ["גן החיות התנכי", "Jerusalem Biblical Zoo"],
+  "17078": ["מלחה", "קניון מלחה", "Malha", "Malcha", "Jerusalem Malcha"],
+  "17080": ["Kiryat Gat"],
+  "17082": [
+    "באר שבע אוניברסיטה",
+    "Be'er Sheva North University",
+    "Beersheba North",
+    "Ben Gurion University",
+  ],
+  "17084": ["באר שבע", "Be'er Sheva Center", "Beersheba Center", "Beer Sheva"],
+  "17088": ["להבים", "רהט", "Lehavim", "Rahat"],
+  "17090": [
+    "נתבג",
+    "נמל התעופה",
+    "שדה התעופה",
+    "בן גוריון",
+    "Ben Gurion Airport",
+    "Airport",
+    "Natbag",
+    "TLV",
+  ],
+  "17092": ["כפר סבא נורדאו", "Kfar Sava Nordau"],
+  "17094": ["Rosh HaAyin North"],
+  "17096": ["Yavne West", "Yavne Ma'arav"],
+  "17098": ["ראשון לציון הראשונים", "Rishon LeZion HaRishonim", "Rishonim"],
+  "17100": ["הוד השרון סוקולוב", "Hod HaSharon Sokolov"],
+  "17102": ["ראשון לציון משה דיין", "משה דיין", "Rishon LeZion Moshe Dayan", "Moshe Dayan"],
+  "17104": ["ההגנה", "Tel Aviv HaHagana", "HaHagana"],
+  "17111": ["בית שאן", "Beit Shean", "Bet She'an"],
+  "17114": ["נתניה ספיר", "Netanya Sapir"],
+  "17117": ["Kiryat Motzkin"],
+  "17118": [
+    "ירושלים יצחק נבון",
+    "ירושלים מרכז",
+    "יצחק נבון",
+    "נבון",
+    "Jerusalem Yitzhak Navon",
+    "Jerusalem Navon",
+    "Jerusalem Central",
+  ],
+  "17119": ["Kiryat Malakhi"],
+  "17121": ["Raanana West"],
+  "17122": ["Raanana South"],
+};
+
+/** Standard Hebrew keyboard: the Latin key each Hebrew letter sits on. */
+const HEBREW_KEYS: Readonly<Record<string, string>> = {
+  ק: "e",
+  ר: "r",
+  א: "t",
+  ט: "y",
+  ו: "u",
+  ן: "i",
+  ם: "o",
+  פ: "p",
+  ש: "a",
+  ד: "s",
+  ג: "d",
+  כ: "f",
+  ע: "g",
+  י: "h",
+  ח: "j",
+  ל: "k",
+  ך: "l",
+  ף: ";",
+  ז: "z",
+  ס: "x",
+  ב: "c",
+  ה: "v",
+  נ: "b",
+  מ: "n",
+  צ: "m",
+  ת: ",",
+  ץ: ".",
+};
+
+/** What typing Hebrew text with the keyboard left on English gives ("סבידור" → "xchsur"). */
+export function typedOnEnglishKeyboard(text: string): string {
+  return Array.from(text, (char) => HEBREW_KEYS[char] ?? char).join("");
+}
+
+/** True when the text has Hebrew letters. */
+export function hasHebrew(text: string): boolean {
+  return /[\u05D0-\u05EA]/.test(text);
+}

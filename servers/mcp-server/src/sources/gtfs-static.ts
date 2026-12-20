@@ -8,6 +8,7 @@ import { haversine } from "../util/geo.ts";
 import { parseJson } from "../util/http.ts";
 import { normalize, tokens } from "../util/text.ts";
 import { GTFS_FILES, cacheFilePath } from "./gtfs-cache.ts";
+import { STATION_ALIASES, hasHebrew, typedOnEnglishKeyboard } from "./station-aliases.ts";
 import { RemoteZip } from "./zip-range.ts";
 import type {
   Agency,
@@ -386,11 +387,20 @@ export class GtfsStatic {
         lon: Number(row.stop_lon),
         locationType: Number(row.location_type || 0),
         parentStation: row.parent_station || undefined,
+        aliases: STATION_ALIASES[row.stop_code],
         zoneId: row.zone_id || undefined,
       };
       this.stops.push(stop);
       this.stopsById.set(stop.id, stop);
       const searchable = [stop.name, stop.nameEn, stop.street, stop.city, stop.cityEn];
+      if (stop.aliases) {
+        // A station people search for by another name, or typed with the keyboard on English.
+        const hebrewNames = [stop.name, ...stop.aliases].filter((name) => hasHebrew(name));
+        searchable.push(
+          ...stop.aliases,
+          ...hebrewNames.map((name) => typedOnEnglishKeyboard(name)),
+        );
+      }
       this.searchIndex.push({ stop, text: normalize(searchable.filter(Boolean).join(" ")) });
     }
     this.groupStopsByCode();
@@ -487,14 +497,18 @@ export class GtfsStatic {
       return undefined;
     }
     let score = 10;
-    const normalizedName = normalize(stop.name);
-    if (normalizedName === fullQuery) {
-      score += 20;
-    } else if (normalizedName.startsWith(fullQuery)) {
-      score += 10;
-    } else if (normalizedName.includes(fullQuery)) {
-      score += 5;
+    let nameBonus = 0;
+    for (const name of [stop.name, ...(stop.aliases ?? [])]) {
+      const normalizedName = normalize(name);
+      if (normalizedName === fullQuery) {
+        nameBonus = Math.max(nameBonus, 20);
+      } else if (normalizedName.startsWith(fullQuery)) {
+        nameBonus = Math.max(nameBonus, 10);
+      } else if (normalizedName.includes(fullQuery)) {
+        nameBonus = Math.max(nameBonus, 5);
+      }
     }
+    score += nameBonus;
     // A train or light-rail station is usually what a query for its name means.
     if (this.isStation(stop)) {
       score += 3;

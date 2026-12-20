@@ -7,6 +7,7 @@ import { readConfig } from "../src/config.ts";
 import { errorMessage } from "../src/errors.ts";
 import { parseCurlbus } from "../src/sources/curlbus.ts";
 import { GtfsStatic, cacheFilePath } from "../src/sources/gtfs-static.ts";
+import { hasHebrew, typedOnEnglishKeyboard } from "../src/sources/station-aliases.ts";
 import { TransitService } from "../src/service.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import type { RealtimeSource } from "../src/service.types.ts";
@@ -69,6 +70,27 @@ test("GtfsStatic translates names whose gershayim are spelled differently from t
   });
   expect(quoted.getStop("17090")?.nameEn).toBe("Ben Gurion Airport");
   expect(quoted.translate("נתב''ג")).toBe("Ben Gurion Airport");
+});
+
+test("GtfsStatic finds train stations by the names people use, in either language", () => {
+  const stations = makeGtfs();
+  const first = (query: string) => stations.searchStops({ query })[0]?.code;
+  expect(first("Savidor")).toBe("17038");
+  expect(first("ארלוזרוב")).toBe("17038");
+  expect(first("Tel Aviv Savidor")).toBe("17038");
+  expect(first("tel aviv merkaz")).toBe("17038");
+  // "סבידור" and "תל אביב מרכז" typed with the keyboard left on English.
+  expect(first("xchsur")).toBe("17038");
+  expect(first(",k tchc nrfz")).toBe("17038");
+  expect(stations.getStop("17038")?.aliases).toContain("Savidor");
+  expect(stations.getStop("21472")?.aliases).toBeUndefined();
+});
+
+test("typedOnEnglishKeyboard maps Hebrew letters to the keys they sit on", () => {
+  expect(typedOnEnglishKeyboard("סבידור")).toBe("xchsur");
+  expect(typedOnEnglishKeyboard("תל אביב 3")).toBe(",k tchc 3");
+  expect(hasHebrew("Savidor")).toBe(false);
+  expect(hasHebrew("סבידור")).toBe(true);
 });
 
 test("GtfsStatic searches by proximity", () => {
@@ -159,4 +181,11 @@ test("readConfig applies defaults and validates types", () => {
   expect(readConfig({ LOG_LEVEL: "debug" }).logLevel).toBe("debug");
   expect(() => readConfig({ LOG_LEVEL: "loud" })).toThrow(/LOG_LEVEL/);
   expect(readConfig({ MOT_SIRI_API_KEY: "" }).motSiriKey).toBeUndefined();
+});
+
+test("TransitService search_stops shows a station's other names", async () => {
+  const result = await service.searchStops({ query: "Savidor" });
+  const [station] = rows(result.stops);
+  expect(station).toMatchObject({ stop_code: "17038", name: "תל אביב מרכז" });
+  expect(station?.also_known_as).toEqual(expect.arrayContaining(["Savidor", "ארלוזרוב"]));
 });

@@ -26,6 +26,8 @@ export type Stop = {
   locationType: number;
   parentStation?: string;
   zoneId?: string;
+  /** Other names people use for the station (see station-aliases.ts). */
+  aliases?: readonly string[];
 };
 
 export type StopAddress = { street?: string; city?: string; platform?: string; floor?: string };
