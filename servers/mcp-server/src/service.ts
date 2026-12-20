@@ -227,6 +227,7 @@ export class TransitService {
       street: stop.street,
       platform: stop.platform,
       platforms: platforms.length ? platforms : undefined,
+      also_known_as: stop.aliases?.length ? [...stop.aliases] : undefined,
       floor: stop.floor,
       lat: stop.lat,
       lon: stop.lon,

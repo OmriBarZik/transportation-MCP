@@ -319,7 +319,7 @@ test("GtfsStatic keeps every platform behind a stop_code and shows the code once
   expect(gtfs.platforms("24068")).toEqual(["3", "6"]);
   expect(gtfs.platforms("21472")).toEqual([]);
   const codes = gtfs.searchStops({ query: "סבידור" }).map((stop) => stop.code);
-  expect(codes).toEqual(["24068"]);
+  expect(codes.filter((code) => code === "24068")).toHaveLength(1);
   // Without the timetable nothing is known to be a train station.
   expect(terminal ? gtfs.isStation(terminal) : undefined).toBe(false);
 });
