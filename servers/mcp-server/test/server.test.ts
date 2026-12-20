@@ -43,7 +43,7 @@ afterAll(async () => {
 
 test("server lists every tool with an arktype-generated JSON Schema", async () => {
   const { tools } = await client.listTools();
-  expect(tools).toHaveLength(11);
+  expect(tools).toHaveLength(13);
   const arrivals = tools.find((tool) => tool.name === "get_stop_arrivals");
   expect(arrivals?.inputSchema).toMatchObject({
     type: "object",
@@ -109,16 +109,18 @@ test("server serves the data-sources resource", async () => {
   expect(JSON.stringify(contents)).toContain("Israeli public transport data sources");
 });
 
-test("server links only live arrivals and the line map to the MCP Apps view", async () => {
+test("server shows the view only through the opt-in show_* tools, never from a data tool", async () => {
   const { tools } = await client.listTools();
-  const withView = tools
-    .filter(({ _meta: meta }) => meta?.ui !== undefined)
-    .map((tool) => tool.name)
-    .toSorted();
-  // The view is shown once or twice in a conversation, not on every answer.
-  expect(withView).toEqual(["get_line_stops", "get_stop_arrivals"]);
-  const arrivals = tools.find((tool) => tool.name === "get_stop_arrivals");
-  expect(arrivals).toMatchObject({
+  const withView = tools.filter(
+    ({ _meta: meta }) => meta?.ui !== undefined || meta?.["openai/outputTemplate"] !== undefined,
+  );
+  // The view is opt-in: no tool that answers a question carries it (MCP Apps or Codex/ChatGPT).
+  expect(withView.map((tool) => tool.name).toSorted()).toEqual(["show_line_map", "show_stop_view"]);
+  for (const tool of withView) {
+    expect(tool.description).toContain("ONLY when the user explicitly asks");
+  }
+  const stopView = tools.find((tool) => tool.name === "show_stop_view");
+  expect(stopView).toMatchObject({
     _meta: {
       ui: { resourceUri: "ui://israel-transit/transit-view.html" },
       "openai/outputTemplate": "ui://israel-transit/transit-view.html",

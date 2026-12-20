@@ -10,6 +10,8 @@ import { getStopSchedule } from "./get-stop-schedule.ts";
 import { listOperators } from "./list-operators.ts";
 import { searchLines } from "./search-lines.ts";
 import { searchStops } from "./search-stops.ts";
+import { showLineMap } from "./show-line-map.ts";
+import { showStopView } from "./show-stop-view.ts";
 import type { TransitTool } from "./tool.types.ts";
 
 /** Every tool, in the order clients list them. */
@@ -26,4 +28,6 @@ export const TOOLS: readonly TransitTool[] = [
   getServiceAlerts,
   listOperators,
   getDataSourcesStatus,
+  showStopView,
+  showLineMap,
 ];

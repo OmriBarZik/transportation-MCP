@@ -15,6 +15,9 @@ import {
 } from "../src/sources/gtfs-timetable.ts";
 import { PlatformStore } from "../src/sources/platform-store.ts";
 import { TransitService } from "../src/service.ts";
+import { getStopSchedule } from "../src/tools/get-stop-schedule.ts";
+import { showLineMap } from "../src/tools/show-line-map.ts";
+import { showStopView } from "../src/tools/show-stop-view.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import { buildZip } from "./fixtures/zip.ts";
 import type { RealtimeSource } from "../src/service.types.ts";
@@ -485,4 +488,24 @@ test("TransitService shows a train's platform learned from live data on its plan
     platform: "3",
     platform_source: "live_history",
   });
+});
+
+test("show_stop_view and show_line_map return the view's data; data tools return text only", async () => {
+  const board = await showStopView.call(service, {
+    stop_code: "17038",
+    planned: true,
+    date: "2026-12-20",
+    from_time: "09:00",
+  });
+  expect(board.isError).toBeUndefined();
+  expect(board.structuredContent).toMatchObject({ stop: { stop_code: "17038" } });
+  expect(Array.isArray(board.structuredContent?.departures)).toBe(true);
+  const lineMap = await showLineMap.call(service, { line_ref: "10933", date: "2026-12-20" });
+  expect(lineMap.structuredContent?.map).toMatchObject({ type: "FeatureCollection" });
+  const plain = await getStopSchedule.call(service, {
+    stop_code: "17038",
+    date: "2026-12-20",
+    from_time: "09:00",
+  });
+  expect(plain.structuredContent).toBeUndefined();
 });
