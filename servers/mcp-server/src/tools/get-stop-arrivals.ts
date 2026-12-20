@@ -8,7 +8,6 @@ export const getStopArrivals = defineTool({
   title: "Live arrivals at a stop",
   description:
     "REAL-TIME arrivals at a stop from the MOT SIRI feed (the live GPS-based ETAs shown in Moovit/HopOn/stop displays). Returns every approaching line grouped by line, with minutes until arrival, ETA, vehicle id and live vehicle position. Filter with `line` (public number, e.g. '347') or `line_ref` to answer 'when does line X arrive at stop Y'.",
-  view: true,
   input: type({
     stop_code: stopCode,
     "line?": documented(

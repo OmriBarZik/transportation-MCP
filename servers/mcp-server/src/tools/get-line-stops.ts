@@ -8,7 +8,6 @@ export const getLineStops = defineTool({
   title: "Stops of a line",
   description:
     "Ordered list of stops of a line (one direction), with planned minutes from the first stop. Use it to check whether a line goes from stop A to stop B (A must come before B) and to estimate ride time.",
-  view: true,
   input: type({
     line_ref: lineRef,
     "date?": serviceDate,

@@ -12,8 +12,8 @@ export type ToolDefinition<Input extends object> = {
   /**
    * Show the result in the timetable and map view (MCP Apps). The result then
    * also carries its data, with a GeoJSON `map`, as `structuredContent`.
-   * Only for the tools where a picture is the answer (live arrivals, a line on
-   * a map), so a conversation shows the view once or twice, not on every reply.
+   * Only the opt-in show_* tools have it: the view appears when the user asks
+   * to see something, never as a side effect of answering a question.
    */
   view?: boolean;
   /** Whether the tool is offered on this server (e.g. only once its data source is configured). Default: always. */
