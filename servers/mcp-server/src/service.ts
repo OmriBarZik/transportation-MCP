@@ -6,6 +6,7 @@ import { GtfsTimetable, TimetableNotReadyError } from "./sources/gtfs-timetable.
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { StrideClient } from "./sources/stride.ts";
 import { Cache, jsonSize } from "./util/cache.ts";
+import { delayMinutes, isCancelled, matchPlanned, plannedWindow } from "./live-delay.ts";
 import { haversine } from "./util/geo.ts";
 import {
   israelDate,
@@ -48,6 +49,11 @@ function compact<Shape extends JsonObject>(object: Shape): Shape {
     }
   }
   return object;
+}
+
+/** When a live visit is due: its ETA, or for a cancelled run (which has none) its planned time. */
+function arrivalTime(visit: StopVisit): Date | undefined {
+  return visit.expectedArrival ?? (isCancelled(visit.status) ? visit.aimedArrival : undefined);
 }
 
 /** "name, city" (or just name); undefined without a name. */
@@ -190,6 +196,23 @@ export class TransitService {
       return `${date} is outside the current MoT GTFS feed, which covers ${coverage.from} to ${coverage.to}. The feed is published daily; dates further ahead appear as it is extended.`;
     }
     return undefined;
+  }
+
+  /**
+   * Why a stop has no planned service: outside the feed's dates, or Shabbat, or
+   * (on a weekday) possibly a holiday. `span` says what was empty ("in this window").
+   */
+  private async noServiceNote(date: string, span: string): Promise<string> {
+    const outside = await this.coverageNote(date);
+    if (outside) {
+      return outside;
+    }
+    const [year, month, day] = date.split("-").map(Number);
+    const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+    if (weekday === 5 || weekday === 6) {
+      return `No planned service here ${span}. ${date} is a ${weekday === 5 ? "Friday" : "Saturday"}: trains and most buses stop on Friday afternoon and resume on Saturday evening after Shabbat.`;
+    }
+    return `No planned service here ${span}. If ${date} is a holiday or a holiday eve, service is reduced or stopped; otherwise no line calls here then.`;
   }
 
   /** Tool-facing representation of a stop. */
@@ -343,16 +366,18 @@ export class TransitService {
       if (filter.lineRefs && !(visit.lineRef && filter.lineRefs.has(visit.lineRef))) {
         return false;
       }
-      if (!visit.expectedArrival) {
+      const time = arrivalTime(visit);
+      if (!time) {
         return false;
       }
-      const minutes = minutesBetween(now, visit.expectedArrival);
+      const minutes = minutesBetween(now, time);
       return minutes >= -1 && minutes <= maxMinutes;
     });
     const ordered = visits.toSorted(
       (first, second) =>
-        (first.expectedArrival?.getTime() ?? 0) - (second.expectedArrival?.getTime() ?? 0),
+        (arrivalTime(first)?.getTime() ?? 0) - (arrivalTime(second)?.getTime() ?? 0),
     );
+    const plannedTrains = await this.plannedTrainTimes(stop, ordered);
 
     const groups = new Map<string, ArrivalGroup>();
     for (const visit of ordered) {
@@ -364,7 +389,7 @@ export class TransitService {
         groups.set(key, group);
       }
       if (group.arrivals.length < limitPerLine) {
-        group.arrivals.push(this.formatVisit(visit, now, stop));
+        group.arrivals.push(this.formatVisit(visit, now, stop, plannedTrains.get(visit)));
       }
     }
 
@@ -379,7 +404,7 @@ export class TransitService {
       total_arrivals: visits.length,
       lines: [...groups.values()].map((group) => ({ ...group.info, arrivals: group.arrivals })),
       note: visits.length
-        ? "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now. Vehicles with no live tracking may be missing; compare with get_stop_schedule."
+        ? "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now; 'planned' and 'delay_minutes' compare with the timetable when known. cancelled: true marks a run the operator cancelled, shown at its planned time. Vehicles with no live tracking may be missing; compare with get_stop_schedule."
         : `No live arrivals${filtered ? " for this line" : ""} in the next ${maxMinutes} minutes. The line may not serve this stop, may not be running now, or the vehicle may not be transmitting. Check get_stop_schedule for planned times.`,
     });
   }
@@ -405,9 +430,56 @@ export class TransitService {
     });
   }
 
+  /**
+   * Planned times of the live train arrivals that the feed sent without one, from
+   * the timetable. Live arrivals never fail for this: without a timetable the map
+   * is empty.
+   */
+  private async plannedTrainTimes(
+    stop: Stop | undefined,
+    visits: StopVisit[],
+  ): Promise<Map<StopVisit, Date>> {
+    const planned = new Map<StopVisit, Date>();
+    const trains = visits.filter(
+      (visit) =>
+        !visit.aimedArrival &&
+        visit.expectedArrival &&
+        visit.lineRef &&
+        this.gtfs.getRoute(visit.lineRef)?.mode === "rail",
+    );
+    const times = trains.flatMap((visit) => visit.expectedArrival ?? []);
+    if (!stop || times.length === 0) {
+      return planned;
+    }
+    const window = plannedWindow(times[0], times.at(-1) ?? times[0]);
+    let calls: StopCall[];
+    try {
+      calls = await this.stopCalls(
+        stop,
+        async (stopId) => await this.timetable.callsBetween(stopId, window.from, window.to),
+      );
+    } catch {
+      return planned;
+    }
+    for (const visit of trains) {
+      const routeCalls = calls
+        .filter((call) => call.routeId === visit.lineRef)
+        .map((call) => call.time);
+      const match = visit.expectedArrival
+        ? matchPlanned(visit.expectedArrival, routeCalls)
+        : undefined;
+      if (match) {
+        planned.set(visit, match);
+      }
+    }
+    return planned;
+  }
+
   /** One arrival: minutes from now, ETA, vehicle and its distance from the stop. */
-  private formatVisit(visit: StopVisit, now: Date, stop?: Stop): JsonObject {
-    const expected = visit.expectedArrival ?? now;
+  private formatVisit(visit: StopVisit, now: Date, stop?: Stop, plannedTime?: Date): JsonObject {
+    const expected = arrivalTime(visit) ?? now;
+    const planned = visit.aimedArrival ?? plannedTime;
+    const cancelled = isCancelled(visit.status);
     const straightLine =
       visit.vehicleLocation && stop
         ? Math.round(
@@ -419,7 +491,13 @@ export class TransitService {
       minutes: Math.max(0, Math.round(minutesBetween(now, expected))),
       eta: toIsraelHHMM(expected),
       eta_iso: toIsraelIso(expected),
-      planned: visit.aimedArrival ? toIsraelHHMM(visit.aimedArrival) : undefined,
+      planned: planned ? toIsraelHHMM(planned) : undefined,
+      delay_minutes:
+        planned && visit.expectedArrival && !cancelled
+          ? delayMinutes(visit.expectedArrival, planned)
+          : undefined,
+      cancelled: cancelled || undefined,
+      platform: visit.platform,
       trip_departed_origin_at: visit.originAimedDeparture
         ? toIsraelHHMM(visit.originAimedDeparture)
         : undefined,
@@ -516,7 +594,9 @@ export class TransitService {
     const matching = calls.filter((call) => this.matchesLine(call, filter));
     const departures = matching.map((call) => this.formatCall(call));
     const dropOffOnly = matching.filter((call) => call.pickupType === 1).length;
-    const outside = departures.length ? undefined : await this.coverageNote(window.date);
+    const empty = departures.length
+      ? undefined
+      : await this.noServiceNote(window.date, "in this window");
     return compact({
       stop: this.formatStop(stop),
       date: window.date,
@@ -527,7 +607,7 @@ export class TransitService {
       departures: departures.slice(0, limit),
       truncated: departures.length > limit ? true : undefined,
       note:
-        (outside ??
+        (empty ??
           "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs.") +
         (dropOffOnly
           ? ` ${dropOffOnly} entries are drop_off_only: passengers can get off but NOT board there.`
@@ -609,7 +689,7 @@ export class TransitService {
       date,
       count: lines.length,
       lines,
-      note: lines.length ? undefined : await this.coverageNote(date),
+      note: lines.length ? undefined : await this.noServiceNote(date, "on this date"),
     });
   }
 
@@ -661,7 +741,7 @@ export class TransitService {
     if (!(await this.timetable.routeRunsOn(lineRef, date))) {
       throw new UserError(
         (await this.coverageNote(date)) ??
-          `line_ref ${lineRef} has no service on ${date} (it may not run on that weekday). Try another date, or get_stop_lines for the lines at a stop.`,
+          `line_ref ${lineRef} has no service on ${date} (it may not run on that weekday or holiday). Try another date, or get_stop_lines for the lines at a stop.`,
       );
     }
     return stops;

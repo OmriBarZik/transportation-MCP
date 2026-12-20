@@ -60,6 +60,17 @@ test("GtfsStatic searches in Hebrew and English, ignoring quote characters", () 
   expect(gtfs.searchStops({ query: "21472" })[0].code).toBe("21472");
 });
 
+test("GtfsStatic translates names whose gershayim are spelled differently from translations.txt", () => {
+  const quoted = new GtfsStatic({ url: "", maxAgeHours: 24 });
+  quoted.ingest({
+    ...fixtureFiles,
+    "translations.txt": `${fixtureFiles["translations.txt"]}נתב"ג,EN,Ben Gurion Airport\n`,
+    "stops.txt": `${fixtureFiles["stops.txt"]}37359,17090,נתב''ג,,32.00036,34.870481,0,,\n`,
+  });
+  expect(quoted.getStop("17090")?.nameEn).toBe("Ben Gurion Airport");
+  expect(quoted.translate("נתב''ג")).toBe("Ben Gurion Airport");
+});
+
 test("GtfsStatic searches by proximity", () => {
   const results = gtfs.searchStops({ lat: 32.0745, lon: 34.7906, radiusMeters: 100 });
   expect(results.map((stop) => stop.code)).toEqual(["21472", "23014"]);

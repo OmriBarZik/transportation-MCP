@@ -21,7 +21,10 @@ export type StopVisit = {
   tripRef?: string;
   /** When the operator recorded this prediction. */
   recordedAt?: Date;
+  /** SIRI ArrivalStatus / DepartureStatus: onTime, early, delayed, cancelled, arrived, noReport. */
   status?: string;
+  /** Live platform (SIRI ArrivalPlatformName), mainly for trains. */
+  platform?: string;
 };
 
 export type StopMonitoringResult = {

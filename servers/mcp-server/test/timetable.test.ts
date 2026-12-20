@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 import { readConfig } from "../src/config.ts";
 import { errorMessage } from "../src/errors.ts";
 import { cacheFilePath } from "../src/sources/gtfs-cache.ts";
@@ -17,6 +17,7 @@ import { TransitService } from "../src/service.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import { buildZip } from "./fixtures/zip.ts";
 import type { RealtimeSource } from "../src/service.types.ts";
+import type { StopVisit } from "../src/sources/realtime.types.ts";
 import type { Server } from "bun";
 
 type Row = Record<string, unknown>;
@@ -108,9 +109,17 @@ const cacheDir = mkdtempSync(join(tmpdir(), "gtfs-timetable-"));
 let timetable: GtfsTimetable;
 let service: TransitService;
 
+/** Live visits the fake realtime source returns; tests that need live data set them. */
+let liveVisits: StopVisit[] | undefined;
+
 const realtime: RealtimeSource = {
   providerNames: ["test"],
-  getStopVisits: async () => await Promise.reject(new Error("no live data in this test")),
+  getStopVisits: async (stopCode: string) => {
+    if (!liveVisits) {
+      return await Promise.reject(new Error("no live data in this test"));
+    }
+    return { stopCode, visits: liveVisits, responseTime: new Date(), provider: "test" };
+  },
 };
 
 beforeAll(async () => {
@@ -346,4 +355,54 @@ test("TransitService search_stops puts the train station first for the name peop
     (await service.searchStops({ query: "תל אביב מרכז", city: "תל אביב" })).stops,
   );
   expect(inCity[0].stop_code).toBe("17038");
+});
+
+test("TransitService get_stop_arrivals adds a train's planned time and delay, and keeps cancelled runs", async () => {
+  // Wednesday 16 Dec 2026, 08:55: train 406 (trip t1) is planned at Tel Aviv Merkaz at 09:03.
+  setSystemTime(new Date("2026-12-16T08:55:00+02:00"));
+  liveVisits = [
+    {
+      stopCode: "17038",
+      lineNumber: "406",
+      lineRef: "30103",
+      operatorRef: "2",
+      expectedArrival: new Date("2026-12-16T09:10:00+02:00"),
+      platform: "3",
+      status: "delayed",
+    },
+    {
+      stopCode: "17038",
+      lineNumber: "999",
+      lineRef: "99999",
+      aimedArrival: new Date("2026-12-16T09:20:00+02:00"),
+      status: "cancelled",
+    },
+  ];
+  try {
+    const result = await service.getStopArrivals({ stop_code: "17038" });
+    const arrivals = rows(result.lines).flatMap((line) => rows(line.arrivals));
+    expect(arrivals).toHaveLength(2);
+    expect(arrivals[0]).toMatchObject({
+      eta: "09:10",
+      planned: "09:03",
+      delay_minutes: 7,
+      platform: "3",
+      status: "delayed",
+    });
+    expect(arrivals[0]?.cancelled).toBeUndefined();
+    expect(arrivals[1]).toMatchObject({ eta: "09:20", planned: "09:20", cancelled: true });
+    expect(arrivals[1]?.delay_minutes).toBeUndefined();
+  } finally {
+    liveVisits = undefined;
+    setSystemTime();
+  }
+});
+
+test("TransitService explains an empty schedule on Shabbat", async () => {
+  // Saturday: neither service 1 (Sunday-Thursday) nor service 2 (Friday) runs.
+  const schedule = await service.getStopSchedule({ stop_code: "17038", date: "2026-12-19" });
+  expect(schedule.count).toBe(0);
+  expect(String(schedule.note)).toMatch(/Saturday.*Shabbat/);
+  const lines = await service.getStopLines({ stop_code: "17038", date: "2026-12-19" });
+  expect(String(lines.note)).toMatch(/on this date.*Shabbat/);
 });
