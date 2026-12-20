@@ -18,7 +18,7 @@ COPY servers/mcp-server servers/mcp-server
 RUN bun --filter israel-transit-mcp build \
   && mkdir -p /out \
   && cp servers/mcp-server/dist/mcp-server /out/mcp-server \
-  && mkdir -p /out/.cache/gtfs
+  && mkdir -p /out/.cache/gtfs /out/.data
 
 # Stage 2: distroless (no shell, no package manager, no runtime to tamper with),
 # non-root, read-only binary. Only the executable is copied in. It links only
@@ -29,6 +29,7 @@ ENV HOST=0.0.0.0 \
     LOG_FORMAT=json
 WORKDIR /app
 COPY --from=build --chown=65532:65532 /out/.cache /app/.cache
+COPY --from=build --chown=65532:65532 /out/.data /app/.data
 # Everything at runtime belongs to `nonroot` (uid 65532), the user the process
 # runs as. Mode 555: readable and executable, with no write bit set.
 COPY --from=build --chown=65532:65532 --chmod=555 /out/mcp-server /app/mcp-server

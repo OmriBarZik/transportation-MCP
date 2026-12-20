@@ -4,6 +4,8 @@ import { RealtimeService } from "./realtime.ts";
 import { GtfsStatic } from "./sources/gtfs-static.ts";
 import { GtfsTimetable, TimetableNotReadyError } from "./sources/gtfs-timetable.ts";
 import { NIGHT_ALTERNATIVES } from "./sources/night-stations.ts";
+import { PLATFORM_BACKUP_FILE, PLATFORM_DB_FILE } from "./paths.ts";
+import { PlatformStore } from "./sources/platform-store.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { StrideClient } from "./sources/stride.ts";
 import { Cache, jsonSize } from "./util/cache.ts";
@@ -91,6 +93,8 @@ export class TransitService {
   readonly realtime: RealtimeSource;
   readonly stride: StrideClient;
   readonly timetable: GtfsTimetable;
+  /** Train platforms learned from live data; undefined while there is nothing to learn from. */
+  readonly platforms?: PlatformStore;
   /** Timetable build the station stops were last read from. */
   private stationsBuiltAt: string | undefined;
   // Stride vehicle positions: one minute (Stride records a position per minute).
@@ -129,13 +133,25 @@ export class TransitService {
         maxAgeHours: config.gtfsMaxAgeHours,
         logger: logger.child("timetable"),
       });
+    // Platforms are learned only from MOT SIRI (curlbus does not report them):
+    // without its key, only a database learned earlier is opened.
+    this.platforms =
+      dependencies.platforms === undefined
+        ? PlatformStore.open({
+            path: PLATFORM_DB_FILE,
+            backupPath: PLATFORM_BACKUP_FILE,
+            create: Boolean(config.motSiriKey),
+          })
+        : (dependencies.platforms ?? undefined);
   }
 
   /** Cache key of a tool call: tool, feed versions, arguments. */
   private resultKey(tool: string, args: object): string {
     const gtfsVersion = this.gtfs.loadedAt?.getTime() ?? 0;
     const timetableVersion = this.timetable.status().builtAt ?? "";
-    return `${tool}|${gtfsVersion}|${timetableVersion}|${JSON.stringify(args)}`;
+    // Learned platforms appear in planned departures, so a new one is a new result.
+    const platformVersion = this.platforms?.version ?? 0;
+    return `${tool}|${gtfsVersion}|${timetableVersion}|${platformVersion}|${JSON.stringify(args)}`;
   }
 
   /**
@@ -380,6 +396,7 @@ export class TransitService {
         (arrivalTime(first)?.getTime() ?? 0) - (arrivalTime(second)?.getTime() ?? 0),
     );
     const plannedTrains = await this.plannedTrainTimes(stop, ordered);
+    this.learnPlatforms(ordered);
 
     const groups = new Map<string, ArrivalGroup>();
     for (const visit of ordered) {
@@ -477,6 +494,19 @@ export class TransitService {
     return planned;
   }
 
+  /** Remember the platform live data reports for each train, for its planned calls. */
+  private learnPlatforms(visits: StopVisit[]): void {
+    if (!this.platforms) {
+      return;
+    }
+    for (const visit of visits) {
+      const route = visit.lineRef ? this.gtfs.getRoute(visit.lineRef) : undefined;
+      if (visit.platform && route?.mode === "rail" && !isCancelled(visit.status)) {
+        this.platforms.record(route.shortName, visit.stopCode, visit.platform);
+      }
+    }
+  }
+
   /** One arrival: minutes from now, ETA, vehicle and its distance from the stop. */
   private formatVisit(visit: StopVisit, now: Date, stop?: Stop, plannedTime?: Date): JsonObject {
     const expected = arrivalTime(visit) ?? now;
@@ -554,11 +584,27 @@ export class TransitService {
       operator: this.gtfs.agencyName(route?.agencyId),
       to: withCity(route?.destinationName, route?.destinationCity),
       to_en: this.englishPlace(route?.destinationName, route?.destinationCity),
-      platform: this.gtfs.stopsById.get(call.stopId)?.platform,
+      ...this.callPlatform(call, route),
       stop_sequence: call.stopSequence,
       drop_off_only: call.pickupType === 1 ? true : undefined,
       boarding_only: call.dropOffType === 1 && call.stopSequence !== 1 ? true : undefined,
     });
+  }
+
+  /**
+   * A planned call's platform: the feed's own (bus terminals), else for trains
+   * the one learned from live data, marked as such.
+   */
+  private callPlatform(call: StopCall, route: Route | undefined): JsonObject {
+    const stop = this.gtfs.stopsById.get(call.stopId);
+    if (stop?.platform) {
+      return { platform: stop.platform };
+    }
+    const learned =
+      route?.mode === "rail" && stop
+        ? this.platforms?.lookup(route.shortName, stop.code)
+        : undefined;
+    return learned ? { platform: learned, platform_source: "live_history" } : {};
   }
 
   /** get_stop_schedule */

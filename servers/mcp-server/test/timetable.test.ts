@@ -13,6 +13,7 @@ import {
   serviceRunsOn,
   splitCsvLine,
 } from "../src/sources/gtfs-timetable.ts";
+import { PlatformStore } from "../src/sources/platform-store.ts";
 import { TransitService } from "../src/service.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import { buildZip } from "./fixtures/zip.ts";
@@ -439,4 +440,48 @@ test("TransitService get_stop_schedule suggests the open station when a station 
     hours: 1,
   });
   expect(savidor.alternative).toBeUndefined();
+});
+
+test("TransitService shows a train's platform learned from live data on its planned calls", async () => {
+  const platforms = PlatformStore.open({ path: ":memory:", create: true });
+  const gtfs = new GtfsStatic({ url: "", maxAgeHours: 24 });
+  gtfs.ingest(fixtureFiles);
+  gtfs.loadedAt = new Date();
+  const learning = new TransitService(readConfig({}), { gtfs, realtime, timetable, platforms });
+  const before = await learning.getStopSchedule({
+    stop_code: "17038",
+    date: "2026-12-16",
+    from_time: "09:00",
+    hours: 1,
+  });
+  expect(rows(before.departures)[0]?.platform).toBeUndefined();
+  setSystemTime(new Date("2026-12-16T08:55:00+02:00"));
+  liveVisits = [
+    {
+      stopCode: "17038",
+      lineNumber: "406",
+      lineRef: "30103",
+      expectedArrival: new Date("2026-12-16T09:05:00+02:00"),
+      platform: "3",
+    },
+  ];
+  try {
+    await learning.getStopArrivals({ stop_code: "17038" });
+  } finally {
+    liveVisits = undefined;
+    setSystemTime();
+  }
+  expect(platforms?.lookup("406", "17038")).toBe("3");
+  // Any day's train 406 at Tel Aviv Merkaz now shows it, even though the result was cached before.
+  const after = await learning.getStopSchedule({
+    stop_code: "17038",
+    date: "2026-12-16",
+    from_time: "09:00",
+    hours: 1,
+  });
+  expect(rows(after.departures)[0]).toMatchObject({
+    line_number: "406",
+    platform: "3",
+    platform_source: "live_history",
+  });
 });

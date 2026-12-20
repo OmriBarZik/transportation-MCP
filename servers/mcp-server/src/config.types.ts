@@ -1,4 +1,5 @@
 import type { LogFormat, LogLevel } from "@transit/logger";
+import type { BackupTarget } from "./sources/platform-store.types.ts";
 
 export type RealtimeProviderName = "auto" | "siri" | "curlbus";
 
@@ -20,6 +21,8 @@ export type Config = {
   /** Open Bus Stride base URL, without a trailing slash. */
   strideUrl: string;
   realtimeCacheSeconds: number;
+  /** Where the nightly platform backup is uploaded; undefined keeps it on the server only. */
+  backupTarget?: BackupTarget;
   logLevel: LogLevel;
   logFormat: LogFormat;
 };

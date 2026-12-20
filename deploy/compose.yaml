@@ -9,8 +9,9 @@
 #   IMAGE_TAG         set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
 #   COMPOSE_PROFILES  set by stack.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
 #   transit.env       settings that are not secret, on the server only (mode 600)
-#   secrets           MOT_SIRI_API_KEY and CLOUDFLARE_TUNNEL_TOKEN: only from Bitwarden
-#                     Secrets Manager, in the environment (`bws run`, see stack.sh)
+#   secrets           MOT_SIRI_API_KEY, CLOUDFLARE_TUNNEL_TOKEN and the backup bucket's
+#                     BACKUP_S3_ACCESS_KEY_ID / BACKUP_S3_SECRET_ACCESS_KEY: only from
+#                     Bitwarden Secrets Manager, in the environment (`bws run`, see stack.sh)
 name: transit
 
 x-hardening: &hardening
@@ -51,6 +52,8 @@ services:
     environment:
       # From Bitwarden (stack.sh); overrides anything in transit.env.
       MOT_SIRI_API_KEY: ${MOT_SIRI_API_KEY:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
     # No host port: two containers run side by side during a rollout. The SSH
@@ -58,6 +61,8 @@ services:
     # loopback reach whichever containers are up as http://mcp-server:3000.
     volumes:
       - gtfs-cache:/app/.cache
+      # Learned train platforms (SQLite), kept across deploys; backed up nightly.
+      - transit-data:/app/.data
     # The image's HEALTHCHECK runs `mcp-server --healthcheck` (GET /health).
     healthcheck: *fast-start
     stop_grace_period: 15s
@@ -115,3 +120,4 @@ services:
 
 volumes:
   gtfs-cache:
+  transit-data:
