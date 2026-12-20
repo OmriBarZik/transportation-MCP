@@ -16,6 +16,10 @@ export type Config = {
   realtimeProvider: RealtimeProviderName;
   motSiriUrl: string;
   motSiriKey?: string;
+  /** MOT service-alerts feed URL; alerts are off without it. */
+  motAlertsUrl?: string;
+  /** Key for the alerts feed (MOT_ALERTS_API_KEY, else the SIRI key). */
+  motAlertsKey?: string;
   /** Base URL of the curlbus-relay server (servers/curlbus-relay), without a trailing slash. */
   curlbusRelayUrl: string;
   /** Open Bus Stride base URL, without a trailing slash. */

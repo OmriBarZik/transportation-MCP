@@ -43,11 +43,11 @@ export function createServer(service: TransitService): Server {
     { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: INSTRUCTIONS },
   );
   server.setRequestHandler(ListToolsRequestSchema, () => ({
-    tools: TOOLS.map((tool) => tool.listing),
+    tools: TOOLS.filter((tool) => tool.enabled(service)).map((tool) => tool.listing),
   }));
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const tool = TOOLS_BY_NAME.get(request.params.name);
-    if (!tool) {
+    if (!tool?.enabled(service)) {
       throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${request.params.name}`);
     }
     return await tool.call(service, request.params.arguments);
