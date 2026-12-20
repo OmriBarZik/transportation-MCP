@@ -99,7 +99,82 @@ test("server lists prompts with their arguments and renders them", async () => {
 
 test("server serves the data-sources resource", async () => {
   const { resources } = await client.listResources();
-  expect(resources.map((resource) => resource.uri)).toEqual(["israel-transit://data-sources"]);
+  expect(resources.map((resource) => resource.uri)).toEqual([
+    "israel-transit://data-sources",
+    "ui://israel-transit/transit-view.html",
+  ]);
   const { contents } = await client.readResource({ uri: "israel-transit://data-sources" });
   expect(JSON.stringify(contents)).toContain("Israeli public transport data sources");
+});
+
+test("server links the timetable and map tools to the MCP Apps view", async () => {
+  const { tools } = await client.listTools();
+  const withView = tools
+    .filter(({ _meta: meta }) => meta?.ui !== undefined)
+    .map((tool) => tool.name)
+    .toSorted();
+  expect(withView).toEqual([
+    "get_line_schedule",
+    "get_line_stops",
+    "get_line_vehicles",
+    "get_stop",
+    "get_stop_arrivals",
+    "get_stop_lines",
+    "get_stop_schedule",
+    "search_stops",
+  ]);
+  const schedule = tools.find((tool) => tool.name === "get_stop_schedule");
+  expect(schedule).toMatchObject({
+    _meta: {
+      ui: { resourceUri: "ui://israel-transit/transit-view.html" },
+      "openai/outputTemplate": "ui://israel-transit/transit-view.html",
+    },
+  });
+});
+
+test("server serves the view as a self-contained MCP Apps resource", async () => {
+  const { resources } = await client.listResources();
+  const listed = resources.find((resource) => resource.uri.startsWith("ui://"));
+  expect(listed?.mimeType).toBe("text/html;profile=mcp-app");
+  const { contents } = await client.readResource({ uri: "ui://israel-transit/transit-view.html" });
+  const [view] = contents;
+  expect(view).toMatchObject({
+    mimeType: "text/html;profile=mcp-app",
+    _meta: { ui: { prefersBorder: true } },
+  });
+  const html = "text" in view && typeof view.text === "string" ? view.text : "";
+  expect(html.startsWith("<!doctype html>")).toBe(true);
+  expect(html).toContain('"ui/initialize"');
+  expect(html).toContain('"ui/notifications/tool-result"');
+  // No outside requests: nothing for the host's CSP to allow.
+  expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)=["']https?:/);
+  expect(html.length).toBeLessThan(32 * 1024);
+});
+
+test("server keeps the text result and adds structured data with a GeoJSON map", async () => {
+  const result = await client.callTool({
+    name: "get_stop",
+    arguments: { stop_code: "21472", include_lines: false },
+  });
+  const text: unknown = JSON.parse(firstText(result.content));
+  const data = typeof text === "object" && text !== null ? text : {};
+  const structured: unknown = result.structuredContent;
+  // The same data as the text, plus the map.
+  expect(Object.keys(structured ?? {})).toEqual([...Object.keys(data), "map"]);
+  expect(structured).toMatchObject({
+    ...data,
+    map: {
+      type: "FeatureCollection",
+      bbox: [34.790607, 32.074584, 34.790607, 32.074584],
+      features: [
+        {
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [34.790607, 32.074584] },
+          properties: { kind: "stop", stop_code: "21472", focus: true },
+        },
+      ],
+    },
+  });
+  const operators = await client.callTool({ name: "list_operators", arguments: {} });
+  expect(operators.structuredContent).toBeUndefined();
 });

@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="he">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Israel transit</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: var(--color-background-primary, #fff);
+        --bg2: var(--color-background-secondary, #f4f5f7);
+        --fg: var(--color-text-primary, #1d1f23);
+        --fg2: var(--color-text-secondary, #5b616b);
+        --line: var(--color-border-primary, #dcdfe4);
+        --accent: var(--color-text-info, #1a6fd1);
+        --warn: var(--color-text-warning, #a35c00);
+        --live: var(--color-text-success, #1e7d32);
+        --radius: var(--border-radius-md, 8px);
+        font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Arial, sans-serif);
+        font-size: 14px;
+      }
+      [data-theme="dark"] {
+        --bg: var(--color-background-primary, #1c1d20);
+        --bg2: var(--color-background-secondary, #26282c);
+        --fg: var(--color-text-primary, #eceef1);
+        --fg2: var(--color-text-secondary, #a4aab3);
+        --line: var(--color-border-primary, #3a3d43);
+        --accent: var(--color-text-info, #6fb0ff);
+        --warn: var(--color-text-warning, #f0b45a);
+        --live: var(--color-text-success, #6ccf7a);
+      }
+      body {
+        margin: 0;
+        padding: 12px;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 0 2px;
+      }
+      .sub,
+      .note {
+        color: var(--fg2);
+        font-size: 12px;
+        margin: 0 0 10px;
+      }
+      .note {
+        margin: 10px 0 0;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: start;
+        padding: 5px 8px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        color: var(--fg2);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      td.num {
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      .badge {
+        display: inline-block;
+        min-width: 2.2em;
+        text-align: center;
+        padding: 1px 6px;
+        border-radius: 6px;
+        background: var(--bg2);
+        font-weight: 600;
+      }
+      .live {
+        color: var(--live);
+        font-weight: 600;
+      }
+      .flag {
+        color: var(--warn);
+        font-size: 12px;
+      }
+      .times {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .times span {
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: var(--bg2);
+        font-variant-numeric: tabular-nums;
+      }
+      .map {
+        margin-top: 12px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--bg2);
+        overflow: hidden;
+      }
+      .map svg {
+        display: block;
+        width: 100%;
+        height: 260px;
+      }
+      .map .bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        color: var(--fg2);
+        border-top: 1px solid var(--line);
+      }
+      button {
+        font: inherit;
+        color: var(--accent);
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+      }
+      .empty {
+        color: var(--fg2);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"><p class="empty">Loading…</p></div>
+    <script>
+      "use strict";
+      const app = document.getElementById("app");
+      const pending = new Map();
+      let nextId = 1;
+      let lastSize = "";
+
+      /** Send a JSON-RPC message to the host. */
+      function post(message) {
+        window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+      }
+
+      /** Send a request to the host and wait for its result. */
+      function request(method, params) {
+        const id = nextId++;
+        post({ id, method, params });
+        return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+      }
+
+      /** An element with optional class and text; text is never parsed as HTML. */
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) {
+          node.className = className;
+        }
+        if (text !== undefined && text !== null) {
+          node.textContent = String(text);
+        }
+        return node;
+      }
+
+      /** A table with a header row and one row of cells per item. */
+      function table(headers, rows) {
+        const node = el("table");
+        const head = node.createTHead().insertRow();
+        for (const header of headers) {
+          head.append(el("th", "", header));
+        }
+        const body = node.createTBody();
+        for (const cells of rows) {
+          const row = body.insertRow();
+          for (const cell of cells) {
+            const td = row.insertCell();
+            td.dir = "auto";
+            if (cell instanceof Node) {
+              td.append(cell);
+            } else {
+              td.textContent = cell === undefined || cell === null ? "" : String(cell);
+            }
+            if (typeof cell === "string" && /^\d{1,2}:\d{2}$/.test(cell)) {
+              td.className = "num";
+            }
+          }
+        }
+        return node;
+      }
+
+      /** A stop's display name, with its code. */
+      function stopName(stop) {
+        if (!stop) {
+          return "";
+        }
+        const name =
+          stop.name_en && document.documentElement.lang !== "he" ? stop.name_en : stop.name;
+        return stop.stop_code ? `${name} (${stop.stop_code})` : name;
+      }
+
+      /** Notes such as drop-off only, as a small flag. */
+      function flags(item) {
+        const notes = [];
+        if (item.drop_off_only) {
+          notes.push("drop-off only");
+        }
+        if (item.boarding_only) {
+          notes.push("boarding only");
+        }
+        return notes.length ? el("span", "flag", notes.join(", ")) : "";
+      }
+
+      /** The body of the view for one tool result's data. */
+      function renderData(data) {
+        const parts = [];
+        const title = (text, sub) => {
+          parts.push(el("h1", "", text));
+          if (sub) {
+            parts.push(el("p", "sub", sub));
+          }
+        };
+        const line = data.line;
+        const lineTitle = line
+          ? `Line ${line.line_number ?? line.line_ref}${line.to ? ` → ${line.to}` : ""}`
+          : "";
+        if (Array.isArray(data.departures)) {
+          title(
+            stopName(data.stop),
+            ["Planned departures", data.date, data.from && data.to ? `${data.from}–${data.to}` : ""]
+              .filter(Boolean)
+              .join(" · "),
+          );
+          const withPlatform = data.departures.some((departure) => departure.platform);
+          const headers = ["Time", "Line", "To", ...(withPlatform ? ["Platform"] : []), ""];
+          parts.push(
+            table(
+              headers,
+              data.departures.map((departure) => [
+                departure.time,
+                el("span", "badge", departure.line_number ?? ""),
+                departure.to_en && document.documentElement.lang !== "he"
+                  ? departure.to_en
+                  : departure.to,
+                ...(withPlatform ? [departure.platform ?? ""] : []),
+                flags(departure),
+              ]),
+            ),
+          );
+        } else if (
+          Array.isArray(data.lines) &&
+          data.lines.some((group) => Array.isArray(group.arrivals))
+        ) {
+          title(stopName(data.stop), `Live arrivals · ${data.source ?? ""}`);
+          const rows = [];
+          for (const group of data.lines) {
+            for (const arrival of group.arrivals ?? []) {
+              rows.push([
+                el("span", "badge", group.line_number ?? ""),
+                group.destination,
+                el("span", "live", arrival.minutes <= 0 ? "now" : `${arrival.minutes} min`),
+                arrival.eta,
+              ]);
+            }
+          }
+          rows.sort((first, second) => String(first[3]).localeCompare(String(second[3])));
+          parts.push(table(["Line", "To", "In", "ETA"], rows));
+        } else if (Array.isArray(data.lines)) {
+          title(stopName(data.stop), `Lines on ${data.date ?? ""}`);
+          parts.push(
+            table(
+              ["Line", "To", "Trips", "First", "Last"],
+              data.lines.map((item) => [
+                el("span", "badge", item.line_number ?? ""),
+                item.to,
+                item.trips_today,
+                item.first,
+                item.last,
+              ]),
+            ),
+          );
+        } else if (Array.isArray(data.times)) {
+          title(lineTitle, `${data.date ?? ""} · at ${stopName(data.at_stop)}`);
+          const times = el("div", "times");
+          for (const time of data.times) {
+            times.append(el("span", "", time));
+          }
+          parts.push(data.times.length ? times : el("p", "empty", "No departures."));
+        } else if (Array.isArray(data.vehicles)) {
+          title(lineTitle, `Vehicle positions · ${data.source ?? ""}`);
+          parts.push(
+            table(
+              ["Vehicle", "Recorded", "Age", "km from start"],
+              data.vehicles.map((vehicle) => [
+                vehicle.vehicle,
+                vehicle.recorded_at,
+                `${vehicle.age_minutes ?? "?"} min`,
+                vehicle.km_from_trip_start,
+              ]),
+            ),
+          );
+        } else if (Array.isArray(data.stops) && line) {
+          title(lineTitle, `${data.stop_count ?? data.stops.length} stops · ${data.date ?? ""}`);
+          parts.push(
+            table(
+              ["#", "Stop", "Min", ""],
+              data.stops.map((stop) => [
+                stop.seq,
+                stopName(stop),
+                stop.minutes_from_start,
+                flags(stop),
+              ]),
+            ),
+          );
+        } else if (Array.isArray(data.stops)) {
+          title(`${data.count ?? data.stops.length} stops`, "");
+          parts.push(
+            table(
+              ["Code", "Stop", "City", ""],
+              data.stops.map((stop) => [
+                stop.stop_code,
+                stop.name,
+                stop.city,
+                stop.is_station ? el("span", "badge", "station") : "",
+              ]),
+            ),
+          );
+        } else if (data.stop) {
+          title(stopName(data.stop), [data.stop.street, data.stop.city].filter(Boolean).join(", "));
+          if (Array.isArray(data.lines)) {
+            parts.push(
+              table(
+                ["Line", "To"],
+                data.lines.map((item) => [el("span", "badge", item.line_number ?? ""), item.to]),
+              ),
+            );
+          }
+        }
+        if (data.note) {
+          parts.push(el("p", "note", data.note));
+        }
+        if (data.map && Array.isArray(data.map.features) && data.map.features.length) {
+          parts.push(renderMap(data.map));
+        }
+        return parts;
+      }
+
+      /** A vector map of the result's GeoJSON: line paths, stops and vehicles, with no tiles. */
+      function renderMap(map) {
+        const ns = "http://www.w3.org/2000/svg";
+        const [west, south, east, north] = map.bbox;
+        const cosLat = Math.cos(((south + north) / 2) * (Math.PI / 180));
+        const width = 600;
+        const height = 260;
+        const pad = 24;
+        // At least ~200 m across, so a single stop is not zoomed in without limit.
+        const scale = Math.min(
+          (width - pad * 2) / Math.max((east - west) * cosLat, 0.002),
+          (height - pad * 2) / Math.max(north - south, 0.002),
+        );
+        const offsetX = (width - (east - west) * cosLat * scale) / 2;
+        const offsetY = (height - (north - south) * scale) / 2;
+        const project = ([lon, lat]) => [
+          offsetX + (lon - west) * cosLat * scale,
+          offsetY + (north - lat) * scale,
+        ];
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", "Map");
+        const shape = (tag, attributes, label) => {
+          const node = document.createElementNS(ns, tag);
+          for (const [key, value] of Object.entries(attributes)) {
+            node.setAttribute(key, String(value));
+          }
+          if (label) {
+            const tooltip = document.createElementNS(ns, "title");
+            tooltip.textContent = label;
+            node.append(tooltip);
+          }
+          svg.append(node);
+          return node;
+        };
+        const style = getComputedStyle(document.documentElement);
+        const accent = style.getPropertyValue("--accent").trim() || "#1a6fd1";
+        const live = style.getPropertyValue("--live").trim() || "#1e7d32";
+        const fg = style.getPropertyValue("--fg").trim() || "#1d1f23";
+        const stops = map.features.filter((feature) => feature.properties.kind === "stop");
+        for (const feature of map.features) {
+          const props = feature.properties;
+          if (feature.geometry.type === "LineString") {
+            const points = feature.geometry.coordinates
+              .map((position) => project(position).join(","))
+              .join(" ");
+            shape(
+              "polyline",
+              {
+                points,
+                fill: "none",
+                stroke: accent,
+                "stroke-width": 3,
+                "stroke-linejoin": "round",
+                opacity: 0.7,
+              },
+              `Line ${props.line_number ?? ""}`,
+            );
+            continue;
+          }
+          const [x, y] = project(feature.geometry.coordinates);
+          if (props.kind === "vehicle") {
+            const label = [
+              props.line_number && `Line ${props.line_number}`,
+              props.vehicle && `vehicle ${props.vehicle}`,
+              props.eta && `ETA ${props.eta}`,
+              props.recorded_at && `seen ${props.recorded_at}`,
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            shape(
+              "rect",
+              {
+                x: x - 6,
+                y: y - 6,
+                width: 12,
+                height: 12,
+                rx: 3,
+                fill: live,
+                stroke: "#fff",
+                "stroke-width": 1.5,
+              },
+              label,
+            );
+          } else {
+            const focus = props.focus === true;
+            shape(
+              "circle",
+              {
+                cx: x,
+                cy: y,
+                r: focus ? 7 : 4.5,
+                fill: focus ? accent : "#fff",
+                stroke: accent,
+                "stroke-width": 2,
+              },
+              [props.name, props.stop_code].filter(Boolean).join(" · "),
+            );
+            if (focus || stops.length <= 8) {
+              const text = shape("text", { x: x + 9, y: y + 4, "font-size": 11, fill: fg });
+              text.textContent = props.name ?? "";
+            }
+          }
+        }
+        const container = el("div", "map");
+        container.append(svg);
+        const bar = el("div", "bar");
+        const legend = el("span", "", "● stop  ■ vehicle  — line (straight between stops)");
+        const centerLat = (south + north) / 2;
+        const centerLon = (west + east) / 2;
+        const span = Math.max(east - west, north - south);
+        const zoom =
+          span < 0.003 ? 17 : Math.max(8, Math.min(16, Math.round(Math.log2(360 / span)) - 1));
+        const url = `https://www.openstreetmap.org/?mlat=${centerLat.toFixed(5)}&mlon=${centerLon.toFixed(5)}#map=${zoom}/${centerLat.toFixed(5)}/${centerLon.toFixed(5)}`;
+        const open = el("button", "", "Open in OpenStreetMap ↗");
+        open.addEventListener("click", () => {
+          request("ui/open-link", { url }).catch(() => window.open(url, "_blank", "noopener"));
+        });
+        bar.append(legend, open);
+        container.append(bar);
+        return container;
+      }
+
+      /** The data of a tool result: its structuredContent, else its JSON text. */
+      function resultData(result) {
+        if (result && typeof result.structuredContent === "object" && result.structuredContent) {
+          return result.structuredContent;
+        }
+        const text = (result?.content ?? []).find((block) => block.type === "text")?.text;
+        try {
+          return text ? JSON.parse(text) : undefined;
+        } catch {
+          return { error: text };
+        }
+      }
+
+      /** Show a tool result. */
+      function render(result) {
+        const data = resultData(result);
+        app.replaceChildren();
+        if (result?.isError || !data || data.error) {
+          const text =
+            (result?.content ?? []).map((block) => block.text ?? "").join("\n") ||
+            data?.error ||
+            "No data.";
+          app.append(el("p", "empty", text));
+        } else {
+          app.append(...renderData(data));
+        }
+        reportSize();
+      }
+
+      /** Apply the host's theme and style variables. */
+      function applyContext(context) {
+        if (!context) {
+          return;
+        }
+        if (context.theme) {
+          document.documentElement.dataset.theme = context.theme;
+        }
+        const variables = context.styles?.variables ?? {};
+        for (const [name, value] of Object.entries(variables)) {
+          if (value) {
+            document.documentElement.style.setProperty(name, value);
+          }
+        }
+        if (context.locale) {
+          document.documentElement.lang = String(context.locale).slice(0, 2);
+        }
+      }
+
+      /** Tell the host the content size, so it can size the frame (only when it changed). */
+      function reportSize() {
+        requestAnimationFrame(() => {
+          const width = Math.ceil(document.documentElement.scrollWidth);
+          const height = Math.ceil(document.documentElement.scrollHeight);
+          const size = `${width}x${height}`;
+          if (size !== lastSize) {
+            lastSize = size;
+            post({ method: "ui/notifications/size-changed", params: { width, height } });
+          }
+        });
+      }
+
+      window.addEventListener("message", (event) => {
+        const message = event.data;
+        if (!message || message.jsonrpc !== "2.0") {
+          return;
+        }
+        if (message.id !== undefined && !message.method && pending.has(message.id)) {
+          const { resolve, reject } = pending.get(message.id);
+          pending.delete(message.id);
+          if (message.error) {
+            reject(new Error(message.error.message ?? "request failed"));
+          } else {
+            resolve(message.result);
+          }
+          return;
+        }
+        if (message.method === "ui/notifications/tool-result") {
+          render(message.params);
+        } else if (message.method === "ui/notifications/host-context-changed") {
+          applyContext(message.params);
+          reportSize();
+        } else if (message.method === "ui/notifications/tool-cancelled") {
+          app.replaceChildren(el("p", "empty", "Cancelled."));
+        } else if (
+          message.id !== undefined &&
+          (message.method === "ui/resource-teardown" || message.method === "ping")
+        ) {
+          post({ id: message.id, result: {} });
+        }
+      });
+
+      new ResizeObserver(reportSize).observe(document.body);
+
+      if (window.openai && window.openai.toolOutput) {
+        // Apps SDK hosts that predate MCP Apps put the result on window.openai.
+        render({ structuredContent: window.openai.toolOutput });
+      } else if (window.parent !== window) {
+        request("ui/initialize", {
+          appInfo: { name: "israel-transit-view", version: "1.0.0" },
+          appCapabilities: {},
+          protocolVersion: "2026-01-26",
+        })
+          .then((result) => {
+            applyContext(result?.hostContext);
+            post({ method: "ui/notifications/initialized", params: {} });
+          })
+          .catch(() => {
+            app.replaceChildren(el("p", "empty", "This view needs an MCP Apps host."));
+          });
+      } else {
+        app.replaceChildren(
+          el("p", "empty", "This view is shown by MCP Apps hosts next to a tool result."),
+        );
+      }
+    </script>
+  </body>
+</html>

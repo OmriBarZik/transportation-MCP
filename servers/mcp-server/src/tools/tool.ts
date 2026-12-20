@@ -1,5 +1,7 @@
 import { type } from "arktype";
 import { UserError, errorMessage } from "../errors.ts";
+import { mapData } from "../ui/map.ts";
+import { VIEW_TOOL_META } from "../ui/view.ts";
 import type { Type } from "arktype";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type { ToolDefinition, ToolInputSchema, TransitTool } from "./tool.types.ts";
@@ -34,9 +36,25 @@ export function jsonSchemaOf(schema: Type): ToolInputSchema {
   return { ...objectSchema, type: "object" };
 }
 
-/** Successful tool result: pretty JSON as text. */
-function toolSuccess(data: unknown): CallToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(data, null, 1) }] };
+/** True for a plain JSON object. */
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Successful tool result: pretty JSON as text, which every client gets as
+ * before. For a tool with a view, the same data is also `structuredContent`
+ * for the view, plus `map`: its places as GeoJSON for any client map.
+ */
+function toolSuccess(data: unknown, view: boolean): CallToolResult {
+  const result: CallToolResult = {
+    content: [{ type: "text", text: JSON.stringify(data, null, 1) }],
+  };
+  if (view && isObject(data)) {
+    const map = mapData(data);
+    result.structuredContent = map ? { ...data, map } : data;
+  }
+  return result;
 }
 
 /** Failed tool result. Input mistakes are shown as-is; anything else is an upstream error. */
@@ -58,6 +76,7 @@ export function defineTool<Input extends object>(definition: ToolDefinition<Inpu
       description: definition.description,
       inputSchema: jsonSchemaOf(definition.input),
       annotations: READ_ONLY,
+      ...(definition.view ? { _meta: VIEW_TOOL_META } : {}),
     },
     call: async (service, args) => {
       const parsed = definition.input(args ?? {});
@@ -65,7 +84,7 @@ export function defineTool<Input extends object>(definition: ToolDefinition<Inpu
         return toolFailure(new UserError(`Invalid arguments:\n${parsed.summary}`));
       }
       try {
-        return toolSuccess(await definition.run(service, parsed));
+        return toolSuccess(await definition.run(service, parsed), definition.view === true);
       } catch (error) {
         return toolFailure(error);
       }
