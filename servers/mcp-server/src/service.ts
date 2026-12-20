@@ -6,6 +6,8 @@ import { GtfsTimetable, TimetableNotReadyError } from "./sources/gtfs-timetable.
 import { NIGHT_ALTERNATIVES } from "./sources/night-stations.ts";
 import { PLATFORM_BACKUP_FILE, PLATFORM_DB_FILE } from "./paths.ts";
 import { PlatformStore } from "./sources/platform-store.ts";
+import { ServiceAlertsClient } from "./sources/service-alerts.ts";
+import { AlertFormatter } from "./alerts.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { StrideClient } from "./sources/stride.ts";
 import { Cache, jsonSize } from "./util/cache.ts";
@@ -20,6 +22,7 @@ import {
   toIsraelIso,
 } from "./util/time.ts";
 import type { Config } from "./config.types.ts";
+import type { GetServiceAlertsArgs } from "./alerts.types.ts";
 import type { Route, Stop, StopSearchResult } from "./sources/gtfs-static.types.ts";
 import type { PatternStop, StopCall } from "./sources/gtfs-timetable.types.ts";
 import type { StopMonitoringResult, StopVisit } from "./sources/realtime.types.ts";
@@ -95,6 +98,8 @@ export class TransitService {
   readonly timetable: GtfsTimetable;
   /** Train platforms learned from live data; undefined while there is nothing to learn from. */
   readonly platforms?: PlatformStore;
+  /** MOT service alerts; undefined (and the tool unlisted) until their URL and key are set. */
+  readonly alerts?: ServiceAlertsClient;
   /** Timetable build the station stops were last read from. */
   private stationsBuiltAt: string | undefined;
   // Stride vehicle positions: one minute (Stride records a position per minute).
@@ -143,6 +148,15 @@ export class TransitService {
             create: Boolean(config.motSiriKey),
           })
         : (dependencies.platforms ?? undefined);
+    this.alerts =
+      dependencies.alerts ??
+      (config.motAlertsUrl && config.motAlertsKey
+        ? new ServiceAlertsClient({
+            url: config.motAlertsUrl,
+            key: config.motAlertsKey,
+            cacheSeconds: 60,
+          })
+        : undefined);
   }
 
   /** Cache key of a tool call: tool, feed versions, arguments. */
@@ -963,6 +977,28 @@ export class TransitService {
       count: vehicles.length,
       vehicles,
       note: "Positions are typically 2–15 minutes behind real time (archive pipeline). For live ETAs at a stop use get_stop_arrivals, which includes live vehicle positions.",
+    });
+  }
+
+  /** get_service_alerts */
+  async getServiceAlerts(args: GetServiceAlertsArgs): Promise<JsonObject> {
+    if (!this.alerts) {
+      throw new UserError("Service alerts are not configured on this server.");
+    }
+    if (args.stop_code) {
+      this.requireStop(args.stop_code);
+    }
+    await this.gtfs.ensureLoaded();
+    const feed = await this.alerts.get();
+    const alerts = new AlertFormatter(this.gtfs).format(feed.alerts, args, new Date());
+    return compact({
+      count: alerts.length,
+      feed_time: feed.timestamp ? toIsraelIso(feed.timestamp) : undefined,
+      alerts,
+      source: "MOT service alerts (GTFS-Realtime)",
+      hint: alerts.length
+        ? "Alerts are published by the operators through the Ministry of Transport. An entry in 'affects' with both a line and a stop usually means that line does not stop there during the alert."
+        : "No matching alerts right now. Check live ETAs with get_stop_arrivals.",
     });
   }
 

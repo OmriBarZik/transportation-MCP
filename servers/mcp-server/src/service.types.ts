@@ -4,6 +4,7 @@ import type { GtfsStatic } from "./sources/gtfs-static.ts";
 import type { RealtimeService } from "./realtime.ts";
 import type { GtfsTimetable } from "./sources/gtfs-timetable.ts";
 import type { StrideClient } from "./sources/stride.ts";
+import type { ServiceAlertsClient } from "./sources/service-alerts.ts";
 
 export type JsonObject = Record<string, unknown>;
 
@@ -18,6 +19,7 @@ export type ServiceDependencies = {
   timetable?: GtfsTimetable;
   /** Learned train platforms; null for none (tests). */
   platforms?: PlatformStore | null;
+  alerts?: ServiceAlertsClient;
 };
 
 export type LineFilter = { lineNumber?: string; lineRefs?: Set<string> };

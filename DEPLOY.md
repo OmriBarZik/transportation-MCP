@@ -192,12 +192,13 @@ cloud):
 3. **Add the secrets**, in project `transit`: _New → Secret_. The **name** is the variable name, so type
    it exactly:
 
-   | Name                          | Value                                                                           |
-   | ----------------------------- | ------------------------------------------------------------------------------- |
-   | `MOT_SIRI_API_KEY`            | Your MoT SIRI key (leave out the secret if you don't have one: curlbus is used) |
-   | `CLOUDFLARE_TUNNEL_TOKEN`     | The tunnel token from step 7 (add it then; without it there is no public URL)   |
-   | `BACKUP_S3_ACCESS_KEY_ID`     | Optional: the backup bucket's access key (see "Backups" below)                  |
-   | `BACKUP_S3_SECRET_ACCESS_KEY` | Optional: the backup bucket's secret key                                        |
+   | Name                          | Value                                                                               |
+   | ----------------------------- | ----------------------------------------------------------------------------------- |
+   | `MOT_SIRI_API_KEY`            | Your MoT SIRI key (leave out the secret if you don't have one: curlbus is used)     |
+   | `MOT_ALERTS_API_KEY`          | Optional: only if MoT gave a separate key for service alerts (see "Service alerts") |
+   | `CLOUDFLARE_TUNNEL_TOKEN`     | The tunnel token from step 7 (add it then; without it there is no public URL)       |
+   | `BACKUP_S3_ACCESS_KEY_ID`     | Optional: the backup bucket's access key (see "Backups" below)                      |
+   | `BACKUP_S3_SECRET_ACCESS_KEY` | Optional: the backup bucket's secret key                                            |
 
    Don't create two secrets with the same name in the project: `bws run` then refuses to start.
    Settings that aren't secret (`ALLOWED_HOSTS`, `LOG_LEVEL`, …) stay in `transit.env`.
@@ -401,6 +402,18 @@ docker run --rm -v transit_transit-data:/data -v "$PWD":/in alpine \
   sh -c 'cp /in/platforms-<date>.sqlite /data/platforms.sqlite && rm -f /data/platforms.sqlite-wal /data/platforms.sqlite-shm && chown 65532:65532 /data/platforms.sqlite'
 transit-deploy
 ```
+
+### Service alerts
+
+The `get_service_alerts` tool (closed stops, detours, cancelled lines, train works) reads MoT's
+service-alerts feed. It needs the MoT developer key, and it stays off, and unlisted, until both a key
+and the feed URL are set:
+
+1. Ask MoT for developer access to the alerts feed (the same request as the SIRI key, or added to it).
+   With it comes the "ICD Service Alerts" document, which gives the feed's URL.
+2. If MoT gave a key of its own for alerts, add it in Bitwarden as `MOT_ALERTS_API_KEY`; otherwise
+   `MOT_SIRI_API_KEY` is used. The key is sent as the `Key` query parameter.
+3. In `transit.env` set `MOT_ALERTS_URL=<the URL from the ICD, without Key>`, then `transit-deploy`.
 
 To revoke CI access, delete the `github-actions` line from `/home/deploy/.ssh/authorized_keys`.
 

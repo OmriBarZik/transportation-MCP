@@ -14,12 +14,15 @@ export type ToolDefinition<Input extends object> = {
    * also carries its data, with a GeoJSON `map`, as `structuredContent`.
    */
   view?: boolean;
+  /** Whether the tool is offered on this server (e.g. only once its data source is configured). Default: always. */
+  enabled?: (service: TransitService) => boolean;
   run: (service: TransitService, args: Type<Input>["infer"]) => Promise<unknown>;
 };
 
 /** A registered tool, with its input type erased so tools of any shape fit in one list. */
 export type TransitTool = {
   listing: Tool;
+  enabled: (service: TransitService) => boolean;
   call: (service: TransitService, args: unknown) => Promise<CallToolResult>;
 };
 

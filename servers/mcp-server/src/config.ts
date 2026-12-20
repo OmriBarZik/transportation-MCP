@@ -37,6 +37,9 @@ const configSchema = type({
   TRANSIT_REALTIME_PROVIDER: realtimeProvider.default("auto"),
   MOT_SIRI_URL: "string.url = 'http://moran.mot.gov.il:110/Channels/HTTPChannel/SmQuery/2.8/json'",
   "MOT_SIRI_API_KEY?": "string",
+  // MOT service alerts (GTFS-Realtime protobuf). Off until both the URL and a key are set.
+  "MOT_ALERTS_URL?": "string.url",
+  "MOT_ALERTS_API_KEY?": "string",
   CURLBUS_RELAY_URL: "string.url = 'http://127.0.0.1:3001'",
   STRIDE_URL: "string.url = 'https://open-bus-stride-api.hasadna.org.il'",
   REALTIME_CACHE_SECONDS: nonNegativeNumber.default("20"),
@@ -58,6 +61,9 @@ const configSchema = type({
   realtimeProvider: env.TRANSIT_REALTIME_PROVIDER,
   motSiriUrl: env.MOT_SIRI_URL,
   motSiriKey: env.MOT_SIRI_API_KEY,
+  motAlertsUrl: env.MOT_ALERTS_URL,
+  // The MOT developer key usually covers both feeds; a separate one can be set.
+  motAlertsKey: env.MOT_ALERTS_API_KEY ?? env.MOT_SIRI_API_KEY,
   curlbusRelayUrl: withoutTrailingSlash(env.CURLBUS_RELAY_URL),
   strideUrl: withoutTrailingSlash(env.STRIDE_URL),
   realtimeCacheSeconds: env.REALTIME_CACHE_SECONDS,

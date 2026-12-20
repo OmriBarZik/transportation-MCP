@@ -7,7 +7,7 @@
 #   stack.sh up --detach --remove-orphans --wait
 #   stack.sh ps
 #
-# The secrets (MOT_SIRI_API_KEY, CLOUDFLARE_TUNNEL_TOKEN, BACKUP_S3_*_KEY*) come only from
+# The secrets (MOT_SIRI_API_KEY, MOT_ALERTS_API_KEY, CLOUDFLARE_TUNNEL_TOKEN, BACKUP_S3_*_KEY*) come only from
 # Bitwarden Secrets Manager: `bws run`, with the access token in
 # /opt/transit/bws.token, puts the project's secrets (BWS_PROJECT_ID in
 # transit.env) in compose's environment. Without the token, or if bws fails,
@@ -19,7 +19,7 @@ readonly APP_DIR=/opt/transit
 readonly REPO_DIR="$APP_DIR/repo"
 readonly ENV_FILE="$APP_DIR/transit.env"
 readonly TOKEN_FILE="$APP_DIR/bws.token"
-readonly SECRETS=(MOT_SIRI_API_KEY CLOUDFLARE_TUNNEL_TOKEN BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY)
+readonly SECRETS=(MOT_SIRI_API_KEY MOT_ALERTS_API_KEY CLOUDFLARE_TUNNEL_TOKEN BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY)
 readonly UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
 die() { printf 'stack.sh: %s\n' "$*" >&2; exit 1; }
@@ -76,7 +76,7 @@ fi
 eval "set -- ${TRANSIT_STACK_ARGS:-}"
 unset TRANSIT_STACK_ARGS
 
-# ${MOT_SIRI_API_KEY}, ${CLOUDFLARE_TUNNEL_TOKEN} and ${BACKUP_S3_*} in compose.yaml come from
+# ${MOT_SIRI_API_KEY}, ${MOT_ALERTS_API_KEY}, ${CLOUDFLARE_TUNNEL_TOKEN} and ${BACKUP_S3_*} in compose.yaml come from
 # this environment (Bitwarden) only. .env holds IMAGE_TAG of the running deploy
 # (deploy.sh exports a newer one).
 compose=(docker compose --project-directory "$APP_DIR")

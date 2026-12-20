@@ -78,6 +78,7 @@ export function defineTool<Input extends object>(definition: ToolDefinition<Inpu
       annotations: READ_ONLY,
       ...(definition.view ? { _meta: VIEW_TOOL_META } : {}),
     },
+    enabled: definition.enabled ?? ((): boolean => true),
     call: async (service, args) => {
       const parsed = definition.input(args ?? {});
       if (parsed instanceof type.errors) {
