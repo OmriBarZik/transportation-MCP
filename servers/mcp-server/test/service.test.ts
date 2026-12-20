@@ -55,7 +55,8 @@ test("GtfsStatic indexes stops with translations and parsed address", () => {
 
 test("GtfsStatic searches in Hebrew and English, ignoring quote characters", () => {
   const codes = gtfs.searchStops({ query: "עזריאלי" }).map((stop) => stop.code);
-  expect(codes.toSorted()).toEqual(["21472", "23014"]);
+  // The two Azrieli Mall stops, and HaShalom station, which people call "עזריאלי".
+  expect(codes.toSorted()).toEqual(["17046", "21472", "23014"]);
   expect(gtfs.searchStops({ query: "azrieli mall" })[0].code).toBe("21472");
   expect(gtfs.searchStops({ query: "קקל" })[0].code).toBe("30001");
   expect(gtfs.searchStops({ query: "21472" })[0].code).toBe("21472");
