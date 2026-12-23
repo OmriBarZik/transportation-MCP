@@ -47,12 +47,19 @@ function clock(minute: number): string {
   return `${SAMPLE_HOUR}:${String(minute).padStart(2, "0")}`;
 }
 
-/** What people copy for an app: a command, a settings file or the address itself. */
+/** What people copy for an app: a message, a command, a settings file or the address itself. */
 export function copyText({ app, mcpUrl }: CopyTextProps): string {
   if (app === "claude-code") {
     return `claude mcp add --scope user --transport http israel-transit ${mcpUrl}`;
   }
-  if (app === "cursor") {
+  if (app === "grok-bot") {
+    // "custom MCP server" keeps the bot from looking for a plugin of that name.
+    return `Add a custom MCP server called israel-transit at ${mcpUrl}`;
+  }
+  if (app === "muse") {
+    return `Create a custom connector to Israel Transit. It is a hosted MCP server over streamable HTTP at ${mcpUrl} and needs no sign-in. Test it, and save it so you can use it in every conversation.`;
+  }
+  if (app === "grok-build") {
     return JSON.stringify({ mcpServers: { "israel-transit": { url: mcpUrl } } }, null, 2);
   }
   return mcpUrl;
@@ -109,7 +116,7 @@ function renderBoard(board: Content["board"]): string {
 /** Names of buttons in other apps, and a path, stay on one line, read left to right. */
 function keepNamesWhole(text: string): string {
   return text.replaceAll(
-    /Add custom connector|Add custom MCP server|MCP: Add Server|~\/\.cursor/g,
+    /Add custom connector|Add custom MCP server|New Connector|Add Connector|Add it|MCP: Add Server|~\/\.cursor/g,
     (name) => `<bdi dir="ltr" lang="en">${name}</bdi>`,
   );
 }

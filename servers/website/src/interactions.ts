@@ -2,8 +2,24 @@ import type { Attributes } from "@transit/metrics";
 import type { InteractionsProps, RecordProps } from "./interactions.types.ts";
 
 export const LANGUAGES = ["he", "en"] as const;
-export const APPS = ["claude", "chatgpt", "claude-code", "cursor", "vscode"] as const;
-export const LINKS = ["github", "issues", "claude-connectors", "chatgpt-plugins"] as const;
+export const APPS = [
+  "claude",
+  "chatgpt",
+  "grok",
+  "grok-bot",
+  "muse",
+  "claude-code",
+  "grok-build",
+  "vscode",
+] as const;
+export const LINKS = [
+  "github",
+  "issues",
+  "claude-connectors",
+  "chatgpt-plugins",
+  "grok-connectors",
+  "muse",
+] as const;
 
 const DEFAULT_PER_MINUTE = 600;
 const MINUTE_MS = 60_000;
@@ -16,7 +32,7 @@ const ACTIONS: Record<string, readonly string[]> = {
   start: ["add"],
   /** An app's steps were brought into view. */
   app: APPS,
-  /** An app's address, command or settings were copied. */
+  /** An app's address, message, command or settings were copied. */
   copy: APPS,
   /** A link was followed. */
   link: LINKS,

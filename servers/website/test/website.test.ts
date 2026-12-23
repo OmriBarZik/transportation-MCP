@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { ASSETS } from "../src/assets.ts";
 import { readConfig } from "../src/config.ts";
-import { INTERACTION_SERIES, Interactions } from "../src/interactions.ts";
+import { APPS, INTERACTION_SERIES, Interactions } from "../src/interactions.ts";
 import { copyText } from "../src/page.ts";
 import { Website, notFound } from "../src/website.ts";
 import type { Attributes } from "@transit/metrics";
@@ -158,7 +158,7 @@ test("website counts nothing outside the fixed set", async () => {
   expect(await count({ path: "fr/view/page" })).toBe(404);
   expect(await count({ path: "he/toString/constructor" })).toBe(404);
   expect(counted).toEqual([]);
-  expect(INTERACTION_SERIES).toHaveLength(32);
+  expect(INTERACTION_SERIES).toHaveLength(48);
 });
 
 test("website counts nothing when the browser asks for privacy", async () => {
@@ -257,11 +257,14 @@ test("website text has at least 4.5:1 contrast in light and dark", () => {
 
 test("website shows the configured address in every app's steps", async () => {
   const page = await html("/");
-  expect(page.split(MCP_URL)).toHaveLength(6);
+  expect(page.split(MCP_URL)).toHaveLength(APPS.length + 1);
   expect(copyText({ app: "claude-code", mcpUrl: MCP_URL })).toBe(
     `claude mcp add --scope user --transport http israel-transit ${MCP_URL}`,
   );
-  expect(JSON.parse(copyText({ app: "cursor", mcpUrl: MCP_URL }))).toEqual({
+  for (const app of ["grok-bot", "muse"] as const) {
+    expect(copyText({ app, mcpUrl: MCP_URL })).toContain(` ${MCP_URL}`);
+  }
+  expect(JSON.parse(copyText({ app: "grok-build", mcpUrl: MCP_URL }))).toEqual({
     mcpServers: { "israel-transit": { url: MCP_URL } },
   });
 });

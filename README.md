@@ -143,7 +143,7 @@ or commit it for the whole team in `.mcp.json`:
 }
 ```
 
-Other clients (Claude Desktop, Cursor, …) connect the same way: use the URL `http://<host>:3000/mcp`.
+Other clients (Claude Desktop, Grok Build (formerly Cursor), …) connect the same way: use the URL `http://<host>:3000/mcp`.
 
 ### Docker (every server)
 
@@ -219,16 +219,16 @@ Proxies: Bun's `fetch` honours `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` nativel
 
 The website sets **no cookies**, stores nothing in the browser, loads nothing from another site and logs no
 requests. What visitors do reaches Grafana only as **totals**, through `@transit/metrics`: the page's script sends
-`POST /count/<language>/<action>/<item>`, the server checks the three words against a fixed list of 32 combinations
+`POST /count/<language>/<action>/<item>`, the server checks the three words against a fixed list of 48 combinations
 (`servers/website/src/interactions.ts`) and adds one to that total.
 
-| Action  | Item                                                       | Counted when                                      |
-| ------- | ---------------------------------------------------------- | ------------------------------------------------- |
-| `view`  | `page`                                                     | The page was opened                               |
-| `start` | `add`                                                      | "How to add it" was pressed                       |
-| `app`   | the app                                                    | An app's steps were brought into view             |
-| `copy`  | the app                                                    | An app's address, command or settings were copied |
-| `link`  | `github`, `issues`, `claude-connectors`, `chatgpt-plugins` | The link was followed                             |
+| Action  | Item                                                                                  | Counted when                                               |
+| ------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `view`  | `page`                                                                                | The page was opened                                        |
+| `start` | `add`                                                                                 | "How to add it" was pressed                                |
+| `app`   | the app                                                                               | An app's steps were brought into view                      |
+| `copy`  | the app                                                                               | An app's address, message, command or settings were copied |
+| `link`  | `github`, `issues`, `claude-connectors`, `chatgpt-plugins`, `grok-connectors`, `muse` | The link was followed                                      |
 
 - Nothing says who did it: no IP address, device, visitor or session id, time of a single action, or referrer. So
   there is no count of visitors, only of actions.

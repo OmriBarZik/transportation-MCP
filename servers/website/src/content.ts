@@ -5,8 +5,11 @@ import type { Content } from "./content.types.ts";
 export const APP_NAMES: Record<App, string> = {
   claude: "Claude",
   chatgpt: "ChatGPT",
+  grok: "Grok",
+  "grok-bot": "Grok Bot",
+  muse: "Muse",
   "claude-code": "Claude Code",
-  cursor: "Cursor",
+  "grok-build": "Grok Build (Cursor)",
   vscode: "VS Code",
 };
 
@@ -18,6 +21,12 @@ const CHATGPT_PLUGINS = {
   href: "https://chatgpt.com/plugins",
   name: "chatgpt-plugins",
 } as const;
+
+const GROK_CONNECTORS = {
+  href: "https://grok.com/connectors",
+  name: "grok-connectors",
+} as const;
+const MUSE = { href: "https://muse.ai", name: "muse" } as const;
 
 const HEBREW: Content = {
   direction: "rtl",
@@ -62,18 +71,46 @@ const HEBREW: Content = {
       ],
       note: "בחשבון של עבודה ייתכן שמנהל צריך לאשר.",
     },
+    grok: {
+      copies: "הכתובת בשביל Grok",
+      steps: [
+        { text: "פותחים את {מסך המחברים של Grok}", link: GROK_CONNECTORS },
+        { text: "לוחצים על New Connector ובוחרים Custom" },
+        { text: "נותנים שם, Israel Transit, ומדביקים את הכתובת", copy: true },
+        { text: "לוחצים על Add Connector" },
+      ],
+      note: "עובד גם בתוכנית החינמית. בחשבון של עבודה, מנהל צריך להוסיף אותו.",
+    },
+    "grok-bot": {
+      copies: "ההודעה בשביל Grok Bot",
+      steps: [
+        { text: "פותחים שיחה עם הבוט שלכם ב־Grok Bot" },
+        { text: "שולחים לו את ההודעה הזאת", copy: true },
+        { text: "בודקים שזאת אותה כתובת ולוחצים על Add it" },
+      ],
+      note: "Grok Bot דורש תוכנית בתשלום. השרת יהיה זמין לכל הבוטים בחשבון.",
+    },
+    muse: {
+      copies: "ההודעה בשביל Muse",
+      steps: [
+        { text: "פותחים שיחה חדשה ב־{Muse}", link: MUSE },
+        { text: "שולחים את ההודעה הזאת", copy: true },
+        { text: "מאשרים כש־Muse מבקש" },
+      ],
+      note: "ב־Muse אין מסך להוספת שרתים: הוא בונה את המחבר בעצמו, וזה יכול לקחת כמה דקות. Meta לא בודקת מחברים כאלה.",
+    },
     "claude-code": {
       copies: "הפקודה בשביל Claude Code",
       steps: [{ text: "מריצים את הפקודה בטרמינל", copy: true }, { text: "פותחים את Claude Code" }],
       note: "השרת יהיה זמין בכל הפרויקטים שלכם.",
     },
-    cursor: {
-      copies: "ההגדרות בשביל Cursor",
+    "grok-build": {
+      copies: "ההגדרות בשביל Grok Build",
       steps: [
         { text: "פותחים את הקובץ mcp.json שבתיקייה ~/.cursor" },
         { text: "מוסיפים את השרת ושומרים", copy: true },
       ],
-      note: "כבר יש שרתים בקובץ? מוסיפים רק את החלק של israel-transit.",
+      note: "זה השם החדש של Cursor. כבר יש שרתים בקובץ? מוסיפים רק את החלק של israel-transit.",
     },
     vscode: {
       copies: "הכתובת בשביל VS Code",
@@ -213,6 +250,34 @@ const ENGLISH: Content = {
       ],
       note: "On a work account, an admin may need to allow it.",
     },
+    grok: {
+      copies: "the address for Grok",
+      steps: [
+        { text: "Open {Connectors in Grok}", link: GROK_CONNECTORS },
+        { text: "Select New Connector, then Custom" },
+        { text: "Name it Israel Transit and paste the address", copy: true },
+        { text: "Select Add Connector" },
+      ],
+      note: "Works on the free plan too. On a work account, an admin has to add it.",
+    },
+    "grok-bot": {
+      copies: "the message for Grok Bot",
+      steps: [
+        { text: "Open a chat with your bot in Grok Bot" },
+        { text: "Send it this message", copy: true },
+        { text: "Check that the address is the same, then select Add it" },
+      ],
+      note: "Grok Bot needs a paid plan. The server is then available to every bot in your account.",
+    },
+    muse: {
+      copies: "the message for Muse",
+      steps: [
+        { text: "Open a new chat in {Muse}", link: MUSE },
+        { text: "Send this message", copy: true },
+        { text: "Approve when Muse asks" },
+      ],
+      note: "Muse has no screen for adding servers: it builds the connector itself, which can take a few minutes. Meta doesn’t review connectors like this.",
+    },
     "claude-code": {
       copies: "the command for Claude Code",
       steps: [
@@ -221,13 +286,13 @@ const ENGLISH: Content = {
       ],
       note: "The server is then available in all your projects.",
     },
-    cursor: {
-      copies: "the settings for Cursor",
+    "grok-build": {
+      copies: "the settings for Grok Build",
       steps: [
         { text: "Open the file mcp.json in the folder ~/.cursor" },
         { text: "Add the server and save", copy: true },
       ],
-      note: "Already have servers in the file? Add only the israel-transit part.",
+      note: "This is the new name of Cursor. Already have servers in the file? Add only the israel-transit part.",
     },
     vscode: {
       copies: "the address for VS Code",
