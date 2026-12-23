@@ -241,12 +241,45 @@ export function renderPage({ language, mcpUrl }: RenderPageProps): string {
   return renderDocument({ language, title: content.title, head, body });
 }
 
-/** The page for an address that doesn't exist, in both languages. */
+/** When line 404 should have come. Its strip has no holes: a hole is a real vehicle. */
+const NEVER_CAME: SampleTimes = {
+  planned: [2, 12, 22, 32, 42, 52],
+  live: [],
+  freshness: "live",
+};
+
+/** The board of the stop where the bus never came: every time on it is crossed out. */
+function renderEmptyBoard(content: Content): string {
+  const { board, notFound } = content;
+  const missed = NEVER_CAME.planned
+    .slice(0, 2)
+    .map((minute) => `<s>${clock(minute)}</s>`)
+    .join(" ");
+  return `<figure class="board">
+<div class="board-head"><h2>${notFound.board.title}</h2></div>
+<div class="row bus">
+<p class="stub"><span class="sr">${board.line} </span>404</p>
+<p class="to"><strong>${notFound.board.to}</strong> <span>${notFound.board.vehicle}</span></p>
+<p class="time"><span class="sr">${board.scheduledFor} </span><span>${missed}</span> <span><strong>${notFound.board.never}</strong></span></p>
+<div class="strip" aria-hidden="true">${marks(NEVER_CAME)}</div>
+</div>
+<figcaption>${notFound.board.note}</figcaption>
+</figure>`;
+}
+
+/**
+ * The page for an address that doesn't exist, in both languages: a stop where
+ * the bus never came. The drawing only repeats the words, so its alt is empty.
+ */
 export function renderNotFound(): string {
   const { he: hebrew, en: english } = CONTENT;
-  const body = `<main class="missing">
-<h1>${hebrew.notFound.title}</h1><p>${hebrew.notFound.text} <a href="/">${hebrew.notFound.link}</a></p>
-<div lang="en" dir="ltr"><h2>${english.notFound.title}</h2><p>${english.notFound.text} <a href="/en">${english.notFound.link}</a></p></div>
+  const body = `<header class="top"><p class="name"><bdi lang="en">Israel Transit</bdi></p></header>
+<main>
+<div class="card">
+<div class="say"><h1>${hebrew.notFound.headline}</h1><p>${hebrew.notFound.text}</p><a class="go" href="/">${hebrew.notFound.link}</a></div>
+<div class="tear"><img class="stop" src="${assetUrl("bus-stop.svg")}" alt="" width="420" height="236">${renderEmptyBoard(hebrew)}</div>
+</div>
+<div class="section" lang="en" dir="ltr"><h2>${english.notFound.headline}</h2><div class="prose"><p>${english.notFound.text}</p><p><a href="/en">${english.notFound.link}</a></p></div></div>
 </main>`;
   return renderDocument({ language: "he", title: hebrew.notFound.title, body });
 }

@@ -65,5 +65,12 @@ export type Content = {
     dataAge: Record<"aging" | "old", string>;
     rows: BoardRow[];
   };
-  notFound: { title: string; text: string; link: string };
+  /** The page for an address that doesn't exist: a stop where the bus never came. */
+  notFound: {
+    title: string;
+    headline: string;
+    text: string;
+    link: string;
+    board: { title: string; to: string; vehicle: string; never: string; note: string };
+  };
 };

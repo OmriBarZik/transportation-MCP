@@ -306,7 +306,15 @@ test("website serves its icons at the addresses browsers ask for", async () => {
 test("website answers 404 with a page for an unknown address", async () => {
   const response = await fetch(`${origin}/nothing/here`);
   expect(response.status).toBe(404);
-  expect(await response.text()).toContain('<a href="/en">');
+  const page = await response.text();
+  expect(page).toContain("<title>הדף לא נמצא</title>");
+  expect(page).toContain('href="/"');
+  expect(page).toContain('<a href="/en">');
+  // Line 404 is in the timetable, and no real bus ever came.
+  expect(page).toContain('class="printed ');
+  expect(page).not.toContain('class="hole ');
+  const drawing = /src="(\/assets\/[^"]+\.svg)"/.exec(page)?.[1] ?? "";
+  expect((await fetch(`${origin}${drawing}`)).headers.get("content-type")).toBe("image/svg+xml");
 });
 
 test("readConfig works with nothing set, and refuses an address that isn't one", () => {

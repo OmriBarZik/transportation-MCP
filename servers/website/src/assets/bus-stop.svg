@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 236" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+<path fill="#fff" stroke="none" d="M50 44h216v136H50z"/>
+<path fill="#000" stroke="none" d="M34 32h248v12H34zM46 44h6v182h-6zM264 44h6v182h-6zM86 172h144v9H86zM98 181h6v45h-6zM212 181h6v45h-6z"/>
+<path stroke-width="1.5" d="M52 44l42 38M52 44l54 14M52 44l14 52M72 44q0 14-20 18M90 44q-2 26-38 36M64 86q26-6 40-29"/>
+<path stroke-width="1.5" d="M232 44v42"/><circle cx="232" cy="91" r="5" fill="#000" stroke="none"/><path stroke-width="1.5" d="M226 88l-7-5M226 92h-8M227 95l-6 5M238 88l7-5M238 92h8M237 95l6 5"/>
+<path fill="#000" stroke="none" d="M134 134q0-14 14-14h20q14 0 14 14v44h-6v40h8q6 0 6 8h-28v-46h-8v46h-28q0-8 6-8h8v-40h-6z"/>
+<circle cx="158" cy="101" r="21" fill="#fff"/>
+<path fill="#000" d="M136 92q2-21 22-21t22 21z"/><path d="M130 92h42"/>
+<path stroke-width="2.5" d="M145 101q4 4 8 0M163 101q4 4 8 0"/>
+<path fill="#fff" d="M138 106q8 4 20 2 12 2 20-2 6 30-4 60-6 24-4 44 2 14 18 14-28 8-34-10-8-22-10-48-8-30-6-60z"/>
+<path stroke-width="2" d="M153 114q5 4 10 0M150 128q-2 24 4 46M166 128q2 22-4 44M160 184q-1 14 3 24"/>
+<path fill="#000" stroke="none" d="M357 78h6v148h-6zM322 30h76q5 0 5 5v40q0 5-5 5h-76q-5 0-5-5V35q0-5 5-5z"/>
+<path fill="#fff" d="M332 82h56v58h-56z"/><path stroke-width="2" d="M341 95h38M341 106h38M341 117h38M341 128h22"/>
+<path stroke="#fff" stroke-width="5" d="M338 42l-9 17h16M341 52v16M357 42h6q4 0 4 4v18q0 4-4 4h-6q-4 0-4-4V46q0-4 4-4zM387 42l-9 17h16M390 52v16"/>
+<path fill="#fff" stroke-width="2.5" d="M346 29q-1-15 13-16 4-7 11-3 4 3 2 8l-3 5q-3 6-9 6z"/><path stroke-width="2.5" d="M373 13l7 2-7 3"/><circle cx="367" cy="13" r="1.5" fill="#000" stroke="none"/>
+<path d="M352 226q-2-16-12-20M356 226q-2-26-6-32M364 226q0-20 8-28M368 226q4-12 14-14"/>
+<path fill="#fff" stroke-width="2.5" d="M284 225q6-4 10-4h22q8 0 8-12 0-4 4-4 5 0 5 6-1 14-14 14z"/><circle cx="304" cy="210" r="12" fill="#fff" stroke-width="2.5"/><path stroke-width="2" d="M304 210q4-3 5 1t-5 5q-7 0-7-7 1-7 8-7M328 205l-2-8M331 206l4-7"/>
+<path stroke-dasharray="0 7" stroke-width="3.5" d="M4 231h412"/>
+</svg>

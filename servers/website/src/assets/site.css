@@ -668,14 +668,15 @@ footer {
   padding-block-start: 1.25rem;
   border-block-start: 3px dotted var(--text);
 }
-.missing {
-  padding-block: 5rem;
+/* the stop where the bus never came (404) */
+.stop {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  margin-block-end: 1.25rem;
 }
-.missing div {
-  margin-block-start: 3rem;
-}
-.missing h2 {
-  font: 700 3rem/0.95 var(--display);
+.stop + .board .row {
+  margin-block-start: 0.75rem;
 }
 
 @media (max-width: 58.75rem) {
@@ -726,6 +727,7 @@ footer {
 }
 /* the card, strips and stubs mean something by their colour, so keep them; the rest follows the system */
 @media (forced-colors: active) {
+  .stop,
   .strip,
   .stub,
   .line li::before,
@@ -734,6 +736,9 @@ footer {
   }
   .apps [aria-current] {
     border-color: Highlight;
+  }
+  .stop {
+    background: var(--stock-bus);
   }
   .hole,
   .line li::after {
