@@ -6,17 +6,21 @@ import type { HtmlResponseProps, WebsiteProps } from "./website.types.ts";
 /**
  * Sent with every page. The policy allows only this site's own files and no
  * inline script, so nothing (a proxy that adds analytics, for one) can run a
- * third party's code here. `no-referrer` keeps the page's address from the
+ * third party's code here, and the script can't turn text into HTML (Trusted
+ * Types). `no-referrer` keeps the page's address from the
  * sites it links to.
  */
 const PAGE_HEADERS = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "no-cache",
   "Content-Security-Policy":
-    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
   "Referrer-Policy": "no-referrer",
   "Permissions-Policy": "camera=(), geolocation=(), microphone=()",
   "Cross-Origin-Opener-Policy": "same-origin",
+  "Cross-Origin-Resource-Policy": "same-origin",
+  // For browsers that don't know `frame-ancestors`.
+  "X-Frame-Options": "DENY",
   "X-Content-Type-Options": "nosniff",
 };
 
@@ -100,6 +104,7 @@ export class Website {
       headers: {
         "Content-Type": asset.type,
         "Cache-Control": current ? "public, max-age=31536000, immutable" : "no-store",
+        "Cross-Origin-Resource-Policy": "same-origin",
         "X-Content-Type-Options": "nosniff",
       },
     });

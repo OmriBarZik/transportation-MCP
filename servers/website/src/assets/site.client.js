@@ -132,6 +132,10 @@
       clearTimeout(restore);
       restore = setTimeout(() => {
         button.textContent = label;
+        // A failure stays, as it says what to do; "Copied" would only be stale.
+        if (done) {
+          status.textContent = "";
+        }
       }, 3000);
     });
   }

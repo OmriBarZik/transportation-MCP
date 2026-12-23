@@ -121,12 +121,10 @@ a:hover {
   outline: 3px solid currentColor;
   outline-offset: 3px;
 }
-main:focus,
-h3:focus {
+/* moved to by the script or the skip link, not by the Tab key */
+h1:focus:not(:focus-visible),
+h3:focus:not(:focus-visible) {
   outline: none;
-}
-h3:focus-visible {
-  outline: 3px solid currentColor;
 }
 .sr {
   position: absolute;
@@ -267,7 +265,7 @@ figcaption {
 }
 .scale {
   position: relative;
-  block-size: 1.125rem;
+  min-block-size: 1.125rem;
   margin-block: 0.5rem 0.25rem;
   margin-inline-start: var(--stub);
   color: var(--muted);
@@ -442,6 +440,7 @@ figcaption {
   display: grid;
   gap: 1rem;
   max-inline-size: 42em;
+  text-wrap: pretty;
 }
 
 /* apps: one row of links that scrolls, and one app's steps in view at a time */
@@ -488,6 +487,12 @@ figcaption {
 }
 .apps li {
   flex: none;
+}
+/* a mouse can't swipe: with a small or zoomed window it needs the bar */
+@media (pointer: fine) {
+  .apps {
+    scrollbar-width: thin;
+  }
 }
 .apps a {
   display: grid;

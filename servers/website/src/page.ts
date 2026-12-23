@@ -2,7 +2,7 @@ import { assetUrl } from "./assets.ts";
 import { APP_NAMES, CONTENT } from "./content.ts";
 import { APPS } from "./interactions.ts";
 import type { Content } from "./content.types.ts";
-import type { App } from "./interactions.types.ts";
+import type { App, Language } from "./interactions.types.ts";
 import type {
   AppPanelProps,
   BoardRowProps,
@@ -22,6 +22,16 @@ const SAMPLE_TIMES: SampleTimes[] = [
   { planned: [12, 27, 47], live: [15], freshness: "old" },
   { planned: [18], live: [22], freshness: "aging" },
 ];
+
+/**
+ * The fonts of the headline and the text under it. Without a preload the
+ * browser finds them only after the stylesheet, and the text jumps when they
+ * come. Only two: each one more delays the first paint on a slow connection.
+ */
+const FIRST_FONTS: Record<Language, string[]> = {
+  he: ["karantina-hebrew-700.woff2", "miriam-hebrew-400.woff2"],
+  en: ["karantina-latin-700.woff2", "miriam-latin-400.woff2"],
+};
 
 /** Text made safe to place in HTML, in an element or a quoted attribute. */
 function escapeHtml(text: string): string {
@@ -125,11 +135,21 @@ function renderStep({ step, app, mcpUrl, content }: StepProps): string {
 function appPanel({ app, mcpUrl, content }: AppPanelProps): string {
   const guide = content.apps[app];
   const steps = guide.steps.map((step) => renderStep({ step, app, mcpUrl, content }));
-  return `<section class="panel" id="${app}" aria-labelledby="${app}-title">
-<h3 id="${app}-title" tabindex="-1">${APP_NAMES[app]}</h3>
+  return `<section class="panel" id="${app}">
+<h3 tabindex="-1">${APP_NAMES[app]}</h3>
 <ol class="line" role="list">${steps.join("")}<li class="here"><p>${content.add.firstQuestion}</p></li></ol>
 ${guide.note ? `<p class="note">${guide.note}</p>` : ""}
 </section>`;
+}
+
+/** Tags that load a page's first fonts early. Fonts need `crossorigin` even from the same site. */
+function preloadFonts(language: Language): string {
+  return FIRST_FONTS[language]
+    .map(
+      (name) =>
+        `<link rel="preload" href="${assetUrl(name)}" as="font" type="font/woff2" crossorigin>`,
+    )
+    .join("\n");
 }
 
 /** A whole HTML document. */
@@ -143,6 +163,7 @@ function renderDocument({ language, title, head = "", body }: DocumentProps): st
 <meta name="color-scheme" content="light dark">
 <link rel="icon" type="image/svg+xml" href="${assetUrl("icon.svg")}">
 <link rel="stylesheet" href="${assetUrl("site.css")}">
+${preloadFonts(language)}
 ${head}
 </head>
 <body>
@@ -171,13 +192,13 @@ export function renderPage({ language, mcpUrl }: RenderPageProps): string {
 </ul></nav>
 <a class="other" href="${other.path}" lang="${other.language}" hreflang="${other.language}">${other.name}</a>
 </header>
-<main id="main" tabindex="-1">
+<main>
 <div class="card">
-<div class="say"><h1>${content.headline}</h1><p>${content.lead}</p><a class="go" href="#add" data-count="start/add">${content.start}</a></div>
+<div class="say"><h1 id="main" tabindex="-1">${content.headline}</h1><p>${content.lead}</p><a class="go" href="#add" data-count="start/add">${content.start}</a></div>
 <div class="tear">${renderBoard(content.board)}</div>
 </div>
-<section class="section" id="add" aria-labelledby="add-title">
-<div><h2 id="add-title">${add.title}</h2><p>${add.text}</p></div>
+<section class="section" id="add">
+<div><h2>${add.title}</h2><p>${add.text}</p></div>
 <div>
 <nav class="apps-nav" aria-labelledby="pick"><p id="pick">${add.pick}</p>
 <ul class="apps" role="list">${APPS.map((app: App) => `<li><a href="#${app}">${APP_NAMES[app]}</a></li>`).join("")}</ul></nav>
@@ -185,8 +206,8 @@ export function renderPage({ language, mcpUrl }: RenderPageProps): string {
 <p class="sr" role="status" data-done="${content.copy.done}" data-failed="${content.copy.failed}"></p>
 </div>
 </section>
-<section class="section" id="ask" aria-labelledby="ask-title">
-<h2 id="ask-title">${ask.title}</h2>
+<section class="section" id="ask">
+<h2>${ask.title}</h2>
 <ul class="questions" role="list">${ask.questions
     .map(
       (item) =>
@@ -194,16 +215,16 @@ export function renderPage({ language, mcpUrl }: RenderPageProps): string {
     )
     .join("")}</ul>
 </section>
-<section class="section" id="data" aria-labelledby="data-title">
-<h2 id="data-title">${data.title}</h2>
+<section class="section" id="data">
+<h2>${data.title}</h2>
 <div class="columns">${data.sources.map((source) => `<div><h3>${source.title}</h3><p>${source.text}</p></div>`).join("")}</div>
 </section>
-<section class="section" id="privacy" aria-labelledby="privacy-title">
-<h2 id="privacy-title">${privacy.title}</h2>
+<section class="section" id="privacy">
+<h2>${privacy.title}</h2>
 <div class="prose">${privacy.paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>
 </section>
-<section class="section" id="accessibility" aria-labelledby="accessibility-title">
-<h2 id="accessibility-title">${accessibility.title}</h2>
+<section class="section" id="accessibility">
+<h2>${accessibility.title}</h2>
 <div class="prose"><p>${accessibility.text} <a href="${REPOSITORY}/issues" data-count="link/issues">${accessibility.link}</a>.</p></div>
 </section>
 </main>

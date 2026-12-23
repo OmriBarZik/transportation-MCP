@@ -128,8 +128,23 @@ test("website policy allows only its own files and sends no referrer", async () 
   const policy = response.headers.get("content-security-policy") ?? "";
   expect(policy).toContain("default-src 'none'");
   expect(policy).toContain("script-src 'self'");
+  expect(policy).toContain("require-trusted-types-for 'script'");
   expect(policy).not.toMatch(/unsafe|https?:|\*/);
   expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+});
+
+test("website pages preload only fonts the stylesheet uses, at the same address", async () => {
+  const css = assetText("site.css");
+  for (const path of PAGES) {
+    const page = await html(path);
+    const preloads = [
+      ...page.matchAll(/<link rel="preload" href="([^"]+)" as="font"[^>]*crossorigin>/g),
+    ];
+    expect(preloads).toHaveLength(2);
+    for (const [, url = ""] of preloads) {
+      expect(css).toContain(`url("${url}")`);
+    }
+  }
 });
 
 test("website counts an interaction as three fixed words and nothing else", async () => {
