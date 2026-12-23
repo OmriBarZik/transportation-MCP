@@ -1,5 +1,5 @@
 import { LRUCache } from "lru-cache";
-import type { CacheLoader, CacheOptions } from "./cache.types.ts";
+import type { CacheGetOptions, CacheLoader, CacheOptions } from "./cache.types.ts";
 
 /**
  * In-memory cache with expiry, a bounded size and de-duplication of
@@ -30,7 +30,7 @@ export class Cache<Value extends object> {
   }
 
   /** The cached value for `key`, or the result of `loader` (then cached). */
-  async get(key: string, loader: CacheLoader<Value>): Promise<Value> {
+  async get({ key, loader }: CacheGetOptions<Value>): Promise<Value> {
     if (this.disabled) {
       return await loader();
     }

@@ -19,20 +19,24 @@ export const searchLines = defineTool({
   description:
     "Find lines (routes) by public number and/or operator and/or text in origin/destination (e.g. line_number='480', text='ירושלים'). Each direction/variant has its own line_ref. mode can be bus, rail, light_rail, share_taxi, cable_car.",
   input: type({
-    "line_number?": documented(
-      type("string <= 200"),
-      "Public line number, e.g. '1', '480', or a train number.",
-    ),
-    "operator?": documented(
-      type("string <= 200"),
-      "Operator name (Hebrew/English) or operator_id, e.g. 'Egged', 'דן', '3'.",
-    ),
-    "text?": documented(
-      type("string <= 200"),
-      "Words that must appear in origin/destination (city or stop), Hebrew or English.",
-    ),
+    "line_number?": documented({
+      schema: type("string <= 200"),
+      description: "Public line number, e.g. '1', '480', or a train number.",
+    }),
+    "operator?": documented({
+      schema: type("string <= 200"),
+      description: "Operator name (Hebrew/English) or operator_id, e.g. 'Egged', 'דן', '3'.",
+    }),
+    "text?": documented({
+      schema: type("string <= 200"),
+      description:
+        "Words that must appear in origin/destination (city or stop), Hebrew or English.",
+    }),
     "mode?": type.enumerated(...MODES),
-    "limit?": documented(type("1 <= number.integer <= 200"), "Max results (default 30)."),
+    "limit?": documented({
+      schema: type("1 <= number.integer <= 200"),
+      description: "Max results (default 30).",
+    }),
   }),
-  run: async (service, args) => await service.searchLines(args),
+  run: async ({ service, args }) => await service.searchLines(args),
 });

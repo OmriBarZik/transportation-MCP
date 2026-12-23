@@ -10,10 +10,10 @@ export const getLineVehicles = defineTool({
     "Recent GPS positions of all vehicles currently running on a line (from SIRI, via the Open Bus archive; typically a few minutes delayed). Shows how far along each trip is.",
   input: type({
     line_ref: lineRef,
-    "minutes_back?": documented(
-      type("1 <= number.integer <= 120"),
-      "How far back to look for positions (default 20).",
-    ),
+    "minutes_back?": documented({
+      schema: type("1 <= number.integer <= 120"),
+      description: "How far back to look for positions (default 20).",
+    }),
   }),
-  run: async (service, args) => await service.getLineVehicles(args),
+  run: async ({ service, args }) => await service.getLineVehicles(args),
 });

@@ -12,19 +12,21 @@ import {
 } from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer, createToolCallCounter } from "./server.ts";
 import { TransitService } from "./service.ts";
-import type { Config } from "./config.types.ts";
-import type { Server } from "bun";
-import type { Logger } from "@transit/logger";
-import type { Counter, Metrics } from "@transit/metrics";
+import type {
+  HandleMcpRequestOptions,
+  WarmGtfsOptions,
+  ScheduleBackupsOptions,
+  StopOnSignalOptions,
+} from "./index.types.ts";
 
 /** Handle one Streamable HTTP request in stateless mode (fresh server + transport per request). */
-async function handleMcpRequest(
-  service: TransitService,
-  toolCalls: Counter,
-  logger: Logger,
-  request: Request,
-): Promise<Response> {
-  const server = createServer(service, toolCalls);
+async function handleMcpRequest({
+  service,
+  toolCalls,
+  logger,
+  request,
+}: HandleMcpRequestOptions): Promise<Response> {
+  const server = createServer({ service, toolCalls });
   // JSON responses (no SSE stream) let each stateless request finish before the transport closes.
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -46,7 +48,7 @@ async function handleMcpRequest(
  * Warm the GTFS cache in the background so the first tool call is fast, and
  * start indexing the timetable (minutes on the first start; then from disk).
  */
-async function warmGtfs(service: TransitService, logger: Logger): Promise<void> {
+async function warmGtfs({ service, logger }: WarmGtfsOptions): Promise<void> {
   try {
     await service.gtfs.ensureLoaded();
   } catch (error) {
@@ -67,14 +69,14 @@ const BACKUP_INTERVAL_MS = 24 * 3_600_000;
  * data volume, uploaded to the configured bucket. Nothing runs while the
  * server has no platform database.
  */
-function scheduleBackups(service: TransitService, config: Config, logger: Logger): void {
+function scheduleBackups({ service, config, logger }: ScheduleBackupsOptions): void {
   const store = service.platforms;
   if (!store) {
     return;
   }
   const backUp = async (): Promise<void> => {
     try {
-      const file = await store.backup(config.backupTarget);
+      const file = await store.backup({ target: config.backupTarget });
       logger.info("platform backup written", {
         file,
         platforms: store.size,
@@ -93,7 +95,7 @@ function scheduleBackups(service: TransitService, config: Config, logger: Logger
  * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
  * mid-request when Docker's stop timeout runs out.
  */
-function stopOnSignal(server: Server<undefined>, metrics: Metrics, logger: Logger): void {
+function stopOnSignal({ server, metrics, logger }: StopOnSignalOptions): void {
   const stop = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info("stopping", { signal });
     await server.stop();
@@ -120,16 +122,16 @@ function serve(): void {
     level: config.logLevel,
     format: config.logFormat,
   });
-  const service = new TransitService(config, { logger });
-  void warmGtfs(service, logger);
-  scheduleBackups(service, config, logger);
+  const service = new TransitService({ config, logger });
+  void warmGtfs({ service, logger });
+  scheduleBackups({ service, config, logger });
   const metrics = createMetrics({
     service: "mcp-server",
     version: SERVER_VERSION,
     target: config.metricsTarget,
     logger: logger.child("metrics"),
   });
-  const toolCalls = createToolCallCounter(metrics, service);
+  const toolCalls = createToolCallCounter({ metrics, service });
   metrics.start();
   const limit = new ConcurrencyLimit(MAX_CONCURRENT_MCP_REQUESTS);
   const server = Bun.serve({
@@ -140,7 +142,7 @@ function serve(): void {
     routes: {
       "/health": Response.json({ ok: true }),
       "/mcp": async (request) => {
-        const refused = guardRequest(request, config);
+        const refused = guardRequest({ request, allowed: config });
         if (refused) {
           logger.warn("refused MCP request", {
             host: request.headers.get("host"),
@@ -153,13 +155,13 @@ function serve(): void {
           return tooLarge;
         }
         return await limit.run(
-          async () => await handleMcpRequest(service, toolCalls, logger, request),
+          async () => await handleMcpRequest({ service, toolCalls, logger, request }),
         );
       },
     },
     fetch: () => new Response(null, { status: 404 }),
   });
-  stopOnSignal(server, metrics, logger);
+  stopOnSignal({ server, metrics, logger });
   logger.info("listening", { version: SERVER_VERSION, url: new URL("/mcp", server.url).href });
 }
 

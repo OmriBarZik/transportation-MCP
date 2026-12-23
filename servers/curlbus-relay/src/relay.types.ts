@@ -12,3 +12,5 @@ export type RelayOptions = {
 };
 
 export type CacheEntry = { reply: UpstreamReply; expires: number };
+
+export type JsonResponseOptions = { status: number; body: string };

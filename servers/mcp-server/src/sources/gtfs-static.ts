@@ -24,6 +24,10 @@ import type {
   StopSearchQuery,
   StationStops,
   StopSearchResult,
+  TranslateOptions,
+  TextScoreOptions,
+  MatchesCityOptions,
+  MatchesOperatorOptions,
 } from "./gtfs-static.types.ts";
 
 /** English names of operators (the MOT translations table lacks most of them). */
@@ -167,11 +171,11 @@ export class GtfsStatic {
   private readonly cacheDir: string;
   private readonly logger: Logger;
 
-  constructor(options: GtfsStaticOptions, logger: Logger = silentLogger()) {
+  constructor(options: GtfsStaticOptions) {
     this.url = options.url;
     this.maxAgeMs = options.maxAgeHours * 3_600_000;
     this.cacheDir = options.cacheDir ?? GTFS_CACHE_DIR;
-    this.logger = logger;
+    this.logger = options.logger ?? silentLogger();
   }
 
   /** Ensure data is loaded (downloads on first use; refreshes in the background when stale). */
@@ -220,13 +224,14 @@ export class GtfsStatic {
   /** Read all GTFS tables from the on-disk cache. */
   private async readCached(): Promise<GtfsTables> {
     return await loadTables(
-      async (file) => await readFile(cacheFilePath(this.cacheDir, file), "utf8"),
+      async (file) =>
+        await readFile(cacheFilePath({ cacheDir: this.cacheDir, fileName: file }), "utf8"),
     );
   }
 
   /** True when meta.json exists and is younger than the max age. Also restores feedDate. */
   private async isCacheFresh(forceCheck: boolean): Promise<boolean> {
-    const metaPath = cacheFilePath(this.cacheDir, "meta.json");
+    const metaPath = cacheFilePath({ cacheDir: this.cacheDir, fileName: "meta.json" });
     try {
       const metaStat = await stat(metaPath);
       const meta = parseJson(await readFile(metaPath, "utf8"));
@@ -246,9 +251,9 @@ export class GtfsStatic {
     const zip = new RemoteZip(this.url);
     const tables = await loadTables(async (file) => {
       const buffer = await zip.read(file);
-      const tempPath = cacheFilePath(this.cacheDir, `${file}.tmp`);
+      const tempPath = cacheFilePath({ cacheDir: this.cacheDir, fileName: `${file}.tmp` });
       await writeFile(tempPath, buffer);
-      await rename(tempPath, cacheFilePath(this.cacheDir, file));
+      await rename(tempPath, cacheFilePath({ cacheDir: this.cacheDir, fileName: file }));
       return buffer.toString("utf8");
     });
     const lastModified = zip.lastModified ?? new Date().toISOString();
@@ -258,7 +263,10 @@ export class GtfsStatic {
       lastModified,
       downloadedAt: new Date().toISOString(),
     };
-    await writeFile(cacheFilePath(this.cacheDir, "meta.json"), JSON.stringify(meta));
+    await writeFile(
+      cacheFilePath({ cacheDir: this.cacheDir, fileName: "meta.json" }),
+      JSON.stringify(meta),
+    );
     this.logger.info("GTFS tables downloaded");
     return tables;
   }
@@ -288,7 +296,7 @@ export class GtfsStatic {
   }
 
   /** Translate a Hebrew feed string (EN or AR); undefined when there is no translation. */
-  translate(hebrew: string | undefined, language = "EN"): string | undefined {
+  translate({ hebrew, language = "EN" }: TranslateOptions): string | undefined {
     if (!hebrew) {
       return undefined;
     }
@@ -337,7 +345,7 @@ export class GtfsStatic {
       this.agencies.set(row.agency_id, {
         id: row.agency_id,
         name: row.agency_name,
-        nameEn: this.translate(row.agency_name) ?? OPERATOR_EN[row.agency_id],
+        nameEn: this.translate({ hebrew: row.agency_name }) ?? OPERATOR_EN[row.agency_id],
         url: row.agency_url,
         phone: row.agency_phone,
       });
@@ -379,10 +387,10 @@ export class GtfsStatic {
         id: row.stop_id,
         code: row.stop_code,
         name: row.stop_name,
-        nameEn: this.translate(row.stop_name, "EN"),
-        nameAr: this.translate(row.stop_name, "AR"),
+        nameEn: this.translate({ hebrew: row.stop_name, language: "EN" }),
+        nameAr: this.translate({ hebrew: row.stop_name, language: "AR" }),
         ...address,
-        cityEn: this.translate(address.city, "EN"),
+        cityEn: this.translate({ hebrew: address.city, language: "EN" }),
         lat: Number(row.stop_lat),
         lon: Number(row.stop_lon),
         locationType: Number(row.location_type || 0),
@@ -486,12 +494,7 @@ export class GtfsStatic {
   }
 
   /** Ranking score of a stop for a text query; undefined when not every word matches. */
-  private textScore(
-    stop: Stop,
-    text: string,
-    queryTokens: string[],
-    fullQuery: string,
-  ): number | undefined {
+  private textScore({ stop, text, queryTokens, fullQuery }: TextScoreOptions): number | undefined {
     const matched = queryTokens.filter((token) => text.includes(token)).length;
     if (matched < queryTokens.length) {
       return undefined;
@@ -517,7 +520,7 @@ export class GtfsStatic {
   }
 
   /** True when the stop's city, or for a stop without one (train stations) its name, matches. */
-  private matchesCity(stop: Stop, normalizedCity: string): boolean {
+  private matchesCity({ stop, normalizedCity }: MatchesCityOptions): boolean {
     const place = stop.city || stop.cityEn ? `${stop.city ?? ""} ${stop.cityEn ?? ""}` : "";
     const text = place || `${stop.name} ${stop.nameEn ?? ""}`;
     return normalize(text).includes(normalizedCity);
@@ -536,7 +539,7 @@ export class GtfsStatic {
     }
     let nearest: { station: Stop; distance: number } | undefined;
     for (const station of this.railStations) {
-      const distance = haversine(stop.lat, stop.lon, station.lat, station.lon);
+      const distance = haversine({ from: stop, to: station });
       if (distance <= 500 && (!nearest || distance < nearest.distance)) {
         nearest = { station, distance };
       }
@@ -588,19 +591,19 @@ export class GtfsStatic {
 
     const results: StopSearchResult[] = [];
     for (const { stop, text } of this.searchIndex) {
-      if (normalizedCity && !this.matchesCity(stop, normalizedCity)) {
+      if (normalizedCity && !this.matchesCity({ stop, normalizedCity })) {
         continue;
       }
       let distance: number | undefined;
       if (center) {
-        distance = haversine(center.lat, center.lon, stop.lat, stop.lon);
+        distance = haversine({ from: center, to: stop });
         if (distance > radius) {
           continue;
         }
       }
       let score = 0;
       if (queryTokens.length) {
-        const textScore = this.textScore(stop, text, queryTokens, fullQuery);
+        const textScore = this.textScore({ stop, text, queryTokens, fullQuery });
         if (textScore === undefined) {
           continue;
         }
@@ -616,9 +619,7 @@ export class GtfsStatic {
     for (const result of queryTokens.length ? results : []) {
       const station = this.stationNamedBy(result);
       if (station) {
-        const distance = center
-          ? haversine(center.lat, center.lon, station.lat, station.lon)
-          : undefined;
+        const distance = center ? haversine({ from: center, to: station }) : undefined;
         linked.push({
           ...station,
           distanceMeters: distance === undefined ? undefined : Math.round(distance),
@@ -639,7 +640,7 @@ export class GtfsStatic {
   }
 
   /** True when the route's operator matches a name (HE/EN) or operator id. */
-  private matchesOperator(route: Route, operator: string): boolean {
+  private matchesOperator({ route, operator }: MatchesOperatorOptions): boolean {
     const agency = this.agencies.get(route.agencyId);
     const names = normalize(`${agency?.name ?? ""} ${agency?.nameEn ?? ""} ${route.agencyId}`);
     return names.includes(normalize(operator)) || route.agencyId === operator;
@@ -650,10 +651,10 @@ export class GtfsStatic {
     return normalize(
       [
         route.longName,
-        this.translate(route.originName),
-        this.translate(route.destinationName),
-        this.translate(route.originCity),
-        this.translate(route.destinationCity),
+        this.translate({ hebrew: route.originName }),
+        this.translate({ hebrew: route.destinationName }),
+        this.translate({ hebrew: route.originCity }),
+        this.translate({ hebrew: route.destinationCity }),
       ]
         .filter(Boolean)
         .join(" "),
@@ -671,7 +672,7 @@ export class GtfsStatic {
       if (query.mode && route.mode !== query.mode) {
         continue;
       }
-      if (query.operator && !this.matchesOperator(route, query.operator)) {
+      if (query.operator && !this.matchesOperator({ route, operator: query.operator })) {
         continue;
       }
       if (textTokens.length) {

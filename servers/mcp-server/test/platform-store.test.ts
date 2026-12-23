@@ -22,19 +22,19 @@ test("PlatformStore keeps learned platforms across restarts and counts changes",
   if (!store) {
     throw new Error("expected a store");
   }
-  store.record("406", "17038", "3");
-  store.record("406", "17038", "3");
+  store.record({ train: "406", stopCode: "17038", platform: "3" });
+  store.record({ train: "406", stopCode: "17038", platform: "3" });
   expect(store.version).toBe(1);
-  store.record("406", "17038", "4");
-  store.record("21", "17016", "2");
+  store.record({ train: "406", stopCode: "17038", platform: "4" });
+  store.record({ train: "21", stopCode: "17016", platform: "2" });
   expect(store.version).toBe(3);
   store.close();
 
   // Without a live source, a database learned earlier is still opened and read.
   const reopened = PlatformStore.open({ path, create: false });
-  expect(reopened?.lookup("406", "17038")).toBe("4");
-  expect(reopened?.lookup("21", "17016")).toBe("2");
-  expect(reopened?.lookup("21", "17038")).toBeUndefined();
+  expect(reopened?.lookup({ train: "406", stopCode: "17038" })).toBe("4");
+  expect(reopened?.lookup({ train: "21", stopCode: "17016" })).toBe("2");
+  expect(reopened?.lookup({ train: "21", stopCode: "17038" })).toBeUndefined();
   expect(reopened?.size).toBe(2);
   reopened?.close();
 });
@@ -49,7 +49,7 @@ test("PlatformStore backs up a consistent copy and uploads it to an S3-compatibl
   if (!store) {
     throw new Error("expected a store");
   }
-  store.record("406", "17038", "3");
+  store.record({ train: "406", stopCode: "17038", platform: "3" });
   const uploads: { method: string; path: string; size: number }[] = [];
   const bucket = Bun.serve({
     hostname: "127.0.0.1",
@@ -65,16 +65,16 @@ test("PlatformStore backs up a consistent copy and uploads it to an S3-compatibl
     },
   });
   try {
-    const file = await store.backup(
-      {
+    const file = await store.backup({
+      target: {
         endpoint: bucket.url.href,
         bucket: "transit-backups",
         accessKeyId: "test-key",
         secretAccessKey: "test-secret",
         region: "auto",
       },
-      new Date("2026-12-20T03:00:00Z"),
-    );
+      now: new Date("2026-12-20T03:00:00Z"),
+    });
     const copy = new Database(file, { readonly: true });
     const rows = copy.query("SELECT train, stop_code, platform FROM train_platforms").all();
     copy.close();

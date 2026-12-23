@@ -44,9 +44,9 @@ A new server uses `@transit/logger` for logs and `@transit/metrics` for metrics.
 
 1. Add `"@transit/metrics": "workspace:*"` to its dependencies, and `packages/metrics` to its `Dockerfile` next to
    `packages/logger`.
-2. Declare the three `GRAFANA_*` variables in its `src/config.ts` (`grafanaTarget(…)`) and list them in
+2. Declare the three `GRAFANA_*` variables in its `src/config.ts` (`grafanaTarget({…})`) and list them in
    `deploy/compose.yaml` and `compose.yaml`, as the other servers do.
 3. Call `createMetrics({ service, version, target, logger })` with its compose service name, `metrics.start()` at
    startup and `await metrics.stop()` on SIGTERM. Its container's CPU and memory then appear in the dashboard by
-   themselves; add your own numbers with `metrics.counter(…)`.
+   themselves; add your own numbers with `metrics.counter({…})`.
 4. Add it to the servers checked in `deploy/test/compose.test.ts`.

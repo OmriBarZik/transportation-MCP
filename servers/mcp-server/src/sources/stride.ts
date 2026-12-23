@@ -2,9 +2,10 @@ import { silentLogger } from "@transit/logger";
 import type { Logger } from "@transit/logger";
 import { fetchJson } from "../util/http.ts";
 import type {
-  StrideQueryParams,
   StrideVehicleLocation,
   VehicleLocationsQuery,
+  StrideClientOptions,
+  StrideListOptions,
 } from "./stride.types.ts";
 
 /** Stride `/list` endpoints return a JSON array of row objects. */
@@ -25,17 +26,13 @@ export class StrideClient {
   private readonly baseUrl: string;
   private readonly logger: Logger;
 
-  constructor(baseUrl: string, logger: Logger = silentLogger()) {
+  constructor({ baseUrl, logger = silentLogger() }: StrideClientOptions) {
     this.baseUrl = baseUrl;
     this.logger = logger;
   }
 
   /** Call a Stride `/list` endpoint, dropping empty query parameters. */
-  private async list<Row>(
-    path: string,
-    params: StrideQueryParams,
-    timeoutMs = 45_000,
-  ): Promise<Row[]> {
+  private async list<Row>({ path, params, timeoutMs = 45_000 }: StrideListOptions): Promise<Row[]> {
     const query = new URLSearchParams();
     for (const [name, value] of Object.entries(params)) {
       if (value !== undefined && value !== "") {
@@ -44,7 +41,7 @@ export class StrideClient {
     }
     const url = `${this.baseUrl}${path}?${query.toString()}`;
     this.logger.debug("Stride request", { url });
-    const rows = await fetchJson(url, { timeoutMs });
+    const rows = await fetchJson({ url, timeoutMs });
     if (!isRowList<Row>(rows)) {
       throw new Error(`Stride: expected a JSON array from ${path}`);
     }
@@ -56,12 +53,15 @@ export class StrideClient {
    * keeps the query on the time index (much faster).
    */
   async vehicleLocations(query: VehicleLocationsQuery): Promise<StrideVehicleLocation[]> {
-    return await this.list<StrideVehicleLocation>("/siri_vehicle_locations/list", {
-      siri_routes__line_ref: query.lineRef,
-      recorded_at_time_from: query.sinceUtc.toISOString(),
-      recorded_at_time_to: query.untilUtc.toISOString(),
-      order_by: "recorded_at_time desc",
-      limit: query.limit ?? 1000,
+    return await this.list<StrideVehicleLocation>({
+      path: "/siri_vehicle_locations/list",
+      params: {
+        siri_routes__line_ref: query.lineRef,
+        recorded_at_time_from: query.sinceUtc.toISOString(),
+        recorded_at_time_to: query.untilUtc.toISOString(),
+        order_by: "recorded_at_time desc",
+        limit: query.limit ?? 1000,
+      },
     });
   }
 }

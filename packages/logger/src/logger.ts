@@ -5,6 +5,8 @@ import type {
   LogSink,
   Logger,
   LoggerOptions,
+  FormatLineOptions,
+  WriteOptions,
 } from "./logger.types.ts";
 
 export const LOG_LEVELS: readonly LogLevel[] = ["debug", "info", "warn", "error"];
@@ -35,14 +37,7 @@ function serializeFields(fields: LogFields): LogFields {
 }
 
 /** One line of output in the configured format. */
-function formatLine(
-  format: LogFormat,
-  time: Date,
-  level: LogLevel,
-  scope: string,
-  message: string,
-  fields: LogFields,
-): string {
+function formatLine({ format, time, level, scope, message, fields }: FormatLineOptions): string {
   if (format === "json") {
     return JSON.stringify({ time: time.toISOString(), level, scope, msg: message, ...fields });
   }
@@ -63,12 +58,19 @@ export function createLogger(options: LoggerOptions): Logger {
 
   const isEnabled = (candidate: LogLevel) => LEVEL_RANK[candidate] >= LEVEL_RANK[level];
 
-  const write = (lineLevel: LogLevel, message: string, fields: LogFields = {}) => {
+  const write = ({ lineLevel, message, fields = {} }: WriteOptions) => {
     if (!isEnabled(lineLevel)) {
       return;
     }
     const merged = serializeFields({ ...baseFields, ...fields });
-    const line = formatLine(format, now(), lineLevel, options.scope, message, merged);
+    const line = formatLine({
+      format,
+      time: now(),
+      level: lineLevel,
+      scope: options.scope,
+      message,
+      fields: merged,
+    });
     // Each method is named in full: an indexed call such as sink[lineLevel] hides
     // which console method runs, which stops `bun compile --trim` from trimming.
     if (lineLevel === "debug") {
@@ -87,16 +89,16 @@ export function createLogger(options: LoggerOptions): Logger {
     scope: options.scope,
     isEnabled,
     debug: (message, fields) => {
-      write("debug", message, fields);
+      write({ lineLevel: "debug", message, fields });
     },
     info: (message, fields) => {
-      write("info", message, fields);
+      write({ lineLevel: "info", message, fields });
     },
     warn: (message, fields) => {
-      write("warn", message, fields);
+      write({ lineLevel: "warn", message, fields });
     },
     error: (message, fields) => {
-      write("error", message, fields);
+      write({ lineLevel: "error", message, fields });
     },
     child: (childScope, fields) =>
       createLogger({

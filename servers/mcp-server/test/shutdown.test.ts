@@ -19,7 +19,13 @@ function freePort(): number {
 }
 
 /** Read the stream until it contains this text; returns everything read. */
-async function readUntil(stream: ReadableStream<Uint8Array>, text: string): Promise<string> {
+async function readUntil({
+  stream,
+  text,
+}: {
+  stream: ReadableStream<Uint8Array>;
+  text: string;
+}): Promise<string> {
   const decoder = new TextDecoder();
   let seen = "";
   for await (const chunk of stream) {
@@ -46,7 +52,7 @@ test("mcp-server stops serving and exits 0 on SIGTERM", async () => {
     stderr: "pipe",
   });
   const stdout = server.stdout;
-  await readUntil(stdout, '"listening"');
+  await readUntil({ stream: stdout, text: '"listening"' });
   expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(200);
 
   server.kill("SIGTERM");

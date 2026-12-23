@@ -26,6 +26,17 @@ import type {
   TimetableKeys,
   TimetableMeta,
   TimetableStatus,
+  AddDaysOptions,
+  ServiceRunsOnOptions,
+  ForEachCsvRowOptions,
+  IndexStopTimesOptions,
+  InternKeyOptions,
+  ShardRecord,
+  MakeDataOptions,
+  ReadStopRecordsOptions,
+  CallsOnServiceDatesOptions,
+  CallsBetweenOptions,
+  RouteRunsOnOptions,
 } from "./gtfs-timetable.types.ts";
 
 /** Bump when the file format changes: an index of another version is rebuilt. */
@@ -66,7 +77,7 @@ function isoDate(date: string): string {
 }
 
 /** The calendar date `days` after `date` (both YYYY-MM-DD). */
-export function addDays(date: string, days: number): string {
+export function addDays({ date, days }: AddDaysOptions): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day) + days * DAY_MS).toISOString().slice(0, 10);
 }
@@ -78,7 +89,7 @@ function weekday(date: string): number {
 }
 
 /** True when the service runs on the date (YYYY-MM-DD). */
-export function serviceRunsOn(service: ServiceRecord, date: string): boolean {
+export function serviceRunsOn({ service, date }: ServiceRunsOnOptions): boolean {
   const compact = compactDate(date);
   if (service.removed.includes(compact)) {
     return false;
@@ -98,7 +109,7 @@ export function serviceRunsOn(service: ServiceRecord, date: string): boolean {
  * minus 12 hours", which is midnight except on daylight-saving days.
  */
 function serviceDayStart(date: string): number {
-  return israelLocalToUtc(date, "12:00").getTime() - 12 * 3_600_000;
+  return israelLocalToUtc({ date, time: "12:00" }).getTime() - 12 * 3_600_000;
 }
 
 /**
@@ -142,12 +153,12 @@ export function splitCsvLine(line: string): string[] {
  * `afterChunk` once per downloaded chunk. Lines are processed chunk by chunk,
  * so a file of any size is read in constant memory.
  */
-async function forEachCsvRow(
-  stream: ReadableStream<Uint8Array>,
-  columns: readonly string[],
-  onRow: (fields: string[], positions: readonly number[]) => void,
-  afterChunk?: () => Promise<void>,
-): Promise<void> {
+async function forEachCsvRow({
+  stream,
+  columns,
+  onRow,
+  afterChunk,
+}: ForEachCsvRowOptions): Promise<void> {
   const decoder = new TextDecoder();
   let rest = "";
   let positions: number[] | undefined;
@@ -162,7 +173,7 @@ async function forEachCsvRow(
       return;
     }
     if (line) {
-      onRow(splitCsvLine(line), positions);
+      onRow({ fields: splitCsvLine(line), positions });
     }
   };
   for await (const chunk of stream) {
@@ -185,7 +196,7 @@ async function forEachCsvRow(
 }
 
 /** Index of `key` in a growing key list, adding it when new. */
-function internKey(key: string, list: string[], index: Map<string, number>): number {
+function internKey({ key, list, index }: InternKeyOptions): number {
   let position = index.get(key);
   if (position === undefined) {
     position = list.length;
@@ -250,7 +261,7 @@ function serviceCoverage(services: ServiceRecord[]): { from: string; to: string 
  * Buffered writers for the shard files of one build. Records are added
  * synchronously; full buffers wait in a queue until `writeQueued`.
  */
-class ShardWriter {
+export class ShardWriter {
   private readonly handles: FileHandle[];
   private readonly buffers: Buffer[];
   private readonly counts: number[];
@@ -267,20 +278,15 @@ class ShardWriter {
   static async open(cacheDir: string): Promise<ShardWriter> {
     const handles: FileHandle[] = [];
     for (let index = 0; index < TIMETABLE_SHARD_COUNT; index++) {
-      handles.push(await open(cacheFilePath(cacheDir, `${timetableShardName(index)}.tmp`), "w"));
+      handles.push(
+        await open(cacheFilePath({ cacheDir, fileName: `${timetableShardName(index)}.tmp` }), "w"),
+      );
     }
     return new ShardWriter(handles);
   }
 
   /** Buffer one record in its stop's shard. */
-  add(
-    stop: number,
-    trip: number,
-    seconds: number,
-    sequence: number,
-    pickup: number,
-    dropOff: number,
-  ): void {
+  add({ stop, trip, seconds, sequence, pickup, dropOff }: ShardRecord): void {
     const shard = stop % TIMETABLE_SHARD_COUNT;
     const offset = this.counts[shard] * RECORD_SIZE;
     const buffer = this.buffers[shard];
@@ -428,25 +434,36 @@ export class GtfsTimetable {
   private async loadFromDisk(): Promise<void> {
     try {
       const meta = parseJson(
-        await readFile(cacheFilePath(this.cacheDir, "timetable-meta.json"), "utf8"),
+        await readFile(
+          cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-meta.json" }),
+          "utf8",
+        ),
       );
       if (!isMeta(meta) || meta.version !== FORMAT_VERSION) {
         return;
       }
       const keys = parseJson(
-        await readFile(cacheFilePath(this.cacheDir, "timetable-keys.json"), "utf8"),
+        await readFile(
+          cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-keys.json" }),
+          "utf8",
+        ),
       );
       const patterns = parseJson(
-        await readFile(cacheFilePath(this.cacheDir, "timetable-patterns.json"), "utf8"),
+        await readFile(
+          cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-patterns.json" }),
+          "utf8",
+        ),
       );
-      const tripBytes = await readFile(cacheFilePath(this.cacheDir, "timetable-trips.bin"));
+      const tripBytes = await readFile(
+        cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-trips.bin" }),
+      );
       if (!isKeys(keys) || !isPatterns(patterns)) {
         return;
       }
       const trips = new Uint32Array(
         tripBytes.buffer.slice(tripBytes.byteOffset, tripBytes.byteOffset + tripBytes.byteLength),
       );
-      this.data = this.makeData(meta, keys, trips, patterns);
+      this.data = this.makeData({ meta, keys, trips, patterns });
       this.logger.info("timetable index loaded", { feed: meta.lastModified, trips: meta.trips });
     } catch (error) {
       this.logger.info("no timetable index on disk yet", { error: errorMessage(error) });
@@ -454,12 +471,7 @@ export class GtfsTimetable {
   }
 
   /** Lookup maps and coverage for a loaded or freshly built index. */
-  private makeData(
-    meta: TimetableMeta,
-    keys: TimetableKeys,
-    trips: Uint32Array,
-    patterns: RoutePatterns,
-  ): TimetableData {
+  private makeData({ meta, keys, trips, patterns }: MakeDataOptions): TimetableData {
     return {
       meta,
       keys,
@@ -481,7 +493,10 @@ export class GtfsTimetable {
     const lastModified = zip.lastModified ?? new Date().toISOString();
     if (this.data && this.data.meta.lastModified === lastModified) {
       const meta = { ...this.data.meta, builtAt: new Date().toISOString() };
-      await writeFile(cacheFilePath(this.cacheDir, "timetable-meta.json"), JSON.stringify(meta));
+      await writeFile(
+        cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-meta.json" }),
+        JSON.stringify(meta),
+      );
       this.data = { ...this.data, meta };
       return;
     }
@@ -495,19 +510,22 @@ export class GtfsTimetable {
     const routeIndex = new Map<string, number>();
     const tripIndex = new Map<string, number>();
     const tripValues: number[] = [];
-    await forEachCsvRow(
-      await zip.stream("trips.txt"),
-      ["route_id", "service_id", "trip_id"],
-      (fields, [routeColumn, serviceColumn, tripColumn]) => {
+    await forEachCsvRow({
+      stream: await zip.stream({ name: "trips.txt" }),
+      columns: ["route_id", "service_id", "trip_id"],
+      onRow: ({ fields, positions: [routeColumn, serviceColumn, tripColumn] }) => {
         const service = serviceIndex.get(fields[serviceColumn] ?? "");
         const tripId = fields[tripColumn];
         if (service === undefined || !tripId || tripIndex.has(tripId)) {
           return;
         }
         tripIndex.set(tripId, tripIndex.size);
-        tripValues.push(internKey(fields[routeColumn] ?? "", routes, routeIndex), service);
+        tripValues.push(
+          internKey({ key: fields[routeColumn] ?? "", list: routes, index: routeIndex }),
+          service,
+        );
       },
-    );
+    });
     const trips = Uint32Array.from(tripValues);
 
     const stops: string[] = [];
@@ -516,7 +534,8 @@ export class GtfsTimetable {
     const writer = await ShardWriter.open(this.cacheDir);
     let stopCalls: number;
     try {
-      stopCalls = await this.indexStopTimes(zip, {
+      stopCalls = await this.indexStopTimes({
+        zip,
         tripIndex,
         trips,
         stops,
@@ -537,22 +556,31 @@ export class GtfsTimetable {
       stopCalls,
     };
     const keys: TimetableKeys = { stops, routes, services };
-    await writeFile(cacheFilePath(this.cacheDir, "timetable-keys.json.tmp"), JSON.stringify(keys));
     await writeFile(
-      cacheFilePath(this.cacheDir, "timetable-patterns.json.tmp"),
+      cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-keys.json.tmp" }),
+      JSON.stringify(keys),
+    );
+    await writeFile(
+      cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-patterns.json.tmp" }),
       JSON.stringify(patterns),
     );
     await writeFile(
-      cacheFilePath(this.cacheDir, "timetable-trips.bin.tmp"),
+      cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-trips.bin.tmp" }),
       Buffer.from(trips.buffer),
     );
-    await writeFile(cacheFilePath(this.cacheDir, "timetable-meta.json.tmp"), JSON.stringify(meta));
+    await writeFile(
+      cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-meta.json.tmp" }),
+      JSON.stringify(meta),
+    );
     // Swap the files and the in-memory index in one synchronous step, so no
     // query ever reads new shards with the old trip table (or the reverse).
     for (const file of TIMETABLE_FILES.toReversed()) {
-      renameSync(cacheFilePath(this.cacheDir, `${file}.tmp`), cacheFilePath(this.cacheDir, file));
+      renameSync(
+        cacheFilePath({ cacheDir: this.cacheDir, fileName: `${file}.tmp` }),
+        cacheFilePath({ cacheDir: this.cacheDir, fileName: file }),
+      );
     }
-    this.data = this.makeData(meta, keys, trips, patterns);
+    this.data = this.makeData({ meta, keys, trips, patterns });
     this.stopRecords.clear();
     this.logger.info("timetable index built", {
       trips: meta.trips,
@@ -595,25 +623,22 @@ export class GtfsTimetable {
    * Stream stop_times.txt into the shards. Rows come grouped by trip, so the
    * first trip seen of each route becomes that route's sample stop pattern.
    */
-  private async indexStopTimes(
-    zip: RemoteZip,
-    state: {
-      tripIndex: Map<string, number>;
-      trips: Uint32Array;
-      stops: string[];
-      stopIndex: Map<string, number>;
-      patterns: RoutePatterns;
-      writer: ShardWriter;
-    },
-  ): Promise<number> {
-    const { tripIndex, trips, stops, stopIndex, patterns, writer } = state;
+  private async indexStopTimes({
+    zip,
+    tripIndex,
+    trips,
+    stops,
+    stopIndex,
+    patterns,
+    writer,
+  }: IndexStopTimesOptions): Promise<number> {
     let count = 0;
     let currentTrip = -1;
     let collecting: number[] | undefined;
     let startSeconds = 0;
-    await forEachCsvRow(
-      await zip.stream("stop_times.txt"),
-      [
+    await forEachCsvRow({
+      stream: await zip.stream({ name: "stop_times.txt" }),
+      columns: [
         "trip_id",
         "arrival_time",
         "departure_time",
@@ -622,9 +647,9 @@ export class GtfsTimetable {
         "pickup_type",
         "drop_off_type",
       ],
-      (
+      onRow: ({
         fields,
-        [
+        positions: [
           tripColumn,
           arrivalColumn,
           departureColumn,
@@ -633,7 +658,7 @@ export class GtfsTimetable {
           pickupColumn,
           dropOffColumn,
         ],
-      ) => {
+      }) => {
         const trip = tripIndex.get(fields[tripColumn] ?? "");
         const seconds =
           gtfsSeconds(fields[arrivalColumn] ?? "") ?? gtfsSeconds(fields[departureColumn] ?? "");
@@ -641,7 +666,7 @@ export class GtfsTimetable {
         if (trip === undefined || seconds === undefined || !stopId) {
           return;
         }
-        const stop = internKey(stopId, stops, stopIndex);
+        const stop = internKey({ key: stopId, list: stops, index: stopIndex });
         const sequence = Number(fields[sequenceColumn]) || 0;
         const pickup = Number(fields[pickupColumn]) || 0;
         const dropOff = Number(fields[dropOffColumn]) || 0;
@@ -656,36 +681,42 @@ export class GtfsTimetable {
           }
         }
         collecting?.push(stop, seconds - startSeconds, sequence, pickup, dropOff);
-        writer.add(stop, trip, seconds, sequence, pickup, dropOff);
+        writer.add({ stop, trip, seconds, sequence, pickup, dropOff });
         count++;
       },
-      async () => await writer.writeQueued(),
-    );
+      afterChunk: async () => await writer.writeQueued(),
+    });
     return count;
   }
 
   /** Read and scan one shard for the calls at a stop. */
-  private async readStopRecords(
-    data: TimetableData,
-    stopId: string,
-  ): Promise<
+  private async readStopRecords({
+    data,
+    stopId,
+  }: ReadStopRecordsOptions): Promise<
     { trip: number; seconds: number; sequence: number; pickup: number; dropOff: number }[]
   > {
     const stop = data.stopIndex.get(stopId);
     if (stop === undefined) {
       return [];
     }
-    const bytes = await this.stopRecords.get(`${data.meta.builtAt}|${stop}`, async () => {
-      const shard = await readFile(
-        cacheFilePath(this.cacheDir, timetableShardName(stop % TIMETABLE_SHARD_COUNT)),
-      );
-      const matching: Buffer[] = [];
-      for (let offset = 0; offset + RECORD_SIZE <= shard.length; offset += RECORD_SIZE) {
-        if (shard.readUInt32LE(offset) === stop) {
-          matching.push(shard.subarray(offset, offset + RECORD_SIZE));
+    const bytes = await this.stopRecords.get({
+      key: `${data.meta.builtAt}|${stop}`,
+      loader: async () => {
+        const shard = await readFile(
+          cacheFilePath({
+            cacheDir: this.cacheDir,
+            fileName: timetableShardName(stop % TIMETABLE_SHARD_COUNT),
+          }),
+        );
+        const matching: Buffer[] = [];
+        for (let offset = 0; offset + RECORD_SIZE <= shard.length; offset += RECORD_SIZE) {
+          if (shard.readUInt32LE(offset) === stop) {
+            matching.push(shard.subarray(offset, offset + RECORD_SIZE));
+          }
         }
-      }
-      return Buffer.concat(matching);
+        return Buffer.concat(matching);
+      },
     });
     const records = [];
     for (let offset = 0; offset + RECORD_SIZE <= bytes.length; offset += RECORD_SIZE) {
@@ -704,12 +735,17 @@ export class GtfsTimetable {
    * Planned calls at a stop (GTFS stop_id) on the given service dates, in
    * time order. A call at 25:10 on a service date is at 01:10 the next day.
    */
-  async callsOnServiceDates(stopId: string, serviceDates: string[]): Promise<StopCall[]> {
+  async callsOnServiceDates({
+    stopId,
+    serviceDates,
+  }: CallsOnServiceDatesOptions): Promise<StopCall[]> {
     const data = await this.ensureReady();
-    const records = await this.readStopRecords(data, stopId);
+    const records = await this.readStopRecords({ data, stopId });
     const calls: StopCall[] = [];
     for (const serviceDate of serviceDates) {
-      const running = data.keys.services.map((service) => serviceRunsOn(service, serviceDate));
+      const running = data.keys.services.map((service) =>
+        serviceRunsOn({ service, date: serviceDate }),
+      );
       const dayStart = serviceDayStart(serviceDate);
       for (const record of records) {
         if (!running[data.trips[record.trip * 2 + 1]]) {
@@ -730,27 +766,27 @@ export class GtfsTimetable {
   }
 
   /** Planned calls at a stop between two instants (trips of the previous service day included). */
-  async callsBetween(stopId: string, from: Date, to: Date): Promise<StopCall[]> {
+  async callsBetween({ stopId, from, to }: CallsBetweenOptions): Promise<StopCall[]> {
     const dates: string[] = [];
     for (
-      let date = addDays(israelDate(from), -1);
+      let date = addDays({ date: israelDate(from), days: -1 });
       date <= israelDate(to);
-      date = addDays(date, 1)
+      date = addDays({ date, days: 1 })
     ) {
       dates.push(date);
     }
-    const calls = await this.callsOnServiceDates(stopId, dates);
+    const calls = await this.callsOnServiceDates({ stopId, serviceDates: dates });
     return calls.filter((call) => call.time >= from && call.time <= to);
   }
 
   /** True when any trip of the route runs on the date. */
-  async routeRunsOn(routeId: string, date: string): Promise<boolean> {
+  async routeRunsOn({ routeId, date }: RouteRunsOnOptions): Promise<boolean> {
     const data = await this.ensureReady();
     const route = data.routeIndex.get(routeId);
     if (route === undefined) {
       return false;
     }
-    const running = data.keys.services.map((service) => serviceRunsOn(service, date));
+    const running = data.keys.services.map((service) => serviceRunsOn({ service, date }));
     for (let trip = 0; trip < data.trips.length / 2; trip++) {
       if (data.trips[trip * 2] === route && running[data.trips[trip * 2 + 1]]) {
         return true;
@@ -805,7 +841,7 @@ export class GtfsTimetable {
   /** Remove every timetable file (tests). */
   async clear(): Promise<void> {
     for (const file of TIMETABLE_FILES) {
-      await rm(cacheFilePath(this.cacheDir, file), { force: true });
+      await rm(cacheFilePath({ cacheDir: this.cacheDir, fileName: file }), { force: true });
     }
     this.data = undefined;
     this.diskChecked = false;

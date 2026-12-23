@@ -1,3 +1,4 @@
+import type { Logger } from "@transit/logger";
 export type GtfsFile = "agency.txt" | "routes.txt" | "stops.txt" | "translations.txt";
 
 export type GtfsTables = Record<GtfsFile, string>;
@@ -88,6 +89,20 @@ export type GtfsStaticOptions = {
   maxAgeHours: number;
   /** Test-only override; production always uses the fixed GTFS_CACHE_DIR. */
   cacheDir?: string;
+  logger?: Logger;
 };
 
 export type GtfsCacheMeta = { source: string; lastModified: string; downloadedAt: string };
+
+export type TranslateOptions = { hebrew: string | undefined; language?: string };
+
+export type TextScoreOptions = {
+  stop: Stop;
+  text: string;
+  queryTokens: string[];
+  fullQuery: string;
+};
+
+export type MatchesCityOptions = { stop: Stop; normalizedCity: string };
+
+export type MatchesOperatorOptions = { route: Route; operator: string };

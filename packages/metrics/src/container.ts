@@ -1,4 +1,4 @@
-import type { ContainerUsage, FileReader } from "./container.types.ts";
+import type { ContainerUsage, FileReader, StatValueOptions } from "./container.types.ts";
 
 /**
  * The container's own cgroup (v2), which Docker mounts read-only here. It
@@ -25,7 +25,7 @@ function wholeNumber(text: string | undefined): number | undefined {
 }
 
 /** The value of `<name> <number>` in a cgroup stat file. */
-function statValue(text: string | undefined, name: string): number | undefined {
+function statValue({ text, name }: StatValueOptions): number | undefined {
   const line = text?.split("\n").find((candidate) => candidate.startsWith(`${name} `));
   return wholeNumber(line?.slice(name.length));
 }
@@ -43,9 +43,9 @@ export async function readContainerUsage(
     readFile(MEMORY_STAT),
     readFile(MEMORY_MAX),
   ]);
-  const cpuMicroseconds = statValue(cpuStat, "usage_usec");
+  const cpuMicroseconds = statValue({ text: cpuStat, name: "usage_usec" });
   const memory = wholeNumber(memoryCurrent);
-  const droppable = statValue(memoryStat, "inactive_file") ?? 0;
+  const droppable = statValue({ text: memoryStat, name: "inactive_file" }) ?? 0;
   return {
     cpuSeconds: cpuMicroseconds === undefined ? undefined : cpuMicroseconds / 1e6,
     memoryBytes: memory === undefined ? undefined : Math.max(0, memory - droppable),

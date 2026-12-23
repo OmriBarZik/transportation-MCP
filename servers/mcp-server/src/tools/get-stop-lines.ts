@@ -12,5 +12,5 @@ export const getStopLines = defineTool({
     stop_code: stopCode,
     "date?": serviceDate,
   }),
-  run: async (service, args) => await service.getStopLines(args),
+  run: async ({ service, args }) => await service.getStopLines(args),
 });

@@ -39,10 +39,10 @@ These rules apply to every `.ts` file in `servers/` and `packages/`. Rules marke
 15. **Prefer Bun and web-standard APIs** (`Bun.serve`, `fetch`, `Request`/`Response`, `Bun.sleep`) over `node:http`
     and other Node-only modules.
 16. Formatting is whatever `bun fmt` produces; do not hand-format.
-17. **More than one parameter: take one object.** A function, method or constructor that needs two or more values
-    takes a single destructured object, so every call names what it passes: `pop({ stops, count })`, never
-    `pop(stops, count)`. One parameter stays plain: `pop(stops)`. An optional second value counts as a second
-    parameter. The object's type goes in the `*.types.ts` file (rule 5).
+17. **More than one parameter: take one object.** _(lint)_ A function, method or constructor that needs two or
+    more values takes a single destructured object, so every call names what it passes: `pop({ stops, count })`,
+    never `pop(stops, count)`. One parameter stays plain: `pop(stops)`. An optional second value counts as a
+    second parameter. The object's type goes in the `*.types.ts` file (rule 5); tests may write it inline.
 
     ```ts
     /** Remove the last `count` stops from the list. */
@@ -53,5 +53,4 @@ These rules apply to every `.ts` file in `servers/` and `packages/`. Rules marke
 
     Two exceptions: the logger (`logger.info("message", { fields })`, rule 10), and a signature someone else
     defines, such as callbacks passed to built-ins or libraries
-    (`(total, stop) => …` in `reduce`, SDK handlers) or methods that implement an outside type. Code written before
-    this rule is converted when a change touches that function, together with its callers.
+    (`(total, stop) => …` in `reduce`, SDK handlers) or methods that implement an outside type.

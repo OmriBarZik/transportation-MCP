@@ -1,5 +1,5 @@
 import { errorMessage } from "../errors.ts";
-import type { FetchOptions } from "./http.types.ts";
+import type { FetchOptions, HttpErrorOptions, ReadTextLimitedOptions } from "./http.types.ts";
 
 export const USER_AGENT =
   "israel-transit-mcp/0.1 (+https://github.com/OmriBarZik/transportation-MCP)";
@@ -9,7 +9,7 @@ export class HttpError extends Error {
   readonly status: number;
   readonly body: string;
 
-  constructor(status: number, message: string, body: string) {
+  constructor({ status, message, body }: HttpErrorOptions) {
     super(message);
     this.status = status;
     this.body = body;
@@ -27,11 +27,11 @@ export const MAX_JSON_RESPONSE_BYTES = 16 * 1024 * 1024;
  * against Content-Length first, then while streaming, since it may be absent
  * or wrong).
  */
-export async function readTextLimited(
-  response: Response,
-  maxBytes: number,
-  label: string,
-): Promise<string> {
+export async function readTextLimited({
+  response,
+  maxBytes,
+  label,
+}: ReadTextLimitedOptions): Promise<string> {
   const tooLarge = (): Error =>
     new Error(`Response from ${label} is larger than ${maxBytes} bytes`);
   if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
@@ -70,8 +70,12 @@ export function redact(url: string): string {
  * `fetch` with a timeout and our User-Agent. Proxies come from the
  * environment through Node's own `--use-env-proxy` flag.
  */
-export async function fetchWithTimeout(url: string, options: FetchOptions = {}): Promise<Response> {
-  const { timeoutMs = 20_000, headers, ...rest } = options;
+export async function fetchWithTimeout({
+  url,
+  timeoutMs = 20_000,
+  headers,
+  ...rest
+}: FetchOptions): Promise<Response> {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("User-Agent", USER_AGENT);
   try {
@@ -94,17 +98,21 @@ export async function fetchWithTimeout(url: string, options: FetchOptions = {}):
  * GET a JSON document; throws `HttpError` on non-2xx and a clear error on bad
  * JSON. Returns `unknown`: callers narrow it with a type guard or parser.
  */
-export async function fetchJson(url: string, options: FetchOptions = {}): Promise<unknown> {
-  const headers = new Headers(options.headers);
-  headers.set("Accept", "application/json");
-  const response = await fetchWithTimeout(url, { ...options, headers });
-  const text = await readTextLimited(response, MAX_JSON_RESPONSE_BYTES, redact(url));
+export async function fetchJson({ url, headers, ...rest }: FetchOptions): Promise<unknown> {
+  const requestHeaders = new Headers(headers);
+  requestHeaders.set("Accept", "application/json");
+  const response = await fetchWithTimeout({ url, ...rest, headers: requestHeaders });
+  const text = await readTextLimited({
+    response,
+    maxBytes: MAX_JSON_RESPONSE_BYTES,
+    label: redact(url),
+  });
   if (!response.ok) {
-    throw new HttpError(
-      response.status,
-      `HTTP ${response.status} from ${redact(url)}: ${text.slice(0, 300)}`,
-      text,
-    );
+    throw new HttpError({
+      status: response.status,
+      message: `HTTP ${response.status} from ${redact(url)}: ${text.slice(0, 300)}`,
+      body: text,
+    });
   }
   try {
     return parseJson(text);

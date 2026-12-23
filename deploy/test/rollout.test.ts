@@ -52,13 +52,21 @@ afterEach(() => {
 });
 
 /** Set the service's current config hash and its image, as compose would compute them now. */
-function want(service: string, hash: string, image = `img-${service}`): void {
+function want({
+  service,
+  hash,
+  image = `img-${service}`,
+}: {
+  service: string;
+  hash: string;
+  image?: string;
+}): void {
   writeFileSync(join(state, "want", service), hash);
   writeFileSync(join(state, "images", `ref-${service}`), image);
 }
 
 /** Add an existing container. */
-function container(id: string, spec: Container): void {
+function container({ id, ...spec }: Container & { id: string }): void {
   const line = [
     spec.service,
     spec.hash,
@@ -72,10 +80,10 @@ function container(id: string, spec: Container): void {
 }
 
 /** Run rollout.sh for these services; returns its exit code and output. */
-function rollout(
-  services: string[],
-  env: Record<string, string> = {},
-): { code: number; output: string } {
+function rollout({ services, env = {} }: { services: string[]; env?: Record<string, string> }): {
+  code: number;
+  output: string;
+} {
   const result = Bun.spawnSync(
     ["bash", ROLLOUT, ...services, "--", "docker", "compose", "--file", "compose.yaml"],
     {
@@ -107,10 +115,10 @@ function indexOf(prefix: string): number {
 }
 
 test("rollout starts the new container and waits for it before stopping the old one", () => {
-  want("mcp-server", "new-hash");
-  container("old1", { service: "mcp-server", hash: "old-hash" });
+  want({ service: "mcp-server", hash: "new-hash" });
+  container({ id: "old1", service: "mcp-server", hash: "old-hash" });
 
-  const { code, output } = rollout(["mcp-server"]);
+  const { code, output } = rollout({ services: ["mcp-server"] });
 
   expect(code).toBe(0);
   const created = readFileSync(join(state, "created"), "utf8").trim();
@@ -130,12 +138,12 @@ test("rollout starts the new container and waits for it before stopping the old 
 });
 
 test("rollout rolls services one at a time, in the order given", () => {
-  want("curlbus-relay", "relay-new");
-  want("mcp-server", "server-new");
-  container("relay-old", { service: "curlbus-relay", hash: "relay-old" });
-  container("server-old", { service: "mcp-server", hash: "server-old" });
+  want({ service: "curlbus-relay", hash: "relay-new" });
+  want({ service: "mcp-server", hash: "server-new" });
+  container({ id: "relay-old", service: "curlbus-relay", hash: "relay-old" });
+  container({ id: "server-old", service: "mcp-server", hash: "server-old" });
 
-  expect(rollout(["curlbus-relay", "mcp-server"]).code).toBe(0);
+  expect(rollout({ services: ["curlbus-relay", "mcp-server"] }).code).toBe(0);
 
   const ups = commands()
     .map((line, index) => (line.includes(" up --detach ") ? index : -1))
@@ -152,11 +160,11 @@ test("rollout rolls services one at a time, in the order given", () => {
 });
 
 test("rollout keeps the old container and removes the new one when it never turns healthy", () => {
-  want("mcp-server", "new-hash");
-  container("old1", { service: "mcp-server", hash: "old-hash" });
+  want({ service: "mcp-server", hash: "new-hash" });
+  container({ id: "old1", service: "mcp-server", hash: "old-hash" });
   writeFileSync(join(state, "new-health"), "starting");
 
-  const { code, output } = rollout(["mcp-server"]);
+  const { code, output } = rollout({ services: ["mcp-server"] });
 
   expect(code).toBe(1);
   expect(containerIds()).toEqual(["old1"]);
@@ -166,11 +174,11 @@ test("rollout keeps the old container and removes the new one when it never turn
 });
 
 test("rollout fails at once when the new container is unhealthy", () => {
-  want("mcp-server", "new-hash");
-  container("old1", { service: "mcp-server", hash: "old-hash" });
+  want({ service: "mcp-server", hash: "new-hash" });
+  container({ id: "old1", service: "mcp-server", hash: "old-hash" });
   writeFileSync(join(state, "new-health"), "unhealthy");
 
-  const { code, output } = rollout(["mcp-server"], { ROLLOUT_TIMEOUT: "600" });
+  const { code, output } = rollout({ services: ["mcp-server"], env: { ROLLOUT_TIMEOUT: "600" } });
 
   expect(code).toBe(1);
   expect(output).toContain("is unhealthy");
@@ -178,23 +186,23 @@ test("rollout fails at once when the new container is unhealthy", () => {
 });
 
 test("rollout stops at the first service that fails and leaves the later ones alone", () => {
-  want("curlbus-relay", "relay-new");
-  want("mcp-server", "server-new");
-  container("relay-old", { service: "curlbus-relay", hash: "relay-old" });
-  container("server-old", { service: "mcp-server", hash: "server-old" });
+  want({ service: "curlbus-relay", hash: "relay-new" });
+  want({ service: "mcp-server", hash: "server-new" });
+  container({ id: "relay-old", service: "curlbus-relay", hash: "relay-old" });
+  container({ id: "server-old", service: "mcp-server", hash: "server-old" });
   writeFileSync(join(state, "new-health"), "unhealthy");
 
-  expect(rollout(["curlbus-relay", "mcp-server"]).code).toBe(1);
+  expect(rollout({ services: ["curlbus-relay", "mcp-server"] }).code).toBe(1);
 
   expect(containerIds()).toEqual(["relay-old", "server-old"]);
   expect(commands().filter((line) => line.includes(" up --detach ")).length).toBe(1);
 });
 
 test("rollout does nothing when the container is already current", () => {
-  want("mcp-server", "same-hash");
-  container("cur1", { service: "mcp-server", hash: "same-hash" });
+  want({ service: "mcp-server", hash: "same-hash" });
+  container({ id: "cur1", service: "mcp-server", hash: "same-hash" });
 
-  const { code, output } = rollout(["mcp-server"]);
+  const { code, output } = rollout({ services: ["mcp-server"] });
 
   expect(code).toBe(0);
   expect(output).toContain("mcp-server is up to date");
@@ -203,32 +211,38 @@ test("rollout does nothing when the container is already current", () => {
 });
 
 test("rollout replaces a container whose image changed under the same tag", () => {
-  want("mcp-server", "same-hash", "img-rebuilt");
-  container("old1", { service: "mcp-server", hash: "same-hash", image: "img-before" });
+  want({ service: "mcp-server", hash: "same-hash", image: "img-rebuilt" });
+  container({ id: "old1", service: "mcp-server", hash: "same-hash", image: "img-before" });
 
-  expect(rollout(["mcp-server"]).code).toBe(0);
+  expect(rollout({ services: ["mcp-server"] }).code).toBe(0);
 
   expect(containerIds()).not.toContain("old1");
   expect(containerIds().length).toBe(1);
 });
 
 test("rollout replaces a current but stopped container", () => {
-  want("mcp-server", "same-hash");
-  container("old1", { service: "mcp-server", hash: "same-hash", state: "exited" });
+  want({ service: "mcp-server", hash: "same-hash" });
+  container({ id: "old1", service: "mcp-server", hash: "same-hash", state: "exited" });
 
-  expect(rollout(["mcp-server"]).code).toBe(0);
+  expect(rollout({ services: ["mcp-server"] }).code).toBe(0);
 
   expect(indexOf("compose --file compose.yaml up")).toBeGreaterThanOrEqual(0);
   expect(containerIds()).not.toContain("old1");
 });
 
 test("rollout finishes an interrupted rollout: keeps the newest healthy container", () => {
-  want("mcp-server", "new-hash");
-  container("old1", { service: "mcp-server", hash: "old-hash", created: 1000 });
-  container("cur1", { service: "mcp-server", hash: "new-hash", created: 2000 });
-  container("cur2", { service: "mcp-server", hash: "new-hash", created: 3000, health: "starting" });
+  want({ service: "mcp-server", hash: "new-hash" });
+  container({ id: "old1", service: "mcp-server", hash: "old-hash", created: 1000 });
+  container({ id: "cur1", service: "mcp-server", hash: "new-hash", created: 2000 });
+  container({
+    id: "cur2",
+    service: "mcp-server",
+    hash: "new-hash",
+    created: 3000,
+    health: "starting",
+  });
 
-  const { code, output } = rollout(["mcp-server"]);
+  const { code, output } = rollout({ services: ["mcp-server"] });
 
   expect(code).toBe(0);
   expect(containerIds()).toEqual(["cur1"]);
@@ -237,11 +251,11 @@ test("rollout finishes an interrupted rollout: keeps the newest healthy containe
 });
 
 test("rollout replaces the kept container of an interrupted rollout if it is out of date", () => {
-  want("mcp-server", "new-hash");
-  container("old1", { service: "mcp-server", hash: "old-hash", created: 1000 });
-  container("old2", { service: "mcp-server", hash: "old-hash", created: 2000 });
+  want({ service: "mcp-server", hash: "new-hash" });
+  container({ id: "old1", service: "mcp-server", hash: "old-hash", created: 1000 });
+  container({ id: "old2", service: "mcp-server", hash: "old-hash", created: 2000 });
 
-  expect(rollout(["mcp-server"]).code).toBe(0);
+  expect(rollout({ services: ["mcp-server"] }).code).toBe(0);
 
   const created = readFileSync(join(state, "created"), "utf8").trim();
   expect(containerIds()).toEqual([created]);
@@ -251,10 +265,10 @@ test("rollout replaces the kept container of an interrupted rollout if it is out
 });
 
 test("rollout decides with compose's own dry run, not config --hash", () => {
-  want("mcp-server", "same-hash");
-  container("cur1", { service: "mcp-server", hash: "same-hash" });
+  want({ service: "mcp-server", hash: "same-hash" });
+  container({ id: "cur1", service: "mcp-server", hash: "same-hash" });
 
-  expect(rollout(["mcp-server"]).code).toBe(0);
+  expect(rollout({ services: ["mcp-server"] }).code).toBe(0);
 
   expect(
     indexOf("compose --file compose.yaml up --dry-run --detach --no-deps mcp-server"),
@@ -263,9 +277,9 @@ test("rollout decides with compose's own dry run, not config --hash", () => {
 });
 
 test("rollout leaves a service with no container to the up that follows", () => {
-  want("mcp-server", "new-hash");
+  want({ service: "mcp-server", hash: "new-hash" });
 
-  const { code, output } = rollout(["mcp-server"]);
+  const { code, output } = rollout({ services: ["mcp-server"] });
 
   expect(code).toBe(0);
   expect(output).toContain("mcp-server has no container yet");
@@ -273,7 +287,7 @@ test("rollout leaves a service with no container to the up that follows", () => 
 });
 
 test("rollout skips a service that is not enabled (cloudflared without its profile)", () => {
-  const { code, output } = rollout(["cloudflared"]);
+  const { code, output } = rollout({ services: ["cloudflared"] });
 
   expect(code).toBe(0);
   expect(output).toContain("cloudflared is not enabled; skipping");

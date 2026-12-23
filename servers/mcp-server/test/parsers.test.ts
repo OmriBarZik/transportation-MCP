@@ -49,7 +49,7 @@ const body: unknown = JSON.parse(
 );
 
 test("parseCurlbus normalises visits", () => {
-  const result = parseCurlbus("21472", body);
+  const result = parseCurlbus({ stopCode: "21472", body });
   expect(result.visits.length).toBe(3);
   const [visit] = result.visits;
   expect(visit.lineNumber).toBe("347");
@@ -60,7 +60,9 @@ test("parseCurlbus normalises visits", () => {
 });
 
 test("parseCurlbus maps invalid stop errors", () => {
-  expect(() => parseCurlbus("1", { errors: ["Invalid stop code 1\n"] })).toThrow(StopNotFoundError);
+  expect(() =>
+    parseCurlbus({ stopCode: "1", body: { errors: ["Invalid stop code 1\n"] } }),
+  ).toThrow(StopNotFoundError);
 });
 
 const sample = {
@@ -103,7 +105,7 @@ const sample = {
 };
 
 test("parseSiriStopMonitoring parses MOT SIRI JSON", () => {
-  const result = parseSiriStopMonitoring("21472", sample);
+  const result = parseSiriStopMonitoring({ stopCode: "21472", body: sample });
   expect(result.visits.length).toBe(1);
   const [visit] = result.visits;
   expect(visit.lineNumber).toBe("347");
@@ -132,19 +134,22 @@ test("parseSiriStopMonitoring accepts single-object (non-array) deliveries and {
       },
     },
   };
-  const result = parseSiriStopMonitoring("1", alternative);
+  const result = parseSiriStopMonitoring({ stopCode: "1", body: alternative });
   expect(result.visits[0].lineRef).toBe("1");
   expect(result.visits[0].lineNumber).toBe("5");
 });
 
 test("parseSiriStopMonitoring raises SIRI error conditions", () => {
   expect(() =>
-    parseSiriStopMonitoring("1", {
-      Siri: {
-        ServiceDelivery: {
-          StopMonitoringDelivery: [
-            { Status: false, ErrorCondition: { Description: "Invalid key" } },
-          ],
+    parseSiriStopMonitoring({
+      stopCode: "1",
+      body: {
+        Siri: {
+          ServiceDelivery: {
+            StopMonitoringDelivery: [
+              { Status: false, ErrorCondition: { Description: "Invalid key" } },
+            ],
+          },
         },
       },
     }),
@@ -173,7 +178,7 @@ test("parseSiriStopMonitoring reads the arrival status, platform and planned tim
       },
     },
   };
-  const [visit] = parseSiriStopMonitoring("17038", cancelledBody).visits;
+  const [visit] = parseSiriStopMonitoring({ stopCode: "17038", body: cancelledBody }).visits;
   expect(visit.status).toBe("cancelled");
   expect(visit.platform).toBe("3");
   expect(visit.aimedArrival?.toISOString()).toBe("2026-12-15T07:03:00.000Z");
@@ -187,22 +192,28 @@ function at(time: string): Date {
 
 test("matchPlanned picks the nearest planned call a live ETA can belong to", () => {
   const planned = [at("05:00"), at("08:50"), at("09:03"), at("09:30")];
-  expect(matchPlanned(at("09:10"), planned)).toEqual(at("09:03"));
+  expect(matchPlanned({ expected: at("09:10"), planned })).toEqual(at("09:03"));
   // Running late: the only planned call is hours earlier, but within 4 hours.
-  expect(matchPlanned(at("11:00"), [at("08:50")])).toEqual(at("08:50"));
+  expect(matchPlanned({ expected: at("11:00"), planned: [at("08:50")] })).toEqual(at("08:50"));
   // Too far either way: no match rather than a wrong one.
-  expect(matchPlanned(at("10:00"), [at("05:00"), at("10:30")])).toBeUndefined();
-  expect(delayMinutes(at("09:10"), at("09:03"))).toBe(7);
-  expect(delayMinutes(at("09:01"), at("09:03"))).toBe(-2);
+  expect(
+    matchPlanned({ expected: at("10:00"), planned: [at("05:00"), at("10:30")] }),
+  ).toBeUndefined();
+  expect(delayMinutes({ expected: at("09:10"), planned: at("09:03") })).toBe(7);
+  expect(delayMinutes({ expected: at("09:01"), planned: at("09:03") })).toBe(-2);
   expect(isCancelled("Cancelled")).toBe(true);
   expect(isCancelled("onTime")).toBe(false);
   expect(isCancelled(undefined)).toBe(false);
 });
 
 test("readTextLimited reads bodies up to the cap and refuses larger ones", async () => {
-  expect(await readTextLimited(new Response("hello"), 5, "test")).toBe("hello");
+  expect(
+    await readTextLimited({ response: new Response("hello"), maxBytes: 5, label: "test" }),
+  ).toBe("hello");
   const declared = new Response("x", { headers: { "content-length": "999" } });
-  expect(await rejectionMessage(readTextLimited(declared, 5, "test"))).toContain("larger than 5");
+  expect(
+    await rejectionMessage(readTextLimited({ response: declared, maxBytes: 5, label: "test" })),
+  ).toContain("larger than 5");
   const streamed = new Response(
     new ReadableStream({
       start(controller) {
@@ -212,7 +223,9 @@ test("readTextLimited reads bodies up to the cap and refuses larger ones", async
       },
     }),
   );
-  expect(await rejectionMessage(readTextLimited(streamed, 5, "test"))).toContain("larger than 5");
+  expect(
+    await rejectionMessage(readTextLimited({ response: streamed, maxBytes: 5, label: "test" })),
+  ).toContain("larger than 5");
 });
 
 async function rejectionMessage(promise: Promise<unknown>): Promise<string> {

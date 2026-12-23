@@ -13,10 +13,10 @@ export const getLineSchedule = defineTool({
     "date?": serviceDate,
     "stop_code?": stopCode,
     "from_time?": clockTime("HH:MM, default 00:00"),
-    "hours?": documented(
-      type("0.25 <= number <= 28"),
-      "Window length in hours (default whole service day).",
-    ),
+    "hours?": documented({
+      schema: type("0.25 <= number <= 28"),
+      description: "Window length in hours (default whole service day).",
+    }),
   }),
-  run: async (service, args) => await service.getLineSchedule(args),
+  run: async ({ service, args }) => await service.getLineSchedule(args),
 });

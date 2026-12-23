@@ -1,6 +1,13 @@
 import { inflateRawSync } from "node:zlib";
 import { fetchWithTimeout } from "../util/http.ts";
-import type { RemoteFileInfo, ZipEntry } from "./zip-range.types.ts";
+import type {
+  RemoteFileInfo,
+  ZipEntry,
+  FetchRangeOptions,
+  ReadUInt64Options,
+  ParseCentralDirectoryOptions,
+  ZipStreamOptions,
+} from "./zip-range.types.ts";
 
 const EOCD_SIGNATURE = 0x06054b50;
 const ZIP64_EOCD_LOCATOR_SIGNATURE = 0x07064b50;
@@ -23,8 +30,9 @@ const MAX_INFLATED_ENTRY_BYTES = 256 * 1024 * 1024;
  * Download bytes `start..endInclusive` of a remote file with an HTTP Range
  * request. If the server ignores Range (HTTP 200) the slice is cut locally.
  */
-async function fetchRange(url: string, start: number, endInclusive: number): Promise<Buffer> {
-  const response = await fetchWithTimeout(url, {
+async function fetchRange({ url, start, endInclusive }: FetchRangeOptions): Promise<Buffer> {
+  const response = await fetchWithTimeout({
+    url,
     headers: { Range: `bytes=${start}-${endInclusive}` },
     timeoutMs: 120_000,
   });
@@ -40,7 +48,7 @@ async function fetchRange(url: string, start: number, endInclusive: number): Pro
 
 /** HEAD the remote file for its total size and Last-Modified header. */
 async function fetchFileInfo(url: string): Promise<RemoteFileInfo> {
-  const response = await fetchWithTimeout(url, { method: "HEAD", timeoutMs: 30_000 });
+  const response = await fetchWithTimeout({ url, method: "HEAD", timeoutMs: 30_000 });
   const length = Number(response.headers.get("content-length"));
   if (!response.ok || !Number.isFinite(length) || length <= 0) {
     throw new Error(`Could not determine size of ${url} (HTTP ${response.status})`);
@@ -53,7 +61,7 @@ async function fetchFileInfo(url: string): Promise<RemoteFileInfo> {
 }
 
 /** Read a little-endian 64-bit integer as a JS number (safe below 2^53 bytes). */
-function readUInt64(buffer: Buffer, offset: number): number {
+function readUInt64({ buffer, offset }: ReadUInt64Options): number {
   return Number(buffer.readBigUInt64LE(offset));
 }
 
@@ -63,7 +71,10 @@ function readUInt64(buffer: Buffer, offset: number): number {
  * of 0xFFFFFFFF mean "the real 64-bit value is in the ZIP64 extra field"
  * (header id 0x0001), which the MOT archive uses because it is large.
  */
-export function parseCentralDirectory(directory: Buffer, count: number): ZipEntry[] {
+export function parseCentralDirectory({
+  directory,
+  count,
+}: ParseCentralDirectoryOptions): ZipEntry[] {
   const entries: ZipEntry[] = [];
   let position = 0;
   for (let index = 0; index < count && position + 46 <= directory.length; index++) {
@@ -87,15 +98,15 @@ export function parseCentralDirectory(directory: Buffer, count: number): ZipEntr
       if (headerId === 0x0001) {
         let valuePosition = extraPosition + 4;
         if (uncompressedSize === 0xffffffff) {
-          uncompressedSize = readUInt64(directory, valuePosition);
+          uncompressedSize = readUInt64({ buffer: directory, offset: valuePosition });
           valuePosition += 8;
         }
         if (compressedSize === 0xffffffff) {
-          compressedSize = readUInt64(directory, valuePosition);
+          compressedSize = readUInt64({ buffer: directory, offset: valuePosition });
           valuePosition += 8;
         }
         if (localHeaderOffset === 0xffffffff) {
-          localHeaderOffset = readUInt64(directory, valuePosition);
+          localHeaderOffset = readUInt64({ buffer: directory, offset: valuePosition });
         }
       }
       extraPosition += 4 + fieldSize;
@@ -150,7 +161,11 @@ export class RemoteZip {
       info.size,
       MAX_EOCD_LENGTH + ZIP64_LOCATOR_LENGTH + ZIP64_EOCD_LENGTH,
     );
-    const tail = await fetchRange(this.url, info.size - tailLength, info.size - 1);
+    const tail = await fetchRange({
+      url: this.url,
+      start: info.size - tailLength,
+      endInclusive: info.size - 1,
+    });
     let eocd = -1;
     for (let position = tail.length - 22; position >= 0; position--) {
       if (tail.readUInt32LE(position) === EOCD_SIGNATURE) {
@@ -167,20 +182,24 @@ export class RemoteZip {
 
     const locator = eocd - ZIP64_LOCATOR_LENGTH;
     if (locator >= 0 && tail.readUInt32LE(locator) === ZIP64_EOCD_LOCATOR_SIGNATURE) {
-      const zip64Offset = readUInt64(tail, locator + 8);
-      const zip64 = await fetchRange(this.url, zip64Offset, zip64Offset + ZIP64_EOCD_LENGTH - 1);
+      const zip64Offset = readUInt64({ buffer: tail, offset: locator + 8 });
+      const zip64 = await fetchRange({
+        url: this.url,
+        start: zip64Offset,
+        endInclusive: zip64Offset + ZIP64_EOCD_LENGTH - 1,
+      });
       if (zip64.readUInt32LE(0) === ZIP64_EOCD_SIGNATURE) {
-        count = readUInt64(zip64, 32);
-        directorySize = readUInt64(zip64, 40);
-        directoryOffset = readUInt64(zip64, 48);
+        count = readUInt64({ buffer: zip64, offset: 32 });
+        directorySize = readUInt64({ buffer: zip64, offset: 40 });
+        directoryOffset = readUInt64({ buffer: zip64, offset: 48 });
       }
     }
-    const directory = await fetchRange(
-      this.url,
-      directoryOffset,
-      directoryOffset + directorySize - 1,
-    );
-    this.entries = parseCentralDirectory(directory, count);
+    const directory = await fetchRange({
+      url: this.url,
+      start: directoryOffset,
+      endInclusive: directoryOffset + directorySize - 1,
+    });
+    this.entries = parseCentralDirectory({ directory, count });
     return this.entries;
   }
 
@@ -192,11 +211,12 @@ export class RemoteZip {
   async read(name: string): Promise<Buffer> {
     const entry = await this.entry(name);
     const slack = 30 + 1024;
-    const raw = await fetchRange(
-      this.url,
-      entry.localHeaderOffset,
-      Math.min(entry.localHeaderOffset + slack + entry.compressedSize, this.size ?? Infinity) - 1,
-    );
+    const raw = await fetchRange({
+      url: this.url,
+      start: entry.localHeaderOffset,
+      endInclusive:
+        Math.min(entry.localHeaderOffset + slack + entry.compressedSize, this.size ?? Infinity) - 1,
+    });
     if (raw.readUInt32LE(0) !== LOCAL_HEADER_SIGNATURE) {
       throw new Error(`Corrupt local header for ${name}`);
     }
@@ -235,13 +255,16 @@ export class RemoteZip {
    * The local header is read first (its length varies), then the compressed
    * bytes come in one Range request and are inflated as they arrive.
    */
-  async stream(name: string, timeoutMs = 30 * 60_000): Promise<ReadableStream<Uint8Array>> {
+  async stream({
+    name,
+    timeoutMs = 30 * 60_000,
+  }: ZipStreamOptions): Promise<ReadableStream<Uint8Array>> {
     const entry = await this.entry(name);
-    const header = await fetchRange(
-      this.url,
-      entry.localHeaderOffset,
-      entry.localHeaderOffset + 29,
-    );
+    const header = await fetchRange({
+      url: this.url,
+      start: entry.localHeaderOffset,
+      endInclusive: entry.localHeaderOffset + 29,
+    });
     if (header.readUInt32LE(0) !== LOCAL_HEADER_SIGNATURE) {
       throw new Error(`Corrupt local header for ${name}`);
     }
@@ -253,7 +276,8 @@ export class RemoteZip {
     if (entry.compressedSize === 0) {
       return new Blob([]).stream();
     }
-    const response = await fetchWithTimeout(this.url, {
+    const response = await fetchWithTimeout({
+      url: this.url,
       headers: { Range: `bytes=${dataStart}-${dataStart + entry.compressedSize - 1}` },
       timeoutMs,
     });

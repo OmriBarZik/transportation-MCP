@@ -12,5 +12,5 @@ export const getLineStops = defineTool({
     line_ref: lineRef,
     "date?": serviceDate,
   }),
-  run: async (service, args) => await service.getLineStops(args),
+  run: async ({ service, args }) => await service.getLineStops(args),
 });

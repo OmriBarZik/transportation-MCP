@@ -2,10 +2,16 @@ import { Database } from "bun:sqlite";
 import { S3Client } from "bun";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
-import type { BackupTarget, PlatformStoreOptions } from "./platform-store.types.ts";
+import type {
+  OpenedPlatformStore,
+  PlatformStoreOptions,
+  TrainAtStop,
+  RecordPlatformOptions,
+  BackupOptions,
+} from "./platform-store.types.ts";
 
 /** Key of one train at one station in the in-memory index. */
-function platformKey(train: string, stopCode: string): string {
+function platformKey({ train, stopCode }: TrainAtStop): string {
   return `${train}:${stopCode}`;
 }
 
@@ -24,7 +30,7 @@ export class PlatformStore {
   private changes = 0;
 
   /** Use `PlatformStore.open`. */
-  private constructor(database: Database, backupPath?: string) {
+  private constructor({ database, backupPath }: OpenedPlatformStore) {
     this.database = database;
     this.backupPath = backupPath;
     database.run("PRAGMA journal_mode = WAL");
@@ -43,7 +49,7 @@ export class PlatformStore {
       )
       .all();
     for (const row of rows) {
-      this.platforms.set(platformKey(row.train, row.stop_code), row.platform);
+      this.platforms.set(platformKey({ train: row.train, stopCode: row.stop_code }), row.platform);
     }
   }
 
@@ -60,7 +66,10 @@ export class PlatformStore {
     if (!inMemory) {
       mkdirSync(dirname(options.path), { recursive: true });
     }
-    return new PlatformStore(new Database(options.path, { create: true }), options.backupPath);
+    return new PlatformStore({
+      database: new Database(options.path, { create: true }),
+      backupPath: options.backupPath,
+    });
   }
 
   /** Number of (train, station) platforms known. */
@@ -74,13 +83,13 @@ export class PlatformStore {
   }
 
   /** The platform a train uses at a station, when one has been seen. */
-  lookup(train: string, stopCode: string): string | undefined {
-    return this.platforms.get(platformKey(train, stopCode));
+  lookup({ train, stopCode }: TrainAtStop): string | undefined {
+    return this.platforms.get(platformKey({ train, stopCode }));
   }
 
   /** Record a platform seen in live data; writes only when it is new or changed. */
-  record(train: string, stopCode: string, platform: string, seenAt = new Date()): void {
-    const key = platformKey(train, stopCode);
+  record({ train, stopCode, platform, seenAt = new Date() }: RecordPlatformOptions): void {
+    const key = platformKey({ train, stopCode });
     if (this.platforms.get(key) === platform) {
       return;
     }
@@ -99,7 +108,7 @@ export class PlatformStore {
    * safe while the server writes), then upload it when a target is given.
    * Returns the backup file's path.
    */
-  async backup(target?: BackupTarget, now = new Date()): Promise<string> {
+  async backup({ target, now = new Date() }: BackupOptions): Promise<string> {
     if (!this.backupPath) {
       throw new Error("this platform store has no backup path");
     }

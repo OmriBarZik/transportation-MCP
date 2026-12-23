@@ -12,16 +12,22 @@ export const getServiceAlerts = defineTool({
   input: type({
     "stop_code?": stopCode,
     "line_ref?": lineRef,
-    "line?": documented(type("string <= 200"), 'Line number as on the sign, e.g. "480".'),
-    "operator?": documented(
-      type("string <= 200"),
-      "Operator name or operator_id (see list_operators).",
-    ),
-    "include_upcoming?": documented(
-      type("boolean"),
-      "Also return alerts that start later. Default false.",
-    ),
-    "limit?": documented(type("1 <= number.integer <= 100"), "Maximum alerts. Default 30."),
+    "line?": documented({
+      schema: type("string <= 200"),
+      description: 'Line number as on the sign, e.g. "480".',
+    }),
+    "operator?": documented({
+      schema: type("string <= 200"),
+      description: "Operator name or operator_id (see list_operators).",
+    }),
+    "include_upcoming?": documented({
+      schema: type("boolean"),
+      description: "Also return alerts that start later. Default false.",
+    }),
+    "limit?": documented({
+      schema: type("1 <= number.integer <= 100"),
+      description: "Maximum alerts. Default 30.",
+    }),
   }),
-  run: async (service, args) => await service.getServiceAlerts(args),
+  run: async ({ service, args }) => await service.getServiceAlerts(args),
 });

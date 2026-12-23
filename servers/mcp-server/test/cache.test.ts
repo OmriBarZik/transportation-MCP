@@ -21,9 +21,12 @@ test("Cache shares one load between concurrent callers and serves hits", async (
     await Bun.sleep(20);
     return { value: loads };
   };
-  const [first, second] = await Promise.all([cache.get("stop", loader), cache.get("stop", loader)]);
+  const [first, second] = await Promise.all([
+    cache.get({ key: "stop", loader }),
+    cache.get({ key: "stop", loader }),
+  ]);
   expect(first).toBe(second);
-  expect(await cache.get("stop", loader)).toBe(first);
+  expect(await cache.get({ key: "stop", loader })).toBe(first);
   expect(loads).toBe(1);
 });
 
@@ -32,9 +35,9 @@ test("Cache entries expire after their lifetime", async () => {
   let loads = 0;
   /** Count calls. */
   const loader = async (): Promise<{ value: number }> => await Promise.resolve({ value: ++loads });
-  await cache.get("stop", loader);
+  await cache.get({ key: "stop", loader });
   await Bun.sleep(60);
-  expect((await cache.get("stop", loader)).value).toBe(2);
+  expect((await cache.get({ key: "stop", loader })).value).toBe(2);
 });
 
 test("Cache with a lifetime of 0 does not cache", async () => {
@@ -42,8 +45,8 @@ test("Cache with a lifetime of 0 does not cache", async () => {
   let loads = 0;
   /** Count calls. */
   const loader = async (): Promise<{ value: number }> => await Promise.resolve({ value: ++loads });
-  await cache.get("stop", loader);
-  await cache.get("stop", loader);
+  await cache.get({ key: "stop", loader });
+  await cache.get({ key: "stop", loader });
   expect(loads).toBe(2);
   expect(cache.size).toBe(0);
 });
@@ -51,16 +54,25 @@ test("Cache with a lifetime of 0 does not cache", async () => {
 test("Cache does not keep failed loads", async () => {
   const cache = new Cache<{ value: number }>({ ttlMs: 60_000, max: 10 });
   const error = await rejectionOf(
-    cache.get("stop", async () => await Promise.reject(new Error("upstream down"))),
+    cache.get({
+      key: "stop",
+      loader: async () => await Promise.reject(new Error("upstream down")),
+    }),
   );
   expect(errorMessage(error)).toBe("upstream down");
-  expect((await cache.get("stop", async () => await Promise.resolve({ value: 1 }))).value).toBe(1);
+  expect(
+    (await cache.get({ key: "stop", loader: async () => await Promise.resolve({ value: 1 }) }))
+      .value,
+  ).toBe(1);
 });
 
 test("Cache stays within its size budget and can be cleared", async () => {
   const cache = new Cache<{ text: string }>({ max: 100, maxSize: 100, sizeOf: jsonSize });
   for (let index = 0; index < 10; index++) {
-    await cache.get(`key${index}`, async () => await Promise.resolve({ text: "x".repeat(20) }));
+    await cache.get({
+      key: `key${index}`,
+      loader: async () => await Promise.resolve({ text: "x".repeat(20) }),
+    });
   }
   // Each entry is ~31 bytes of JSON, so only three fit in 100.
   expect(cache.size).toBe(3);

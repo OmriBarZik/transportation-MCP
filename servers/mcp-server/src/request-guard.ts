@@ -17,15 +17,18 @@ export type RequestGuardOptions = {
   allowedOrigins: readonly string[];
 };
 
+/** A request and what it is checked against. */
+export type GuardRequestOptions = { request: Request; allowed: RequestGuardOptions };
+
 /** A 403 response when the request must be refused, otherwise `undefined`. */
-export function guardRequest(request: Request, options: RequestGuardOptions): Response | undefined {
+export function guardRequest({ request, allowed }: GuardRequestOptions): Response | undefined {
   const origin = request.headers.get("origin");
-  if (origin !== null && !options.allowedOrigins.includes(origin.toLowerCase())) {
+  if (origin !== null && !allowed.allowedOrigins.includes(origin.toLowerCase())) {
     return forbidden(`origin not allowed: ${origin}`);
   }
-  if (options.allowedHosts.length > 0) {
+  if (allowed.allowedHosts.length > 0) {
     const host = hostnameOf(request.headers.get("host"));
-    if (host === undefined || !options.allowedHosts.includes(host)) {
+    if (host === undefined || !allowed.allowedHosts.includes(host)) {
       return forbidden(`host not allowed: ${request.headers.get("host") ?? "(none)"}`);
     }
   }

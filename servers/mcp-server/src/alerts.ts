@@ -1,13 +1,14 @@
 import { isActive } from "./sources/service-alerts.ts";
 import { normalize } from "./util/text.ts";
 import { toIsraelIso } from "./util/time.ts";
-import type { GetServiceAlertsArgs } from "./alerts.types.ts";
-import type { GtfsStatic } from "./sources/gtfs-static.ts";
 import type {
-  InformedEntity,
-  ServiceAlert,
-  TranslatedText,
-} from "./sources/service-alerts.types.ts";
+  InLanguageOptions,
+  IsUpcomingOptions,
+  EntityMatchesOptions,
+  FormatAlertsOptions,
+} from "./alerts.types.ts";
+import type { GtfsStatic } from "./sources/gtfs-static.ts";
+import type { InformedEntity, ServiceAlert } from "./sources/service-alerts.types.ts";
 import type { JsonObject } from "./service.types.ts";
 
 /** At most this many affected lines and stops are listed per alert. */
@@ -19,7 +20,7 @@ function compact(object: JsonObject): JsonObject {
 }
 
 /** The text in one language, falling back to an untagged translation for Hebrew. */
-function inLanguage(text: TranslatedText, language: string): string | undefined {
+function inLanguage({ text, language }: InLanguageOptions): string | undefined {
   return (
     text[language] ?? (language === "he" ? (text.default ?? Object.values(text)[0]) : undefined)
   );
@@ -31,7 +32,7 @@ function routeIdOf(entity: InformedEntity): string | undefined {
 }
 
 /** True when the start of an alert is still ahead and none of its periods is current. */
-function isUpcoming(serviceAlert: ServiceAlert, at: Date): boolean {
+function isUpcoming({ serviceAlert, at }: IsUpcomingOptions): boolean {
   return serviceAlert.activePeriods.some(
     (period) => period.start !== undefined && period.start > at,
   );
@@ -56,7 +57,7 @@ export class AlertFormatter {
   }
 
   /** True when one entity satisfies every filter given. */
-  private entityMatches(entity: InformedEntity, args: GetServiceAlertsArgs): boolean {
+  private entityMatches({ entity, args }: EntityMatchesOptions): boolean {
     const routeId = routeIdOf(entity);
     const route = routeId ? this.gtfs.getRoute(routeId) : undefined;
     if (
@@ -111,33 +112,35 @@ export class AlertFormatter {
     );
     return compact({
       id: serviceAlert.id,
-      header: inLanguage(serviceAlert.header, "he"),
-      header_en: inLanguage(serviceAlert.header, "en"),
-      header_ar: inLanguage(serviceAlert.header, "ar"),
-      description: inLanguage(serviceAlert.description, "he"),
-      description_en: inLanguage(serviceAlert.description, "en"),
-      description_ar: inLanguage(serviceAlert.description, "ar"),
+      header: inLanguage({ text: serviceAlert.header, language: "he" }),
+      header_en: inLanguage({ text: serviceAlert.header, language: "en" }),
+      header_ar: inLanguage({ text: serviceAlert.header, language: "ar" }),
+      description: inLanguage({ text: serviceAlert.description, language: "he" }),
+      description_en: inLanguage({ text: serviceAlert.description, language: "en" }),
+      description_ar: inLanguage({ text: serviceAlert.description, language: "ar" }),
       cause: serviceAlert.cause,
       effect: serviceAlert.effect,
       active: periods.length ? periods : undefined,
-      url: inLanguage(serviceAlert.url, "he") ?? inLanguage(serviceAlert.url, "en"),
+      url:
+        inLanguage({ text: serviceAlert.url, language: "he" }) ??
+        inLanguage({ text: serviceAlert.url, language: "en" }),
       affects: affects.slice(0, AFFECTS_LIMIT),
       affects_total: affects.length > AFFECTS_LIMIT ? affects.length : undefined,
     });
   }
 
   /** The alerts that are current (and upcoming, if asked) and match the filters. */
-  format(alerts: ServiceAlert[], args: GetServiceAlertsArgs, at: Date): JsonObject[] {
+  format({ alerts, args, at }: FormatAlertsOptions): JsonObject[] {
     const filtered = Boolean(args.stop_code || args.line_ref || args.line || args.operator);
     return alerts
       .filter(
         (serviceAlert) =>
-          isActive(serviceAlert, at) ||
-          (args.include_upcoming === true && isUpcoming(serviceAlert, at)),
+          isActive({ serviceAlert, at }) ||
+          (args.include_upcoming === true && isUpcoming({ serviceAlert, at })),
       )
       .filter(
         (serviceAlert) =>
-          !filtered || serviceAlert.informed.some((entity) => this.entityMatches(entity, args)),
+          !filtered || serviceAlert.informed.some((entity) => this.entityMatches({ entity, args })),
       )
       .slice(0, args.limit ?? 30)
       .map((serviceAlert) => this.formatAlert(serviceAlert));

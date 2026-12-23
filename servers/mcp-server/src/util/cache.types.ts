@@ -10,3 +10,9 @@ export type CacheOptions<Value> = {
 
 /** What `Cache.get` runs on a miss. */
 export type CacheLoader<Value> = () => Promise<Value>;
+
+export type CacheGetOptions<Value> = {
+  key: string;
+  /** Runs on a miss; its result is cached. */
+  loader: CacheLoader<Value>;
+};

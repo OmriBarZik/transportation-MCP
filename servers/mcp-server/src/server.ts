@@ -13,8 +13,8 @@ import { PROMPTS } from "./prompts/index.ts";
 import { DATA_SOURCES_MD, DATA_SOURCES_RESOURCE } from "./resources/data-sources.ts";
 import { TOOLS } from "./tools/index.ts";
 import { TRANSIT_VIEW_RESOURCE, readTransitView } from "./ui/view.ts";
-import type { Counter, Metrics } from "@transit/metrics";
-import type { TransitService } from "./service.ts";
+import type { Counter } from "@transit/metrics";
+import type { CreateToolCallCounterOptions, CreateServerOptions } from "./server.types.ts";
 
 export const SERVER_NAME = "israel-transit";
 export const SERVER_VERSION = "0.1.0";
@@ -39,8 +39,9 @@ const PROMPTS_BY_NAME = new Map(PROMPTS.map((prompt) => [prompt.listing.name, pr
  * Counts tool calls by tool name, and nothing else about them: who called and
  * with what arguments is never recorded.
  */
-export function createToolCallCounter(metrics: Metrics, service: TransitService): Counter {
-  return metrics.counter("tool.calls", {
+export function createToolCallCounter({ metrics, service }: CreateToolCallCounterOptions): Counter {
+  return metrics.counter({
+    name: "tool.calls",
     description: "MCP tool calls",
     series: TOOLS.filter((tool) => tool.enabled(service)).map((tool) => ({
       tool: tool.listing.name,
@@ -53,7 +54,7 @@ export function createToolCallCounter(metrics: Metrics, service: TransitService)
  * low-level `Server` and our own registry (src/tools, src/prompts) so that
  * schemas are arktype and their JSON Schema, with no zod in this package.
  */
-export function createServer(service: TransitService, toolCalls?: Counter): Server {
+export function createServer({ service, toolCalls }: CreateServerOptions): Server {
   const server = new Server(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: INSTRUCTIONS },
@@ -68,7 +69,7 @@ export function createServer(service: TransitService, toolCalls?: Counter): Serv
     }
     // Only for a tool that exists: an unknown name would be a new series each time.
     toolCalls?.add({ tool: tool.listing.name });
-    return await tool.call(service, request.params.arguments);
+    return await tool.call({ service, args: request.params.arguments });
   });
   server.setRequestHandler(ListPromptsRequestSchema, () => ({
     prompts: PROMPTS.map((prompt) => prompt.listing),

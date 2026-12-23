@@ -32,3 +32,14 @@ export type Logger = {
   /** A logger whose scope is `<scope>:<childScope>`, sharing level, format and sink. */
   child(childScope: string, fields?: LogFields): Logger;
 };
+
+export type FormatLineOptions = {
+  format: LogFormat;
+  time: Date;
+  level: LogLevel;
+  scope: string;
+  message: string;
+  fields: LogFields;
+};
+
+export type WriteOptions = { lineLevel: LogLevel; message: string; fields?: LogFields };

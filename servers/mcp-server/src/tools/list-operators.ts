@@ -8,5 +8,5 @@ export const listOperators = defineTool({
   description:
     "All public transport operators (agencies) in the MOT feed: Egged, Dan, Metropoline, Israel Railways, light rail operators, etc.",
   input: type({}),
-  run: async (service) => await service.listOperators(),
+  run: async ({ service }) => await service.listOperators(),
 });

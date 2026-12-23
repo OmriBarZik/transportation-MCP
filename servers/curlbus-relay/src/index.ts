@@ -3,9 +3,7 @@ import { createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { readConfig } from "./config.ts";
 import { CurlbusRelay, notFound } from "./relay.ts";
-import type { Server } from "bun";
-import type { Logger } from "@transit/logger";
-import type { Metrics } from "@transit/metrics";
+import type { StopOnSignalOptions } from "./index.types.ts";
 
 const RELAY_VERSION = "0.1.0";
 
@@ -15,7 +13,7 @@ const RELAY_VERSION = "0.1.0";
  * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
  * mid-request when Docker's stop timeout runs out.
  */
-function stopOnSignal(server: Server<undefined>, metrics: Metrics, logger: Logger): void {
+function stopOnSignal({ server, metrics, logger }: StopOnSignalOptions): void {
   const stop = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info("stopping", { signal });
     await server.stop();
@@ -58,7 +56,7 @@ function serve(): void {
     routes: relay.routes(),
     fetch: notFound,
   });
-  stopOnSignal(server, metrics, logger);
+  stopOnSignal({ server, metrics, logger });
   logger.info("listening", { url: server.url.href, upstream: config.curlbusUrl });
 }
 

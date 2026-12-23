@@ -70,7 +70,7 @@ test("GtfsStatic translates names whose gershayim are spelled differently from t
     "stops.txt": `${fixtureFiles["stops.txt"]}37359,17090,נתב''ג,,32.00036,34.870481,0,,\n`,
   });
   expect(quoted.getStop("17090")?.nameEn).toBe("Ben Gurion Airport");
-  expect(quoted.translate("נתב''ג")).toBe("Ben Gurion Airport");
+  expect(quoted.translate({ hebrew: "נתב''ג" })).toBe("Ben Gurion Airport");
 });
 
 test("GtfsStatic finds train stations by the names people use, in either language", () => {
@@ -112,10 +112,12 @@ test("GtfsStatic searches routes by number, operator and text; trains use route_
 const cacheDir = mkdtempSync(join(tmpdir(), "gtfs-cache-"));
 
 test("cacheFilePath allows only the fixed GTFS file names inside the cache directory", () => {
-  expect(cacheFilePath(cacheDir, "stops.txt")).toBe(join(cacheDir, "stops.txt"));
-  expect(cacheFilePath(cacheDir, "meta.json")).toBe(join(cacheDir, "meta.json"));
-  expect(() => cacheFilePath(cacheDir, "../../etc/passwd")).toThrow(/unexpected cache file/);
-  expect(() => cacheFilePath(cacheDir, "trips.txt")).toThrow(/unexpected cache file/);
+  expect(cacheFilePath({ cacheDir, fileName: "stops.txt" })).toBe(join(cacheDir, "stops.txt"));
+  expect(cacheFilePath({ cacheDir, fileName: "meta.json" })).toBe(join(cacheDir, "meta.json"));
+  expect(() => cacheFilePath({ cacheDir, fileName: "../../etc/passwd" })).toThrow(
+    /unexpected cache file/,
+  );
+  expect(() => cacheFilePath({ cacheDir, fileName: "trips.txt" })).toThrow(/unexpected cache file/);
 });
 
 const body: unknown = JSON.parse(
@@ -124,8 +126,8 @@ const body: unknown = JSON.parse(
 const config = readConfig({});
 const fakeRealtime: RealtimeSource = {
   providerNames: ["fake"],
-  getStopVisits: (code: string) => {
-    const result = parseCurlbus(code, body);
+  getStopVisits: ({ stopCode }) => {
+    const result = parseCurlbus({ stopCode, body });
     // Shift ETAs so they are in the future relative to now.
     const base = result.visits[0].expectedArrival?.getTime() ?? 0;
     result.visits.forEach((visit, index) => {
@@ -135,10 +137,7 @@ const fakeRealtime: RealtimeSource = {
     return Promise.resolve(result);
   },
 };
-const service = new TransitService(config, {
-  gtfs: makeGtfs(),
-  realtime: fakeRealtime,
-});
+const service = new TransitService({ config, gtfs: makeGtfs(), realtime: fakeRealtime });
 
 test("TransitService.getStopArrivals groups by line and enriches from GTFS", async () => {
   const result = await service.getStopArrivals({ stop_code: "21472" });

@@ -34,9 +34,9 @@ export type StopMonitoringResult = {
   provider: string;
 };
 
-export type StopVisitsOptions = { previewMinutes: number; lineRef?: string };
+export type StopVisitsOptions = { stopCode: string; previewMinutes: number; lineRef?: string };
 
 export type RealtimeProvider = {
   readonly name: string;
-  getStopVisits(stopCode: string, options: StopVisitsOptions): Promise<StopMonitoringResult>;
+  getStopVisits(options: StopVisitsOptions): Promise<StopMonitoringResult>;
 };

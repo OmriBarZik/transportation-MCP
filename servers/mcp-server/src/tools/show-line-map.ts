@@ -13,5 +13,5 @@ export const showLineMap = defineTool({
     line_ref: lineRef,
     "date?": serviceDate,
   }),
-  run: async (service, args) => await service.getLineStops(args),
+  run: async ({ service, args }) => await service.getLineStops(args),
 });

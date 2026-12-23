@@ -32,28 +32,31 @@ function varint(value: number): number[] {
 }
 
 /** A varint field. */
-function intField(field: number, value: number): number[] {
+function intField({ field, value }: { field: number; value: number }): number[] {
   return [...varint(field * 8), ...varint(value)];
 }
 
 /** A length-delimited field holding a message or bytes. */
-function bytesField(field: number, body: number[]): number[] {
+function bytesField({ field, body }: { field: number; body: number[] }): number[] {
   return [...varint(field * 8 + 2), ...varint(body.length), ...body];
 }
 
 /** A string field. */
-function textField(field: number, value: string): number[] {
-  return bytesField(field, [...encoder.encode(value)]);
+function textField({ field, value }: { field: number; value: string }): number[] {
+  return bytesField({ field, body: [...encoder.encode(value)] });
 }
 
 /** A TranslatedString with one translation per language. */
-function translated(field: number, texts: Record<string, string>): number[] {
-  return bytesField(
+function translated({ field, texts }: { field: number; texts: Record<string, string> }): number[] {
+  return bytesField({
     field,
-    Object.entries(texts).flatMap(([language, value]) =>
-      bytesField(1, [...textField(1, value), ...textField(2, language)]),
+    body: Object.entries(texts).flatMap(([language, value]) =>
+      bytesField({
+        field: 1,
+        body: [...textField({ field: 1, value }), ...textField({ field: 2, value: language })],
+      }),
     ),
-  );
+  });
 }
 
 /**
@@ -62,12 +65,27 @@ function translated(field: number, texts: Record<string, string>): number[] {
  */
 function sampleFeed(): Uint8Array {
   const detour = [
-    ...bytesField(1, [...intField(1, NOW - 3600), ...intField(2, NOW + 3600)]),
-    ...bytesField(5, [...textField(2, "10933"), ...textField(5, "13103")]),
-    ...intField(6, 10),
-    ...intField(7, 4),
-    ...translated(10, { he: "קו 347 לא עוצר בעזריאלי", en: "Line 347 skips Azrieli" }),
-    ...translated(11, { he: "עקב עבודות", ar: "بسبب الأعمال" }),
+    ...bytesField({
+      field: 1,
+      body: [
+        ...intField({ field: 1, value: NOW - 3600 }),
+        ...intField({ field: 2, value: NOW + 3600 }),
+      ],
+    }),
+    ...bytesField({
+      field: 5,
+      body: [
+        ...textField({ field: 2, value: "10933" }),
+        ...textField({ field: 5, value: "13103" }),
+      ],
+    }),
+    ...intField({ field: 6, value: 10 }),
+    ...intField({ field: 7, value: 4 }),
+    ...translated({
+      field: 10,
+      texts: { he: "קו 347 לא עוצר בעזריאלי", en: "Line 347 skips Azrieli" },
+    }),
+    ...translated({ field: 11, texts: { he: "עקב עבודות", ar: "بسبب الأعمال" } }),
     // A fixed32 field the decoder does not know: skipped.
     0x7d,
     1,
@@ -76,16 +94,38 @@ function sampleFeed(): Uint8Array {
     4,
   ];
   const works = [
-    ...bytesField(1, intField(1, NOW + 86_400)),
-    ...bytesField(5, textField(1, "2")),
-    ...intField(7, 1),
-    ...translated(10, { he: "אין רכבות בשבת" }),
+    ...bytesField({ field: 1, body: intField({ field: 1, value: NOW + 86_400 }) }),
+    ...bytesField({ field: 5, body: textField({ field: 1, value: "2" }) }),
+    ...intField({ field: 7, value: 1 }),
+    ...translated({ field: 10, texts: { he: "אין רכבות בשבת" } }),
   ];
   return new Uint8Array([
-    ...bytesField(1, [...textField(1, "2.0"), ...intField(3, NOW)]),
-    ...bytesField(2, [...textField(1, "detour-1"), ...bytesField(5, detour)]),
-    ...bytesField(2, [...textField(1, "works-1"), ...bytesField(5, works)]),
-    ...bytesField(2, [...textField(1, "gone"), ...intField(2, 1), ...bytesField(5, works)]),
+    ...bytesField({
+      field: 1,
+      body: [...textField({ field: 1, value: "2.0" }), ...intField({ field: 3, value: NOW })],
+    }),
+    ...bytesField({
+      field: 2,
+      body: [
+        ...textField({ field: 1, value: "detour-1" }),
+        ...bytesField({ field: 5, body: detour }),
+      ],
+    }),
+    ...bytesField({
+      field: 2,
+      body: [
+        ...textField({ field: 1, value: "works-1" }),
+        ...bytesField({ field: 5, body: works }),
+      ],
+    }),
+    ...bytesField({
+      field: 2,
+      body: [
+        ...textField({ field: 1, value: "gone" }),
+        ...intField({ field: 2, value: 1 }),
+        ...bytesField({ field: 5, body: works }),
+      ],
+    }),
   ]);
 }
 
@@ -149,8 +189,8 @@ test("decodeServiceAlerts reads texts, periods, entities and enums, and skips de
       tripRouteId: undefined,
     },
   ]);
-  expect(isActive(detour, new Date(NOW * 1000))).toBe(true);
-  expect(isActive(works, new Date(NOW * 1000))).toBe(false);
+  expect(isActive({ serviceAlert: detour, at: new Date(NOW * 1000) })).toBe(true);
+  expect(isActive({ serviceAlert: works, at: new Date(NOW * 1000) })).toBe(false);
   expect(works.effect).toBe("no_service");
   expect(works.activePeriods[0].end).toBeUndefined();
 });
@@ -173,7 +213,8 @@ test("ServiceAlertsClient sends the key and reuses a fresh copy", async () => {
 });
 
 test("TransitService.getServiceAlerts filters by stop, line and operator and names what is affected", async () => {
-  const service = new TransitService(readConfig({}), {
+  const service = new TransitService({
+    config: readConfig({}),
     gtfs: makeGtfs(),
     alerts: feedClient(),
     platforms: null,
@@ -208,7 +249,7 @@ test("TransitService.getServiceAlerts filters by stop, line and operator and nam
 
 /** The tools a server lists for this service, and whether calling get_service_alerts is accepted. */
 async function listed(service: TransitService): Promise<string[]> {
-  const server = createServer(service);
+  const server = createServer({ service });
   const client = new Client({ name: "test", version: "0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -222,10 +263,15 @@ async function listed(service: TransitService): Promise<string[]> {
 
 test("server lists get_service_alerts only when the alerts feed is configured", async () => {
   const off = await listed(
-    new TransitService(readConfig({}), { gtfs: makeGtfs(), platforms: null }),
+    new TransitService({ config: readConfig({}), gtfs: makeGtfs(), platforms: null }),
   );
   const on = await listed(
-    new TransitService(readConfig({}), { gtfs: makeGtfs(), platforms: null, alerts: feedClient() }),
+    new TransitService({
+      config: readConfig({}),
+      gtfs: makeGtfs(),
+      platforms: null,
+      alerts: feedClient(),
+    }),
   );
   expect(off).not.toContain("get_service_alerts");
   expect(off).toContain("call refused");
@@ -246,6 +292,7 @@ test("readConfig turns alerts on only with a URL and a key, falling back to the 
     "own",
   );
   expect(
-    new TransitService(readConfig({ MOT_SIRI_API_KEY: "siri" }), { platforms: null }).alerts,
+    new TransitService({ config: readConfig({ MOT_SIRI_API_KEY: "siri" }), platforms: null })
+      .alerts,
   ).toBeUndefined();
 });

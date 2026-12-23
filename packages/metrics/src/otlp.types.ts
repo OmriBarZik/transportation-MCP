@@ -20,3 +20,7 @@ export type Source = {
   instance: string;
   startedAt: Date;
 };
+
+export type OtlpMetricOptions = { metric: MetricSnapshot; source: Source; now: Date };
+
+export type OtlpBodyOptions = { metrics: MetricSnapshot[]; source: Source; now: Date };

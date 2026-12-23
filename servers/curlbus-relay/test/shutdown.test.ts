@@ -21,7 +21,13 @@ function freePort(): number {
 }
 
 /** Read the process's stdout until a line contains this text. */
-async function waitForLine(stream: ReadableStream<Uint8Array>, text: string): Promise<void> {
+async function waitForLine({
+  stream,
+  text,
+}: {
+  stream: ReadableStream<Uint8Array>;
+  text: string;
+}): Promise<void> {
   const decoder = new TextDecoder();
   let seen = "";
   for await (const chunk of stream) {
@@ -58,7 +64,7 @@ test("relay finishes a request in flight on SIGTERM, then exits 0", async () => 
     stderr: "pipe",
   });
   const stdout = relay.stdout;
-  await waitForLine(stdout, "listening");
+  await waitForLine({ stream: stdout, text: "listening" });
 
   const response = fetch(`http://127.0.0.1:${port}/stops/21472`);
   await hit;

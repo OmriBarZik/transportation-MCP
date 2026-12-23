@@ -28,6 +28,16 @@ suspicious = "warn"
 "promise/prefer-await-to-then" = "error"
 "promise/prefer-await-to-callbacks" = "off"
 "no-console" = "error"
+# Not `max-params`: it also refuses callbacks whose signature a built-in or library sets.
+"no-restricted-syntax" = [
+  "error",
+  { selector = "FunctionDeclaration[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "MethodDefinition > FunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "VariableDeclarator > ArrowFunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "VariableDeclarator > FunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "TSMethodSignature[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "TSFunctionType[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+]
 "typescript/no-floating-promises" = "error"
 "no-restricted-imports" = [
   "error",
@@ -38,7 +48,7 @@ suspicious = "warn"
 
 [[lint.overrides]]
 files = ["packages/logger/src/**/*.ts"]
-rules = { "no-console" = "off" }
+rules = { "no-console" = "off", "no-restricted-syntax" = "off" }
 
 # Tests: bun:test only, and no describe (see .claude/rules/testing.md).
 [[lint.overrides]]

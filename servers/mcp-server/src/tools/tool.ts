@@ -4,7 +4,13 @@ import { mapData } from "../ui/map.ts";
 import { VIEW_TOOL_META } from "../ui/view.ts";
 import type { Type } from "arktype";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { ToolDefinition, ToolInputSchema, TransitTool } from "./tool.types.ts";
+import type {
+  DocumentedOptions,
+  ToolDefinition,
+  ToolInputSchema,
+  TransitTool,
+  ToolSuccessOptions,
+} from "./tool.types.ts";
 
 /** Annotations shared by every tool: all of them only read public data. */
 const READ_ONLY = {
@@ -18,11 +24,11 @@ const READ_ONLY = {
  * Attach a description for clients (it appears in the JSON Schema) while
  * keeping arktype's own wording in validation errors, or `expected` if given.
  */
-export function documented<Schema extends Type>(
-  schema: Schema,
-  description: string,
-  expected: string = schema.description,
-): Schema {
+export function documented<Schema extends Type>({
+  schema,
+  description,
+  expected = schema.description,
+}: DocumentedOptions<Schema>): Schema {
   return schema.configure({ description, expected: () => expected });
 }
 
@@ -46,7 +52,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
  * before. For a tool with a view, the same data is also `structuredContent`
  * for the view, plus `map`: its places as GeoJSON for any client map.
  */
-function toolSuccess(data: unknown, view: boolean): CallToolResult {
+function toolSuccess({ data, view }: ToolSuccessOptions): CallToolResult {
   const result: CallToolResult = {
     content: [{ type: "text", text: JSON.stringify(data) }],
   };
@@ -79,13 +85,16 @@ export function defineTool<Input extends object>(definition: ToolDefinition<Inpu
       ...(definition.view ? { _meta: VIEW_TOOL_META } : {}),
     },
     enabled: definition.enabled ?? ((): boolean => true),
-    call: async (service, args) => {
+    call: async ({ service, args }) => {
       const parsed = definition.input(args ?? {});
       if (parsed instanceof type.errors) {
         return toolFailure(new UserError(`Invalid arguments:\n${parsed.summary}`));
       }
       try {
-        return toolSuccess(await definition.run(service, parsed), definition.view === true);
+        return toolSuccess({
+          data: await definition.run({ service, args: parsed }),
+          view: definition.view === true,
+        });
       } catch (error) {
         return toolFailure(error);
       }

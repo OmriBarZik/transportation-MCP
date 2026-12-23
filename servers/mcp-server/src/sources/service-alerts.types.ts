@@ -1,3 +1,5 @@
+import type { ProtoField } from "../util/protobuf.types.ts";
+
 /** A text in several languages (GTFS-RT TranslatedString), keyed by language code ("he", "en", "ar"). */
 export type TranslatedText = Record<string, string>;
 
@@ -30,3 +32,9 @@ export type ServiceAlertsFeed = { timestamp?: Date; alerts: ServiceAlert[] };
 
 /** Where the alerts feed is and how long a fetched copy is kept. */
 export type ServiceAlertsOptions = { url: string; key: string; cacheSeconds: number };
+
+export type ProtoFieldOptions = { fields: ProtoField[]; number: number };
+
+export type ParseAlertOptions = { id: string; bytes: Uint8Array };
+
+export type IsActiveOptions = { serviceAlert: ServiceAlert; at: Date };
