@@ -5,6 +5,7 @@ import {
   MAX_MCP_BODY_BYTES,
   guardBodySize,
   guardRequest,
+  redirectBrowser,
 } from "../src/request-guard.ts";
 
 function request(headers: Record<string, string>): Request {
@@ -78,4 +79,20 @@ test("ConcurrencyLimit answers 503 past the cap and frees slots when requests fi
   expect((await first).status).toBe(200);
   const third = await limit.run(async () => await Promise.resolve(new Response("ok")));
   expect(third.status).toBe(200);
+});
+
+test("redirectBrowser sends a browser to the website and leaves MCP clients alone", () => {
+  const url = "https://transit.example.org/mcp";
+  const page = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
+  const redirect = redirectBrowser(new Request(url, { headers: { accept: page } }));
+  expect(redirect?.status).toBe(302);
+  expect(redirect?.headers.get("location")).toBe("/");
+  expect(redirect?.headers.get("cache-control")).toBe("no-store");
+  for (const accept of ["text/event-stream", "application/json, text/event-stream", "*/*"]) {
+    expect(redirectBrowser(new Request(url, { headers: { accept } }))).toBeUndefined();
+  }
+  expect(redirectBrowser(new Request(url))).toBeUndefined();
+  expect(
+    redirectBrowser(new Request(url, { method: "POST", headers: { accept: page } })),
+  ).toBeUndefined();
 });

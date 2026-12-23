@@ -1,7 +1,7 @@
-import { ASSETS } from "./assets.ts";
+import { ASSETS, ICONS } from "./assets.ts";
 import { renderNotFound, renderPage } from "./page.ts";
 import type { Language } from "./interactions.types.ts";
-import type { HtmlResponseProps, WebsiteProps } from "./website.types.ts";
+import type { HtmlResponseProps, Icon, WebsiteProps } from "./website.types.ts";
 
 /**
  * Sent with every page. The policy allows only this site's own files and no
@@ -32,6 +32,17 @@ function htmlResponse({ status, html }: HtmlResponseProps): Response {
 /** An answer with a status and no content. */
 function emptyResponse(status: number): Response {
   return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+/** An icon at a fixed address: kept for a day, since its address stays when it changes. */
+function iconResponse(icon: Icon): Response {
+  return new Response(icon.body, {
+    headers: {
+      "Content-Type": icon.type,
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 /** Fallback for paths no route matches (`Bun.serve({ fetch })`). */
@@ -74,6 +85,8 @@ export class Website {
       "/health": {
         GET: () => Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } }),
       },
+      "/favicon.ico": { GET: () => iconResponse(ICONS.favicon) },
+      "/apple-touch-icon.png": { GET: () => iconResponse(ICONS.apple) },
       "/assets/:hash/:file": {
         GET: (request: Bun.BunRequest<"/assets/:hash/:file">) => this.asset(request),
       },

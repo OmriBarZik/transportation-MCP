@@ -289,6 +289,20 @@ test("website files are kept for good only under their own address", async () =>
   }
 });
 
+test("website serves its icons at the addresses browsers ask for", async () => {
+  const page = await html("/");
+  for (const [path, type] of [
+    ["/favicon.ico", "image/x-icon"],
+    ["/apple-touch-icon.png", "image/png"],
+  ] as const) {
+    expect(page).toContain(`href="${path}"`);
+    const icon = await fetch(`${origin}${path}`);
+    expect(icon.status).toBe(200);
+    expect(icon.headers.get("content-type")).toBe(type);
+    expect((await icon.bytes()).length).toBeGreaterThan(100);
+  }
+});
+
 test("website answers 404 with a page for an unknown address", async () => {
   const response = await fetch(`${origin}/nothing/here`);
   expect(response.status).toBe(404);

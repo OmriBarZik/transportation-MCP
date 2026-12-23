@@ -168,7 +168,9 @@ function renderDocument({ language, title, head = "", body }: DocumentProps): st
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
 <meta name="color-scheme" content="light dark">
-<link rel="icon" type="image/svg+xml" href="${assetUrl("icon.svg")}">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" sizes="any" href="${assetUrl("icon.svg")}">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="${assetUrl("site.css")}">
 ${preloadFonts(language)}
 ${head}
