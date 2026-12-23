@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end check, with real Docker, that every server image sends its metrics
 # over OTLP, under the names deploy/grafana/dashboard.json queries. A Prometheus
-# with its OTLP receiver on plays Grafana Cloud. Run by CI (.github/workflows/
-# ci.yml, job "Rollout").
+# with its OTLP receiver on plays Grafana Cloud. Run by
+# .github/workflows/deploy-tests.yml.
 #
 #   metrics-e2e.sh <tag>
 #

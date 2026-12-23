@@ -1,0 +1,92 @@
+name: Deploy tests
+
+# The slow end-to-end checks with real Docker: an update without downtime, and
+# every server's metrics arriving. Only for pull requests that touch what they
+# check, and by hand (Actions -> Deploy tests -> Run workflow). Not part of CD: a
+# real deploy keeps the old container until the new one is healthy (rollout.sh).
+on:
+  pull_request:
+    paths:
+      - "deploy/**"
+      - "packages/**"
+      - "servers/*/Dockerfile"
+      # Startup, shutdown, health check and settings.
+      - "servers/*/src/index.ts"
+      - "servers/*/src/config.ts"
+      # Where the counters are.
+      - "servers/mcp-server/src/server.ts"
+      - "servers/website/src/interactions.ts"
+      - "package.json"
+      - "bun.lock"
+      - "bunfig.toml"
+      - ".bun-version"
+      - ".dockerignore"
+      - ".github/workflows/deploy-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - test: rollout
+            name: Rollout without downtime (real Docker)
+          - test: metrics
+            name: Metrics arrive (real Docker)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No GitHub token left in .git/config for later steps to read.
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # The images under test, built from this commit into the local Docker
+      # (cache shared with the "docker" job of CI, read only).
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: servers/mcp-server/Dockerfile
+          load: true
+          tags: ghcr.io/omribarzik/transportation-mcp/mcp-server:sha-0ld0000
+          cache-from: type=gha,scope=mcp-server
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: servers/curlbus-relay/Dockerfile
+          load: true
+          tags: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:sha-0ld0000
+          cache-from: type=gha,scope=curlbus-relay
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: servers/website/Dockerfile
+          load: true
+          tags: ghcr.io/omribarzik/transportation-mcp/website:sha-0ld0000
+          cache-from: type=gha,scope=website
+      # The same images under a second tag (a deploy changes the tag, so every
+      # service rolls), and a third whose health check never passes.
+      - name: Tag the update and a broken update
+        if: matrix.test == 'rollout'
+        run: |
+          for image in mcp-server curlbus-relay website; do
+            ref=ghcr.io/omribarzik/transportation-mcp/$image
+            docker tag "$ref:sha-0ld0000" "$ref:sha-new0000"
+            printf 'FROM %s\nHEALTHCHECK --interval=30s --timeout=5s CMD ["/app/%s", "--healthcheck", "--url=http://127.0.0.1:9/health"]\n' \
+              "$ref:sha-0ld0000" "$image" | docker build --quiet --tag "$ref:sha-broken0" -
+          done
+      - name: deploy/test/rollout-e2e.sh
+        if: matrix.test == 'rollout'
+        run: bash deploy/test/rollout-e2e.sh sha-0ld0000 sha-new0000 sha-broken0
+      - name: deploy/test/metrics-e2e.sh
+        if: matrix.test == 'metrics'
+        run: bash deploy/test/metrics-e2e.sh sha-0ld0000

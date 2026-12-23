@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end check, with real Docker, that an update of deploy/compose.yaml by
-# rollout.sh (as deploy.sh does it) has no downtime. Run by CI (.github/workflows/
-# ci.yml, job "Rollout"); needs Docker with compose and the images below.
+# rollout.sh (as deploy.sh does it) has no downtime. Run by .github/workflows/
+# deploy-tests.yml; needs Docker with compose and the images below.
 #
 #   rollout-e2e.sh <old-tag> <new-tag> <broken-tag>
 #
@@ -17,6 +17,11 @@
 #   2. tries to update to <broken-tag>: rollout.sh must fail, remove the broken
 #      container and leave <new-tag> serving, again with every probe succeeding;
 #   3. changes the website's tag alone: only its container may be replaced.
+#
+# The host path may retry a request once: its forwarder (socat) connects to one
+# container per connection, and doesn't try the other if that one is just
+# stopping or starting. Only the SSH tunnel uses it. The compose network path,
+# which the public uses, must never fail.
 #
 # OLD_COMPOSE=<file> starts step 1 from another compose file (the one before
 # rollouts, whose mcp-server published the host port); the host probe is then
@@ -97,10 +102,20 @@ docker run --detach --name "$project-probe" --network "${project}_default" --ent
       if out="$(curl -fsS -m 10 -o /dev/null http://mcp-server:3000/health 2>&1)"; then echo ok; else echo "FAIL $(date +%T) $out"; fi
       sleep 0.1
     done' >/dev/null
-# As the SSH tunnel: the host's loopback port.
+# As the SSH tunnel: the host's loopback port. One retry (see above), kept in a
+# log of its own so that it stays visible.
 host_log="$work/host-probe.log"
+host_retries="$work/host-retries.log"
+: >"$host_retries"
+host_request() { curl -fsS -m 10 -o /dev/null http://127.0.0.1:3000/health 2>&1; }
 (while :; do
-  if out="$(curl -fsS -m 10 -o /dev/null http://127.0.0.1:3000/health 2>&1)"; then echo ok; else echo "FAIL $(date +%T.%N) $out"; fi
+  if out="$(host_request)"; then
+    echo ok
+  else
+    echo "$(date +%T.%N) $out" >>"$host_retries"
+    sleep 0.5
+    if out="$(host_request)"; then echo ok; else echo "FAIL $(date +%T.%N) $out"; fi
+  fi
   sleep 0.1
 done) >"$host_log" &
 host_probe_pid=$!
@@ -155,6 +170,9 @@ bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server website -- "${compose[@]
 "${compose[@]}" up --detach --remove-orphans --wait --wait-timeout 180
 [[ "$others" == "$(containers curlbus-relay; containers mcp-server)" ]] || fail "updating the website replaced another service"
 [[ "$website" != "$(containers website)" && "$(containers website)" == *":$old_tag" ]] || fail "the website was not updated"
+
+echo "host 127.0.0.1:3000 probe: $(wc -l <"$host_retries") requests needed a retry"
+cat "$host_retries"
 
 if ((failed)); then
   echo "rollout e2e: FAILED" >&2
