@@ -14,7 +14,7 @@ not.** This applies to every server and container, existing and new.
    `compose.yaml` or the Dockerfile. They are not variables to set.
 
 What can't be in Bitwarden: the token that opens it (`/opt/transit/bws.token`), `bws`'s own server address (EU
-cloud only), `IMAGE_TAG` (written by each deploy) and the `DEPLOY_*` secrets GitHub uses to reach the server.
+cloud only), the image tags in `/opt/transit/.env` (written by each deploy) and the `DEPLOY_*` secrets GitHub uses to reach the server.
 
 ## On your own computer
 

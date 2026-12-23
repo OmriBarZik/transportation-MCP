@@ -96,7 +96,7 @@ unset TRANSIT_STACK_ARGS
 check_old_env_file
 
 # The variables in compose.yaml come from this environment (Bitwarden) only.
-# .env holds just IMAGE_TAG of the running deploy (deploy.sh exports a newer one).
+# .env holds just the image tags of the running deploy (deploy.sh exports newer ones).
 compose=(docker compose --project-directory "$APP_DIR")
 [[ -f "$APP_DIR/.env" ]] && compose+=(--env-file "$APP_DIR/.env")
 compose+=(--file "$REPO_DIR/deploy/compose.yaml")

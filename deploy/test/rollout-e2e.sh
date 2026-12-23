@@ -15,7 +15,8 @@
 #      must succeed, each service must end with one container on <new-tag>, and
 #      the final `up` must not recreate what rollout.sh started;
 #   2. tries to update to <broken-tag>: rollout.sh must fail, remove the broken
-#      container and leave <new-tag> serving, again with every probe succeeding.
+#      container and leave <new-tag> serving, again with every probe succeeding;
+#   3. changes the website's tag alone: only its container may be replaced.
 #
 # OLD_COMPOSE=<file> starts step 1 from another compose file (the one before
 # rollouts, whose mcp-server published the host port); the host probe is then
@@ -145,6 +146,15 @@ expect_tag "$new_tag"
 lines >/dev/null
 check_probe "compose network" "$probe_from" "$probe_log"
 check_probe "host 127.0.0.1:3000" "$host_from" "$host_log"
+
+echo "== update only the website"
+others="$(containers curlbus-relay; containers mcp-server)"
+website="$(containers website)"
+export IMAGE_TAG="$broken_tag" CURLBUS_RELAY_TAG="$new_tag" MCP_SERVER_TAG="$new_tag" WEBSITE_TAG="$old_tag"
+bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server website -- "${compose[@]}"
+"${compose[@]}" up --detach --remove-orphans --wait --wait-timeout 180
+[[ "$others" == "$(containers curlbus-relay; containers mcp-server)" ]] || fail "updating the website replaced another service"
+[[ "$website" != "$(containers website)" && "$(containers website)" == *":$old_tag" ]] || fail "the website was not updated"
 
 if ((failed)); then
   echo "rollout e2e: FAILED" >&2
