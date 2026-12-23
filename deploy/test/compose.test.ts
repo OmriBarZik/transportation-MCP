@@ -41,7 +41,7 @@ for (const [where, compose] of [
   ["production", PRODUCTION],
   ["local", LOCAL],
 ] as const) {
-  for (const server of ["mcp-server", "curlbus-relay"]) {
+  for (const server of ["mcp-server", "curlbus-relay", "website"]) {
     test(`${where} compose passes ${server} every variable it reads`, () => {
       const block = serviceBlock({ compose, service: server });
       const names = declaredVariables(server);
@@ -62,4 +62,10 @@ test("production compose gives the MCP server a safe ALLOWED_HOSTS when none is 
   expect(serviceBlock({ compose: PRODUCTION, service: "mcp-server" })).toContain(
     "ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}",
   );
+});
+
+test("production compose lets the website reach neither the MCP server nor the relay", () => {
+  const website = serviceBlock({ compose: PRODUCTION, service: "website" });
+  expect(website).toContain("networks: [web]");
+  expect(website).not.toMatch(/^\s*ports:/m);
 });

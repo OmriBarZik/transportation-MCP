@@ -1,7 +1,7 @@
 # Deploying to the server
 
 The production server is a small Ubuntu 26.04 VM (1 CPU, 1 GB RAM) with a fixed public IP. It runs
-both images from GitHub Container Registry with Docker Compose, and every merge to `main` is deployed
+its images from GitHub Container Registry with Docker Compose, and every merge to `main` is deployed
 to it automatically.
 
 ## How it works
@@ -40,7 +40,7 @@ server by itself, in two parts:
   downtime (next point). If a new container doesn't pass its health check, the job fails and the
   old version keeps running.
 - **Updates without downtime.** `deploy/rollout.sh` replaces the services one at a time
-  (`curlbus-relay`, `mcp-server`, then `cloudflared` if its image changed): it starts a second
+  (`curlbus-relay`, `mcp-server`, `website`, then `cloudflared` if its image changed): it starts a second
   container with the new image next to the old one (`compose up --no-recreate --scale <service>=2`),
   waits until Docker reports it `healthy`, and only then stops the old one with SIGTERM, which lets
   requests in flight finish. While both run, the service name (`mcp-server:3000`, what cloudflared
@@ -54,7 +54,7 @@ server by itself, in two parts:
     Actions tab, and it adds no new software on the server. A pull-based updater (Watchtower or a
     polling timer) would need nothing from GitHub, but it deploys late, fails silently, and adds one
     more component to keep updated.
-- **No registry token.** The repository and both GHCR packages are public, so the server pulls
+- **No registry token.** The repository and all GHCR packages are public, so the server pulls
   anonymously. If the packages are ever made private, run `docker login ghcr.io` as `deploy` with a
   fine-grained token that only has `read:packages`.
 - **Every variable in Bitwarden.** Everything you set for the stack, secret or not, lives in one place:
@@ -198,6 +198,7 @@ cloud):
    | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
    | `MOT_SIRI_API_KEY`                                         | Your MoT SIRI key (without it, curlbus is used)                                                        |
    | `CLOUDFLARE_TUNNEL_TOKEN`                                  | The tunnel token from step 7 (add it then; without it there is no public URL)                          |
+   | `PUBLIC_MCP_URL`                                           | The MCP server's public address, shown on the website (step 8). Default: a local address               |
    | `ALLOWED_HOSTS`                                            | Hostnames `/mcp` answers to. Needed for a public URL (step 7). Default: `localhost,127.0.0.1`          |
    | `MOT_ALERTS_URL`, `MOT_ALERTS_API_KEY`                     | See "Service alerts" below                                                                             |
    | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`                   | See "Backups" below                                                                                    |
@@ -299,7 +300,7 @@ succeeds, so CD stays green.
 No other secret is needed. Publishing to GHCR uses the built-in `GITHUB_TOKEN`, and pulls are anonymous.
 
 To check everything end to end, go to **Actions → CD → Run workflow** on `main`, or merge any PR. The
-`Deploy to production` job should finish with both services `healthy`.
+`Deploy to production` job should finish with every service `healthy`.
 
 ### 7. Public URL with Cloudflare (optional)
 
@@ -313,7 +314,7 @@ must be on Cloudflare. All of this is in the [Cloudflare dashboard](https://one.
    service type `HTTP`, URL `mcp-server:3000`. This creates the DNS record for you. This must be the
    tunnel's **only** route:
    - no `SSH` or `TCP` service, and no route to `localhost`, the host or the server's IP;
-   - no other public hostnames;
+   - no other public hostnames, except the website's (step 8);
    - keep the default catch-all, `http_status:404`, which answers every other request.
 
    The public URL then reaches only the MCP HTTP endpoint. SSH is never exposed through Cloudflare: you
@@ -341,10 +342,36 @@ curl -s -o /dev/null -w '%{http_code}\n' https://transit.<your-domain>/mcp      
 ```
 
 The routes live in your Cloudflare account, not on the server. If you change the tunnel later, check
-that _Public Hostname_ still lists exactly one route: `transit.<your-domain>` → `HTTP mcp-server:3000`.
+that _Public Hostname_ still lists only `transit.<your-domain>` → `HTTP mcp-server:3000`, and the website's if you did step 8.
 
 To turn the public URL off, delete the `CLOUDFLARE_TUNNEL_TOKEN` secret in Bitwarden and run
 `transit-deploy`, which removes `cloudflared`.
+
+### 8. The website (optional)
+
+The `website` container runs with every deploy, but nobody can reach it until you give it a hostname.
+
+1. **Make its package public, once.** GitHub creates a new package as private, and the server pulls without a
+   token. After the first CD run that publishes it: _your GitHub profile → Packages →
+   `transportation-mcp/website` → Package settings → Change visibility → Public_, then re-run the failed
+   `Deploy to production` job. Until then deploys stop at the pull, and the running version keeps serving.
+2. **Route a hostname.** In the tunnel's _Public Hostname_ tab, add the website's hostname (for example
+   `<your-domain>`), service type `HTTP`, URL `website:3002`. Don't put Cloudflare Access on it.
+3. **Set the address it shows.** In Bitwarden, add `PUBLIC_MCP_URL` with `https://transit.<your-domain>/mcp`, then
+   run `transit-deploy`.
+4. **Open the MCP server to everyone** before you share the website: it tells people they need no account and no
+   password, and with the Access application of step 7 they get a 403. Without Access anyone can use the server,
+   and your MoT key with it, so first add a rate limiting rule for `transit.<your-domain>` in Cloudflare
+   (_Security → WAF → Rate limiting rules_).
+5. **Keep Cloudflare from adding cookies or scripts.** Leave _Web Analytics_ (automatic setup) and _Bot Fight Mode_
+   off for the website's hostname. The page's policy blocks the analytics script anyway, but bot protection can set a
+   `__cf_bm` cookie, and the page says there are none.
+
+Check that no cookie is set, from your laptop:
+
+```sh
+curl -sI https://<your-domain>/ | grep -i set-cookie     # prints nothing
+```
 
 ## Using it
 
@@ -408,8 +435,9 @@ transit-deploy
 
 ### Metrics
 
-`mcp-server` and `curlbus-relay` each send metrics to Grafana Cloud once a minute: how many times each tool
-was called (`mcp-server`), and their container's CPU and memory. Nothing about users or their questions is
+`mcp-server`, `curlbus-relay` and `website` each send metrics to Grafana Cloud once a minute: how many times each tool
+was called (`mcp-server`), and their container's CPU, memory and
+network traffic. Nothing about users or their questions is
 sent. The free plan is enough: well under 100 of its 10,000 series, kept for 14 days. To turn it on:
 
 1. Create a free account at [grafana.com](https://grafana.com). In your stack's page, on the **OpenTelemetry**
@@ -425,6 +453,16 @@ If nothing shows up after two minutes, look for `sending metrics to Grafana fail
 send that succeeds. Grafana estimates totals between samples, so they can be off by a call or so.
 
 `cloudflared` and `loopback` are third-party images, so they don't send metrics.
+
+**Traffic and cost.** `container_network_io_bytes_total` counts the bytes each container received and sent
+(`direction`: `receive` or `transmit`). The website's container talks only to `cloudflared` and Grafana, so what it
+sent is, closely, what the website sends out of the server. To estimate a month's cost, set the dashboard to the
+last 7 days, multiply the website's "sent" by 30/7, and use your provider's price per GB (many include a free
+amount). The provider's bill stays the exact number: it also has the tunnel's own overhead, image downloads, the
+other containers and SSH. For `mcp-server` and `curlbus-relay` the count includes what they send each other, which
+never leaves the server. Pages Cloudflare answers from its cache never reach the server, so they aren't counted.
+
+After an update that changes the dashboard, import `deploy/grafana/dashboard.json` again (step 4) and overwrite.
 
 ### Service alerts
 

@@ -1,4 +1,9 @@
-import type { ContainerUsage, FileReader, StatValueProps } from "./container.types.ts";
+import type {
+  ContainerUsage,
+  FileReader,
+  NetworkBytes,
+  StatValueProps,
+} from "./container.types.ts";
 
 /**
  * The container's own cgroup (v2), which Docker mounts read-only here. It
@@ -8,6 +13,8 @@ const CPU_STAT = "/sys/fs/cgroup/cpu.stat";
 const MEMORY_CURRENT = "/sys/fs/cgroup/memory.current";
 const MEMORY_STAT = "/sys/fs/cgroup/memory.stat";
 const MEMORY_MAX = "/sys/fs/cgroup/memory.max";
+/** The network interfaces of the container's own network namespace. */
+const NETWORK_DEVICES = "/proc/net/dev";
 
 /** Read a file as text; undefined when it doesn't exist or can't be read. */
 async function readTextFile(path: string): Promise<string | undefined> {
@@ -31,17 +38,42 @@ function statValue({ text, name }: StatValueProps): number | undefined {
 }
 
 /**
- * CPU and memory of the container this process runs in. Outside a container
- * (or on cgroup v1) the files don't exist and every value is undefined.
+ * Bytes in and out of every interface but loopback (`lo`, which the health
+ * checks use), added up. A line is `<name>: <8 receive columns> <8 transmit
+ * columns>`, and bytes come first in each half.
+ */
+function networkBytes(text: string | undefined): NetworkBytes | undefined {
+  const interfaces = (text ?? "").split("\n").flatMap((line) => {
+    const [name = "", counts = ""] = line.split(":");
+    const columns = counts.trim().split(/\s+/);
+    const received = wholeNumber(columns[0]);
+    const sent = wholeNumber(columns[8]);
+    return name.trim() === "lo" || received === undefined || sent === undefined
+      ? []
+      : [{ received, sent }];
+  });
+  return interfaces.length === 0
+    ? undefined
+    : interfaces.reduce((total, one) => ({
+        received: total.received + one.received,
+        sent: total.sent + one.sent,
+      }));
+}
+
+/**
+ * CPU, memory and network traffic of the container this process runs in. Outside a container
+ * (or on cgroup v1) the cgroup files don't exist and those values are
+ * undefined; the traffic is then that of the whole machine.
  */
 export async function readContainerUsage(
   readFile: FileReader = readTextFile,
 ): Promise<ContainerUsage> {
-  const [cpuStat, memoryCurrent, memoryStat, memoryMax] = await Promise.all([
+  const [cpuStat, memoryCurrent, memoryStat, memoryMax, networkDevices] = await Promise.all([
     readFile(CPU_STAT),
     readFile(MEMORY_CURRENT),
     readFile(MEMORY_STAT),
     readFile(MEMORY_MAX),
+    readFile(NETWORK_DEVICES),
   ]);
   const cpuMicroseconds = statValue({ text: cpuStat, name: "usage_usec" });
   const memory = wholeNumber(memoryCurrent);
@@ -50,5 +82,6 @@ export async function readContainerUsage(
     cpuSeconds: cpuMicroseconds === undefined ? undefined : cpuMicroseconds / 1e6,
     memoryBytes: memory === undefined ? undefined : Math.max(0, memory - droppable),
     memoryLimitBytes: wholeNumber(memoryMax),
+    network: networkBytes(networkDevices),
   };
 }

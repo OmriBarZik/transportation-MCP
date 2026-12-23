@@ -1,0 +1,22 @@
+{
+  "name": "website",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The public website: what the MCP server does and how to add it, in Hebrew and English. Sets no cookies",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/index.ts",
+    "build": "bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts --outfile dist/website",
+    "test": "bun test",
+    "a11y": "bun scripts/a11y.ts"
+  },
+  "dependencies": {
+    "@transit/logger": "workspace:*",
+    "@transit/metrics": "workspace:*",
+    "arktype": "^3.0.9"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
+  }
+}

@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test";
 import { readContainerUsage } from "../src/index.ts";
 
+const NETWORK_DEVICES = `Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 99999     100    0    0    0     0          0         0    99999     100    0    0    0     0       0          0
+  eth0: 1000       10    1    2    3     4          5         6     7000      20    0    0    0     0       0          0
+  eth1:200          3    0    0    0     0          0         0       50       1    0    0    0     0       0          0
+`;
+
 /** Read from these files instead of the real cgroup. */
 function files(contents: Record<string, string>) {
   return async (path: string): Promise<string | undefined> =>
@@ -21,6 +28,17 @@ test("readContainerUsage reads CPU, memory without droppable cache, and the limi
     memoryBytes: 100_000_000,
     memoryLimitBytes: 805_306_368,
   });
+});
+
+test("readContainerUsage adds up the traffic of every interface but loopback", async () => {
+  const usage = await readContainerUsage(files({ "/proc/net/dev": NETWORK_DEVICES }));
+  expect(usage.network).toEqual({ received: 1200, sent: 7050 });
+});
+
+test("readContainerUsage reports no traffic when there is only loopback", async () => {
+  const onlyLoopback = NETWORK_DEVICES.split("\n").slice(0, 3).join("\n");
+  const usage = await readContainerUsage(files({ "/proc/net/dev": onlyLoopback }));
+  expect(usage.network).toBeUndefined();
 });
 
 test("readContainerUsage has no limit when the container has none", async () => {

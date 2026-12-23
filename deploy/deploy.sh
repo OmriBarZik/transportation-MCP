@@ -45,7 +45,7 @@ export IMAGE_TAG="$image_tag"
 # at once (the server has 1 CPU and 1 GB). A plain `up` would stop each old
 # container before starting its successor: the MCP server was unreachable until
 # the new one was healthy.
-"${stack[@]}" rollout curlbus-relay mcp-server cloudflared
+"${stack[@]}" rollout curlbus-relay mcp-server website cloudflared
 # Then the rest: services that aren't running yet (first deploy), loopback, and
 # removed services. The containers rolled above are current, so `up` keeps them.
 "${stack[@]}" up --detach --remove-orphans --wait --wait-timeout 180

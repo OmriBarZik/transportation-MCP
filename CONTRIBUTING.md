@@ -18,7 +18,8 @@ bun install
 bun run verify  # bun check + bun lint + bun fmt --check + bun test
 bun lint --fix  # fix what the linter can
 bun fmt         # rewrite files in place
-bun run build   # compile both servers
+bun run build   # compile every server
+bun run a11y    # check the website with axe (needs Chrome)
 ```
 
 ## Rules

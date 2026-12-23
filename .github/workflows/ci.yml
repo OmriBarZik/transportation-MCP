@@ -35,7 +35,10 @@ jobs:
         run: bun fmt --check
       - name: bun test
         run: bun test
-      - name: bun compile --trim (both servers)
+      # Chrome is part of the runner image.
+      - name: Accessibility of the website (axe, WCAG 2.2 AA)
+        run: bun --filter website a11y
+      - name: bun compile --trim (every server)
         run: bun run build
       # bun test runs the sources; a trimmed executable can still miss an API, so
       # start each binary and probe it with its own --healthcheck.
@@ -43,16 +46,18 @@ jobs:
         run: |
           RELAY_PORT=3101 servers/curlbus-relay/dist/curlbus-relay &
           PORT=3100 servers/mcp-server/dist/mcp-server &
+          PORT=3102 servers/website/dist/website &
           sleep 2
           servers/curlbus-relay/dist/curlbus-relay --healthcheck --url=http://127.0.0.1:3101/health
           servers/mcp-server/dist/mcp-server --healthcheck --url=http://127.0.0.1:3100/health
+          servers/website/dist/website --healthcheck --url=http://127.0.0.1:3102/health
 
   docker:
     name: Build image (${{ matrix.package }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        package: [mcp-server, curlbus-relay]
+        package: [mcp-server, curlbus-relay, website]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -93,11 +98,18 @@ jobs:
           load: true
           tags: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:sha-0ld0000
           cache-from: type=gha,scope=curlbus-relay
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: servers/website/Dockerfile
+          load: true
+          tags: ghcr.io/omribarzik/transportation-mcp/website:sha-0ld0000
+          cache-from: type=gha,scope=website
       # The same images under a second tag (a deploy changes the tag, so every
       # service rolls), and a third whose health check never passes.
       - name: Tag the update and a broken update
         run: |
-          for image in mcp-server curlbus-relay; do
+          for image in mcp-server curlbus-relay website; do
             ref=ghcr.io/omribarzik/transportation-mcp/$image
             docker tag "$ref:sha-0ld0000" "$ref:sha-new0000"
             printf 'FROM %s\nHEALTHCHECK --interval=30s --timeout=5s CMD ["/app/%s", "--healthcheck", "--url=http://127.0.0.1:9/health"]\n' \

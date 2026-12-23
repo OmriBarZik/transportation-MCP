@@ -5,7 +5,7 @@
 #
 #   rollout-e2e.sh <old-tag> <new-tag> <broken-tag>
 #
-# ghcr.io/omribarzik/transportation-mcp/{mcp-server,curlbus-relay}:<tag> must
+# ghcr.io/omribarzik/transportation-mcp/{mcp-server,curlbus-relay,website}:<tag> must
 # exist locally for the three tags; <broken-tag>'s mcp-server must never turn
 # healthy. While probes request /health every 0.1s, both through the compose
 # network by service name (as cloudflared does) and through the host's
@@ -67,7 +67,7 @@ containers() {
 # Every service has exactly one container, on this tag.
 expect_tag() {
   local service lines
-  for service in curlbus-relay mcp-server; do
+  for service in curlbus-relay mcp-server website; do
     mapfile -t lines < <(containers "$service")
     ((${#lines[@]} == 1)) || fail "$service has ${#lines[@]} containers, expected 1"
     [[ "${lines[0]:-}" == *":$1" ]] || fail "$service runs '${lines[0]:-nothing}', expected tag $1"
@@ -111,10 +111,10 @@ lines() { docker logs "$project-probe" >"$probe_log" 2>&1; wc -l <"$probe_log"; 
 echo "== update to $new_tag"
 probe_from="$(($(lines) + 1))"
 host_from="$(($(wc -l <"$host_log") + 1))"
-IMAGE_TAG="$new_tag" bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server cloudflared -- "${compose[@]}"
-before_up="$(containers curlbus-relay; containers mcp-server)"
+IMAGE_TAG="$new_tag" bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server website cloudflared -- "${compose[@]}"
+before_up="$(containers curlbus-relay; containers mcp-server; containers website)"
 IMAGE_TAG="$new_tag" "${compose[@]}" up --detach --remove-orphans --wait --wait-timeout 180
-after_up="$(containers curlbus-relay; containers mcp-server)"
+after_up="$(containers curlbus-relay; containers mcp-server; containers website)"
 sleep 2
 [[ "$before_up" == "$after_up" ]] || fail "the final up recreated containers that rollout.sh had started"
 expect_tag "$new_tag"
@@ -127,10 +127,10 @@ else
 fi
 
 echo "== nothing to do on $new_tag again"
-output="$(IMAGE_TAG="$new_tag" bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server -- "${compose[@]}")"
+output="$(IMAGE_TAG="$new_tag" bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server website -- "${compose[@]}")"
 echo "$output"
-[[ "$(grep -c 'is up to date' <<<"$output")" == 2 ]] || fail "a rollout with no change did something"
-[[ "$after_up" == "$(containers curlbus-relay; containers mcp-server)" ]] || fail "a rollout with no change replaced containers"
+[[ "$(grep -c 'is up to date' <<<"$output")" == 3 ]] || fail "a rollout with no change did something"
+[[ "$after_up" == "$(containers curlbus-relay; containers mcp-server; containers website)" ]] || fail "a rollout with no change replaced containers"
 
 echo "== update to $broken_tag (must fail and keep $new_tag)"
 probe_from="$(($(lines) + 1))"

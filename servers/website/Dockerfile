@@ -1,0 +1,40 @@
+# Build context: repository root.
+#   docker build -f servers/website/Dockerfile -t website .
+#
+# Stage 1 installs the workspace with `bun install` and compiles the server to
+# machine code with `bun compile --trim` (see `build` in its package.json): one
+# self-contained executable without the bun CLI, the JIT or the Bun APIs the
+# server never calls. Bun 1.5.0 (same version as .bun-version), pinned by digest.
+# `bun compile` builds for the platform it runs on, so the image is built per arch.
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
+WORKDIR /repo
+COPY package.json bun.lock bunfig.toml ./
+COPY packages/logger/package.json packages/logger/
+COPY packages/metrics/package.json packages/metrics/
+COPY servers/mcp-server/package.json servers/mcp-server/
+COPY servers/curlbus-relay/package.json servers/curlbus-relay/
+COPY servers/website/package.json servers/website/
+RUN bun install --frozen-lockfile --production --filter website
+COPY packages/logger packages/logger
+COPY packages/metrics packages/metrics
+COPY servers/website servers/website
+RUN bun --filter website build \
+  && mkdir -p /out \
+  && cp servers/website/dist/website /out/website
+
+# Stage 2: distroless (no shell, no package manager, no runtime to tamper with),
+# non-root, read-only binary. Only the executable is copied in. It links only
+# glibc (Bun carries its own TLS), so the base is glibc without OpenSSL or libstdc++.
+FROM gcr.io/distroless/base-nossl-debian12:nonroot@sha256:be40c00dfabd86576d92666e87e406714d5618342de1a0c213ad232de255172e
+ENV HOST=0.0.0.0 \
+    PORT=3002 \
+    LOG_FORMAT=json
+WORKDIR /app
+# Everything at runtime belongs to `nonroot` (uid 65532), the user the process
+# runs as. Mode 555: readable and executable, with no write bit set.
+COPY --from=build --chown=65532:65532 --chmod=555 /out/website /app/website
+USER nonroot
+EXPOSE 3002
+# Flags, not env vars: --url=<health URL> and --timeout-ms=<ms> (default 3000).
+HEALTHCHECK --interval=30s --timeout=5s CMD ["/app/website", "--healthcheck", "--timeout-ms=3000"]
+ENTRYPOINT ["/app/website"]

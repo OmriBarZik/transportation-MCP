@@ -113,6 +113,26 @@ services:
       curlbus-relay:
         condition: service_healthy
 
+  # The public website. cloudflared reaches it as http://website:3002 over a
+  # network the two share with nothing else, so it can't call the MCP server or
+  # the relay. It holds no data and no secret but the metrics token.
+  website:
+    <<: *hardening
+    image: ghcr.io/omribarzik/transportation-mcp/website:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
+    environment:
+      LOG_FORMAT: json
+      # From Bitwarden (stack.sh).
+      PUBLIC_MCP_URL: ${PUBLIC_MCP_URL:-}
+      GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
+      GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
+      GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
+    mem_limit: 128m
+    networks: [web]
+    # The image's HEALTHCHECK runs `website --healthcheck` (GET /health).
+    healthcheck: *fast-start
+    stop_grace_period: 15s
+
   # 127.0.0.1:3000 on the host, for the SSH tunnel (see DEPLOY.md), forwarded to
   # http://mcp-server:3000 (the name is looked up for each connection, so it
   # follows a rollout). Its config never changes with a deploy, so it keeps
@@ -138,9 +158,9 @@ services:
         condition: service_healthy
 
   # Cloudflare Tunnel: connects out to Cloudflare and forwards the public
-  # hostname to http://mcp-server:3000 (configured in the Cloudflare dashboard).
-  # That HTTP route must be its only one: no SSH/TCP route, no route to the
-  # host. SSH is reachable only at the server's IP (DEPLOY.md, step 7).
+  # hostnames to http://mcp-server:3000 and http://website:3002 (configured in
+  # the Cloudflare dashboard). Those two HTTP routes must be its only ones: no
+  # SSH/TCP route, no route to the host. SSH is reachable only at the server's IP (DEPLOY.md, step 7).
   # No inbound port; only runs when the Bitwarden project has CLOUDFLARE_TUNNEL_TOKEN.
   cloudflared:
     <<: *hardening
@@ -148,6 +168,8 @@ services:
     profiles: [tunnel]
     command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:20241", "run"]
     mem_limit: 256m
+    # default: reaches the MCP server; web: reaches the website.
+    networks: [default, web]
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     healthcheck:
@@ -166,6 +188,7 @@ services:
 networks:
   default:
   relay:
+  web:
 
 volumes:
   gtfs-cache:
