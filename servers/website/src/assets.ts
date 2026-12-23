@@ -1,5 +1,6 @@
 import APPLE_ICON from "./assets/apple-touch-icon.png" with { type: "file" };
 import FAVICON from "./assets/favicon.ico" with { type: "file" };
+import BUS_STOP from "./assets/bus-stop.svg" with { type: "text" };
 import ICON from "./assets/icon.svg" with { type: "text" };
 import CSS from "./assets/site.css" with { type: "text" };
 import SCRIPT from "./assets/site.client.js" with { type: "text" };
@@ -67,6 +68,7 @@ export const ASSETS: ReadonlyMap<string, Asset> = new Map([
     }),
   ],
   ["site.js", textAsset({ body: SCRIPT, type: "text/javascript; charset=utf-8" })],
+  ["bus-stop.svg", textAsset({ body: BUS_STOP, type: "image/svg+xml" })],
   ["icon.svg", textAsset({ body: ICON, type: "image/svg+xml" })],
 ]);
 

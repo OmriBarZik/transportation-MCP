@@ -204,7 +204,19 @@ const HEBREW: Content = {
       { line: "759", mode: "rail", to: "ירושלים, יצחק נבון", vehicle: "רכבת ישראל" },
     ],
   },
-  notFound: { title: "הדף לא נמצא", text: "אין כאן כלום.", link: "לדף הראשי" },
+  notFound: {
+    title: "הדף לא נמצא",
+    headline: "האוטובוס לא הגיע",
+    text: "וגם הדף הזה לא קיים. קו 404 מופיע בלוח הזמנים, אבל אף אחד עוד לא ראה אותו.",
+    link: "לדף הראשי",
+    board: {
+      title: "מחכים לקו 404",
+      to: "הדף שחיפשתם",
+      vehicle: "אוטובוס, לפי השמועות",
+      never: "לא הגיע",
+      note: "פס מודפס: לפי הלוח. חור: אוטובוס אמיתי. אין חורים.",
+    },
+  },
 };
 
 const ENGLISH: Content = {
@@ -396,8 +408,16 @@ const ENGLISH: Content = {
   },
   notFound: {
     title: "Page not found",
-    text: "There is nothing here.",
+    headline: "The bus never came",
+    text: "And this page doesn’t exist. Line 404 is in the timetable, but nobody has ever seen it.",
     link: "Go to the home page",
+    board: {
+      title: "Waiting for line 404",
+      to: "The page you wanted",
+      vehicle: "Bus, or so they say",
+      never: "never came",
+      note: "Printed mark: scheduled. Hole: a real bus. There are no holes.",
+    },
   },
 };
 
