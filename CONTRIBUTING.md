@@ -27,7 +27,7 @@ The rules live in **`.claude/rules/`**, so Claude Code loads them automatically 
 humans follow the same files:
 
 - [`.claude/rules/code-style.md`](.claude/rules/code-style.md) – how TypeScript code is written (braces, JSDoc on
-  functions, naming, `type` files, async/await, logging, env, paths).
+  functions, naming, `type` files, async/await, logging, env, paths, object parameters).
 - [`.claude/rules/testing.md`](.claude/rules/testing.md) – how tests are written (`bun:test`, **no `describe`**, flat
   top-level `test()` calls to minimise merge conflicts).
 - [`.claude/rules/configuration.md`](.claude/rules/configuration.md) – where variables live: on the production
