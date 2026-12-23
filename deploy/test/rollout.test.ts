@@ -14,7 +14,7 @@ import type { WantProps, ContainerProps, RolloutProps } from "./rollout.test.typ
 
 // deploy/rollout.sh against deploy/test/fake-docker.sh, which plays `docker`
 // over a state directory. The end-to-end run with real Docker is
-// deploy/test/rollout-e2e.sh (CI job "Rollout").
+// deploy/test/rollout-e2e.sh (.github/workflows/deploy-tests.yml).
 
 const ROLLOUT = join(import.meta.dir, "..", "rollout.sh");
 const FAKE_DOCKER = join(import.meta.dir, "fake-docker.sh");

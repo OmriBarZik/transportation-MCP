@@ -253,11 +253,12 @@ bun run smoke     # live end-to-end test: starts both servers and calls every to
 
 CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
 
-| Workflow    | When                    | What                                                                                                                        |
-| ----------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`    | every push to main, PRs | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`, `a11y`; compiles every server and image |
-| `cd.yml`    | push to main, `v*` tags | runs CI, publishes the images of changed servers to GHCR with provenance + SBOM, and deploys them ([DEPLOY.md](DEPLOY.md))  |
-| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                                 |
+| Workflow           | When                                                  | What                                                                                                                        |
+| ------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`           | PRs, and as part of CD                                | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`, `a11y`; compiles every server and image |
+| `cd.yml`           | push to main, `v*` tags                               | runs CI, publishes the images of changed servers to GHCR with provenance + SBOM, and deploys them ([DEPLOY.md](DEPLOY.md))  |
+| `deploy-tests.yml` | PRs that touch deployment, startup or metrics; manual | with real Docker: an update without downtime, and metrics arriving                                                          |
+| `smoke.yml`        | every 6 hours, manual                                 | live end-to-end test against the real feeds                                                                                 |
 
 Type checking, linting and formatting are all built into Bun (`bun check`, `bun lint`, `bun fmt`), configured in
 `tsconfig.json` and `bunfig.toml`, so there is no `typescript`, ESLint, Prettier or oxc package. Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md) and `.claude/rules/`.
