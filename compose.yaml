@@ -1,6 +1,10 @@
 # Runs both servers: the MCP server (Streamable HTTP on :3000/mcp) and the
 # curlbus relay, which is only reachable from the MCP server's network.
 # The same hardening as production (deploy/compose.yaml), minus the rollout.
+#
+# For your own computer: values come from a .env file next to this one (copy
+# .env.example) or from your shell, and all are optional. Bitwarden is only for
+# the production server.
 x-hardening: &hardening
   user: "65532:65532"
   read_only: true
@@ -18,6 +22,14 @@ services:
     build:
       context: .
       dockerfile: servers/curlbus-relay/Dockerfile
+    environment:
+      CURLBUS_URL: ${CURLBUS_URL:-}
+      RELAY_CACHE_SECONDS: ${RELAY_CACHE_SECONDS:-}
+      RELAY_UPSTREAM_TIMEOUT_MS: ${RELAY_UPSTREAM_TIMEOUT_MS:-}
+      GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
+      GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
+      GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
     mem_limit: 128m
     networks: [relay]
 
@@ -30,6 +42,25 @@ services:
     environment:
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       MOT_SIRI_API_KEY: ${MOT_SIRI_API_KEY:-}
+      MOT_SIRI_URL: ${MOT_SIRI_URL:-}
+      MOT_ALERTS_API_KEY: ${MOT_ALERTS_API_KEY:-}
+      MOT_ALERTS_URL: ${MOT_ALERTS_URL:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      TRANSIT_REALTIME_PROVIDER: ${TRANSIT_REALTIME_PROVIDER:-}
+      REALTIME_CACHE_SECONDS: ${REALTIME_CACHE_SECONDS:-}
+      GTFS_URL: ${GTFS_URL:-}
+      GTFS_MAX_AGE_HOURS: ${GTFS_MAX_AGE_HOURS:-}
+      STRIDE_URL: ${STRIDE_URL:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
+      GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
+      GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

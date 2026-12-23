@@ -148,6 +148,10 @@ Other clients (Claude Desktop, Cursor, …) connect the same way: use the URL `h
 docker compose up -d        # MCP endpoint: http://127.0.0.1:3000/mcp
 ```
 
+To set variables, copy `.env.example` to `.env` in the repository root, or set them in your shell. Every variable
+under [Configuration](#configuration-environment-variables-only) can be set, except the addresses and
+`LOG_FORMAT`, which the images fix. Bitwarden is only for the production server.
+
 `compose.yaml` runs both images read-only, with all Linux capabilities dropped; the relay is only reachable from
 the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-mcp/mcp-server` and
 `ghcr.io/omribarzik/transportation-mcp/curlbus-relay`.
