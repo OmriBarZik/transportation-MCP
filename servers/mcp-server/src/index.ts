@@ -9,6 +9,7 @@ import {
   MAX_MCP_BODY_BYTES,
   guardBodySize,
   guardRequest,
+  redirectBrowser,
 } from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer, createToolCallCounter } from "./server.ts";
 import { TransitService } from "./service.ts";
@@ -150,6 +151,10 @@ function serve(): void {
             origin: request.headers.get("origin"),
           });
           return refused;
+        }
+        const redirect = redirectBrowser(request);
+        if (redirect) {
+          return redirect;
         }
         const tooLarge = guardBodySize(request);
         if (tooLarge) {

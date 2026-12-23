@@ -28,6 +28,28 @@ export function guardRequest({ request, allowed }: GuardRequestProps): Response 
   return undefined;
 }
 
+/**
+ * A redirect to the website when a person opens `/mcp` in a browser, otherwise
+ * `undefined`. The website is at `/` of the same hostname (the tunnel sends
+ * only `/mcp` here). A browser asks for `text/html`; MCP clients ask for JSON
+ * or an event stream, and never for a page.
+ */
+export function redirectBrowser(request: Request): Response | undefined {
+  const accept = request.headers.get("accept")?.toLowerCase() ?? "";
+  if (
+    request.method !== "GET" ||
+    !accept.includes("text/html") ||
+    accept.includes("text/event-stream")
+  ) {
+    return undefined;
+  }
+  // Temporary and never stored: the same address must keep answering MCP clients.
+  return new Response(null, {
+    status: 302,
+    headers: { Location: "/", "Cache-Control": "no-store", Vary: "Accept" },
+  });
+}
+
 /** `Host` header value without its port, lowercased (`[::1]:3000` → `[::1]`). */
 function hostnameOf(header: string | null): string | undefined {
   if (header === null || header === "") {

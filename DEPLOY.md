@@ -200,17 +200,17 @@ cloud):
 3. **Add the variables**, in project `transit`: _New → Secret_. The **name** is the variable name, so type
    it exactly. All are optional; leave out the ones you don't need, and the default applies:
 
-   | Name                                                       | Value                                                                                                  |
-   | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-   | `MOT_SIRI_API_KEY`                                         | Your MoT SIRI key (without it, curlbus is used)                                                        |
-   | `CLOUDFLARE_TUNNEL_TOKEN`                                  | The tunnel token from step 7 (add it then; without it there is no public URL)                          |
-   | `PUBLIC_MCP_URL`                                           | The MCP server's public address, shown on the website (step 8). Default: a local address               |
-   | `ALLOWED_HOSTS`                                            | Hostnames `/mcp` answers to. Needed for a public URL (step 7). Default: `localhost,127.0.0.1`          |
-   | `MOT_ALERTS_URL`, `MOT_ALERTS_API_KEY`                     | See "Service alerts" below                                                                             |
-   | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`                   | See "Backups" below                                                                                    |
-   | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`   | See "Backups" below                                                                                    |
-   | `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | See "Metrics" below                                                                                    |
-   | `LOG_LEVEL`, `TRANSIT_REALTIME_PROVIDER`, …                | Any other variable in the README's [Configuration](README.md#configuration-environment-variables-only) |
+   | Name                                                       | Value                                                                                                         |
+   | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+   | `MOT_SIRI_API_KEY`                                         | Your MoT SIRI key (without it, curlbus is used)                                                               |
+   | `CLOUDFLARE_TUNNEL_TOKEN`                                  | The tunnel token from step 7 (add it then; without it there is no public URL)                                 |
+   | `PUBLIC_MCP_URL`                                           | The MCP server's public address, shown on the website (step 8). Default: `https://transit.omribarzik.com/mcp` |
+   | `ALLOWED_HOSTS`                                            | Hostnames `/mcp` answers to. Needed for a public URL (step 7). Default: `localhost,127.0.0.1`                 |
+   | `MOT_ALERTS_URL`, `MOT_ALERTS_API_KEY`                     | See "Service alerts" below                                                                                    |
+   | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`                   | See "Backups" below                                                                                           |
+   | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`   | See "Backups" below                                                                                           |
+   | `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | See "Metrics" below                                                                                           |
+   | `LOG_LEVEL`, `TRANSIT_REALTIME_PROVIDER`, …                | Any other variable in the README's [Configuration](README.md#configuration-environment-variables-only)        |
 
    `HOST`, `PORT`, `RELAY_HOST`, `RELAY_PORT`, `CURLBUS_RELAY_URL` and `LOG_FORMAT` are fixed by the images
    and `compose.yaml`. Don't create two secrets with the same name: `bws run` then refuses to start.
@@ -361,9 +361,13 @@ The `website` container runs with every deploy, but nobody can reach it until yo
    token. After the first CD run that publishes it: _your GitHub profile → Packages →
    `transportation-mcp/website` → Package settings → Change visibility → Public_, then re-run the failed
    `Deploy to production` job. Until then deploys stop at the pull, and the running version keeps serving.
-2. **Route a hostname.** In the tunnel's _Public Hostname_ tab, add the website's hostname (for example
-   `<your-domain>`), service type `HTTP`, URL `website:3002`. Don't put Cloudflare Access on it.
-3. **Set the address it shows.** In Bitwarden, add `PUBLIC_MCP_URL` with `https://transit.<your-domain>/mcp`, then
+2. **Route a hostname.** In the tunnel's _Public Hostname_ tab, the website can share the MCP server's hostname: set the
+   path of the existing `transit.<your-domain>` → `mcp-server:3000` route to `^/mcp(/|$)`, then add a second route
+   **below it** for the same hostname with no path, service type `HTTP`, URL `website:3002`. Someone who opens `/mcp`
+   in a browser is sent to the website. Don't put Cloudflare Access on the website; on a shared hostname, limit the
+   Access application of step 7 to the path `/mcp`.
+3. **Set the address it shows.** In Bitwarden, add `PUBLIC_MCP_URL` with `https://transit.<your-domain>/mcp` (without it
+   the page shows the default in `deploy/compose.yaml`), then
    run `transit-deploy`.
 4. **Open the MCP server to everyone** before you share the website: it tells people they need no account and no
    password, and with the Access application of step 7 they get a 403. Without Access anyone can use the server,

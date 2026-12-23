@@ -124,8 +124,9 @@ services:
     image: ghcr.io/omribarzik/transportation-mcp/website:${WEBSITE_TAG:-${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}}
     environment:
       LOG_FORMAT: json
-      # From Bitwarden (stack.sh).
-      PUBLIC_MCP_URL: ${PUBLIC_MCP_URL:-}
+      # From Bitwarden (stack.sh). Without it the page must still show an address
+      # that works for visitors, never the local default.
+      PUBLIC_MCP_URL: ${PUBLIC_MCP_URL:-https://transit.omribarzik.com/mcp}
       GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
       GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
       GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}

@@ -1,3 +1,5 @@
+import APPLE_ICON from "./assets/apple-touch-icon.png" with { type: "file" };
+import FAVICON from "./assets/favicon.ico" with { type: "file" };
 import ICON from "./assets/icon.svg" with { type: "text" };
 import CSS from "./assets/site.css" with { type: "text" };
 import SCRIPT from "./assets/site.client.js" with { type: "text" };
@@ -40,6 +42,15 @@ async function loadFonts(): Promise<Map<string, Asset>> {
 }
 
 const fonts = await loadFonts();
+
+/**
+ * Icons at the fixed addresses that browsers, phones and favicon services ask
+ * for without reading the page. Drawn from `icon.svg`: redo them when it changes.
+ */
+export const ICONS = {
+  favicon: { body: await Bun.file(FAVICON).bytes(), type: "image/x-icon" },
+  apple: { body: await Bun.file(APPLE_ICON).bytes(), type: "image/png" },
+};
 
 /** Every file the pages load, by name. All of them are inside the executable. */
 export const ASSETS: ReadonlyMap<string, Asset> = new Map([

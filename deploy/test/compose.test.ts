@@ -69,3 +69,8 @@ test("production compose lets the website reach neither the MCP server nor the r
   expect(website).toContain("networks: [web]");
   expect(website).not.toMatch(/^\s*ports:/m);
 });
+
+test("production compose gives the website a public MCP address when none is set", () => {
+  const website = serviceBlock({ compose: PRODUCTION, service: "website" });
+  expect(website).toMatch(/PUBLIC_MCP_URL: \$\{PUBLIC_MCP_URL:-https:\/\/[^}]+\/mcp\}/);
+});
