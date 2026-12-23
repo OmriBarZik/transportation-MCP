@@ -1,9 +1,13 @@
 import { parseArgs } from "node:util";
 import { createLogger } from "@transit/logger";
+import { createMetrics } from "@transit/metrics";
 import { readConfig } from "./config.ts";
 import { CurlbusRelay, notFound } from "./relay.ts";
 import type { Server } from "bun";
 import type { Logger } from "@transit/logger";
+import type { Metrics } from "@transit/metrics";
+
+const RELAY_VERSION = "0.1.0";
 
 /**
  * On SIGTERM (`docker stop`, e.g. when a rollout retires this container) or
@@ -11,10 +15,12 @@ import type { Logger } from "@transit/logger";
  * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
  * mid-request when Docker's stop timeout runs out.
  */
-function stopOnSignal(server: Server<undefined>, logger: Logger): void {
+function stopOnSignal(server: Server<undefined>, metrics: Metrics, logger: Logger): void {
   const stop = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info("stopping", { signal });
     await server.stop();
+    // After the last request, so its counts are in the final values sent.
+    await metrics.stop();
     process.exit(0);
   };
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
@@ -36,6 +42,14 @@ function serve(): void {
     upstreamTimeoutMs: config.upstreamTimeoutMs,
     logger: logger.child("relay"),
   });
+  // The relay counts nothing of its own: this sends its container's CPU and memory.
+  const metrics = createMetrics({
+    service: "curlbus-relay",
+    version: RELAY_VERSION,
+    target: config.metricsTarget,
+    logger: logger.child("metrics"),
+  });
+  metrics.start();
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,
@@ -44,7 +58,7 @@ function serve(): void {
     routes: relay.routes(),
     fetch: notFound,
   });
-  stopOnSignal(server, logger);
+  stopOnSignal(server, metrics, logger);
   logger.info("listening", { url: server.url.href, upstream: config.curlbusUrl });
 }
 

@@ -10,10 +10,12 @@ FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a904
 WORKDIR /repo
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/logger/package.json packages/logger/
+COPY packages/metrics/package.json packages/metrics/
 COPY servers/mcp-server/package.json servers/mcp-server/
 COPY servers/curlbus-relay/package.json servers/curlbus-relay/
 RUN bun install --frozen-lockfile --production --filter israel-transit-mcp
 COPY packages/logger packages/logger
+COPY packages/metrics packages/metrics
 COPY servers/mcp-server servers/mcp-server
 RUN bun --filter israel-transit-mcp build \
   && mkdir -p /out \

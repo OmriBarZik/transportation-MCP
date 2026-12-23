@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { createLogger } from "@transit/logger";
+import { createMetrics } from "@transit/metrics";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { readConfig } from "./config.ts";
 import { errorMessage } from "./errors.ts";
@@ -9,19 +10,21 @@ import {
   guardBodySize,
   guardRequest,
 } from "./request-guard.ts";
-import { SERVER_NAME, SERVER_VERSION, createServer } from "./server.ts";
+import { SERVER_NAME, SERVER_VERSION, createServer, createToolCallCounter } from "./server.ts";
 import { TransitService } from "./service.ts";
 import type { Config } from "./config.types.ts";
 import type { Server } from "bun";
 import type { Logger } from "@transit/logger";
+import type { Counter, Metrics } from "@transit/metrics";
 
 /** Handle one Streamable HTTP request in stateless mode (fresh server + transport per request). */
 async function handleMcpRequest(
   service: TransitService,
+  toolCalls: Counter,
   logger: Logger,
   request: Request,
 ): Promise<Response> {
-  const server = createServer(service);
+  const server = createServer(service, toolCalls);
   // JSON responses (no SSE stream) let each stateless request finish before the transport closes.
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
@@ -90,10 +93,12 @@ function scheduleBackups(service: TransitService, config: Config, logger: Logger
  * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
  * mid-request when Docker's stop timeout runs out.
  */
-function stopOnSignal(server: Server<undefined>, logger: Logger): void {
+function stopOnSignal(server: Server<undefined>, metrics: Metrics, logger: Logger): void {
   const stop = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info("stopping", { signal });
     await server.stop();
+    // After the last request, so its counts are in the final values sent.
+    await metrics.stop();
     process.exit(0);
   };
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
@@ -118,6 +123,14 @@ function serve(): void {
   const service = new TransitService(config, { logger });
   void warmGtfs(service, logger);
   scheduleBackups(service, config, logger);
+  const metrics = createMetrics({
+    service: "mcp-server",
+    version: SERVER_VERSION,
+    target: config.metricsTarget,
+    logger: logger.child("metrics"),
+  });
+  const toolCalls = createToolCallCounter(metrics, service);
+  metrics.start();
   const limit = new ConcurrencyLimit(MAX_CONCURRENT_MCP_REQUESTS);
   const server = Bun.serve({
     hostname: config.host,
@@ -139,12 +152,14 @@ function serve(): void {
         if (tooLarge) {
           return tooLarge;
         }
-        return await limit.run(async () => await handleMcpRequest(service, logger, request));
+        return await limit.run(
+          async () => await handleMcpRequest(service, toolCalls, logger, request),
+        );
       },
     },
     fetch: () => new Response(null, { status: 404 }),
   });
-  stopOnSignal(server, logger);
+  stopOnSignal(server, metrics, logger);
   logger.info("listening", { version: SERVER_VERSION, url: new URL("/mcp", server.url).href });
 }
 

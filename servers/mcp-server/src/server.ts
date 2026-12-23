@@ -13,6 +13,7 @@ import { PROMPTS } from "./prompts/index.ts";
 import { DATA_SOURCES_MD, DATA_SOURCES_RESOURCE } from "./resources/data-sources.ts";
 import { TOOLS } from "./tools/index.ts";
 import { TRANSIT_VIEW_RESOURCE, readTransitView } from "./ui/view.ts";
+import type { Counter, Metrics } from "@transit/metrics";
 import type { TransitService } from "./service.ts";
 
 export const SERVER_NAME = "israel-transit";
@@ -35,11 +36,24 @@ const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.listing.name, tool]));
 const PROMPTS_BY_NAME = new Map(PROMPTS.map((prompt) => [prompt.listing.name, prompt]));
 
 /**
+ * Counts tool calls by tool name, and nothing else about them: who called and
+ * with what arguments is never recorded.
+ */
+export function createToolCallCounter(metrics: Metrics, service: TransitService): Counter {
+  return metrics.counter("tool.calls", {
+    description: "MCP tool calls",
+    series: TOOLS.filter((tool) => tool.enabled(service)).map((tool) => ({
+      tool: tool.listing.name,
+    })),
+  });
+}
+
+/**
  * Build an MCP server with every tool, prompt and resource. It uses the SDK's
  * low-level `Server` and our own registry (src/tools, src/prompts) so that
  * schemas are arktype and their JSON Schema, with no zod in this package.
  */
-export function createServer(service: TransitService): Server {
+export function createServer(service: TransitService, toolCalls?: Counter): Server {
   const server = new Server(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: INSTRUCTIONS },
@@ -52,6 +66,8 @@ export function createServer(service: TransitService): Server {
     if (!tool?.enabled(service)) {
       throw new McpError(ErrorCode.InvalidParams, `Unknown tool: ${request.params.name}`);
     }
+    // Only for a tool that exists: an unknown name would be a new series each time.
+    toolCalls?.add({ tool: tool.listing.name });
     return await tool.call(service, request.params.arguments);
   });
   server.setRequestHandler(ListPromptsRequestSchema, () => ({

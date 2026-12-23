@@ -46,6 +46,9 @@ services:
       CURLBUS_URL: ${CURLBUS_URL:-}
       RELAY_CACHE_SECONDS: ${RELAY_CACHE_SECONDS:-}
       RELAY_UPSTREAM_TIMEOUT_MS: ${RELAY_UPSTREAM_TIMEOUT_MS:-}
+      GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
+      GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
+      GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
       LOG_LEVEL: ${LOG_LEVEL:-}
     mem_limit: 128m
     # Only the MCP server can reach the relay: cloudflared and loopback are
@@ -87,6 +90,9 @@ services:
       # default (any Host) would turn the DNS-rebinding protection off.
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
+      GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
+      GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
       LOG_LEVEL: ${LOG_LEVEL:-}
     # Ceiling against a runaway process; GTFS indexing streams and fits well
     # below it. Rollouts run two of these side by side for a moment.

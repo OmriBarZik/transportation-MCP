@@ -189,3 +189,27 @@ test("defineTool keeps the text result of a view tool and adds structured data w
   });
   expect(plain.structuredContent).toBeUndefined();
 });
+
+test("server counts each call of a known tool by name only", async () => {
+  const counted: unknown[] = [];
+  const counting = createServer(
+    new TransitService(readConfig({}), { gtfs: new GtfsStatic({ url: "", maxAgeHours: 24 }) }),
+    { add: (attributes) => void counted.push(attributes) },
+  );
+  const caller = new Client({ name: "test", version: "0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([counting.connect(serverTransport), caller.connect(clientTransport)]);
+
+  await caller.callTool({ name: "get_stop_arrivals", arguments: { stop_code: "not a code" } });
+  let refused = false;
+  try {
+    await caller.callTool({ name: "no_such_tool", arguments: {} });
+  } catch {
+    refused = true;
+  }
+
+  expect(refused).toBe(true);
+  expect(counted).toEqual([{ tool: "get_stop_arrivals" }]);
+  await caller.close();
+  await counting.close();
+});
