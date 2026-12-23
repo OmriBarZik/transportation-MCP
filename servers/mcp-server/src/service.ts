@@ -22,47 +22,47 @@ import {
   toIsraelIso,
 } from "./util/time.ts";
 import type { Config } from "./config.types.ts";
-import type { GetServiceAlertsArgs } from "./alerts.types.ts";
+import type { GetServiceAlertsProps } from "./alerts.types.ts";
 import type { Route, Stop, StopSearchResult } from "./sources/gtfs-static.types.ts";
 import type { PatternStop, StopCall } from "./sources/gtfs-timetable.types.ts";
 import type { StopMonitoringResult, StopVisit } from "./sources/realtime.types.ts";
 import type { StrideVehicleLocation } from "./sources/stride.types.ts";
 import type {
   ArrivalGroup,
-  GetLineScheduleArgs,
-  GetLineStopsArgs,
-  GetLineVehiclesArgs,
-  GetStopArgs,
-  GetStopArrivalsArgs,
-  GetStopLinesArgs,
-  GetStopScheduleArgs,
+  GetLineScheduleProps,
+  GetLineStopsProps,
+  GetLineVehiclesProps,
+  GetStopProps,
+  GetStopArrivalsProps,
+  GetStopLinesProps,
+  GetStopScheduleProps,
   JsonObject,
   LineFilter,
-  SearchLinesArgs,
+  SearchLinesProps,
   RealtimeSource,
-  SearchStopsArgs,
-  TransitServiceOptions,
+  SearchStopsProps,
+  TransitServiceProps,
   StopSchedule,
   StopLineSummary,
   TimeWindow,
-  WithCityOptions,
-  ParseLineFilterOptions,
-  ResultKeyOptions,
-  StopCallsOptions,
-  NoServiceNoteOptions,
-  EnglishPlaceOptions,
-  FetchStopVisitsOptions,
-  PlannedTrainTimesOptions,
-  FormatVisitOptions,
-  TimeWindowOptions,
-  MatchesLineOptions,
-  FormatCallOptions,
-  CallPlatformOptions,
-  ComputeStopScheduleOptions,
-  OpenStationNearbyOptions,
-  ComputeStopLinesOptions,
-  LineStopsOptions,
-  ComputeLineStopsOptions,
+  WithCityProps,
+  ParseLineFilterProps,
+  ResultKeyProps,
+  StopCallsProps,
+  NoServiceNoteProps,
+  EnglishPlaceProps,
+  FetchStopVisitsProps,
+  PlannedTrainTimesProps,
+  FormatVisitProps,
+  TimeWindowProps,
+  MatchesLineProps,
+  FormatCallProps,
+  CallPlatformProps,
+  ComputeStopScheduleProps,
+  OpenStationNearbyProps,
+  ComputeStopLinesProps,
+  LineStopsProps,
+  ComputeLineStopsProps,
 } from "./service.types.ts";
 
 /** Remove undefined/null/empty-string fields so tool output stays compact. */
@@ -81,7 +81,7 @@ function arrivalTime(visit: StopVisit): Date | undefined {
 }
 
 /** "name, city" (or just name); undefined without a name. */
-function withCity({ name, city }: WithCityOptions): string | undefined {
+function withCity({ name, city }: WithCityProps): string | undefined {
   if (!name) {
     return undefined;
   }
@@ -89,7 +89,7 @@ function withCity({ name, city }: WithCityOptions): string | undefined {
 }
 
 /** Parse a comma separated line_ref list into a set. */
-function parseLineFilter({ line, lineRef }: ParseLineFilterOptions): LineFilter {
+function parseLineFilter({ line, lineRef }: ParseLineFilterProps): LineFilter {
   return {
     lineNumber: line?.trim() || undefined,
     lineRefs: lineRef
@@ -138,7 +138,7 @@ export class TransitService {
     sizeOf: jsonSize,
   });
 
-  constructor({ config, ...dependencies }: TransitServiceOptions) {
+  constructor({ config, ...dependencies }: TransitServiceProps) {
     this.config = config;
     const logger = dependencies.logger ?? silentLogger();
     this.gtfs =
@@ -182,7 +182,7 @@ export class TransitService {
   }
 
   /** Cache key of a tool call: tool, feed versions, arguments. */
-  private resultKey({ tool, args }: ResultKeyOptions): string {
+  private resultKey({ tool, args }: ResultKeyProps): string {
     const gtfsVersion = this.gtfs.loadedAt?.getTime() ?? 0;
     const timetableVersion = this.timetable.status().builtAt ?? "";
     // Learned platforms appear in planned departures, so a new one is a new result.
@@ -221,7 +221,7 @@ export class TransitService {
    * Planned calls at every stop_id behind a stop (a terminal's platforms
    * included), merged in time order.
    */
-  private async stopCalls({ stop, query }: StopCallsOptions): Promise<StopCall[]> {
+  private async stopCalls({ stop, query }: StopCallsProps): Promise<StopCall[]> {
     const ids = stop.code ? this.gtfs.stopIds(stop.code) : [stop.id];
     const calls = await Promise.all(ids.map(async (stopId) => await query(stopId)));
     return calls.flat().toSorted((first, second) => first.time.getTime() - second.time.getTime());
@@ -252,7 +252,7 @@ export class TransitService {
    * Why a stop has no planned service: outside the feed's dates, or Shabbat, or
    * (on a weekday) possibly a holiday. `span` says what was empty ("in this window").
    */
-  private async noServiceNote({ date, span }: NoServiceNoteOptions): Promise<string> {
+  private async noServiceNote({ date, span }: NoServiceNoteProps): Promise<string> {
     const outside = await this.coverageNote(date);
     if (outside) {
       return outside;
@@ -309,7 +309,7 @@ export class TransitService {
   }
 
   /** English "name, city" from the GTFS translations table. */
-  private englishPlace({ name, city }: EnglishPlaceOptions): string | undefined {
+  private englishPlace({ name, city }: EnglishPlaceProps): string | undefined {
     return withCity({
       name: this.gtfs.translate({ hebrew: name }),
       city: this.gtfs.translate({ hebrew: city }),
@@ -328,7 +328,7 @@ export class TransitService {
   }
 
   /** search_stops */
-  async searchStops(args: SearchStopsArgs): Promise<JsonObject> {
+  async searchStops(args: SearchStopsProps): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     await this.refreshStations();
     if (!args.query && !args.city && (args.lat === undefined || args.lon === undefined)) {
@@ -341,7 +341,7 @@ export class TransitService {
   }
 
   /** search_stops, uncached. */
-  private computeSearchStops(args: SearchStopsArgs): JsonObject {
+  private computeSearchStops(args: SearchStopsProps): JsonObject {
     const results = this.gtfs.searchStops({
       query: args.query,
       city: args.city,
@@ -360,7 +360,7 @@ export class TransitService {
   }
 
   /** get_stop */
-  async getStop(args: GetStopArgs): Promise<JsonObject> {
+  async getStop(args: GetStopProps): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     await this.refreshStations();
     const stop = this.requireStop(args.stop_code);
@@ -390,7 +390,7 @@ export class TransitService {
   private async fetchStopVisits({
     stopCode,
     maxMinutes,
-  }: FetchStopVisitsOptions): Promise<StopMonitoringResult> {
+  }: FetchStopVisitsProps): Promise<StopMonitoringResult> {
     try {
       return await this.realtime.getStopVisits({ stopCode, previewMinutes: maxMinutes });
     } catch (error) {
@@ -404,7 +404,7 @@ export class TransitService {
   }
 
   /** get_stop_arrivals */
-  async getStopArrivals(args: GetStopArrivalsArgs): Promise<JsonObject> {
+  async getStopArrivals(args: GetStopArrivalsProps): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     await this.refreshStations();
     const stop = this.gtfs.getStop(args.stop_code);
@@ -495,7 +495,7 @@ export class TransitService {
   private async plannedTrainTimes({
     stop,
     visits,
-  }: PlannedTrainTimesOptions): Promise<Map<StopVisit, Date>> {
+  }: PlannedTrainTimesProps): Promise<Map<StopVisit, Date>> {
     const planned = new Map<StopVisit, Date>();
     const trains = visits.filter(
       (visit) =>
@@ -551,7 +551,7 @@ export class TransitService {
   }
 
   /** One arrival: minutes from now, ETA, vehicle and its distance from the stop. */
-  private formatVisit({ visit, now, stop, plannedTime }: FormatVisitOptions): JsonObject {
+  private formatVisit({ visit, now, stop, plannedTime }: FormatVisitProps): JsonObject {
     const expected = arrivalTime(visit) ?? now;
     const planned = visit.aimedArrival ?? plannedTime;
     const cancelled = isCancelled(visit.status);
@@ -584,7 +584,7 @@ export class TransitService {
   }
 
   /** Resolve date / from_time / hours into a UTC window (default: from 5 minutes ago today). */
-  private timeWindow({ date, fromTime, hours }: TimeWindowOptions): TimeWindow {
+  private timeWindow({ date, fromTime, hours }: TimeWindowProps): TimeWindow {
     const serviceDate = date ?? israelDate();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(serviceDate)) {
       throw new UserError("date must be YYYY-MM-DD");
@@ -606,7 +606,7 @@ export class TransitService {
   }
 
   /** True when a planned call matches a line filter (public number and/or line_refs). */
-  private matchesLine({ call, filter }: MatchesLineOptions): boolean {
+  private matchesLine({ call, filter }: MatchesLineProps): boolean {
     if (filter.lineRefs && !filter.lineRefs.has(call.routeId)) {
       return false;
     }
@@ -618,7 +618,7 @@ export class TransitService {
    * train number. Kept short, since a schedule lists many: the time is HH:MM,
    * with `next_day` for a call after midnight of the service date.
    */
-  private formatCall({ call, date }: FormatCallOptions): JsonObject {
+  private formatCall({ call, date }: FormatCallProps): JsonObject {
     const route = this.gtfs.getRoute(call.routeId);
     return compact({
       time: toIsraelHHMM(call.time),
@@ -639,7 +639,7 @@ export class TransitService {
    * A planned call's platform: the feed's own (bus terminals), else for trains
    * the one learned from live data, marked as such.
    */
-  private callPlatform({ call, route }: CallPlatformOptions): JsonObject {
+  private callPlatform({ call, route }: CallPlatformProps): JsonObject {
     const stop = this.gtfs.stopsById.get(call.stopId);
     if (stop?.platform) {
       return { platform: stop.platform };
@@ -652,7 +652,7 @@ export class TransitService {
   }
 
   /** get_stop_schedule */
-  async getStopSchedule(args: GetStopScheduleArgs): Promise<StopSchedule> {
+  async getStopSchedule(args: GetStopScheduleProps): Promise<StopSchedule> {
     await this.gtfs.ensureLoaded();
     await this.refreshStations();
     const stop = this.requireStop(args.stop_code);
@@ -680,7 +680,7 @@ export class TransitService {
     args,
     stop,
     window,
-  }: ComputeStopScheduleOptions): Promise<StopSchedule> {
+  }: ComputeStopScheduleProps): Promise<StopSchedule> {
     const limit = args.limit ?? 30;
     const filter = parseLineFilter({ line: args.line, lineRef: args.line_ref });
     const calls = await this.fromTimetable(
@@ -730,7 +730,7 @@ export class TransitService {
   private async openStationNearby({
     stop,
     window,
-  }: OpenStationNearbyOptions): Promise<JsonObject | undefined> {
+  }: OpenStationNearbyProps): Promise<JsonObject | undefined> {
     const open = this.gtfs.getStop(NIGHT_ALTERNATIVES[stop.code] ?? "");
     if (!open) {
       return undefined;
@@ -785,7 +785,7 @@ export class TransitService {
   }
 
   /** get_stop_lines */
-  async getStopLines(args: GetStopLinesArgs): Promise<JsonObject> {
+  async getStopLines(args: GetStopLinesProps): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     await this.refreshStations();
     const stop = this.requireStop(args.stop_code);
@@ -797,7 +797,7 @@ export class TransitService {
   }
 
   /** get_stop_lines for a resolved stop and date, uncached. */
-  private async computeStopLines({ stop, date }: ComputeStopLinesOptions): Promise<JsonObject> {
+  private async computeStopLines({ stop, date }: ComputeStopLinesProps): Promise<JsonObject> {
     const calls = await this.fromTimetable(
       async () =>
         await this.stopCalls({
@@ -843,7 +843,7 @@ export class TransitService {
   }
 
   /** search_lines */
-  async searchLines(args: SearchLinesArgs): Promise<JsonObject> {
+  async searchLines(args: SearchLinesProps): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     if (!args.line_number && !args.text && !args.operator) {
       throw new UserError("Provide line_number, text, or operator.");
@@ -855,7 +855,7 @@ export class TransitService {
   }
 
   /** search_lines, uncached. */
-  private computeSearchLines(args: SearchLinesArgs): JsonObject {
+  private computeSearchLines(args: SearchLinesProps): JsonObject {
     const routes = this.gtfs.searchRoutes({
       lineNumber: args.line_number,
       operator: args.operator,
@@ -871,7 +871,7 @@ export class TransitService {
   }
 
   /** The stops of a line (one sample trip), checking that it runs on the date. */
-  private async lineStops({ lineRef, date }: LineStopsOptions): Promise<PatternStop[]> {
+  private async lineStops({ lineRef, date }: LineStopsProps): Promise<PatternStop[]> {
     const stops = await this.fromTimetable(async () => await this.timetable.routePattern(lineRef));
     if (!stops.length) {
       throw new UserError(
@@ -888,7 +888,7 @@ export class TransitService {
   }
 
   /** get_line_stops */
-  async getLineStops(args: GetLineStopsArgs): Promise<JsonObject> {
+  async getLineStops(args: GetLineStopsProps): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     const date = this.serviceDate(args.date);
     return await this.results.get({
@@ -898,7 +898,7 @@ export class TransitService {
   }
 
   /** get_line_stops for a resolved date, uncached. */
-  private async computeLineStops({ args, date }: ComputeLineStopsOptions): Promise<JsonObject> {
+  private async computeLineStops({ args, date }: ComputeLineStopsProps): Promise<JsonObject> {
     const stops = await this.lineStops({ lineRef: args.line_ref, date });
     const route = this.gtfs.getRoute(args.line_ref);
     return {
@@ -926,7 +926,7 @@ export class TransitService {
   }
 
   /** get_line_schedule */
-  async getLineSchedule(args: GetLineScheduleArgs): Promise<JsonObject> {
+  async getLineSchedule(args: GetLineScheduleProps): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     const date = this.serviceDate(args.date);
     let stopCode = args.stop_code;
@@ -974,7 +974,7 @@ export class TransitService {
   }
 
   /** get_line_vehicles */
-  async getLineVehicles(args: GetLineVehiclesArgs): Promise<JsonObject> {
+  async getLineVehicles(args: GetLineVehiclesProps): Promise<JsonObject> {
     await this.gtfs.ensureLoaded();
     const minutesBack = Math.min(args.minutes_back ?? 20, 120);
     const now = new Date();
@@ -1024,7 +1024,7 @@ export class TransitService {
   }
 
   /** get_service_alerts */
-  async getServiceAlerts(args: GetServiceAlertsArgs): Promise<JsonObject> {
+  async getServiceAlerts(args: GetServiceAlertsProps): Promise<JsonObject> {
     if (!this.alerts) {
       throw new UserError("Service alerts are not configured on this server.");
     }

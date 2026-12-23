@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { Server, Subprocess } from "bun";
+import type { WaitForLineProps } from "./shutdown.test.types.ts";
 
 const ENTRY = join(import.meta.dir, "..", "src", "index.ts");
 
@@ -21,13 +22,7 @@ function freePort(): number {
 }
 
 /** Read the process's stdout until a line contains this text. */
-async function waitForLine({
-  stream,
-  text,
-}: {
-  stream: ReadableStream<Uint8Array>;
-  text: string;
-}): Promise<void> {
+async function waitForLine({ stream, text }: WaitForLineProps): Promise<void> {
   const decoder = new TextDecoder();
   let seen = "";
   for await (const chunk of stream) {

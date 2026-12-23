@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createLogger } from "@transit/logger";
 import { createMetrics, grafanaTarget } from "../src/index.ts";
 import type { Server } from "bun";
-import type { Metrics, MetricsOptions } from "../src/index.ts";
+import type { Metrics, CreateMetricsProps } from "../src/index.ts";
 
 type OtlpBody = { resourceMetrics: { scopeMetrics: { metrics: { name: string }[] }[] }[] };
 
@@ -44,7 +44,7 @@ function push(line: string): void {
 }
 
 /** Metrics that send to the fake Grafana. */
-function make(options: Partial<MetricsOptions> = {}): Metrics {
+function make(options: Partial<CreateMetricsProps> = {}): Metrics {
   metrics = createMetrics({
     service: "test-server",
     version: "1.2.3",

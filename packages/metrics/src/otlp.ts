@@ -1,5 +1,5 @@
 import type { Attributes } from "./metrics.types.ts";
-import type { Point, OtlpMetricOptions, OtlpBodyOptions } from "./otlp.types.ts";
+import type { Point, OtlpMetricProps, OtlpBodyProps } from "./otlp.types.ts";
 
 /** OTLP's AGGREGATION_TEMPORALITY_CUMULATIVE: values count from the process's start. */
 const CUMULATIVE = 2;
@@ -15,7 +15,7 @@ function keyValues(attributes: Attributes) {
 }
 
 /** One metric in OTLP's form. */
-function otlpMetric({ metric, source, now }: OtlpMetricOptions) {
+function otlpMetric({ metric, source, now }: OtlpMetricProps) {
   const dataPoints = metric.points.map((point: Point) => ({
     attributes: keyValues(point.attributes),
     startTimeUnixNano: unixNano(source.startedAt),
@@ -37,7 +37,7 @@ function otlpMetric({ metric, source, now }: OtlpMetricOptions) {
  * The body of an OTLP/HTTP metrics request (JSON encoding). Grafana turns the
  * service name into the `job` label and the instance id into `instance`.
  */
-export function otlpBody({ metrics, source, now }: OtlpBodyOptions): string {
+export function otlpBody({ metrics, source, now }: OtlpBodyProps): string {
   return JSON.stringify({
     resourceMetrics: [
       {

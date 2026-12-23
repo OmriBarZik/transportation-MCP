@@ -1,3 +1,3 @@
-export type IsraelLocalToUtcOptions = { date: string; time?: string };
+export type IsraelLocalToUtcProps = { date: string; time?: string };
 
-export type MinutesBetweenOptions = { from: Date; to: Date };
+export type MinutesBetweenProps = { from: Date; to: Date };

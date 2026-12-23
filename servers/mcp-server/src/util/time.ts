@@ -1,4 +1,4 @@
-import type { IsraelLocalToUtcOptions, MinutesBetweenOptions } from "./time.types.ts";
+import type { IsraelLocalToUtcProps, MinutesBetweenProps } from "./time.types.ts";
 
 export const TZ = "Asia/Jerusalem";
 
@@ -64,7 +64,7 @@ export function israelDate(date: Date = new Date()): string {
  * `date` = YYYY-MM-DD, `time` = HH:MM[:SS] (hours may exceed 23, GTFS-style).
  * Two passes handle DST transitions.
  */
-export function israelLocalToUtc({ date, time = "00:00" }: IsraelLocalToUtcOptions): Date {
+export function israelLocalToUtc({ date, time = "00:00" }: IsraelLocalToUtcProps): Date {
   const [year, month, day] = date.split("-").map(Number);
   const [hours, minutes, seconds = 0] = time.split(":").map(Number);
   const guess = new Date(Date.UTC(year, month - 1, day, hours, minutes, seconds));
@@ -84,6 +84,6 @@ export function parseTimestamp(value: string | null | undefined): Date | undefin
 }
 
 /** Minutes from `from` to `to`, rounded to one decimal. */
-export function minutesBetween({ from, to }: MinutesBetweenOptions): number {
+export function minutesBetween({ from, to }: MinutesBetweenProps): number {
   return Math.round((to.getTime() - from.getTime()) / 6000) / 10;
 }

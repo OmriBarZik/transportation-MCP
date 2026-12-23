@@ -4,9 +4,9 @@ import type {
   LogLevel,
   LogSink,
   Logger,
-  LoggerOptions,
-  FormatLineOptions,
-  WriteOptions,
+  CreateLoggerProps,
+  FormatLineProps,
+  WriteProps,
 } from "./logger.types.ts";
 
 export const LOG_LEVELS: readonly LogLevel[] = ["debug", "info", "warn", "error"];
@@ -37,7 +37,7 @@ function serializeFields(fields: LogFields): LogFields {
 }
 
 /** One line of output in the configured format. */
-function formatLine({ format, time, level, scope, message, fields }: FormatLineOptions): string {
+function formatLine({ format, time, level, scope, message, fields }: FormatLineProps): string {
   if (format === "json") {
     return JSON.stringify({ time: time.toISOString(), level, scope, msg: message, ...fields });
   }
@@ -49,7 +49,7 @@ function formatLine({ format, time, level, scope, message, fields }: FormatLineO
  * Create a leveled logger that writes through the console
  * (`console.debug` / `info` / `warn` / `error`).
  */
-export function createLogger(options: LoggerOptions): Logger {
+export function createLogger(options: CreateLoggerProps): Logger {
   const level = options.level ?? "info";
   const format = options.format ?? "pretty";
   const sink: LogSink = options.sink ?? console;
@@ -58,7 +58,7 @@ export function createLogger(options: LoggerOptions): Logger {
 
   const isEnabled = (candidate: LogLevel) => LEVEL_RANK[candidate] >= LEVEL_RANK[level];
 
-  const write = ({ lineLevel, message, fields = {} }: WriteOptions) => {
+  const write = ({ lineLevel, message, fields = {} }: WriteProps) => {
     if (!isEnabled(lineLevel)) {
       return;
     }

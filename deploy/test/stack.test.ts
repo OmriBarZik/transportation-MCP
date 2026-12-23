@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { CommandProps } from "./stack.test.types.ts";
 
 // deploy/stack.sh with a fake `bws` (which, like the real one, runs its command
 // through `sh -c` with the project's variables in the environment) and a fake
@@ -50,7 +51,7 @@ afterEach(() => {
 });
 
 /** Put an executable bash script on the PATH. */
-function command({ name, script }: { name: string; script: string }): void {
+function command({ name, script }: CommandProps): void {
   writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${script}\n`);
   chmodSync(join(bin, name), 0o755);
 }

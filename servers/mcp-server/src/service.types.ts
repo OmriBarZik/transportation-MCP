@@ -26,13 +26,13 @@ export type ServiceDependencies = {
   alerts?: ServiceAlertsClient;
 };
 
-export type TransitServiceOptions = ServiceDependencies & { config: Config };
+export type TransitServiceProps = ServiceDependencies & { config: Config };
 
 export type LineFilter = { lineNumber?: string; lineRefs?: Set<string> };
 
 export type TimeWindow = { date: string; from: Date; to: Date };
 
-export type SearchStopsArgs = {
+export type SearchStopsProps = {
   query?: string;
   city?: string;
   lat?: number;
@@ -41,9 +41,9 @@ export type SearchStopsArgs = {
   limit?: number;
 };
 
-export type GetStopArgs = { stop_code: string; include_lines?: boolean; date?: string };
+export type GetStopProps = { stop_code: string; include_lines?: boolean; date?: string };
 
-export type GetStopArrivalsArgs = {
+export type GetStopArrivalsProps = {
   stop_code: string;
   line?: string;
   line_ref?: string;
@@ -51,7 +51,7 @@ export type GetStopArrivalsArgs = {
   limit_per_line?: number;
 };
 
-export type GetStopScheduleArgs = {
+export type GetStopScheduleProps = {
   stop_code: string;
   line?: string;
   line_ref?: string;
@@ -61,9 +61,9 @@ export type GetStopScheduleArgs = {
   limit?: number;
 };
 
-export type GetStopLinesArgs = { stop_code: string; date?: string };
+export type GetStopLinesProps = { stop_code: string; date?: string };
 
-export type SearchLinesArgs = {
+export type SearchLinesProps = {
   line_number?: string;
   operator?: string;
   text?: string;
@@ -71,9 +71,9 @@ export type SearchLinesArgs = {
   limit?: number;
 };
 
-export type GetLineStopsArgs = { line_ref: string; date?: string };
+export type GetLineStopsProps = { line_ref: string; date?: string };
 
-export type GetLineScheduleArgs = {
+export type GetLineScheduleProps = {
   line_ref: string;
   date?: string;
   stop_code?: string;
@@ -81,7 +81,7 @@ export type GetLineScheduleArgs = {
   hours?: number;
 };
 
-export type GetLineVehiclesArgs = { line_ref: string; minutes_back?: number };
+export type GetLineVehiclesProps = { line_ref: string; minutes_back?: number };
 
 export type StopLineSummary = {
   lineRef: string;
@@ -101,42 +101,42 @@ export type StopSchedule = JsonObject & {
 
 export type ArrivalGroup = { info: JsonObject; arrivals: JsonObject[] };
 
-export type WithCityOptions = { name: string | undefined; city: string | undefined };
+export type WithCityProps = { name: string | undefined; city: string | undefined };
 
-export type ParseLineFilterOptions = { line?: string; lineRef?: string };
+export type ParseLineFilterProps = { line?: string; lineRef?: string };
 
-export type ResultKeyOptions = { tool: string; args: object };
+export type ResultKeyProps = { tool: string; args: object };
 
-export type StopCallsOptions = { stop: Stop; query: (stopId: string) => Promise<StopCall[]> };
+export type StopCallsProps = { stop: Stop; query: (stopId: string) => Promise<StopCall[]> };
 
-export type NoServiceNoteOptions = { date: string; span: string };
+export type NoServiceNoteProps = { date: string; span: string };
 
-export type EnglishPlaceOptions = { name?: string; city?: string };
+export type EnglishPlaceProps = { name?: string; city?: string };
 
-export type FetchStopVisitsOptions = { stopCode: string; maxMinutes: number };
+export type FetchStopVisitsProps = { stopCode: string; maxMinutes: number };
 
-export type PlannedTrainTimesOptions = { stop: Stop | undefined; visits: StopVisit[] };
+export type PlannedTrainTimesProps = { stop: Stop | undefined; visits: StopVisit[] };
 
-export type FormatVisitOptions = { visit: StopVisit; now: Date; stop?: Stop; plannedTime?: Date };
+export type FormatVisitProps = { visit: StopVisit; now: Date; stop?: Stop; plannedTime?: Date };
 
-export type TimeWindowOptions = { date?: string; fromTime?: string; hours?: number };
+export type TimeWindowProps = { date?: string; fromTime?: string; hours?: number };
 
-export type MatchesLineOptions = { call: StopCall; filter: LineFilter };
+export type MatchesLineProps = { call: StopCall; filter: LineFilter };
 
-export type FormatCallOptions = { call: StopCall; date: string };
+export type FormatCallProps = { call: StopCall; date: string };
 
-export type CallPlatformOptions = { call: StopCall; route: Route | undefined };
+export type CallPlatformProps = { call: StopCall; route: Route | undefined };
 
-export type ComputeStopScheduleOptions = {
-  args: GetStopScheduleArgs;
+export type ComputeStopScheduleProps = {
+  args: GetStopScheduleProps;
   stop: Stop;
   window: TimeWindow;
 };
 
-export type OpenStationNearbyOptions = { stop: Stop; window: TimeWindow };
+export type OpenStationNearbyProps = { stop: Stop; window: TimeWindow };
 
-export type ComputeStopLinesOptions = { stop: Stop; date: string };
+export type ComputeStopLinesProps = { stop: Stop; date: string };
 
-export type LineStopsOptions = { lineRef: string; date: string };
+export type LineStopsProps = { lineRef: string; date: string };
 
-export type ComputeLineStopsOptions = { args: GetLineStopsArgs; date: string };
+export type ComputeLineStopsProps = { args: GetLineStopsProps; date: string };

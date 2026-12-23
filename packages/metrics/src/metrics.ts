@@ -5,12 +5,13 @@ import { otlpBody } from "./otlp.ts";
 import type {
   Attributes,
   Counter,
-  CounterOptions,
+  CounterProps,
   GrafanaTarget,
   Metrics,
-  MetricsOptions,
-  SingleValueOptions,
-  SendOptions,
+  CreateMetricsProps,
+  SingleProps,
+  SendProps,
+  GrafanaTargetProps,
 } from "./metrics.types.ts";
 import type { MetricSnapshot, Point, Source } from "./otlp.types.ts";
 
@@ -24,7 +25,7 @@ export function grafanaTarget({
   url,
   instanceId,
   token,
-}: Partial<GrafanaTarget>): GrafanaTarget | undefined {
+}: GrafanaTargetProps): GrafanaTarget | undefined {
   return url && instanceId && token ? { url, instanceId, token } : undefined;
 }
 
@@ -34,7 +35,7 @@ class CounterSeries implements Counter {
   readonly description: string;
   private readonly points = new Map<string, Point>();
 
-  constructor(options: CounterOptions) {
+  constructor(options: CounterProps) {
     this.name = options.name;
     this.description = options.description;
     for (const attributes of options.series ?? []) {
@@ -69,13 +70,13 @@ class CounterSeries implements Counter {
 }
 
 /** One value without labels, or nothing when the kernel didn't report it. */
-function single({ value, metric }: SingleValueOptions): MetricSnapshot[] {
+function single({ value, metric }: SingleProps): MetricSnapshot[] {
   return value === undefined ? [] : [{ ...metric, points: [{ attributes: {}, value }] }];
 }
 
 /** Sends counters and the container's CPU and memory to Grafana (see `createMetrics`). */
 class GrafanaMetrics implements Metrics {
-  private readonly options: MetricsOptions;
+  private readonly options: CreateMetricsProps;
   private readonly logger: Logger;
   private readonly source: Source;
   private readonly now: () => Date;
@@ -84,7 +85,7 @@ class GrafanaMetrics implements Metrics {
   private sending: Promise<void> = Promise.resolve();
   private failing = false;
 
-  constructor(options: MetricsOptions) {
+  constructor(options: CreateMetricsProps) {
     this.options = options;
     this.logger = options.logger ?? silentLogger();
     this.now = options.now ?? (() => new Date());
@@ -97,7 +98,7 @@ class GrafanaMetrics implements Metrics {
   }
 
   /** Create a counter. */
-  counter(options: CounterOptions): Counter {
+  counter(options: CounterProps): Counter {
     const counter = new CounterSeries(options);
     this.counters.push(counter);
     return counter;
@@ -172,7 +173,7 @@ class GrafanaMetrics implements Metrics {
    * Values are totals since the start, so a failed send loses nothing; the
    * next one carries it.
    */
-  private async send({ target, timeoutMs }: SendOptions): Promise<void> {
+  private async send({ target, timeoutMs }: SendProps): Promise<void> {
     try {
       const metrics = await this.collect();
       if (metrics.length === 0) {
@@ -222,6 +223,6 @@ class GrafanaMetrics implements Metrics {
  *     jobs.add();
  *     await metrics.stop(); // on SIGTERM
  */
-export function createMetrics(options: MetricsOptions): Metrics {
+export function createMetrics(options: CreateMetricsProps): Metrics {
   return new GrafanaMetrics(options);
 }

@@ -30,9 +30,9 @@ export type MapData = {
 
 export type Fields = Record<string, unknown>;
 
-export type PickOptions = { fields: Fields; keys: string[] };
+export type PickProps = { fields: Fields; keys: string[] };
 
-export type PointOptions = {
+export type PointProps = {
   coordinates: Position;
   kind: MapFeatureKind;
   properties: Record<string, string | number | boolean>;

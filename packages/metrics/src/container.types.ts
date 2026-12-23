@@ -11,4 +11,4 @@ export type ContainerUsage = {
   memoryLimitBytes?: number;
 };
 
-export type StatValueOptions = { text: string | undefined; name: string };
+export type StatValueProps = { text: string | undefined; name: string };

@@ -19,7 +19,7 @@ export type GrafanaTarget = {
   token: string;
 };
 
-export type MetricsOptions = {
+export type CreateMetricsProps = {
   /** The service's name in compose.yaml; the `job` label in Grafana. */
   service: string;
   version: string;
@@ -33,7 +33,7 @@ export type MetricsOptions = {
   now?: () => Date;
 };
 
-export type CounterOptions = {
+export type CounterProps = {
   /** Dotted name; `tool.calls` is `tool_calls_total` in Grafana. */
   name: string;
   description: string;
@@ -51,16 +51,18 @@ export type Counter = {
 
 export type Metrics = {
   /** Create a counter. */
-  counter(options: CounterOptions): Counter;
+  counter(options: CounterProps): Counter;
   /** Send now, then once per interval. Does nothing without a target. */
   start(): void;
   /** Stop, and send the final values (at shutdown). Never throws. */
   stop(): Promise<void>;
 };
 
-export type SingleValueOptions = {
+export type SingleProps = {
   value: number | undefined;
   metric: Omit<MetricSnapshot, "points">;
 };
 
-export type SendOptions = { target: GrafanaTarget; timeoutMs: number };
+export type SendProps = { target: GrafanaTarget; timeoutMs: number };
+
+export type GrafanaTargetProps = Partial<GrafanaTarget>;

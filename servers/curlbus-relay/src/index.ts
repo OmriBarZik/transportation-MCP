@@ -3,7 +3,7 @@ import { createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { readConfig } from "./config.ts";
 import { CurlbusRelay, notFound } from "./relay.ts";
-import type { StopOnSignalOptions } from "./index.types.ts";
+import type { StopOnSignalProps, HealthcheckProps } from "./index.types.ts";
 
 const RELAY_VERSION = "0.1.0";
 
@@ -13,7 +13,7 @@ const RELAY_VERSION = "0.1.0";
  * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
  * mid-request when Docker's stop timeout runs out.
  */
-function stopOnSignal({ server, metrics, logger }: StopOnSignalOptions): void {
+function stopOnSignal({ server, metrics, logger }: StopOnSignalProps): void {
   const stop = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info("stopping", { signal });
     await server.stop();
@@ -66,7 +66,7 @@ function serve(): void {
  * runs the binary itself. Both settings are flags, so the probe needs no
  * environment; by default it checks this relay's own address.
  */
-async function healthcheck(options: { url?: string; timeoutMs: number }): Promise<number> {
+async function healthcheck(options: HealthcheckProps): Promise<number> {
   const url = options.url ?? defaultHealthUrl();
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs) });

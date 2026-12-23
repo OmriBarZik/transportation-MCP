@@ -1,5 +1,5 @@
 import { isAbsolute, join, relative } from "node:path";
-import type { CacheFilePathOptions } from "./gtfs-cache.types.ts";
+import type { CacheFilePathProps } from "./gtfs-cache.types.ts";
 
 /** Small GTFS tables kept as CSV text (gtfs-static.ts). */
 export const GTFS_FILES = ["agency.txt", "routes.txt", "stops.txt", "translations.txt"] as const;
@@ -30,7 +30,7 @@ const CACHE_FILE_NAMES: ReadonlySet<string> = new Set(
  * Resolve a cache file path, refusing any name outside the fixed allowlist
  * and any result that would land outside the cache directory.
  */
-export function cacheFilePath({ cacheDir, fileName }: CacheFilePathOptions): string {
+export function cacheFilePath({ cacheDir, fileName }: CacheFilePathProps): string {
   if (!CACHE_FILE_NAMES.has(fileName)) {
     throw new Error(`Refusing to access unexpected cache file "${fileName}"`);
   }

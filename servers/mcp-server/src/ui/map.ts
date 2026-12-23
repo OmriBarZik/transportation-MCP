@@ -6,8 +6,8 @@ import type {
   PointFeature,
   Position,
   Fields,
-  PickOptions,
-  PointOptions,
+  PickProps,
+  PointProps,
 } from "./map.types.ts";
 
 /** True for a plain JSON object. */
@@ -41,7 +41,7 @@ function positionOf(fields: Fields): Position | undefined {
 }
 
 /** The listed fields that are strings, numbers or booleans, under the same names. */
-function pick({ fields, keys }: PickOptions): Record<string, string | number | boolean> {
+function pick({ fields, keys }: PickProps): Record<string, string | number | boolean> {
   const picked: Record<string, string | number | boolean> = {};
   for (const key of keys) {
     const value = fields[key];
@@ -53,7 +53,7 @@ function pick({ fields, keys }: PickOptions): Record<string, string | number | b
 }
 
 /** A point feature. */
-function point({ coordinates, kind, properties }: PointOptions): PointFeature {
+function point({ coordinates, kind, properties }: PointProps): PointFeature {
   const all: MapProperties = { ...properties, kind };
   return { type: "Feature", geometry: { type: "Point", coordinates }, properties: all };
 }

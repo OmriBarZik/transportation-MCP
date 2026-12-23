@@ -4,15 +4,15 @@ import type {
   RealtimeProvider,
   StopMonitoringResult,
   StopVisit,
-  StopVisitsOptions,
+  GetStopVisitsProps,
 } from "./realtime.types.ts";
 import type {
-  AtOptions,
+  AtProps,
   SiriJson,
   SiriObject,
-  ToStopVisitOptions,
-  ParseSiriStopMonitoringOptions,
-  MotSiriProviderOptions,
+  ToStopVisitProps,
+  ParseSiriStopMonitoringProps,
+  MotSiriProviderProps,
 } from "./siri.types.ts";
 
 /** True for a JSON object (not null, not an array). */
@@ -33,7 +33,7 @@ function list(node: SiriJson): SiriJson[] {
 }
 
 /** Follow a path of object keys; `undefined` as soon as a step is missing. */
-function at({ node, path }: AtOptions): SiriJson {
+function at({ node, path }: AtProps): SiriJson {
   let current = node;
   for (const key of path) {
     if (!isObject(current)) {
@@ -65,7 +65,7 @@ function scalar(node: SiriJson): string | undefined {
 }
 
 /** Convert one SIRI MonitoredStopVisit to the provider-neutral `StopVisit`. */
-function toStopVisit({ stopCode, monitoredVisit }: ToStopVisitOptions): StopVisit {
+function toStopVisit({ stopCode, monitoredVisit }: ToStopVisitProps): StopVisit {
   const journey = at({ node: monitoredVisit, path: ["MonitoredVehicleJourney"] });
   const call = at({ node: journey, path: ["MonitoredCall"] });
   const lat = Number(scalar(at({ node: journey, path: ["VehicleLocation", "Latitude"] })));
@@ -113,7 +113,7 @@ function toStopVisit({ stopCode, monitoredVisit }: ToStopVisitOptions): StopVisi
 export function parseSiriStopMonitoring({
   stopCode,
   body,
-}: ParseSiriStopMonitoringOptions): StopMonitoringResult {
+}: ParseSiriStopMonitoringProps): StopMonitoringResult {
   const siri = at({ node: body, path: ["Siri"] }) ?? at({ node: body, path: ["siri"] }) ?? body;
   const delivery =
     at({ node: siri, path: ["ServiceDelivery"] }) ?? at({ node: siri, path: ["serviceDelivery"] });
@@ -154,7 +154,7 @@ export class MotSiriProvider implements RealtimeProvider {
   private readonly url: string;
   private readonly key: string;
 
-  constructor({ url, key }: MotSiriProviderOptions) {
+  constructor({ url, key }: MotSiriProviderProps) {
     this.url = url;
     this.key = key;
   }
@@ -164,7 +164,7 @@ export class MotSiriProvider implements RealtimeProvider {
     stopCode,
     previewMinutes,
     lineRef,
-  }: StopVisitsOptions): Promise<StopMonitoringResult> {
+  }: GetStopVisitsProps): Promise<StopMonitoringResult> {
     const params = new URLSearchParams({
       Key: this.key,
       MonitoringRef: stopCode,

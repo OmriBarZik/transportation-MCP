@@ -13,10 +13,11 @@ import {
 import { SERVER_NAME, SERVER_VERSION, createServer, createToolCallCounter } from "./server.ts";
 import { TransitService } from "./service.ts";
 import type {
-  HandleMcpRequestOptions,
-  WarmGtfsOptions,
-  ScheduleBackupsOptions,
-  StopOnSignalOptions,
+  HandleMcpRequestProps,
+  WarmGtfsProps,
+  ScheduleBackupsProps,
+  StopOnSignalProps,
+  HealthcheckProps,
 } from "./index.types.ts";
 
 /** Handle one Streamable HTTP request in stateless mode (fresh server + transport per request). */
@@ -25,7 +26,7 @@ async function handleMcpRequest({
   toolCalls,
   logger,
   request,
-}: HandleMcpRequestOptions): Promise<Response> {
+}: HandleMcpRequestProps): Promise<Response> {
   const server = createServer({ service, toolCalls });
   // JSON responses (no SSE stream) let each stateless request finish before the transport closes.
   const transport = new WebStandardStreamableHTTPServerTransport({
@@ -48,7 +49,7 @@ async function handleMcpRequest({
  * Warm the GTFS cache in the background so the first tool call is fast, and
  * start indexing the timetable (minutes on the first start; then from disk).
  */
-async function warmGtfs({ service, logger }: WarmGtfsOptions): Promise<void> {
+async function warmGtfs({ service, logger }: WarmGtfsProps): Promise<void> {
   try {
     await service.gtfs.ensureLoaded();
   } catch (error) {
@@ -69,7 +70,7 @@ const BACKUP_INTERVAL_MS = 24 * 3_600_000;
  * data volume, uploaded to the configured bucket. Nothing runs while the
  * server has no platform database.
  */
-function scheduleBackups({ service, config, logger }: ScheduleBackupsOptions): void {
+function scheduleBackups({ service, config, logger }: ScheduleBackupsProps): void {
   const store = service.platforms;
   if (!store) {
     return;
@@ -95,7 +96,7 @@ function scheduleBackups({ service, config, logger }: ScheduleBackupsOptions): v
  * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
  * mid-request when Docker's stop timeout runs out.
  */
-function stopOnSignal({ server, metrics, logger }: StopOnSignalOptions): void {
+function stopOnSignal({ server, metrics, logger }: StopOnSignalProps): void {
   const stop = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info("stopping", { signal });
     await server.stop();
@@ -171,7 +172,7 @@ function serve(): void {
  * runs the binary itself. Both settings are flags, so the probe needs no
  * environment; by default it checks this server's own address.
  */
-async function healthcheck(options: { url?: string; timeoutMs: number }): Promise<number> {
+async function healthcheck(options: HealthcheckProps): Promise<number> {
   const url = options.url ?? defaultHealthUrl();
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(options.timeoutMs) });

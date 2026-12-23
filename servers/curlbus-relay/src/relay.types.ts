@@ -3,7 +3,7 @@ import type { Logger } from "@transit/logger";
 /** What the relay sends back for one stop: curlbus's status code and JSON body, unchanged. */
 export type UpstreamReply = { status: number; body: string };
 
-export type RelayOptions = {
+export type CurlbusRelayProps = {
   /** Base URL of curlbus, without a trailing slash. */
   curlbusUrl: string;
   cacheSeconds: number;
@@ -13,4 +13,4 @@ export type RelayOptions = {
 
 export type CacheEntry = { reply: UpstreamReply; expires: number };
 
-export type JsonResponseOptions = { status: number; body: string };
+export type JsonResponseProps = { status: number; body: string };

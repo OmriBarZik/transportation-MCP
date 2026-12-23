@@ -14,20 +14,20 @@ import type {
   Agency,
   GtfsCacheMeta,
   GtfsFile,
-  GtfsStaticOptions,
+  GtfsStaticProps,
   GtfsTables,
   Route,
   RouteEndpoints,
-  RouteSearchQuery,
+  SearchRoutesProps,
   Stop,
   StopAddress,
-  StopSearchQuery,
+  SearchStopsProps,
   StationStops,
   StopSearchResult,
-  TranslateOptions,
-  TextScoreOptions,
-  MatchesCityOptions,
-  MatchesOperatorOptions,
+  TranslateProps,
+  TextScoreProps,
+  MatchesCityProps,
+  MatchesOperatorProps,
 } from "./gtfs-static.types.ts";
 
 /** English names of operators (the MOT translations table lacks most of them). */
@@ -171,7 +171,7 @@ export class GtfsStatic {
   private readonly cacheDir: string;
   private readonly logger: Logger;
 
-  constructor(options: GtfsStaticOptions) {
+  constructor(options: GtfsStaticProps) {
     this.url = options.url;
     this.maxAgeMs = options.maxAgeHours * 3_600_000;
     this.cacheDir = options.cacheDir ?? GTFS_CACHE_DIR;
@@ -296,7 +296,7 @@ export class GtfsStatic {
   }
 
   /** Translate a Hebrew feed string (EN or AR); undefined when there is no translation. */
-  translate({ hebrew, language = "EN" }: TranslateOptions): string | undefined {
+  translate({ hebrew, language = "EN" }: TranslateProps): string | undefined {
     if (!hebrew) {
       return undefined;
     }
@@ -494,7 +494,7 @@ export class GtfsStatic {
   }
 
   /** Ranking score of a stop for a text query; undefined when not every word matches. */
-  private textScore({ stop, text, queryTokens, fullQuery }: TextScoreOptions): number | undefined {
+  private textScore({ stop, text, queryTokens, fullQuery }: TextScoreProps): number | undefined {
     const matched = queryTokens.filter((token) => text.includes(token)).length;
     if (matched < queryTokens.length) {
       return undefined;
@@ -520,7 +520,7 @@ export class GtfsStatic {
   }
 
   /** True when the stop's city, or for a stop without one (train stations) its name, matches. */
-  private matchesCity({ stop, normalizedCity }: MatchesCityOptions): boolean {
+  private matchesCity({ stop, normalizedCity }: MatchesCityProps): boolean {
     const place = stop.city || stop.cityEn ? `${stop.city ?? ""} ${stop.cityEn ?? ""}` : "";
     const text = place || `${stop.name} ${stop.nameEn ?? ""}`;
     return normalize(text).includes(normalizedCity);
@@ -570,7 +570,7 @@ export class GtfsStatic {
   }
 
   /** Search stops by free text (Hebrew or English name / street / city) and/or proximity. */
-  searchStops(query: StopSearchQuery): StopSearchResult[] {
+  searchStops(query: SearchStopsProps): StopSearchResult[] {
     const limit = query.limit ?? 20;
     const queryTokens = query.query ? tokens(query.query) : [];
     const fullQuery = query.query ? normalize(query.query) : "";
@@ -640,7 +640,7 @@ export class GtfsStatic {
   }
 
   /** True when the route's operator matches a name (HE/EN) or operator id. */
-  private matchesOperator({ route, operator }: MatchesOperatorOptions): boolean {
+  private matchesOperator({ route, operator }: MatchesOperatorProps): boolean {
     const agency = this.agencies.get(route.agencyId);
     const names = normalize(`${agency?.name ?? ""} ${agency?.nameEn ?? ""} ${route.agencyId}`);
     return names.includes(normalize(operator)) || route.agencyId === operator;
@@ -662,7 +662,7 @@ export class GtfsStatic {
   }
 
   /** Search lines (routes) by public number, operator, mode and/or free text. */
-  searchRoutes(query: RouteSearchQuery): Route[] {
+  searchRoutes(query: SearchRoutesProps): Route[] {
     const textTokens = query.text ? tokens(query.text) : [];
     const matches: Route[] = [];
     for (const route of this.routes.values()) {

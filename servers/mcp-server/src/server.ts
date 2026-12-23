@@ -14,7 +14,7 @@ import { DATA_SOURCES_MD, DATA_SOURCES_RESOURCE } from "./resources/data-sources
 import { TOOLS } from "./tools/index.ts";
 import { TRANSIT_VIEW_RESOURCE, readTransitView } from "./ui/view.ts";
 import type { Counter } from "@transit/metrics";
-import type { CreateToolCallCounterOptions, CreateServerOptions } from "./server.types.ts";
+import type { CreateToolCallCounterProps, CreateServerProps } from "./server.types.ts";
 
 export const SERVER_NAME = "israel-transit";
 export const SERVER_VERSION = "0.1.0";
@@ -39,7 +39,7 @@ const PROMPTS_BY_NAME = new Map(PROMPTS.map((prompt) => [prompt.listing.name, pr
  * Counts tool calls by tool name, and nothing else about them: who called and
  * with what arguments is never recorded.
  */
-export function createToolCallCounter({ metrics, service }: CreateToolCallCounterOptions): Counter {
+export function createToolCallCounter({ metrics, service }: CreateToolCallCounterProps): Counter {
   return metrics.counter({
     name: "tool.calls",
     description: "MCP tool calls",
@@ -54,7 +54,7 @@ export function createToolCallCounter({ metrics, service }: CreateToolCallCounte
  * low-level `Server` and our own registry (src/tools, src/prompts) so that
  * schemas are arktype and their JSON Schema, with no zod in this package.
  */
-export function createServer({ service, toolCalls }: CreateServerOptions): Server {
+export function createServer({ service, toolCalls }: CreateServerProps): Server {
   const server = new Server(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: INSTRUCTIONS },

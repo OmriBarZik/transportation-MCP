@@ -1,5 +1,5 @@
-export type PlannedWindowOptions = { earliest: Date; latest: Date };
+export type PlannedWindowProps = { earliest: Date; latest: Date };
 
-export type MatchPlannedOptions = { expected: Date; planned: Date[] };
+export type MatchPlannedProps = { expected: Date; planned: Date[] };
 
-export type DelayMinutesOptions = { expected: Date; planned: Date };
+export type DelayMinutesProps = { expected: Date; planned: Date };

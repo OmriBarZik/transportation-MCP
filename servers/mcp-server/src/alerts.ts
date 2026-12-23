@@ -2,10 +2,10 @@ import { isActive } from "./sources/service-alerts.ts";
 import { normalize } from "./util/text.ts";
 import { toIsraelIso } from "./util/time.ts";
 import type {
-  InLanguageOptions,
-  IsUpcomingOptions,
-  EntityMatchesOptions,
-  FormatAlertsOptions,
+  InLanguageProps,
+  IsUpcomingProps,
+  EntityMatchesProps,
+  FormatProps,
 } from "./alerts.types.ts";
 import type { GtfsStatic } from "./sources/gtfs-static.ts";
 import type { InformedEntity, ServiceAlert } from "./sources/service-alerts.types.ts";
@@ -20,7 +20,7 @@ function compact(object: JsonObject): JsonObject {
 }
 
 /** The text in one language, falling back to an untagged translation for Hebrew. */
-function inLanguage({ text, language }: InLanguageOptions): string | undefined {
+function inLanguage({ text, language }: InLanguageProps): string | undefined {
   return (
     text[language] ?? (language === "he" ? (text.default ?? Object.values(text)[0]) : undefined)
   );
@@ -32,7 +32,7 @@ function routeIdOf(entity: InformedEntity): string | undefined {
 }
 
 /** True when the start of an alert is still ahead and none of its periods is current. */
-function isUpcoming({ serviceAlert, at }: IsUpcomingOptions): boolean {
+function isUpcoming({ serviceAlert, at }: IsUpcomingProps): boolean {
   return serviceAlert.activePeriods.some(
     (period) => period.start !== undefined && period.start > at,
   );
@@ -57,7 +57,7 @@ export class AlertFormatter {
   }
 
   /** True when one entity satisfies every filter given. */
-  private entityMatches({ entity, args }: EntityMatchesOptions): boolean {
+  private entityMatches({ entity, args }: EntityMatchesProps): boolean {
     const routeId = routeIdOf(entity);
     const route = routeId ? this.gtfs.getRoute(routeId) : undefined;
     if (
@@ -130,7 +130,7 @@ export class AlertFormatter {
   }
 
   /** The alerts that are current (and upcoming, if asked) and match the filters. */
-  format({ alerts, args, at }: FormatAlertsOptions): JsonObject[] {
+  format({ alerts, args, at }: FormatProps): JsonObject[] {
     const filtered = Boolean(args.stop_code || args.line_ref || args.line || args.operator);
     return alerts
       .filter(

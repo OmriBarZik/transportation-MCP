@@ -1,8 +1,8 @@
 import type { Config } from "./config.types.ts";
 import type { Logger } from "@transit/logger";
 
-export type RealtimeServiceOptions = { config: Config; logger?: Logger };
+export type RealtimeServiceProps = { config: Config; logger?: Logger };
 
-export type QueryProvidersOptions = { stopCode: string; window: number };
+export type QueryProvidersProps = { stopCode: string; window: number };
 
-export type LiveVisitsOptions = { stopCode: string; previewMinutes: number };
+export type GetStopVisitsProps = { stopCode: string; previewMinutes: number };

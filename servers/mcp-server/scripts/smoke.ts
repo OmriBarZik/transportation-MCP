@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Subprocess } from "bun";
+import type { StartServerProps } from "./smoke.types.ts";
 
 type ToolCall = { name: string; args: Record<string, unknown>; expectError?: boolean };
 
@@ -45,17 +46,7 @@ function print(line: string): void {
 }
 
 /** Start `bun src/index.ts` in a server package and wait until its /health answers. */
-async function startServer({
-  name,
-  cwd,
-  baseUrl,
-  env,
-}: {
-  name: string;
-  cwd: string;
-  baseUrl: string;
-  env: Record<string, string>;
-}): Promise<Subprocess> {
+async function startServer({ name, cwd, baseUrl, env }: StartServerProps): Promise<Subprocess> {
   const child = Bun.spawn([process.execPath, "src/index.ts"], {
     cwd,
     env: { ...process.env, ...env },

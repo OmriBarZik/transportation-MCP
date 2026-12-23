@@ -1,5 +1,5 @@
 import { errorMessage } from "../errors.ts";
-import type { FetchOptions, HttpErrorOptions, ReadTextLimitedOptions } from "./http.types.ts";
+import type { FetchWithTimeoutProps, HttpErrorProps, ReadTextLimitedProps } from "./http.types.ts";
 
 export const USER_AGENT =
   "israel-transit-mcp/0.1 (+https://github.com/OmriBarZik/transportation-MCP)";
@@ -9,7 +9,7 @@ export class HttpError extends Error {
   readonly status: number;
   readonly body: string;
 
-  constructor({ status, message, body }: HttpErrorOptions) {
+  constructor({ status, message, body }: HttpErrorProps) {
     super(message);
     this.status = status;
     this.body = body;
@@ -31,7 +31,7 @@ export async function readTextLimited({
   response,
   maxBytes,
   label,
-}: ReadTextLimitedOptions): Promise<string> {
+}: ReadTextLimitedProps): Promise<string> {
   const tooLarge = (): Error =>
     new Error(`Response from ${label} is larger than ${maxBytes} bytes`);
   if (Number(response.headers.get("content-length") ?? 0) > maxBytes) {
@@ -75,7 +75,7 @@ export async function fetchWithTimeout({
   timeoutMs = 20_000,
   headers,
   ...rest
-}: FetchOptions): Promise<Response> {
+}: FetchWithTimeoutProps): Promise<Response> {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("User-Agent", USER_AGENT);
   try {
@@ -98,7 +98,11 @@ export async function fetchWithTimeout({
  * GET a JSON document; throws `HttpError` on non-2xx and a clear error on bad
  * JSON. Returns `unknown`: callers narrow it with a type guard or parser.
  */
-export async function fetchJson({ url, headers, ...rest }: FetchOptions): Promise<unknown> {
+export async function fetchJson({
+  url,
+  headers,
+  ...rest
+}: FetchWithTimeoutProps): Promise<unknown> {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
   const response = await fetchWithTimeout({ url, ...rest, headers: requestHeaders });

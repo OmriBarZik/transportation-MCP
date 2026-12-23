@@ -1,4 +1,4 @@
-import type { HaversineOptions } from "./geo.types.ts";
+import type { HaversineProps } from "./geo.types.ts";
 
 const EARTH_RADIUS_METERS = 6_371_000;
 
@@ -8,7 +8,7 @@ function toRadians(degrees: number): number {
 }
 
 /** Great-circle distance between two coordinates, in metres. */
-export function haversine({ from, to }: HaversineOptions): number {
+export function haversine({ from, to }: HaversineProps): number {
   const deltaLat = toRadians(to.lat - from.lat);
   const deltaLon = toRadians(to.lon - from.lon);
   const chord =

@@ -22,6 +22,6 @@ export type CurlbusResponse = {
   visits?: Record<string, CurlbusVisit[]>;
 };
 
-export type ToStopVisitOptions = { stopCode: string; visit: CurlbusVisit };
+export type ToStopVisitProps = { stopCode: string; visit: CurlbusVisit };
 
-export type ParseCurlbusOptions = { stopCode: string; body: unknown };
+export type ParseCurlbusProps = { stopCode: string; body: unknown };

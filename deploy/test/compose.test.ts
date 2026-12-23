@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ServiceBlockProps } from "./compose.test.types.ts";
 
 // Every variable a server reads must reach its container: in production through
 // deploy/compose.yaml, which gets them from Bitwarden (stack.sh), and on your own
@@ -22,7 +23,7 @@ const FIXED = new Set([
 ]);
 
 /** The block of a service in a compose file: its lines up to the next service. */
-function serviceBlock({ compose, service }: { compose: string; service: string }): string {
+function serviceBlock({ compose, service }: ServiceBlockProps): string {
   const start = compose.indexOf(`\n  ${service}:\n`);
   expect(start).toBeGreaterThan(-1);
   const rest = compose.slice(start + 1);

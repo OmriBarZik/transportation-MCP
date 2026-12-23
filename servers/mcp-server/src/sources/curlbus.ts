@@ -1,16 +1,16 @@
 import { fetchJson, HttpError, parseJson } from "../util/http.ts";
 import { parseTimestamp } from "../util/time.ts";
 import { StopNotFoundError } from "./realtime-errors.ts";
-import type { CurlbusResponse, ToStopVisitOptions, ParseCurlbusOptions } from "./curlbus.types.ts";
+import type { CurlbusResponse, ToStopVisitProps, ParseCurlbusProps } from "./curlbus.types.ts";
 import type {
   RealtimeProvider,
   StopMonitoringResult,
   StopVisit,
-  StopVisitsOptions,
+  GetStopVisitsProps,
 } from "./realtime.types.ts";
 
 /** Convert one curlbus visit to the provider-neutral `StopVisit`. */
-function toStopVisit({ stopCode, visit }: ToStopVisitOptions): StopVisit {
+function toStopVisit({ stopCode, visit }: ToStopVisitProps): StopVisit {
   const lat = visit.location ? Number(visit.location.lat) : Number.NaN;
   const lon = visit.location ? Number(visit.location.lon) : Number.NaN;
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0);
@@ -37,7 +37,7 @@ function isCurlbusResponse(value: unknown): value is CurlbusResponse {
 }
 
 /** Parse a curlbus JSON response; "invalid stop" errors become `StopNotFoundError`. */
-export function parseCurlbus({ stopCode, body }: ParseCurlbusOptions): StopMonitoringResult {
+export function parseCurlbus({ stopCode, body }: ParseCurlbusProps): StopMonitoringResult {
   if (!isCurlbusResponse(body)) {
     throw new Error("curlbus: response is not a JSON object");
   }
@@ -74,7 +74,7 @@ export class CurlbusProvider implements RealtimeProvider {
   }
 
   /** Live visits at one stop. The relay forwards curlbus's error JSON with its non-2xx status. */
-  async getStopVisits({ stopCode }: StopVisitsOptions): Promise<StopMonitoringResult> {
+  async getStopVisits({ stopCode }: GetStopVisitsProps): Promise<StopMonitoringResult> {
     if (!/^\d+$/.test(stopCode)) {
       throw new StopNotFoundError(`Invalid stop code ${stopCode}`);
     }

@@ -1,7 +1,7 @@
 import type {
-  PlannedWindowOptions,
-  MatchPlannedOptions,
-  DelayMinutesOptions,
+  PlannedWindowProps,
+  MatchPlannedProps,
+  DelayMinutesProps,
 } from "./live-delay.types.ts";
 
 /** How far before its live ETA a train's planned call can be: a train running this late is still matched. */
@@ -15,7 +15,7 @@ export function isCancelled(status: string | undefined): boolean {
 }
 
 /** The window of planned calls worth reading to match live ETAs between `earliest` and `latest`. */
-export function plannedWindow({ earliest, latest }: PlannedWindowOptions): {
+export function plannedWindow({ earliest, latest }: PlannedWindowProps): {
   from: Date;
   to: Date;
 } {
@@ -31,7 +31,7 @@ export function plannedWindow({ earliest, latest }: PlannedWindowOptions): {
  * Israel Railways runs one trip per route and day, so for trains this is exact;
  * it is not used for buses, whose next trip may be minutes away.
  */
-export function matchPlanned({ expected, planned }: MatchPlannedOptions): Date | undefined {
+export function matchPlanned({ expected, planned }: MatchPlannedProps): Date | undefined {
   const { from, to } = plannedWindow({ earliest: expected, latest: expected });
   let best: Date | undefined;
   for (const time of planned) {
@@ -47,6 +47,6 @@ export function matchPlanned({ expected, planned }: MatchPlannedOptions): Date |
 }
 
 /** Whole minutes from the planned time to the live ETA; negative when early. */
-export function delayMinutes({ expected, planned }: DelayMinutesOptions): number {
+export function delayMinutes({ expected, planned }: DelayMinutesProps): number {
   return Math.round((expected.getTime() - planned.getTime()) / 60_000);
 }

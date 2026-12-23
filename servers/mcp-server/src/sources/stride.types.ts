@@ -17,13 +17,13 @@ export type StrideVehicleLocation = {
 
 export type StrideQueryParams = Record<string, string | number | undefined>;
 
-export type VehicleLocationsQuery = {
+export type VehicleLocationsProps = {
   lineRef: string;
   sinceUtc: Date;
   untilUtc: Date;
   limit?: number;
 };
 
-export type StrideClientOptions = { baseUrl: string; logger?: Logger };
+export type StrideClientProps = { baseUrl: string; logger?: Logger };
 
-export type StrideListOptions = { path: string; params: StrideQueryParams; timeoutMs?: number };
+export type ListProps = { path: string; params: StrideQueryParams; timeoutMs?: number };

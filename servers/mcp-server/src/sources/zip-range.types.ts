@@ -10,10 +10,10 @@ export type ZipEntry = {
 
 export type RemoteFileInfo = { size: number; lastModified?: string };
 
-export type FetchRangeOptions = { url: string; start: number; endInclusive: number };
+export type FetchRangeProps = { url: string; start: number; endInclusive: number };
 
-export type ReadUInt64Options = { buffer: Buffer; offset: number };
+export type ReadUInt64Props = { buffer: Buffer; offset: number };
 
-export type ParseCentralDirectoryOptions = { directory: Buffer; count: number };
+export type ParseCentralDirectoryProps = { directory: Buffer; count: number };
 
-export type ZipStreamOptions = { name: string; timeoutMs?: number };
+export type StreamProps = { name: string; timeoutMs?: number };

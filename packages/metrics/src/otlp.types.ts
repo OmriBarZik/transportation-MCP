@@ -21,6 +21,6 @@ export type Source = {
   startedAt: Date;
 };
 
-export type OtlpMetricOptions = { metric: MetricSnapshot; source: Source; now: Date };
+export type OtlpMetricProps = { metric: MetricSnapshot; source: Source; now: Date };
 
-export type OtlpBodyOptions = { metrics: MetricSnapshot[]; source: Source; now: Date };
+export type OtlpBodyProps = { metrics: MetricSnapshot[]; source: Source; now: Date };

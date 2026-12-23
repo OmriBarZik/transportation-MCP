@@ -1,9 +1,9 @@
-import type { ProtoField, ReadVarintOptions } from "./protobuf.types.ts";
+import type { ProtoField, ReadVarintProps } from "./protobuf.types.ts";
 
 const decoder = new TextDecoder();
 
 /** Read a base-128 varint at `offset`; returns the value and the offset after it. */
-function readVarint({ bytes, offset }: ReadVarintOptions): [bigint, number] {
+function readVarint({ bytes, offset }: ReadVarintProps): [bigint, number] {
   let value = 0n;
   let shift = 0n;
   let position = offset;

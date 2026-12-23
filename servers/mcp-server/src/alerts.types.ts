@@ -5,7 +5,7 @@ import type {
 } from "./sources/service-alerts.types.ts";
 
 /** Arguments of get_service_alerts. */
-export type GetServiceAlertsArgs = {
+export type GetServiceAlertsProps = {
   stop_code?: string;
   line_ref?: string;
   line?: string;
@@ -15,10 +15,10 @@ export type GetServiceAlertsArgs = {
   limit?: number;
 };
 
-export type InLanguageOptions = { text: TranslatedText; language: string };
+export type InLanguageProps = { text: TranslatedText; language: string };
 
-export type IsUpcomingOptions = { serviceAlert: ServiceAlert; at: Date };
+export type IsUpcomingProps = { serviceAlert: ServiceAlert; at: Date };
 
-export type EntityMatchesOptions = { entity: InformedEntity; args: GetServiceAlertsArgs };
+export type EntityMatchesProps = { entity: InformedEntity; args: GetServiceAlertsProps };
 
-export type FormatAlertsOptions = { alerts: ServiceAlert[]; args: GetServiceAlertsArgs; at: Date };
+export type FormatProps = { alerts: ServiceAlert[]; args: GetServiceAlertsProps; at: Date };

@@ -1,5 +1,5 @@
 import { LRUCache } from "lru-cache";
-import type { CacheGetOptions, CacheLoader, CacheOptions } from "./cache.types.ts";
+import type { GetProps, CacheLoader, CacheProps } from "./cache.types.ts";
 
 /**
  * In-memory cache with expiry, a bounded size and de-duplication of
@@ -12,7 +12,7 @@ export class Cache<Value extends object> {
   private readonly disabled: boolean;
 
   /** Configure expiry and size bounds. */
-  constructor(options: CacheOptions<Value>) {
+  constructor(options: CacheProps<Value>) {
     // A lifetime of 0 turns caching off (lru-cache itself would read 0 as "never expires").
     this.disabled = options.ttlMs === 0;
     this.lru = new LRUCache<string, Value, CacheLoader<Value>>({
@@ -30,7 +30,7 @@ export class Cache<Value extends object> {
   }
 
   /** The cached value for `key`, or the result of `loader` (then cached). */
-  async get({ key, loader }: CacheGetOptions<Value>): Promise<Value> {
+  async get({ key, loader }: GetProps<Value>): Promise<Value> {
     if (this.disabled) {
       return await loader();
     }

@@ -5,11 +5,11 @@ import type {
   InformedEntity,
   ServiceAlert,
   ServiceAlertsFeed,
-  ServiceAlertsOptions,
+  ServiceAlertsClientProps,
   TranslatedText,
-  ProtoFieldOptions,
-  ParseAlertOptions,
-  IsActiveOptions,
+  ProtoFieldProps,
+  AlertProps,
+  IsActiveProps,
 } from "./service-alerts.types.ts";
 
 /** GTFS-Realtime Alert.Cause values, by number. */
@@ -44,30 +44,30 @@ const EFFECTS: Readonly<Record<number, string>> = {
 };
 
 /** The fields of a message with this field number. */
-function all({ fields, number }: ProtoFieldOptions): ProtoField[] {
+function all({ fields, number }: ProtoFieldProps): ProtoField[] {
   return fields.filter((field) => field.field === number);
 }
 
 /** The text of the first field with this number. */
-function text({ fields, number }: ProtoFieldOptions): string | undefined {
+function text({ fields, number }: ProtoFieldProps): string | undefined {
   const [field] = all({ fields, number });
   return field ? fieldText(field) : undefined;
 }
 
 /** The varint of the first field with this number, as a number. */
-function int({ fields, number }: ProtoFieldOptions): number | undefined {
+function int({ fields, number }: ProtoFieldProps): number | undefined {
   const varint = all({ fields, number })[0]?.varint;
   return varint === undefined ? undefined : Number(varint);
 }
 
 /** A POSIX-seconds varint as a Date; 0 or absent is open-ended. */
-function instant({ fields, number }: ProtoFieldOptions): Date | undefined {
+function instant({ fields, number }: ProtoFieldProps): Date | undefined {
   const seconds = int({ fields, number });
   return seconds ? new Date(seconds * 1000) : undefined;
 }
 
 /** TranslatedString { repeated Translation translation = 1 { text = 1; language = 2 } }. */
-function translated({ fields, number }: ProtoFieldOptions): TranslatedText {
+function translated({ fields, number }: ProtoFieldProps): TranslatedText {
   const result: TranslatedText = {};
   const [message] = all({ fields, number });
   for (const translation of message?.bytes
@@ -101,7 +101,7 @@ function informedEntity(bytes: Uint8Array): InformedEntity {
  * Alert { active_period = 1 (TimeRange { start = 1; end = 2 }); informed_entity = 5;
  * cause = 6; effect = 7; url = 8; header_text = 10; description_text = 11 }.
  */
-function alert({ id, bytes }: ParseAlertOptions): ServiceAlert {
+function alert({ id, bytes }: AlertProps): ServiceAlert {
   const fields = readFields(bytes);
   const cause = int({ fields, number: 6 });
   const effect = int({ fields, number: 7 });
@@ -148,7 +148,7 @@ export function decodeServiceAlerts(bytes: Uint8Array): ServiceAlertsFeed {
 }
 
 /** True when an alert applies at the instant (no periods: always). */
-export function isActive({ serviceAlert, at }: IsActiveOptions): boolean {
+export function isActive({ serviceAlert, at }: IsActiveProps): boolean {
   return (
     serviceAlert.activePeriods.length === 0 ||
     serviceAlert.activePeriods.some(
@@ -163,11 +163,11 @@ export function isActive({ serviceAlert, at }: IsActiveOptions): boolean {
  * is kept for `cacheSeconds`, and concurrent callers share one request.
  */
 export class ServiceAlertsClient {
-  private readonly options: ServiceAlertsOptions;
+  private readonly options: ServiceAlertsClientProps;
   private cached?: { feed: ServiceAlertsFeed; fetchedAt: number };
   private inFlight?: Promise<ServiceAlertsFeed>;
 
-  constructor(options: ServiceAlertsOptions) {
+  constructor(options: ServiceAlertsClientProps) {
     this.options = options;
   }
 

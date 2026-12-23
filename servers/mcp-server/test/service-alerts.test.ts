@@ -13,6 +13,12 @@ import { TransitService } from "../src/service.ts";
 import { readFields } from "../src/util/protobuf.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import type { Server } from "bun";
+import type {
+  IntFieldProps,
+  BytesFieldProps,
+  TextFieldProps,
+  TranslatedProps,
+} from "./service-alerts.test.types.ts";
 
 type Row = Record<string, unknown>;
 
@@ -32,22 +38,22 @@ function varint(value: number): number[] {
 }
 
 /** A varint field. */
-function intField({ field, value }: { field: number; value: number }): number[] {
+function intField({ field, value }: IntFieldProps): number[] {
   return [...varint(field * 8), ...varint(value)];
 }
 
 /** A length-delimited field holding a message or bytes. */
-function bytesField({ field, body }: { field: number; body: number[] }): number[] {
+function bytesField({ field, body }: BytesFieldProps): number[] {
   return [...varint(field * 8 + 2), ...varint(body.length), ...body];
 }
 
 /** A string field. */
-function textField({ field, value }: { field: number; value: string }): number[] {
+function textField({ field, value }: TextFieldProps): number[] {
   return bytesField({ field, body: [...encoder.encode(value)] });
 }
 
 /** A TranslatedString with one translation per language. */
-function translated({ field, texts }: { field: number; texts: Record<string, string> }): number[] {
+function translated({ field, texts }: TranslatedProps): number[] {
   return bytesField({
     field,
     body: Object.entries(texts).flatMap(([language, value]) =>

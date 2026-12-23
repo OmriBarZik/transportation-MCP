@@ -8,9 +8,9 @@ import { Cache } from "./util/cache.ts";
 import type { Config } from "./config.types.ts";
 import type { RealtimeProvider, StopMonitoringResult } from "./sources/realtime.types.ts";
 import type {
-  RealtimeServiceOptions,
-  LiveVisitsOptions,
-  QueryProvidersOptions,
+  RealtimeServiceProps,
+  GetStopVisitsProps,
+  QueryProvidersProps,
 } from "./realtime.types.ts";
 
 /** Order of providers to try for a configured mode. */
@@ -42,7 +42,7 @@ export class RealtimeService {
   private readonly cache: Cache<StopMonitoringResult>;
   private readonly logger: Logger;
 
-  constructor({ config, logger = silentLogger() }: RealtimeServiceOptions) {
+  constructor({ config, logger = silentLogger() }: RealtimeServiceProps) {
     this.providers = selectProviders(config);
     // Buses move: live arrivals are kept for REALTIME_CACHE_SECONDS (20 s by default).
     this.cache = new Cache({ ttlMs: config.realtimeCacheSeconds * 1000, max: 2000 });
@@ -61,7 +61,7 @@ export class RealtimeService {
   async getStopVisits({
     stopCode,
     previewMinutes,
-  }: LiveVisitsOptions): Promise<StopMonitoringResult> {
+  }: GetStopVisitsProps): Promise<StopMonitoringResult> {
     const window = Math.max(previewMinutes, 90);
     return await this.cache.get({
       key: stopCode,
@@ -73,7 +73,7 @@ export class RealtimeService {
   private async queryProviders({
     stopCode,
     window,
-  }: QueryProvidersOptions): Promise<StopMonitoringResult> {
+  }: QueryProvidersProps): Promise<StopMonitoringResult> {
     let lastError: unknown;
     for (const provider of this.providers) {
       try {

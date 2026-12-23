@@ -1,8 +1,8 @@
-export type FetchOptions = RequestInit & {
+export type FetchWithTimeoutProps = RequestInit & {
   url: string;
   timeoutMs?: number;
 };
 
-export type HttpErrorOptions = { status: number; message: string; body: string };
+export type HttpErrorProps = { status: number; message: string; body: string };
 
-export type ReadTextLimitedOptions = { response: Response; maxBytes: number; label: string };
+export type ReadTextLimitedProps = { response: Response; maxBytes: number; label: string };

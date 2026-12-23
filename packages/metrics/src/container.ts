@@ -1,4 +1,4 @@
-import type { ContainerUsage, FileReader, StatValueOptions } from "./container.types.ts";
+import type { ContainerUsage, FileReader, StatValueProps } from "./container.types.ts";
 
 /**
  * The container's own cgroup (v2), which Docker mounts read-only here. It
@@ -25,7 +25,7 @@ function wholeNumber(text: string | undefined): number | undefined {
 }
 
 /** The value of `<name> <number>` in a cgroup stat file. */
-function statValue({ text, name }: StatValueOptions): number | undefined {
+function statValue({ text, name }: StatValueProps): number | undefined {
   const line = text?.split("\n").find((candidate) => candidate.startsWith(`${name} `));
   return wholeNumber(line?.slice(name.length));
 }

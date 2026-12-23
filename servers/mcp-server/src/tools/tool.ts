@@ -5,11 +5,11 @@ import { VIEW_TOOL_META } from "../ui/view.ts";
 import type { Type } from "arktype";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
-  DocumentedOptions,
+  DocumentedProps,
   ToolDefinition,
   ToolInputSchema,
   TransitTool,
-  ToolSuccessOptions,
+  ToolSuccessProps,
 } from "./tool.types.ts";
 
 /** Annotations shared by every tool: all of them only read public data. */
@@ -28,7 +28,7 @@ export function documented<Schema extends Type>({
   schema,
   description,
   expected = schema.description,
-}: DocumentedOptions<Schema>): Schema {
+}: DocumentedProps<Schema>): Schema {
   return schema.configure({ description, expected: () => expected });
 }
 
@@ -52,7 +52,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
  * before. For a tool with a view, the same data is also `structuredContent`
  * for the view, plus `map`: its places as GeoJSON for any client map.
  */
-function toolSuccess({ data, view }: ToolSuccessOptions): CallToolResult {
+function toolSuccess({ data, view }: ToolSuccessProps): CallToolResult {
   const result: CallToolResult = {
     content: [{ type: "text", text: JSON.stringify(data) }],
   };

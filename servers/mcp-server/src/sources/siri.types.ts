@@ -8,13 +8,13 @@ export type SiriJson = unknown;
 /** A JSON object node. */
 export type SiriObject = Record<string, unknown>;
 
-export type ToStopVisitOptions = { stopCode: string; monitoredVisit: SiriJson };
+export type ToStopVisitProps = { stopCode: string; monitoredVisit: SiriJson };
 
-export type ParseSiriStopMonitoringOptions = { stopCode: string; body: SiriJson };
+export type ParseSiriStopMonitoringProps = { stopCode: string; body: SiriJson };
 
-export type MotSiriProviderOptions = { url: string; key: string };
+export type MotSiriProviderProps = { url: string; key: string };
 
-export type AtOptions = {
+export type AtProps = {
   node: SiriJson;
   /** Object keys to follow, outermost first. */
   path: string[];

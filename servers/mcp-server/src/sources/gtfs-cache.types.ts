@@ -1,1 +1,1 @@
-export type CacheFilePathOptions = { cacheDir: string; fileName: string };
+export type CacheFilePathProps = { cacheDir: string; fileName: string };

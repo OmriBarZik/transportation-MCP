@@ -17,7 +17,7 @@ import {
 import { RemoteZip } from "./zip-range.ts";
 import type { FileHandle } from "node:fs/promises";
 import type {
-  GtfsTimetableOptions,
+  GtfsTimetableProps,
   PatternStop,
   RoutePatterns,
   ServiceRecord,
@@ -26,17 +26,17 @@ import type {
   TimetableKeys,
   TimetableMeta,
   TimetableStatus,
-  AddDaysOptions,
-  ServiceRunsOnOptions,
-  ForEachCsvRowOptions,
-  IndexStopTimesOptions,
-  InternKeyOptions,
-  ShardRecord,
-  MakeDataOptions,
-  ReadStopRecordsOptions,
-  CallsOnServiceDatesOptions,
-  CallsBetweenOptions,
-  RouteRunsOnOptions,
+  AddDaysProps,
+  ServiceRunsOnProps,
+  ForEachCsvRowProps,
+  IndexStopTimesProps,
+  InternKeyProps,
+  AddProps,
+  MakeDataProps,
+  ReadStopRecordsProps,
+  CallsOnServiceDatesProps,
+  CallsBetweenProps,
+  RouteRunsOnProps,
 } from "./gtfs-timetable.types.ts";
 
 /** Bump when the file format changes: an index of another version is rebuilt. */
@@ -77,7 +77,7 @@ function isoDate(date: string): string {
 }
 
 /** The calendar date `days` after `date` (both YYYY-MM-DD). */
-export function addDays({ date, days }: AddDaysOptions): string {
+export function addDays({ date, days }: AddDaysProps): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day) + days * DAY_MS).toISOString().slice(0, 10);
 }
@@ -89,7 +89,7 @@ function weekday(date: string): number {
 }
 
 /** True when the service runs on the date (YYYY-MM-DD). */
-export function serviceRunsOn({ service, date }: ServiceRunsOnOptions): boolean {
+export function serviceRunsOn({ service, date }: ServiceRunsOnProps): boolean {
   const compact = compactDate(date);
   if (service.removed.includes(compact)) {
     return false;
@@ -158,7 +158,7 @@ async function forEachCsvRow({
   columns,
   onRow,
   afterChunk,
-}: ForEachCsvRowOptions): Promise<void> {
+}: ForEachCsvRowProps): Promise<void> {
   const decoder = new TextDecoder();
   let rest = "";
   let positions: number[] | undefined;
@@ -196,7 +196,7 @@ async function forEachCsvRow({
 }
 
 /** Index of `key` in a growing key list, adding it when new. */
-function internKey({ key, list, index }: InternKeyOptions): number {
+function internKey({ key, list, index }: InternKeyProps): number {
   let position = index.get(key);
   if (position === undefined) {
     position = list.length;
@@ -286,7 +286,7 @@ export class ShardWriter {
   }
 
   /** Buffer one record in its stop's shard. */
-  add({ stop, trip, seconds, sequence, pickup, dropOff }: ShardRecord): void {
+  add({ stop, trip, seconds, sequence, pickup, dropOff }: AddProps): void {
     const shard = stop % TIMETABLE_SHARD_COUNT;
     const offset = this.counts[shard] * RECORD_SIZE;
     const buffer = this.buffers[shard];
@@ -358,7 +358,7 @@ export class GtfsTimetable {
   });
 
   /** Configure; nothing is read or downloaded until the first query. */
-  constructor(options: GtfsTimetableOptions) {
+  constructor(options: GtfsTimetableProps) {
     this.url = options.url;
     this.maxAgeMs = options.maxAgeHours * 3_600_000;
     this.cacheDir = options.cacheDir ?? GTFS_CACHE_DIR;
@@ -471,7 +471,7 @@ export class GtfsTimetable {
   }
 
   /** Lookup maps and coverage for a loaded or freshly built index. */
-  private makeData({ meta, keys, trips, patterns }: MakeDataOptions): TimetableData {
+  private makeData({ meta, keys, trips, patterns }: MakeDataProps): TimetableData {
     return {
       meta,
       keys,
@@ -631,7 +631,7 @@ export class GtfsTimetable {
     stopIndex,
     patterns,
     writer,
-  }: IndexStopTimesOptions): Promise<number> {
+  }: IndexStopTimesProps): Promise<number> {
     let count = 0;
     let currentTrip = -1;
     let collecting: number[] | undefined;
@@ -693,7 +693,7 @@ export class GtfsTimetable {
   private async readStopRecords({
     data,
     stopId,
-  }: ReadStopRecordsOptions): Promise<
+  }: ReadStopRecordsProps): Promise<
     { trip: number; seconds: number; sequence: number; pickup: number; dropOff: number }[]
   > {
     const stop = data.stopIndex.get(stopId);
@@ -738,7 +738,7 @@ export class GtfsTimetable {
   async callsOnServiceDates({
     stopId,
     serviceDates,
-  }: CallsOnServiceDatesOptions): Promise<StopCall[]> {
+  }: CallsOnServiceDatesProps): Promise<StopCall[]> {
     const data = await this.ensureReady();
     const records = await this.readStopRecords({ data, stopId });
     const calls: StopCall[] = [];
@@ -766,7 +766,7 @@ export class GtfsTimetable {
   }
 
   /** Planned calls at a stop between two instants (trips of the previous service day included). */
-  async callsBetween({ stopId, from, to }: CallsBetweenOptions): Promise<StopCall[]> {
+  async callsBetween({ stopId, from, to }: CallsBetweenProps): Promise<StopCall[]> {
     const dates: string[] = [];
     for (
       let date = addDays({ date: israelDate(from), days: -1 });
@@ -780,7 +780,7 @@ export class GtfsTimetable {
   }
 
   /** True when any trip of the route runs on the date. */
-  async routeRunsOn({ routeId, date }: RouteRunsOnOptions): Promise<boolean> {
+  async routeRunsOn({ routeId, date }: RouteRunsOnProps): Promise<boolean> {
     const data = await this.ensureReady();
     const route = data.routeIndex.get(routeId);
     if (route === undefined) {

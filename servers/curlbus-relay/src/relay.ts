@@ -2,9 +2,9 @@ import { silentLogger } from "@transit/logger";
 import type { Logger } from "@transit/logger";
 import type {
   CacheEntry,
-  RelayOptions,
+  CurlbusRelayProps,
   UpstreamReply,
-  JsonResponseOptions,
+  JsonResponseProps,
 } from "./relay.types.ts";
 
 const STOP_CODE = /^\d{1,6}$/;
@@ -42,7 +42,7 @@ async function readUpstreamText(upstream: Response): Promise<string> {
 }
 
 /** A JSON response with a status code. */
-function jsonResponse({ status, body }: JsonResponseOptions): Response {
+function jsonResponse({ status, body }: JsonResponseProps): Response {
   return new Response(body, {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
@@ -71,12 +71,12 @@ function errorBody(message: string): string {
  * and de-duplicates concurrent requests for the same stop.
  */
 export class CurlbusRelay {
-  private readonly options: RelayOptions;
+  private readonly options: CurlbusRelayProps;
   private readonly cache = new Map<string, CacheEntry>();
   private readonly inflight = new Map<string, Promise<UpstreamReply>>();
   private readonly logger: Logger;
 
-  constructor(options: RelayOptions) {
+  constructor(options: CurlbusRelayProps) {
     this.options = { ...options, curlbusUrl: options.curlbusUrl.replace(/\/$/, "") };
     this.logger = options.logger ?? silentLogger();
   }

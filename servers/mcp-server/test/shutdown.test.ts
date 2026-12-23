@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
+import type { ReadUntilProps } from "./shutdown.test.types.ts";
 
 const ENTRY = join(import.meta.dir, "..", "src", "index.ts");
 
@@ -19,13 +20,7 @@ function freePort(): number {
 }
 
 /** Read the stream until it contains this text; returns everything read. */
-async function readUntil({
-  stream,
-  text,
-}: {
-  stream: ReadableStream<Uint8Array>;
-  text: string;
-}): Promise<string> {
+async function readUntil({ stream, text }: ReadUntilProps): Promise<string> {
   const decoder = new TextDecoder();
   let seen = "";
   for await (const chunk of stream) {

@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { WantProps, ContainerProps, RolloutProps } from "./rollout.test.types.ts";
 
 // deploy/rollout.sh against deploy/test/fake-docker.sh, which plays `docker`
 // over a state directory. The end-to-end run with real Docker is
@@ -17,16 +18,6 @@ import { join } from "node:path";
 
 const ROLLOUT = join(import.meta.dir, "..", "rollout.sh");
 const FAKE_DOCKER = join(import.meta.dir, "fake-docker.sh");
-
-type Container = {
-  service: string;
-  hash: string;
-  image?: string;
-  state?: string;
-  health?: string;
-  /** Sortable creation time; newer is larger. */
-  created?: number;
-};
 
 let state = "";
 let bin = "";
@@ -52,21 +43,13 @@ afterEach(() => {
 });
 
 /** Set the service's current config hash and its image, as compose would compute them now. */
-function want({
-  service,
-  hash,
-  image = `img-${service}`,
-}: {
-  service: string;
-  hash: string;
-  image?: string;
-}): void {
+function want({ service, hash, image = `img-${service}` }: WantProps): void {
   writeFileSync(join(state, "want", service), hash);
   writeFileSync(join(state, "images", `ref-${service}`), image);
 }
 
 /** Add an existing container. */
-function container({ id, ...spec }: Container & { id: string }): void {
+function container({ id, ...spec }: ContainerProps): void {
   const line = [
     spec.service,
     spec.hash,
@@ -80,7 +63,7 @@ function container({ id, ...spec }: Container & { id: string }): void {
 }
 
 /** Run rollout.sh for these services; returns its exit code and output. */
-function rollout({ services, env = {} }: { services: string[]; env?: Record<string, string> }): {
+function rollout({ services, env = {} }: RolloutProps): {
   code: number;
   output: string;
 } {

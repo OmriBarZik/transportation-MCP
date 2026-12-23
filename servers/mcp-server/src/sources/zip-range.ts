@@ -3,10 +3,10 @@ import { fetchWithTimeout } from "../util/http.ts";
 import type {
   RemoteFileInfo,
   ZipEntry,
-  FetchRangeOptions,
-  ReadUInt64Options,
-  ParseCentralDirectoryOptions,
-  ZipStreamOptions,
+  FetchRangeProps,
+  ReadUInt64Props,
+  ParseCentralDirectoryProps,
+  StreamProps,
 } from "./zip-range.types.ts";
 
 const EOCD_SIGNATURE = 0x06054b50;
@@ -30,7 +30,7 @@ const MAX_INFLATED_ENTRY_BYTES = 256 * 1024 * 1024;
  * Download bytes `start..endInclusive` of a remote file with an HTTP Range
  * request. If the server ignores Range (HTTP 200) the slice is cut locally.
  */
-async function fetchRange({ url, start, endInclusive }: FetchRangeOptions): Promise<Buffer> {
+async function fetchRange({ url, start, endInclusive }: FetchRangeProps): Promise<Buffer> {
   const response = await fetchWithTimeout({
     url,
     headers: { Range: `bytes=${start}-${endInclusive}` },
@@ -61,7 +61,7 @@ async function fetchFileInfo(url: string): Promise<RemoteFileInfo> {
 }
 
 /** Read a little-endian 64-bit integer as a JS number (safe below 2^53 bytes). */
-function readUInt64({ buffer, offset }: ReadUInt64Options): number {
+function readUInt64({ buffer, offset }: ReadUInt64Props): number {
   return Number(buffer.readBigUInt64LE(offset));
 }
 
@@ -74,7 +74,7 @@ function readUInt64({ buffer, offset }: ReadUInt64Options): number {
 export function parseCentralDirectory({
   directory,
   count,
-}: ParseCentralDirectoryOptions): ZipEntry[] {
+}: ParseCentralDirectoryProps): ZipEntry[] {
   const entries: ZipEntry[] = [];
   let position = 0;
   for (let index = 0; index < count && position + 46 <= directory.length; index++) {
@@ -258,7 +258,7 @@ export class RemoteZip {
   async stream({
     name,
     timeoutMs = 30 * 60_000,
-  }: ZipStreamOptions): Promise<ReadableStream<Uint8Array>> {
+  }: StreamProps): Promise<ReadableStream<Uint8Array>> {
     const entry = await this.entry(name);
     const header = await fetchRange({
       url: this.url,
