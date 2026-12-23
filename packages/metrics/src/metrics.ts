@@ -1,0 +1,219 @@
+import { silentLogger } from "@transit/logger";
+import type { Logger } from "@transit/logger";
+import { readContainerUsage } from "./container.ts";
+import { otlpBody } from "./otlp.ts";
+import type {
+  Attributes,
+  Counter,
+  CounterOptions,
+  GrafanaTarget,
+  Metrics,
+  MetricsOptions,
+} from "./metrics.types.ts";
+import type { MetricSnapshot, Point, Source } from "./otlp.types.ts";
+
+const DEFAULT_INTERVAL_MS = 60_000;
+const SEND_TIMEOUT_MS = 10_000;
+/** Shorter at shutdown: Docker kills the container 15 s after SIGTERM. */
+const FINAL_SEND_TIMEOUT_MS = 3_000;
+
+/** The target when all three settings are present, otherwise undefined (metrics off). */
+export function grafanaTarget(
+  url: string | undefined,
+  instanceId: string | undefined,
+  token: string | undefined,
+): GrafanaTarget | undefined {
+  return url && instanceId && token ? { url, instanceId, token } : undefined;
+}
+
+/** A counter's series, keyed by their attributes. */
+class CounterSeries implements Counter {
+  readonly name: string;
+  readonly description: string;
+  private readonly points = new Map<string, Point>();
+
+  constructor(name: string, options: CounterOptions) {
+    this.name = name;
+    this.description = options.description;
+    for (const attributes of options.series ?? []) {
+      this.point(attributes);
+    }
+  }
+
+  /** Count one. */
+  add(attributes: Attributes = {}): void {
+    this.point(attributes).value++;
+  }
+
+  /** The metric as it is now. */
+  snapshot(): MetricSnapshot {
+    const points = [...this.points.values()].map((point) => ({ ...point }));
+    return { name: this.name, description: this.description, unit: "", kind: "sum", points };
+  }
+
+  /** The series with these attributes, created at 0 if new. */
+  private point(attributes: Attributes): Point {
+    const key = JSON.stringify(
+      Object.entries(attributes).toSorted(([left], [right]) => left.localeCompare(right)),
+    );
+    const existing = this.points.get(key);
+    if (existing) {
+      return existing;
+    }
+    const created = { attributes: { ...attributes }, value: 0 };
+    this.points.set(key, created);
+    return created;
+  }
+}
+
+/** One value without labels, or nothing when the kernel didn't report it. */
+function single(
+  value: number | undefined,
+  metric: Omit<MetricSnapshot, "points">,
+): MetricSnapshot[] {
+  return value === undefined ? [] : [{ ...metric, points: [{ attributes: {}, value }] }];
+}
+
+/** Sends counters and the container's CPU and memory to Grafana (see `createMetrics`). */
+class GrafanaMetrics implements Metrics {
+  private readonly options: MetricsOptions;
+  private readonly logger: Logger;
+  private readonly source: Source;
+  private readonly now: () => Date;
+  private readonly counters: CounterSeries[] = [];
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private sending: Promise<void> = Promise.resolve();
+  private failing = false;
+
+  constructor(options: MetricsOptions) {
+    this.options = options;
+    this.logger = options.logger ?? silentLogger();
+    this.now = options.now ?? (() => new Date());
+    this.source = {
+      service: options.service,
+      version: options.version,
+      instance: crypto.randomUUID(),
+      startedAt: this.now(),
+    };
+  }
+
+  /** Create a counter. */
+  counter(name: string, options: CounterOptions): Counter {
+    const counter = new CounterSeries(name, options);
+    this.counters.push(counter);
+    return counter;
+  }
+
+  /** Send now, then once per interval. */
+  start(): void {
+    const { target, intervalMs = DEFAULT_INTERVAL_MS } = this.options;
+    if (!target) {
+      this.logger.info("metrics are off: no Grafana target is set");
+      return;
+    }
+    if (this.timer) {
+      return;
+    }
+    const tick = (): void => {
+      this.sending = this.send(target, SEND_TIMEOUT_MS);
+    };
+    tick();
+    this.timer = setInterval(tick, intervalMs);
+  }
+
+  /** Stop the timer, let a send in progress end, and send the final values. */
+  async stop(): Promise<void> {
+    const { target } = this.options;
+    if (!target || !this.timer) {
+      return;
+    }
+    clearInterval(this.timer);
+    this.timer = undefined;
+    await Promise.race([this.sending, Bun.sleep(FINAL_SEND_TIMEOUT_MS)]);
+    await this.send(target, FINAL_SEND_TIMEOUT_MS);
+  }
+
+  /** Every metric as it is now. */
+  private async collect(): Promise<MetricSnapshot[]> {
+    const usage = await readContainerUsage(this.options.readFile);
+    return [
+      ...this.counters.map((counter) => counter.snapshot()),
+      ...single(usage.cpuSeconds, {
+        name: "container.cpu.time",
+        description: "CPU time the container has used",
+        unit: "s",
+        kind: "sum",
+      }),
+      ...single(usage.memoryBytes, {
+        name: "container.memory.usage",
+        description: "Memory the container uses, without file cache the kernel can drop",
+        unit: "By",
+        kind: "gauge",
+      }),
+      ...single(usage.memoryLimitBytes, {
+        name: "container.memory.limit",
+        description: "The container's memory limit",
+        unit: "By",
+        kind: "gauge",
+      }),
+    ].filter((metric) => metric.points.length > 0);
+  }
+
+  /**
+   * Send every metric once. Never throws: metrics must not affect the server.
+   * Values are totals since the start, so a failed send loses nothing; the
+   * next one carries it.
+   */
+  private async send(target: GrafanaTarget, timeoutMs: number): Promise<void> {
+    try {
+      const metrics = await this.collect();
+      if (metrics.length === 0) {
+        return;
+      }
+      const credentials = Buffer.from(`${target.instanceId}:${target.token}`).toString("base64");
+      const response = await fetch(`${target.url.replace(/\/$/, "")}/v1/metrics`, {
+        method: "POST",
+        headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/json" },
+        body: otlpBody(metrics, this.source, this.now()),
+        // The credentials go to the configured address and nowhere else.
+        redirect: "error",
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      const reply = await response.text();
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${reply.slice(0, 200)}`);
+      }
+      // A 200 can still say that some values were refused.
+      if (reply.includes("rejectedDataPoints")) {
+        throw new Error(`some values were rejected: ${reply.slice(0, 200)}`);
+      }
+      this.report(undefined);
+    } catch (error) {
+      this.report(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  /** Log the first failure and the recovery, not every minute in between. */
+  private report(error: string | undefined): void {
+    if (error !== undefined && !this.failing) {
+      this.logger.warn("sending metrics to Grafana failed; still trying", { error });
+    } else if (error === undefined && this.failing) {
+      this.logger.info("sending metrics to Grafana works again");
+    }
+    this.failing = error !== undefined;
+  }
+}
+
+/**
+ * Metrics for one server: its own counters, plus the CPU and memory of the
+ * container it runs in, sent straight to Grafana Cloud over OTLP/HTTP.
+ *
+ *     const metrics = createMetrics({ service: "my-server", version, target, logger });
+ *     const jobs = metrics.counter("jobs", { description: "Jobs done" });
+ *     metrics.start();
+ *     jobs.add();
+ *     await metrics.stop(); // on SIGTERM
+ */
+export function createMetrics(options: MetricsOptions): Metrics {
+  return new GrafanaMetrics(options);
+}

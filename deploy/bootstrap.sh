@@ -244,10 +244,6 @@ install_app() {
     sudo -u "$DEPLOY_USER" git clone --quiet "$REPO_URL" "$APP_DIR/repo"
   fi
   sudo -u "$DEPLOY_USER" git -C "$APP_DIR/repo" checkout --quiet --detach origin/main
-  if [[ ! -f "$APP_DIR/transit.env" ]]; then
-    install -m 600 -o "$DEPLOY_USER" -g "$DEPLOY_USER" \
-      "$APP_DIR/repo/deploy/transit.env.example" "$APP_DIR/transit.env"
-  fi
 }
 
 # Root-owned clone of main, the only code root runs (setup excepted).
@@ -500,16 +496,15 @@ Setup done. Next (DEPLOY.md):
 NEXT
   if ! $deployed; then
     cat <<NEXT
-  Not deployed yet: the secrets come only from Bitwarden. Put the access token
-  in $APP_DIR/bws.token and BWS_PROJECT_ID in $APP_DIR/transit.env, then run
-  transit-deploy as $DEPLOY_USER (DEPLOY.md, step 4).
+  Not deployed yet: every variable comes from Bitwarden. Put the access token
+  in $APP_DIR/bws.token, then run transit-deploy as $DEPLOY_USER (DEPLOY.md, step 4).
 NEXT
   fi
 }
 
 # Non-interactive and idempotent: everything root owns, as setup left it, from
 # the commit this script came from (transit-update runs it from main). Never
-# touches authorized_keys, passwords or transit.env, never deploys, and only
+# touches authorized_keys, passwords or bws.token, never deploys, and only
 # re-applies the SSH hardening if harden-ssh was run.
 cmd_update() {
   require_root update

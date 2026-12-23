@@ -10,7 +10,7 @@ to it automatically.
 merge to main ─► CI ─► publish images ─► deploy job ──ssh──► transit-deploy <sha>      (as deploy)
                        ghcr.io/…:sha-<commit>               │ git checkout <sha>
                                                              │ that commit's deploy/deploy.sh:
-                                                             │   sync transit.service, new settings
+                                                             │   sync transit.service
                                                              │   stack.sh: bws run → compose pull, rollout, up
                                                              ▼ writes /opt/transit/.env
                                               transit-update.path ─► bootstrap.sh update  (as root,
@@ -23,12 +23,11 @@ server by itself, in two parts:
 - **As `deploy`, on every deploy:** `/usr/local/bin/transit-deploy` is a small, stable launcher. It
   picks and checks out the commit, then runs _that commit's_ `deploy/deploy.sh`. So changes to the
   deploy logic, `compose.yaml` and the `transit.service` boot unit take effect with the deploy that
-  brings them. New settings in `transit.env.example` are appended to `transit.env` commented out, so a
-  deploy never changes your settings.
+  brings them.
 - **As root, after every deploy and daily:** `transit-update` runs `deploy/bootstrap.sh update` from
   a root-owned clone of `main` (`/usr/local/lib/transit/repo`). Root never runs code from the
   deploy-writable checkout. This applies packages, Docker, AppArmor, ufw, the launcher itself and the
-  SSH hardening. It never touches keys, passwords or `transit.env`. SSH changes are validated with
+  SSH hardening. It never touches keys, passwords or the Bitwarden token. SSH changes are validated with
   `sshd -t` first, and the previous config is kept if they fail, so an update can't lock you out.
   - It is triggered when a deploy rewrites `/opt/transit/.env`, but it always fetches `main` itself, so
     GitHub Actions can't choose what runs as root. CI has no root access at all.
@@ -58,14 +57,14 @@ server by itself, in two parts:
 - **No registry token.** The repository and both GHCR packages are public, so the server pulls
   anonymously. If the packages are ever made private, run `docker login ghcr.io` as `deploy` with a
   fine-grained token that only has `read:packages`.
-- **Secrets only in Bitwarden.** The two secrets, the MoT SIRI key and the Cloudflare Tunnel token,
-  live only in **Bitwarden Secrets Manager** (step 4), never in git, GitHub or a file on the server.
-  `deploy/stack.sh` starts the stack with `bws run`, which hands them to compose as environment
-  variables. The only credential on the server is a read-only access token in `/opt/transit/bws.token`:
-  mode 600, readable only by `deploy`. Without it nothing starts, and a deploy refuses to run if a
-  secret is set in `/opt/transit/transit.env`, which holds only settings. The `bws` CLI is installed by
-  `bootstrap.sh` at a pinned version, checked against a pinned sha256, and kept in place by
-  `transit-update`.
+- **Every variable in Bitwarden.** Everything you set for the stack, secret or not, lives in one place:
+  **Bitwarden Secrets Manager** (step 4). Nothing is in git, GitHub or an env file on the server.
+  `deploy/stack.sh` starts the stack with `bws run`, which hands the variables to compose, and
+  `deploy/compose.yaml` passes each service only the ones it lists. The only credential on the server is a
+  read-only access token in `/opt/transit/bws.token`: mode 600, readable only by `deploy`. Without it
+  nothing starts. The `bws` CLI is installed by `bootstrap.sh` at a pinned version, checked against a
+  pinned sha256, and kept in place by `transit-update`. (The three `DEPLOY_*` secrets in step 6 are
+  GitHub's own way in, not variables of the stack, so they stay in GitHub.)
 - **Nothing listens publicly except SSH.** ufw allows only OpenSSH, rate-limited (`ufw limit`). The MCP endpoint is published on
   `127.0.0.1:3000` only (for an SSH tunnel, through the `loopback` service). The public URL is a **Cloudflare Tunnel**: `cloudflared`
   connects _out_ to Cloudflare, so no inbound port is opened and the server's IP is not exposed, and
@@ -96,9 +95,8 @@ server by itself, in two parts:
 | Path on the server               | What                                                         |
 | -------------------------------- | ------------------------------------------------------------ |
 | `/opt/transit/repo`              | Clone of this repo, checked out at the deployed commit       |
-| `/opt/transit/transit.env`       | Settings that are not secret (edit this one)                 |
 | `/opt/transit/bws.token`         | Bitwarden machine-account access token (step 4, mode 600)    |
-| `/opt/transit/.env`              | `IMAGE_TAG` of the running deploy                            |
+| `/opt/transit/.env`              | `IMAGE_TAG` of the running deploy, written by each deploy    |
 | `/usr/local/bin/bws`             | Bitwarden Secrets Manager CLI, pinned by `bootstrap.sh`      |
 | `/usr/local/bin/transit-deploy`  | Deploy launcher (root-owned copy of `deploy/transit-deploy`) |
 | `/usr/local/lib/transit/repo`    | Root's own clone of `main`, used by `transit-update`         |
@@ -134,7 +132,7 @@ The script:
 - creates the `deploy` user, in the `sudo` group only. It asks you to choose a password, which is used
   only for `sudo`;
 - authorizes your key for `deploy`;
-- clones the repo to `/opt/transit/repo` and creates `transit.env`;
+- clones the repo to `/opt/transit/repo`;
 - sets up rootless Docker for `deploy` (`dockerd-rootless-setuptool.sh`, lingering, and an AppArmor
   profile for `rootlesskit`, which Ubuntu requires);
 - enables ufw (SSH only, rate-limited), unattended upgrades and the kernel hardening settings;
@@ -181,11 +179,10 @@ login, lets only `deploy` log in, turns off agent, X11 and remote forwarding, al
 validates the config with `sshd -t`, and only then reloads SSH. Run `ssh deploy@<server-ip>` once more from a new
 terminal before you close the root session. From now on, log in as `deploy` and use `sudo`.
 
-### 4. Secrets in Bitwarden Secrets Manager (required)
+### 4. Variables in Bitwarden Secrets Manager (required)
 
-The secrets, the MoT SIRI key and the Cloudflare Tunnel token, live **only** in a Bitwarden project:
-nothing starts without it, and a deploy refuses to run if either secret is set in `transit.env`. The
-server keeps only an access token that can **read** that one project. In the
+Every variable of the stack, secret or not, lives **only** in one Bitwarden project, and nothing starts
+without it. The server keeps only an access token that can **read** that project. In the
 [Bitwarden web app](https://vault.bitwarden.com) (or `vault.bitwarden.eu` if your account is in the EU
 cloud):
 
@@ -193,28 +190,30 @@ cloud):
    (Secrets Manager's free plan: 2 users, 3 projects, 3 machine accounts, no card). If you already
    have an organization, turn on Secrets Manager in its _Billing → Subscription_ instead.
 2. **Create the project.** Switch to **Secrets Manager** (product switcher, top right) → _New →
-   Project_, name it `transit`. Open it and copy its **id** from the address bar
-   (`…/projects/<id>/secrets`; it looks like `1b2c3d4e-…-…`).
-3. **Add the secrets**, in project `transit`: _New → Secret_. The **name** is the variable name, so type
-   it exactly:
+   Project_, name it `transit`.
+3. **Add the variables**, in project `transit`: _New → Secret_. The **name** is the variable name, so type
+   it exactly. All are optional; leave out the ones you don't need, and the default applies:
 
-   | Name                          | Value                                                                               |
-   | ----------------------------- | ----------------------------------------------------------------------------------- |
-   | `MOT_SIRI_API_KEY`            | Your MoT SIRI key (leave out the secret if you don't have one: curlbus is used)     |
-   | `MOT_ALERTS_API_KEY`          | Optional: only if MoT gave a separate key for service alerts (see "Service alerts") |
-   | `CLOUDFLARE_TUNNEL_TOKEN`     | The tunnel token from step 7 (add it then; without it there is no public URL)       |
-   | `BACKUP_S3_ACCESS_KEY_ID`     | Optional: the backup bucket's access key (see "Backups" below)                      |
-   | `BACKUP_S3_SECRET_ACCESS_KEY` | Optional: the backup bucket's secret key                                            |
+   | Name                                                       | Value                                                                                                  |
+   | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+   | `MOT_SIRI_API_KEY`                                         | Your MoT SIRI key (without it, curlbus is used)                                                        |
+   | `CLOUDFLARE_TUNNEL_TOKEN`                                  | The tunnel token from step 7 (add it then; without it there is no public URL)                          |
+   | `ALLOWED_HOSTS`                                            | Hostnames `/mcp` answers to. Needed for a public URL (step 7). Default: `localhost,127.0.0.1`          |
+   | `MOT_ALERTS_URL`, `MOT_ALERTS_API_KEY`                     | See "Service alerts" below                                                                             |
+   | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`                   | See "Backups" below                                                                                    |
+   | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`   | See "Backups" below                                                                                    |
+   | `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | See "Metrics" below                                                                                    |
+   | `LOG_LEVEL`, `TRANSIT_REALTIME_PROVIDER`, …                | Any other variable in the README's [Configuration](README.md#configuration-environment-variables-only) |
 
-   Don't create two secrets with the same name in the project: `bws run` then refuses to start.
-   Settings that aren't secret (`ALLOWED_HOSTS`, `LOG_LEVEL`, …) stay in `transit.env`.
+   `HOST`, `PORT`, `RELAY_HOST`, `RELAY_PORT`, `CURLBUS_RELAY_URL` and `LOG_FORMAT` are fixed by the images
+   and `compose.yaml`. Don't create two secrets with the same name: `bws run` then refuses to start.
 
 4. **Create a read-only machine account.** _New → Machine account_, name it `transit-server`. In its
    _Projects_ tab add `transit` with permission **Can read** (not _Can read, write_). Give it no other
-   project.
+   project: the stack gets everything this account can read.
 5. **Create the access token.** In the machine account's _Access tokens_ tab: _Create access token_,
    name `kamatera`, expiry _Never_ (or a date, and repeat these steps before it). Copy the token now:
-   it is shown only once. It is a password for these secrets: don't paste it into chat, email, a git
+   it is shown only once. It is a password for these variables: don't paste it into chat, email, a git
    repository or GitHub.
 6. **Put it on the server** (as `deploy`). `cat` reads what you paste, so the token stays out of your
    shell history:
@@ -223,20 +222,15 @@ cloud):
    (umask 077; cat > /opt/transit/bws.token)   # paste the token, Enter, then Ctrl-D
    chmod 600 /opt/transit/bws.token
    ls -l /opt/transit/bws.token                # -rw------- 1 deploy deploy
-   nano /opt/transit/transit.env
+   bws config server-base https://vault.bitwarden.eu   # ONLY if your account is in the EU cloud
    ```
-
-   In `transit.env`, set `BWS_PROJECT_ID=<the project id from step 2>`. If your account is in the EU
-   cloud, also set `BWS_SERVER_URL=https://vault.bitwarden.eu`. On a server set up before Bitwarden,
-   these lines are there commented out (`# BWS_PROJECT_ID=`): remove the `# `. Then **delete** the
-   `MOT_SIRI_API_KEY` and `CLOUDFLARE_TUNNEL_TOKEN` lines, so the only copies are in Bitwarden.
 
 7. **Check it works:**
 
    ```sh
-   export BWS_ACCESS_TOKEN="$(cat /opt/transit/bws.token)"    # add BWS_SERVER_URL=… for the EU cloud
-   bws project list --output table                  # shows transit and its id
-   bws secret list <project id> --output json | grep '"key"'   # names only; without grep it prints the values
+   export BWS_ACCESS_TOKEN="$(cat /opt/transit/bws.token)"
+   bws project list --output table                  # shows transit, and nothing else
+   bws secret list --output json | grep '"key"'     # names only; without grep it prints the values
    unset BWS_ACCESS_TOKEN
    transit-deploy                                   # the first deploy on a new server; every service healthy
    docker compose -p transit ps
@@ -245,17 +239,25 @@ cloud):
 
    With the tunnel token in Bitwarden, the tunnel also shows _Healthy_ in the Cloudflare dashboard.
 
-From then on, every deploy and every boot (`transit.service`) reads the secrets from Bitwarden. If
+**Moving from `transit.env`.** Servers set up earlier kept the settings that aren't secret in
+`/opt/transit/transit.env`. Before you merge the change that removed it, add each setting that has a value
+there to Bitwarden, with the same value (not `BWS_PROJECT_ID`, which is no longer used). If your account is
+in the EU cloud, run the `bws config server-base` line above and delete `BWS_SERVER_URL` from the file. A
+deploy stops and names any setting that is missing or different, while the running version keeps serving.
+When a deploy says the file is no longer used, delete it: `rm /opt/transit/transit.env`. Rolling back to a
+commit from before this change needs the file again, with `BWS_PROJECT_ID`.
+
+From then on, every deploy and every boot (`transit.service`) reads the variables from Bitwarden. If
 Bitwarden can't be reached or the token is refused, the deploy fails and nothing is restarted, so the
-running containers keep the secrets they had. At boot, the containers start with the secrets they had,
-and `transit.service` retries every 30 s. To change a secret, edit it in Bitwarden and run
+running containers keep the values they had. At boot, the containers start with the values they had,
+and `transit.service` retries every 30 s. To change a variable, edit it in Bitwarden and run
 `transit-deploy`.
 
 - **Revoke the server's access:** delete the access token in the machine account's _Access tokens_ tab.
 - **Rotate the token:** create a new one, overwrite `/opt/transit/bws.token` as above, run
   `transit-deploy`, then delete the old token in Bitwarden.
-- Docker keeps each container's environment, so `docker inspect` as `deploy` still shows the secrets
-  of the running containers.
+- Docker keeps each container's environment, so `docker inspect` as `deploy` still shows the values
+  the running containers have, secrets included.
 
 ### 5. Create the CI deploy key (laptop)
 
@@ -326,14 +328,9 @@ must be on Cloudflare. All of this is in the [Cloudflare dashboard](https://one.
    token from step 3. Without this application, anyone who finds the URL could use the server, and
    your MoT key with it.
 5. **In Bitwarden**, add the token from step 1 to project `transit` as secret
-   `CLOUDFLARE_TUNNEL_TOKEN` (step 4). **On the server** (as `deploy`), add your hostname to
-   `/opt/transit/transit.env`:
-
-   ```sh
-   ALLOWED_HOSTS=localhost,127.0.0.1,transit.<your-domain>
-   ```
-
-   then run `transit-deploy`. It starts `cloudflared` whenever the token is set and waits for it to be
+   `CLOUDFLARE_TUNNEL_TOKEN` (step 4), and your hostname as `ALLOWED_HOSTS`, with the value
+   `localhost,127.0.0.1,transit.<your-domain>`. **On the server** (as `deploy`), run
+   `transit-deploy`. It starts `cloudflared` whenever the token is set and waits for it to be
    healthy. If the token is wrong, the deploy fails, but the MCP server keeps running. In the
    dashboard, the tunnel shows _Healthy_.
 
@@ -373,7 +370,7 @@ claude mcp add --transport http israel-transit http://127.0.0.1:3000/mcp
 ## Day to day (server, as `deploy`)
 
 ```sh
-transit-deploy                     # deploy the tip of main again (after editing transit.env or a Bitwarden secret)
+transit-deploy                     # deploy the tip of main again (after changing a variable in Bitwarden)
 transit-deploy <40-char sha>       # roll back or forward to a commit on main (one with Bitwarden support)
 docker compose -p transit ps       # status and health
 docker compose -p transit logs -f --tail=100 mcp-server   # or cloudflared
@@ -397,8 +394,8 @@ To send it off the server, use a Cloudflare R2 bucket (free at this size):
    under `platforms/platforms-` after 30 days.
 2. _R2 → Manage API tokens → Create token_ with **Object Read & Write** on that bucket only.
 3. In Bitwarden (project `transit`) add `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY`.
-4. In `transit.env` set `BACKUP_S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com` and
-   `BACKUP_S3_BUCKET=transit-backups`, then `transit-deploy`.
+4. Also there, add `BACKUP_S3_ENDPOINT` (`https://<account id>.r2.cloudflarestorage.com`) and
+   `BACKUP_S3_BUCKET` (`transit-backups`), then run `transit-deploy`.
 
 To restore, copy a backup over the database while the server is stopped:
 
@@ -408,6 +405,26 @@ docker run --rm -v transit_transit-data:/data -v "$PWD":/in alpine \
   sh -c 'cp /in/platforms-<date>.sqlite /data/platforms.sqlite && rm -f /data/platforms.sqlite-wal /data/platforms.sqlite-shm && chown 65532:65532 /data/platforms.sqlite'
 transit-deploy
 ```
+
+### Metrics
+
+`mcp-server` and `curlbus-relay` each send metrics to Grafana Cloud once a minute: how many times each tool
+was called (`mcp-server`), and their container's CPU and memory. Nothing about users or their questions is
+sent. The free plan is enough: well under 100 of its 10,000 series, kept for 14 days. To turn it on:
+
+1. Create a free account at [grafana.com](https://grafana.com). In your stack's page, on the **OpenTelemetry**
+   tile, choose _Configure_. Note the **OTLP endpoint URL** and the **instance ID**.
+2. Create an **access policy** with the scope `metrics:write` only, and add a token to it. It is shown once.
+3. In Bitwarden (project `transit`) add `GRAFANA_OTLP_URL` (`https://otlp-gateway-….grafana.net/otlp`),
+   `GRAFANA_INSTANCE_ID` and `GRAFANA_TOKEN`, then run `transit-deploy`.
+4. In Grafana: _Dashboards → New → Import_, and upload `deploy/grafana/dashboard.json`.
+
+If nothing shows up after two minutes, look for `sending metrics to Grafana failed` in
+`docker compose -p transit logs mcp-server`. To turn metrics off, delete the three variables and run
+`transit-deploy`. If Grafana is unreachable the servers keep working, and the counts arrive with the next
+send that succeeds. Grafana estimates totals between samples, so they can be off by a call or so.
+
+`cloudflared` and `loopback` are third-party images, so they don't send metrics.
 
 ### Service alerts
 
@@ -419,7 +436,7 @@ and the feed URL are set:
    With it comes the "ICD Service Alerts" document, which gives the feed's URL.
 2. If MoT gave a key of its own for alerts, add it in Bitwarden as `MOT_ALERTS_API_KEY`; otherwise
    `MOT_SIRI_API_KEY` is used. The key is sent as the `Key` query parameter.
-3. In `transit.env` set `MOT_ALERTS_URL=<the URL from the ICD, without Key>`, then `transit-deploy`.
+3. In Bitwarden add `MOT_ALERTS_URL` (the URL from the ICD, without `Key`), then run `transit-deploy`.
 
 To revoke CI access, delete the `github-actions` line from `/home/deploy/.ssh/authorized_keys`.
 

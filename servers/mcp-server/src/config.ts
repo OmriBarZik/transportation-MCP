@@ -1,3 +1,4 @@
+import { grafanaTarget } from "@transit/metrics";
 import { type } from "arktype";
 import type { Config } from "./config.types.ts";
 
@@ -49,6 +50,10 @@ const configSchema = type({
   BACKUP_S3_REGION: "string = 'auto'",
   "BACKUP_S3_ACCESS_KEY_ID?": "string",
   "BACKUP_S3_SECRET_ACCESS_KEY?": "string",
+  // Grafana Cloud, for metrics (@transit/metrics). Off until all three are set.
+  "GRAFANA_OTLP_URL?": "string.url",
+  "GRAFANA_INSTANCE_ID?": "string",
+  "GRAFANA_TOKEN?": "string",
   LOG_LEVEL: "'debug' | 'info' | 'warn' | 'error' = 'info'",
   LOG_FORMAT: "'json' | 'pretty' = 'pretty'",
 }).pipe((env): Config => ({
@@ -80,6 +85,7 @@ const configSchema = type({
           secretAccessKey: env.BACKUP_S3_SECRET_ACCESS_KEY,
         }
       : undefined,
+  metricsTarget: grafanaTarget(env.GRAFANA_OTLP_URL, env.GRAFANA_INSTANCE_ID, env.GRAFANA_TOKEN),
   logLevel: env.LOG_LEVEL,
   logFormat: env.LOG_FORMAT,
 }));

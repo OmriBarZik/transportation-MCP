@@ -65,6 +65,10 @@ libraries (`packages/`):
   and de-duplicates concurrent requests, so every MCP server instance shares one upstream connection and cache.
 - **`packages/logger`** (`@transit/logger`) – the shared logger: levels (`debug` < `info` < `warn` < `error`),
   `json` or `pretty` lines on the console, scoped child loggers (`israel-transit:gtfs`) and structured fields.
+- **`packages/metrics`** (`@transit/metrics`) – the shared metrics: a server's own counters, plus the CPU and
+  memory of the container it runs in, sent once a minute straight to Grafana Cloud (OTLP over HTTPS; no extra
+  container, no open port). The MCP server counts tool calls **by tool name only**: never who called, or with what
+  arguments. Off until its three `GRAFANA_*` variables are set.
 
 ### Runtime and security model
 
@@ -144,6 +148,10 @@ Other clients (Claude Desktop, Cursor, …) connect the same way: use the URL `h
 docker compose up -d        # MCP endpoint: http://127.0.0.1:3000/mcp
 ```
 
+To set variables, copy `.env.example` to `.env` in the repository root, or set them in your shell. Every variable
+under [Configuration](#configuration-environment-variables-only) can be set, except the addresses and
+`LOG_FORMAT`, which the images fix. Bitwarden is only for the production server.
+
 `compose.yaml` runs both images read-only, with all Linux capabilities dropped; the relay is only reachable from
 the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-mcp/mcp-server` and
 `ghcr.io/omribarzik/transportation-mcp/curlbus-relay`.
@@ -157,38 +165,41 @@ the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-m
 
 All configuration is via environment variables, validated at startup by each server's `src/config.ts`
 ([arktype](https://arktype.io)). An invalid value stops the server with a message listing every bad variable. Bun
-also loads a `.env` file from the server's directory if present (see `.env.example`).
+also loads a `.env` file from the server's directory if present (see `.env.example`). On the production
+server, every variable comes from Bitwarden Secrets Manager ([DEPLOY.md](DEPLOY.md), step 4).
 
 **mcp-server**
 
-| Variable                                  | Default                                                             | Description                                                                                                                                                      |
-| ----------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HOST` / `PORT`                           | `127.0.0.1` / `3000`                                                | Listen address (MCP endpoint at `/mcp`, health at `/health`)                                                                                                     |
-| `ALLOWED_HOSTS`                           | _(any)_                                                             | Comma-separated hostnames `/mcp` answers to (`Host` header); others get 403                                                                                      |
-| `ALLOWED_ORIGINS`                         | _(none)_                                                            | Comma-separated browser `Origin`s allowed on `/mcp`; requests with any other `Origin` get 403 (MCP clients send none)                                            |
-| `TRANSIT_REALTIME_PROVIDER`               | `auto`                                                              | `auto` (SIRI if a key is set, falling back to curlbus), `siri`, or `curlbus`                                                                                     |
-| `MOT_SIRI_API_KEY`                        | –                                                                   | MOT SIRI key. It must be used from the IP address registered with the key.                                                                                       |
-| `MOT_SIRI_URL`                            | `http://moran.mot.gov.il:110/Channels/HTTPChannel/SmQuery/2.8/json` | SIRI-SM endpoint                                                                                                                                                 |
-| `CURLBUS_RELAY_URL`                       | `http://127.0.0.1:3001`                                             | Where the curlbus-relay server listens                                                                                                                           |
-| `STRIDE_URL`                              | `https://open-bus-stride-api.hasadna.org.il`                        | Open Bus Stride API                                                                                                                                              |
-| `GTFS_URL`                                | MOT GTFS zip                                                        | Static feed URL                                                                                                                                                  |
-| `GTFS_MAX_AGE_HOURS`                      | `24`                                                                | Refresh interval for the GTFS cache                                                                                                                              |
-| `REALTIME_CACHE_SECONDS`                  | `20`                                                                | Per-stop cache for live arrivals (`0` turns it off)                                                                                                              |
-| `MOT_ALERTS_URL`                          | –                                                                   | MOT service-alerts feed (GTFS-Realtime). With a key, turns on `get_service_alerts`                                                                               |
-| `MOT_ALERTS_API_KEY`                      | `MOT_SIRI_API_KEY`                                                  | Key for the alerts feed, if MOT issued a separate one                                                                                                            |
-| `BACKUP_S3_ENDPOINT` / `BACKUP_S3_BUCKET` | –                                                                   | S3-compatible bucket (e.g. Cloudflare R2) for the nightly copy of the learned train platforms; keys in `BACKUP_S3_ACCESS_KEY_ID` / `BACKUP_S3_SECRET_ACCESS_KEY` |
-| `LOG_LEVEL`                               | `info`                                                              | `debug` (also logs every Stride request), `info`, `warn` or `error`                                                                                              |
-| `LOG_FORMAT`                              | `pretty` (`json` in Docker)                                         | `pretty` for humans, `json` (one object per line) for log collectors                                                                                             |
+| Variable                                                   | Default                                                             | Description                                                                                                                                                      |
+| ---------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `HOST` / `PORT`                                            | `127.0.0.1` / `3000`                                                | Listen address (MCP endpoint at `/mcp`, health at `/health`)                                                                                                     |
+| `ALLOWED_HOSTS`                                            | _(any)_                                                             | Comma-separated hostnames `/mcp` answers to (`Host` header); others get 403                                                                                      |
+| `ALLOWED_ORIGINS`                                          | _(none)_                                                            | Comma-separated browser `Origin`s allowed on `/mcp`; requests with any other `Origin` get 403 (MCP clients send none)                                            |
+| `TRANSIT_REALTIME_PROVIDER`                                | `auto`                                                              | `auto` (SIRI if a key is set, falling back to curlbus), `siri`, or `curlbus`                                                                                     |
+| `MOT_SIRI_API_KEY`                                         | –                                                                   | MOT SIRI key. It must be used from the IP address registered with the key.                                                                                       |
+| `MOT_SIRI_URL`                                             | `http://moran.mot.gov.il:110/Channels/HTTPChannel/SmQuery/2.8/json` | SIRI-SM endpoint                                                                                                                                                 |
+| `CURLBUS_RELAY_URL`                                        | `http://127.0.0.1:3001`                                             | Where the curlbus-relay server listens                                                                                                                           |
+| `STRIDE_URL`                                               | `https://open-bus-stride-api.hasadna.org.il`                        | Open Bus Stride API                                                                                                                                              |
+| `GTFS_URL`                                                 | MOT GTFS zip                                                        | Static feed URL                                                                                                                                                  |
+| `GTFS_MAX_AGE_HOURS`                                       | `24`                                                                | Refresh interval for the GTFS cache                                                                                                                              |
+| `REALTIME_CACHE_SECONDS`                                   | `20`                                                                | Per-stop cache for live arrivals (`0` turns it off)                                                                                                              |
+| `MOT_ALERTS_URL`                                           | –                                                                   | MOT service-alerts feed (GTFS-Realtime). With a key, turns on `get_service_alerts`                                                                               |
+| `MOT_ALERTS_API_KEY`                                       | `MOT_SIRI_API_KEY`                                                  | Key for the alerts feed, if MOT issued a separate one                                                                                                            |
+| `BACKUP_S3_ENDPOINT` / `BACKUP_S3_BUCKET`                  | –                                                                   | S3-compatible bucket (e.g. Cloudflare R2) for the nightly copy of the learned train platforms; keys in `BACKUP_S3_ACCESS_KEY_ID` / `BACKUP_S3_SECRET_ACCESS_KEY` |
+| `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                                                                   | Where metrics are sent ([DEPLOY.md](DEPLOY.md#metrics)). Off until all three are set                                                                             |
+| `LOG_LEVEL`                                                | `info`                                                              | `debug` (also logs every Stride request), `info`, `warn` or `error`                                                                                              |
+| `LOG_FORMAT`                                               | `pretty` (`json` in Docker)                                         | `pretty` for humans, `json` (one object per line) for log collectors                                                                                             |
 
 **curlbus-relay**
 
-| Variable                    | Default                     | Description                         |
-| --------------------------- | --------------------------- | ----------------------------------- |
-| `RELAY_HOST` / `RELAY_PORT` | `127.0.0.1` / `3001`        | Listen address                      |
-| `CURLBUS_URL`               | `https://curlbus.app`       | Upstream (or a self-hosted curlbus) |
-| `RELAY_CACHE_SECONDS`       | `20`                        | Per-stop cache                      |
-| `RELAY_UPSTREAM_TIMEOUT_MS` | `20000`                     | Upstream request timeout            |
-| `LOG_LEVEL` / `LOG_FORMAT`  | `info` / `pretty` (`json`…) | Same as the MCP server              |
+| Variable                                                   | Default                     | Description                         |
+| ---------------------------------------------------------- | --------------------------- | ----------------------------------- |
+| `RELAY_HOST` / `RELAY_PORT`                                | `127.0.0.1` / `3001`        | Listen address                      |
+| `CURLBUS_URL`                                              | `https://curlbus.app`       | Upstream (or a self-hosted curlbus) |
+| `RELAY_CACHE_SECONDS`                                      | `20`                        | Per-stop cache                      |
+| `RELAY_UPSTREAM_TIMEOUT_MS`                                | `20000`                     | Upstream request timeout            |
+| `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                           | Same as the MCP server              |
+| `LOG_LEVEL` / `LOG_FORMAT`                                 | `info` / `pretty` (`json`…) | Same as the MCP server              |
 
 Proxies: Bun's `fetch` honours `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` natively.
 
@@ -219,6 +230,7 @@ Layout:
 ```
 packages/
   logger/src/           @transit/logger: levels, json/pretty console output, child scopes
+  metrics/src/          @transit/metrics: counters + container CPU/memory → Grafana Cloud (OTLP)
 servers/
   curlbus-relay/src/
     index.ts            entry: Bun.serve HTTP server
