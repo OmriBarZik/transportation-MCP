@@ -1,8 +1,9 @@
 name: CD
 
-# Publishes both server images to GitHub Container Registry after CI passes:
+# Publishes the server images to GitHub Container Registry after CI passes:
 #   ghcr.io/<owner>/<repo>/mcp-server
 #   ghcr.io/<owner>/<repo>/curlbus-relay
+#   ghcr.io/<owner>/<repo>/website
 # Tags: `latest` and `sha-<commit>` from main; `1.2.3` / `1.2` from v* tags.
 # Then, on main, deploys that commit to the server over SSH (see DEPLOY.md).
 on:
@@ -33,7 +34,7 @@ jobs:
       attestations: write
     strategy:
       matrix:
-        package: [mcp-server, curlbus-relay]
+        package: [mcp-server, curlbus-relay, website]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

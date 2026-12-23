@@ -13,6 +13,7 @@ COPY packages/logger/package.json packages/logger/
 COPY packages/metrics/package.json packages/metrics/
 COPY servers/mcp-server/package.json servers/mcp-server/
 COPY servers/curlbus-relay/package.json servers/curlbus-relay/
+COPY servers/website/package.json servers/website/
 RUN bun install --frozen-lockfile --production --filter israel-transit-mcp
 COPY packages/logger packages/logger
 COPY packages/metrics packages/metrics

@@ -1,0 +1,222 @@
+import { assetUrl } from "./assets.ts";
+import { APP_NAMES, CONTENT } from "./content.ts";
+import { APPS } from "./interactions.ts";
+import type { Content } from "./content.types.ts";
+import type { App } from "./interactions.types.ts";
+import type {
+  AppPanelProps,
+  BoardRowProps,
+  CopyTextProps,
+  DocumentProps,
+  RenderPageProps,
+  SampleTimes,
+  StepProps,
+} from "./page.types.ts";
+
+const REPOSITORY = "https://github.com/OmriBarZik/transportation-MCP";
+/** The sample board's clock starts at 17:00. */
+const SAMPLE_HOUR = 17;
+const SAMPLE_TIMES: SampleTimes[] = [
+  { planned: [1, 7, 12, 18, 23, 29, 34, 40, 45, 51, 56], live: [1, 8, 13], freshness: "live" },
+  { planned: [2, 17, 32, 47], live: [5, 17], freshness: "live" },
+  { planned: [12, 27, 47], live: [15], freshness: "old" },
+  { planned: [18], live: [22], freshness: "aging" },
+];
+
+/** Text made safe to place in HTML, in an element or a quoted attribute. */
+function escapeHtml(text: string): string {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+/** A minute of the sample hour as a clock time. */
+function clock(minute: number): string {
+  return `${SAMPLE_HOUR}:${String(minute).padStart(2, "0")}`;
+}
+
+/** What people copy for an app: a command, a settings file or the address itself. */
+export function copyText({ app, mcpUrl }: CopyTextProps): string {
+  if (app === "claude-code") {
+    return `claude mcp add --scope user --transport http israel-transit ${mcpUrl}`;
+  }
+  if (app === "cursor") {
+    return JSON.stringify({ mcpServers: { "israel-transit": { url: mcpUrl } } }, null, 2);
+  }
+  return mcpUrl;
+}
+
+/** The marks of a strip: a class at each minute. Positions are classes, as the policy allows no inline style. */
+function marks(times: SampleTimes): string {
+  const quarters = [15, 30, 45].map((minute) => `<i class="quarter m${minute}"></i>`);
+  const printed = times.planned.map((minute) => `<i class="printed m${minute}"></i>`);
+  const holes = times.live.map((minute) => `<i class="hole m${minute}"></i>`);
+  return [...quarters, ...printed, ...holes].join("");
+}
+
+/**
+ * One row of the sample board. The strip is a picture of what the words
+ * already say, so it is hidden from screen readers; what the picture and the
+ * crossed-out time show by looks alone is said in `sr` text.
+ */
+function boardRow({ row, times, board }: BoardRowProps): string {
+  const next = times.live[0] ?? 0;
+  const planned = times.planned[0] ?? next;
+  const { freshness } = times;
+  const late =
+    planned === next
+      ? ""
+      : `<span class="sr">${board.scheduledFor} </span><s>${clock(planned)}</s> <span class="sr">${board.expectedAt} </span>`;
+  const age =
+    freshness === "live" ? "" : `<span class="${freshness}">${board.dataAge[freshness]}</span>`;
+  return `<li class="row ${row.mode}">
+<p class="stub"><span class="sr">${board.line} </span>${row.line}</p>
+<p class="to"><strong>${row.to}</strong> <span>${row.vehicle}</span> ${age}</p>
+<p class="time ${freshness}"><b>${next}</b> <span class="unit" aria-hidden="true">${board.minutesShort}</span><span class="sr">${board.minutes}. </span> <span class="clock">${late}<time>${clock(next)}</time></span> ${freshness === "live" ? `<span>${board.live}</span>` : ""}</p>
+<div class="strip" aria-hidden="true">${marks(times)}</div>
+</li>`;
+}
+
+/** The sample board: what leaves around a station in the next hour. */
+function renderBoard(board: Content["board"]): string {
+  const rows = board.rows.map((row, index) =>
+    boardRow({
+      row,
+      times: SAMPLE_TIMES[index] ?? { planned: [], live: [], freshness: "live" },
+      board,
+    }),
+  );
+  return `<figure class="board">
+<div class="board-head"><h2>${board.title}</h2><p>${board.area}</p></div>
+<div class="scale" aria-hidden="true"><span>${board.now}</span><span class="m15">15</span><span class="m30">30</span><span class="m45">45</span><span>${board.hour}</span></div>
+<ol role="list">${rows.join("")}</ol>
+<figcaption>${board.note}</figcaption>
+</figure>`;
+}
+
+/** Names of buttons in other apps, and a path, stay on one line, read left to right. */
+function keepNamesWhole(text: string): string {
+  return text.replaceAll(
+    /Add custom connector|Add custom MCP server|MCP: Add Server|~\/\.cursor/g,
+    (name) => `<bdi dir="ltr" lang="en">${name}</bdi>`,
+  );
+}
+
+/** One step of adding the server, with its link or its text to copy. */
+function renderStep({ step, app, mcpUrl, content }: StepProps): string {
+  const { link } = step;
+  const text = link
+    ? step.text.replace(
+        /\{(.+)\}/,
+        (_match, label: string) =>
+          `<a href="${link.href}" data-count="link/${link.name}">${label}</a>`,
+      )
+    : keepNamesWhole(step.text);
+  const copy = step.copy
+    ? `<div class="copy"><pre dir="ltr" id="text-${app}">${escapeHtml(copyText({ app, mcpUrl }))}</pre>
+<button type="button" hidden data-copy="${app}" aria-label="${content.copy.button}: ${content.apps[app].copies}">${content.copy.button}</button></div>`
+    : "";
+  return `<li><div><p>${text}</p>${copy}</div></li>`;
+}
+
+/** How to add the server in one app, drawn as a line whose last stop is the first question. */
+function appPanel({ app, mcpUrl, content }: AppPanelProps): string {
+  const guide = content.apps[app];
+  const steps = guide.steps.map((step) => renderStep({ step, app, mcpUrl, content }));
+  return `<section class="panel" id="${app}" aria-labelledby="${app}-title">
+<h3 id="${app}-title" tabindex="-1">${APP_NAMES[app]}</h3>
+<ol class="line" role="list">${steps.join("")}<li class="here"><p>${content.add.firstQuestion}</p></li></ol>
+${guide.note ? `<p class="note">${guide.note}</p>` : ""}
+</section>`;
+}
+
+/** A whole HTML document. */
+function renderDocument({ language, title, head = "", body }: DocumentProps): string {
+  return `<!doctype html>
+<html lang="${language}" dir="${CONTENT[language].direction}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="${assetUrl("icon.svg")}">
+<link rel="stylesheet" href="${assetUrl("site.css")}">
+${head}
+</head>
+<body>
+${body}
+</body>
+</html>
+`;
+}
+
+/** The page in one language. Everything is in the HTML; the script only adds comfort. */
+export function renderPage({ language, mcpUrl }: RenderPageProps): string {
+  const content = CONTENT[language];
+  const { add, ask, data, privacy, accessibility, footer, other } = content;
+  const panels = APPS.map((app: App) => appPanel({ app, mcpUrl, content }));
+  const head = `<meta name="description" content="${content.description}">
+<link rel="alternate" hreflang="${other.language}" href="${other.path}">
+<script src="${assetUrl("site.js")}" defer></script>`;
+  const body = `<a class="skip" href="#main">${content.skip}</a>
+<header class="top">
+<p class="name"><bdi lang="en">Israel Transit</bdi></p>
+<nav aria-label="${content.navigation}"><ul role="list">
+<li><a href="#add">${add.title}</a></li>
+<li><a href="#ask">${ask.title}</a></li>
+<li><a href="#data">${data.title}</a></li>
+<li><a href="#privacy">${privacy.title}</a></li>
+</ul></nav>
+<a class="other" href="${other.path}" lang="${other.language}" hreflang="${other.language}">${other.name}</a>
+</header>
+<main id="main" tabindex="-1">
+<div class="card">
+<div class="say"><h1>${content.headline}</h1><p>${content.lead}</p><a class="go" href="#add" data-count="start/add">${content.start}</a></div>
+<div class="tear">${renderBoard(content.board)}</div>
+</div>
+<section class="section" id="add" aria-labelledby="add-title">
+<div><h2 id="add-title">${add.title}</h2><p>${add.text}</p></div>
+<div>
+<nav class="apps-nav" aria-labelledby="pick"><p id="pick">${add.pick}</p>
+<ul class="apps" role="list">${APPS.map((app: App) => `<li><a href="#${app}">${APP_NAMES[app]}</a></li>`).join("")}</ul></nav>
+<div class="panels" role="region" aria-label="${add.steps}" tabindex="0">${panels.join("")}</div>
+<p class="sr" role="status" data-done="${content.copy.done}" data-failed="${content.copy.failed}"></p>
+</div>
+</section>
+<section class="section" id="ask" aria-labelledby="ask-title">
+<h2 id="ask-title">${ask.title}</h2>
+<ul class="questions" role="list">${ask.questions
+    .map(
+      (item) =>
+        `<li class="${item.mode}"><span class="stub" aria-hidden="true">${item.line}</span><p><strong>${item.question}</strong> <span>${item.answer}</span></p></li>`,
+    )
+    .join("")}</ul>
+</section>
+<section class="section" id="data" aria-labelledby="data-title">
+<h2 id="data-title">${data.title}</h2>
+<div class="columns">${data.sources.map((source) => `<div><h3>${source.title}</h3><p>${source.text}</p></div>`).join("")}</div>
+</section>
+<section class="section" id="privacy" aria-labelledby="privacy-title">
+<h2 id="privacy-title">${privacy.title}</h2>
+<div class="prose">${privacy.paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>
+</section>
+<section class="section" id="accessibility" aria-labelledby="accessibility-title">
+<h2 id="accessibility-title">${accessibility.title}</h2>
+<div class="prose"><p>${accessibility.text} <a href="${REPOSITORY}/issues" data-count="link/issues">${accessibility.link}</a>.</p></div>
+</section>
+</main>
+<footer><p>${footer.text}</p><a href="${REPOSITORY}" data-count="link/github">${footer.code}</a></footer>`;
+  return renderDocument({ language, title: content.title, head, body });
+}
+
+/** The page for an address that doesn't exist, in both languages. */
+export function renderNotFound(): string {
+  const { he: hebrew, en: english } = CONTENT;
+  const body = `<main class="missing">
+<h1>${hebrew.notFound.title}</h1><p>${hebrew.notFound.text} <a href="/">${hebrew.notFound.link}</a></p>
+<div lang="en" dir="ltr"><h2>${english.notFound.title}</h2><p>${english.notFound.text} <a href="/en">${english.notFound.link}</a></p></div>
+</main>`;
+  return renderDocument({ language: "he", title: hebrew.notFound.title, body });
+}

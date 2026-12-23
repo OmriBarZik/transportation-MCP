@@ -47,7 +47,7 @@ Full research (Hebrew): [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Architecture
 
-This repo is a **Bun workspace** with two independent servers (`servers/`), each its own process, and shared
+This repo is a **Bun workspace** with three independent servers (`servers/`), each its own process, and shared
 libraries (`packages/`):
 
 ```
@@ -63,6 +63,9 @@ libraries (`packages/`):
 - **`servers/curlbus-relay`** – a tiny HTTP server whose only job is to fetch live arrivals from curlbus
   (`GET /stops/<stop_code>`, `GET /health`). It validates the stop code, caches each stop for a few seconds
   and de-duplicates concurrent requests, so every MCP server instance shares one upstream connection and cache.
+- **`servers/website`** – the public website, in Hebrew (`/`) and English (`/en`): what the MCP server does and how
+  to add it. Plain HTML that works without JavaScript, checked for WCAG 2.2 AA in CI (`bun run a11y`). See
+  [Website privacy](#website-privacy).
 - **`packages/logger`** (`@transit/logger`) – the shared logger: levels (`debug` < `info` < `warn` < `error`),
   `json` or `pretty` lines on the console, scoped child loggers (`israel-transit:gtfs`) and structured fields.
 - **`packages/metrics`** (`@transit/metrics`) – the shared metrics: a server's own counters, plus the CPU and
@@ -107,7 +110,7 @@ packages published less than 3 days ago, and no dependency install scripts run (
 git clone https://github.com/OmriBarZik/transportation-MCP.git
 cd transportation-MCP
 bun install
-bun run start      # both servers: relay on :3001, MCP on http://127.0.0.1:3000/mcp
+bun run start      # every server: relay on :3001, MCP on http://127.0.0.1:3000/mcp, website on http://127.0.0.1:3002
 ```
 
 Or start each server separately, or build the binaries:
@@ -142,7 +145,7 @@ or commit it for the whole team in `.mcp.json`:
 
 Other clients (Claude Desktop, Cursor, …) connect the same way: use the URL `http://<host>:3000/mcp`.
 
-### Docker (both servers)
+### Docker (every server)
 
 ```bash
 docker compose up -d        # MCP endpoint: http://127.0.0.1:3000/mcp
@@ -152,7 +155,7 @@ To set variables, copy `.env.example` to `.env` in the repository root, or set t
 under [Configuration](#configuration-environment-variables-only) can be set, except the addresses and
 `LOG_FORMAT`, which the images fix. Bitwarden is only for the production server.
 
-`compose.yaml` runs both images read-only, with all Linux capabilities dropped; the relay is only reachable from
+`compose.yaml` runs the images read-only, with all Linux capabilities dropped; the relay is only reachable from
 the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-mcp/mcp-server` and
 `ghcr.io/omribarzik/transportation-mcp/curlbus-relay`.
 
@@ -201,7 +204,39 @@ server, every variable comes from Bitwarden Secrets Manager ([DEPLOY.md](DEPLOY.
 | `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                           | Same as the MCP server              |
 | `LOG_LEVEL` / `LOG_FORMAT`                                 | `info` / `pretty` (`json`…) | Same as the MCP server              |
 
+**website**
+
+| Variable                                                   | Default                     | Description                                                           |
+| ---------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------- |
+| `HOST` / `PORT`                                            | `127.0.0.1` / `3002`        | Listen address                                                        |
+| `PUBLIC_MCP_URL`                                           | `http://127.0.0.1:3000/mcp` | The MCP server's public address, shown on the page for people to copy |
+| `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                           | Same as the MCP server                                                |
+| `LOG_LEVEL` / `LOG_FORMAT`                                 | `info` / `pretty` (`json`…) | Same as the MCP server                                                |
+
 Proxies: Bun's `fetch` honours `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` natively.
+
+## Website privacy
+
+The website sets **no cookies**, stores nothing in the browser, loads nothing from another site and logs no
+requests. What visitors do reaches Grafana only as **totals**, through `@transit/metrics`: the page's script sends
+`POST /count/<language>/<action>/<item>`, the server checks the three words against a fixed list of 32 combinations
+(`servers/website/src/interactions.ts`) and adds one to that total.
+
+| Action  | Item                                                       | Counted when                                      |
+| ------- | ---------------------------------------------------------- | ------------------------------------------------- |
+| `view`  | `page`                                                     | The page was opened                               |
+| `start` | `add`                                                      | "How to add it" was pressed                       |
+| `app`   | the app                                                    | An app's steps were brought into view             |
+| `copy`  | the app                                                    | An app's address, command or settings were copied |
+| `link`  | `github`, `issues`, `claude-connectors`, `chatgpt-plugins` | The link was followed                             |
+
+- Nothing says who did it: no IP address, device, visitor or session id, time of a single action, or referrer. So
+  there is no count of visitors, only of actions.
+- A browser that sends Global Privacy Control or Do Not Track is not counted, by the script or by the server.
+- Anyone can send a count, so the totals are a guide, not proof. At most 600 a minute are counted, for everyone
+  together: a limit per visitor would need something to recognise them by.
+- The page's policy (`Content-Security-Policy`) allows only its own files, so a proxy can't add analytics to it.
+- When you change what is counted, change the "Privacy" text on the page too (`src/content.ts`).
 
 ## Development
 
@@ -210,17 +245,18 @@ bun run verify    # bun check + bun lint + bun fmt --check + bun test (what CI r
 bun check         # type check (same errors as tsc)
 bun lint --fix    # lint (type-aware; rules in bunfig.toml [lint])
 bun fmt           # format everything (TS, JSON, YAML, Markdown)
-bun run build     # bun compile --trim for both servers (dist/)
+bun run build     # bun compile --trim for every server (dist/)
+bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
 ```
 
 CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
 
-| Workflow    | When                    | What                                                                                                                 |
-| ----------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`    | every push to main, PRs | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`; compiles both servers and images |
-| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes both images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM                  |
-| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                          |
+| Workflow    | When                    | What                                                                                                                        |
+| ----------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`    | every push to main, PRs | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`, `a11y`; compiles every server and image |
+| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes the images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM                          |
+| `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                                 |
 
 Type checking, linting and formatting are all built into Bun (`bun check`, `bun lint`, `bun fmt`), configured in
 `tsconfig.json` and `bunfig.toml`, so there is no `typescript`, ESLint, Prettier or oxc package. Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md) and `.claude/rules/`.
@@ -236,6 +272,14 @@ servers/
     index.ts            entry: Bun.serve HTTP server
     config.ts           readConfig(): all env vars, validated (arktype)
     relay.ts            Bun routes: GET /stops/:code → curlbus, with cache + de-duplication
+  website/src/
+    index.ts            entry: Bun.serve HTTP server
+    config.ts           readConfig(): all env vars, validated (arktype)
+    website.ts          Bun routes: the page, its files, POST /count
+    interactions.ts     the fixed list of what is counted
+    content.ts          every word on the page, in Hebrew and English
+    page.ts             content → HTML
+    assets/             stylesheet, script, icon and fonts (embedded in the executable)
   mcp-server/src/
     index.ts            entry: Bun.serve, Streamable HTTP at /mcp
     config.ts           readConfig(): all env vars, validated (arktype)

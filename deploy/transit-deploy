@@ -17,9 +17,9 @@ readonly REPO_DIR="$APP_DIR/repo"
 # SSH_ORIGINAL_COMMAND; on the command line it is the first argument.
 requested="${SSH_ORIGINAL_COMMAND:-${1:-}}"
 
-readonly IMAGES=(omribarzik/transportation-mcp/mcp-server omribarzik/transportation-mcp/curlbus-relay)
+readonly IMAGES=(omribarzik/transportation-mcp/mcp-server omribarzik/transportation-mcp/curlbus-relay omribarzik/transportation-mcp/website)
 
-# True when CD has published both images for this commit (anonymous GHCR
+# True when CD has published every image for this commit (anonymous GHCR
 # manifest check: the packages are public).
 published() {
   local image token

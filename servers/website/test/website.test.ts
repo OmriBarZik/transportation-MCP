@@ -1,0 +1,287 @@
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
+import { ASSETS } from "../src/assets.ts";
+import { readConfig } from "../src/config.ts";
+import { INTERACTION_SERIES, Interactions } from "../src/interactions.ts";
+import { copyText } from "../src/page.ts";
+import { Website, notFound } from "../src/website.ts";
+import type { Attributes } from "@transit/metrics";
+import type { Server } from "bun";
+import type { ContrastProps, CountProps } from "./website.test.types.ts";
+
+const MCP_URL = "https://transit.example.org/mcp";
+const PAGES = ["/", "/en"];
+
+let counted: Attributes[] = [];
+let server: Server<undefined>;
+let origin: string;
+
+/** The counter the website would send to Grafana, kept in memory. */
+const counter = {
+  add: (attributes: Attributes = {}): void => {
+    counted.push(attributes);
+  },
+};
+
+beforeAll(() => {
+  const website = new Website({ mcpUrl: MCP_URL, interactions: new Interactions({ counter }) });
+  server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    routes: website.routes(),
+    fetch: notFound,
+  });
+  origin = server.url.origin;
+});
+
+beforeEach(() => {
+  counted = [];
+});
+
+afterAll(async () => {
+  await server.stop(true);
+});
+
+/** A text file the pages load. */
+function assetText(name: string): string {
+  const body = ASSETS.get(name)?.body;
+  return typeof body === "string" ? body : "";
+}
+
+/** The HTML of a page. */
+async function html(path: string): Promise<string> {
+  const response = await fetch(`${origin}${path}`);
+  return await response.text();
+}
+
+/** Every value of an attribute in this HTML. */
+function attributeValues(name: string) {
+  return (page: string): string[] =>
+    [...page.matchAll(new RegExp(` ${name}="([^"]*)"`, "g"))].map((match) => match[1] ?? "");
+}
+
+/** Report an interaction the way the page's script does. */
+async function count({ path, headers = {} }: CountProps): Promise<number> {
+  const response = await fetch(`${origin}/count/${path}`, { method: "POST", headers });
+  return response.status;
+}
+
+/** A colour's relative luminance (WCAG 2.2). */
+function luminance(hex: string): number {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((start) => {
+    const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+/** The contrast ratio of two colours (WCAG 2.2). */
+function contrast({ text, background }: ContrastProps): number {
+  const [darker = 0, lighter = 0] = [luminance(text), luminance(background)].toSorted(
+    (left, right) => left - right,
+  );
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/** The colours a block of CSS defines, by name. */
+function colours(block: string): Record<string, string> {
+  return Object.fromEntries(
+    [...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((match) => [match[1], match[2]]),
+  );
+}
+
+/** The stylesheet's colours, for light and dark. */
+function themes(): Record<string, string>[] {
+  const css = assetText("site.css");
+  const [, light = "", dark = ""] = css.split(":root {");
+  return [colours(light), { ...colours(light), ...colours(dark) }];
+}
+
+test("website sets no cookie on any address", async () => {
+  for (const path of [...PAGES, "/missing", "/health", "/assets/x/site.css"]) {
+    const response = await fetch(`${origin}${path}`);
+    expect(response.headers.get("set-cookie")).toBeNull();
+    await response.text();
+  }
+  const response = await fetch(`${origin}/count/he/view/page`, { method: "POST" });
+  expect(response.headers.get("set-cookie")).toBeNull();
+});
+
+test("website script uses no cookies and no storage", () => {
+  const script = assetText("site.js");
+  expect(script).toContain("sendBeacon");
+  expect(script).not.toMatch(/document\.cookie|localStorage|sessionStorage|indexedDB/);
+});
+
+test("website pages load nothing from anywhere else", async () => {
+  for (const path of PAGES) {
+    const page = await html(path);
+    expect(attributeValues("src")(page).filter((url) => !url.startsWith("/assets/"))).toEqual([]);
+    expect(page).not.toMatch(/<(iframe|img|embed|object)\b/);
+    expect(page).not.toMatch(/<link[^>]+href="https?:/);
+    expect(page).not.toMatch(/ style="|<style|<script>/);
+  }
+  expect(assetText("site.css")).not.toMatch(/https?:/);
+});
+
+test("website policy allows only its own files and sends no referrer", async () => {
+  const response = await fetch(origin);
+  const policy = response.headers.get("content-security-policy") ?? "";
+  expect(policy).toContain("default-src 'none'");
+  expect(policy).toContain("script-src 'self'");
+  expect(policy).not.toMatch(/unsafe|https?:|\*/);
+  expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+});
+
+test("website counts an interaction as three fixed words and nothing else", async () => {
+  const headers = { "User-Agent": "Someone/1.0", "X-Forwarded-For": "203.0.113.7" };
+  expect(await count({ path: "he/copy/claude", headers })).toBe(204);
+  expect(counted).toEqual([{ language: "he", action: "copy", item: "claude" }]);
+});
+
+test("website counts nothing outside the fixed set", async () => {
+  expect(await count({ path: "he/copy/somebody@example.org" })).toBe(404);
+  expect(await count({ path: "fr/view/page" })).toBe(404);
+  expect(await count({ path: "he/toString/constructor" })).toBe(404);
+  expect(counted).toEqual([]);
+  expect(INTERACTION_SERIES).toHaveLength(32);
+});
+
+test("website counts nothing when the browser asks for privacy", async () => {
+  expect(await count({ path: "he/view/page", headers: { "Sec-GPC": "1" } })).toBe(204);
+  expect(await count({ path: "he/view/page", headers: { DNT: "1" } })).toBe(204);
+  expect(counted).toEqual([]);
+});
+
+test("website refuses counts sent by other sites, and by GET", async () => {
+  const headers = { "Sec-Fetch-Site": "cross-site" };
+  expect(await count({ path: "he/view/page", headers })).toBe(403);
+  const response = await fetch(`${origin}/count/he/view/page`);
+  expect(response.status).toBe(405);
+  expect(counted).toEqual([]);
+});
+
+test("Interactions stops counting past the limit, until the next minute", () => {
+  let time = 1_000_000;
+  const interactions = new Interactions({ counter, perMinute: 2, now: () => time });
+  const view = { language: "en", action: "view", item: "page" };
+  for (let sent = 0; sent < 5; sent++) {
+    expect(interactions.record(view)).toBe(true);
+  }
+  expect(counted).toHaveLength(2);
+  time += 60_000;
+  interactions.record(view);
+  expect(counted).toHaveLength(3);
+});
+
+test("website counts everything its page can report", async () => {
+  const known = new Set(INTERACTION_SERIES.map((series) => `${series.action}/${series.item}`));
+  for (const path of PAGES) {
+    const page = await html(path);
+    const reported = [
+      ...attributeValues("data-count")(page),
+      ...attributeValues("data-copy")(page).map((app) => `copy/${app}`),
+      "view/page",
+    ];
+    expect(reported.filter((name) => !known.has(name))).toEqual([]);
+  }
+});
+
+test("website pages say their language and direction, and link to each other", async () => {
+  expect(await html("/")).toContain('<html lang="he" dir="rtl">');
+  expect(await html("/en")).toContain('<html lang="en" dir="ltr">');
+  expect(await html("/")).toContain('href="/en" lang="en" hreflang="en">English</a>');
+  expect(await html("/en")).toContain('href="/" lang="he" hreflang="he">עברית</a>');
+});
+
+test("website pages have the same parts in both languages", async () => {
+  const [hebrew = "", english = ""] = await Promise.all(PAGES.map(html));
+  expect(attributeValues("id")(hebrew)).toEqual(attributeValues("id")(english));
+  expect(attributeValues("data-count")(hebrew)).toEqual(attributeValues("data-count")(english));
+});
+
+test("website headings never skip a level, under one h1", async () => {
+  for (const path of [...PAGES, "/missing"]) {
+    const page = await html(path);
+    const levels = [...page.matchAll(/<h([1-6])/g)].map((match) => Number(match[1]));
+    expect(levels[0]).toBe(1);
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    levels.reduce((previous, level) => {
+      expect(level - previous).toBeLessThanOrEqual(1);
+      return level;
+    });
+  }
+});
+
+test("website ids are unique, and every reference to one resolves", async () => {
+  for (const path of PAGES) {
+    const page = await html(path);
+    const ids = attributeValues("id")(page);
+    expect(new Set(ids).size).toBe(ids.length);
+    const references = [
+      ...attributeValues("aria-labelledby")(page),
+      ...attributeValues("href")(page).flatMap((url) =>
+        url.startsWith("#") ? [url.slice(1)] : [],
+      ),
+    ];
+    expect(references.filter((id) => !ids.includes(id))).toEqual([]);
+  }
+});
+
+test("website text has at least 4.5:1 contrast in light and dark", () => {
+  for (const theme of themes()) {
+    for (const name of ["text", "muted", "time-live", "time-aging", "time-old"]) {
+      const ratio = contrast({ text: theme[name] ?? "", background: theme.page ?? "" });
+      expect(ratio, `${name} on ${theme.page}`).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const stock of ["stock-bus", "stock-rail", "stock-light-rail"]) {
+      const ratio = contrast({ text: theme.ink ?? "", background: theme[stock] ?? "" });
+      expect(ratio, `ink on ${stock}`).toBeGreaterThanOrEqual(7);
+    }
+  }
+});
+
+test("website shows the configured address in every app's steps", async () => {
+  const page = await html("/");
+  expect(page.split(MCP_URL)).toHaveLength(6);
+  expect(copyText({ app: "claude-code", mcpUrl: MCP_URL })).toBe(
+    `claude mcp add --scope user --transport http israel-transit ${MCP_URL}`,
+  );
+  expect(JSON.parse(copyText({ app: "cursor", mcpUrl: MCP_URL }))).toEqual({
+    mcpServers: { "israel-transit": { url: MCP_URL } },
+  });
+});
+
+test("website files are kept for good only under their own address", async () => {
+  const page = await html("/");
+  const stylesheet = /href="(\/assets\/[^"]+\.css)"/.exec(page)?.[1] ?? "";
+  const current = await fetch(`${origin}${stylesheet}`);
+  expect(current.headers.get("cache-control")).toContain("immutable");
+  const css = await current.text();
+  const older = await fetch(`${origin}/assets/older/site.css`);
+  expect(older.headers.get("cache-control")).toBe("no-store");
+  await older.text();
+  const fonts = [...css.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1] ?? "");
+  expect(fonts).toHaveLength(6);
+  for (const url of fonts) {
+    const font = await fetch(`${origin}${url}`);
+    expect(font.status).toBe(200);
+    expect(font.headers.get("content-type")).toBe("font/woff2");
+    expect(font.headers.get("cache-control")).toContain("immutable");
+    await font.bytes();
+  }
+});
+
+test("website answers 404 with a page for an unknown address", async () => {
+  const response = await fetch(`${origin}/nothing/here`);
+  expect(response.status).toBe(404);
+  expect(await response.text()).toContain('<a href="/en">');
+});
+
+test("readConfig works with nothing set, and refuses an address that isn't one", () => {
+  expect(readConfig({})).toMatchObject({ port: 3002, mcpUrl: "http://127.0.0.1:3000/mcp" });
+  expect(readConfig({ PUBLIC_MCP_URL: "" }).mcpUrl).toBe("http://127.0.0.1:3000/mcp");
+  expect(() => readConfig({ PUBLIC_MCP_URL: "javascript:alert(1)" })).toThrow("PUBLIC_MCP_URL");
+  // It becomes part of a command people paste into a terminal.
+  expect(() => readConfig({ PUBLIC_MCP_URL: "https://a.example/mcp;id" })).toThrow();
+  expect(() => readConfig({ PUBLIC_MCP_URL: "https://a.example/$(id)" })).toThrow();
+});
