@@ -5,5 +5,5 @@ export type {
   LogLevel,
   LogSink,
   Logger,
-  LoggerOptions,
+  CreateLoggerProps,
 } from "./logger.types.ts";

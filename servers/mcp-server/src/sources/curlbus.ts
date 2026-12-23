@@ -1,11 +1,16 @@
 import { fetchJson, HttpError, parseJson } from "../util/http.ts";
 import { parseTimestamp } from "../util/time.ts";
 import { StopNotFoundError } from "./realtime-errors.ts";
-import type { CurlbusResponse, CurlbusVisit } from "./curlbus.types.ts";
-import type { RealtimeProvider, StopMonitoringResult, StopVisit } from "./realtime.types.ts";
+import type { CurlbusResponse, ToStopVisitProps, ParseCurlbusProps } from "./curlbus.types.ts";
+import type {
+  RealtimeProvider,
+  StopMonitoringResult,
+  StopVisit,
+  GetStopVisitsProps,
+} from "./realtime.types.ts";
 
 /** Convert one curlbus visit to the provider-neutral `StopVisit`. */
-function toStopVisit(stopCode: string, visit: CurlbusVisit): StopVisit {
+function toStopVisit({ stopCode, visit }: ToStopVisitProps): StopVisit {
   const lat = visit.location ? Number(visit.location.lat) : Number.NaN;
   const lon = visit.location ? Number(visit.location.lon) : Number.NaN;
   const hasLocation = Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0);
@@ -32,7 +37,7 @@ function isCurlbusResponse(value: unknown): value is CurlbusResponse {
 }
 
 /** Parse a curlbus JSON response; "invalid stop" errors become `StopNotFoundError`. */
-export function parseCurlbus(stopCode: string, body: unknown): StopMonitoringResult {
+export function parseCurlbus({ stopCode, body }: ParseCurlbusProps): StopMonitoringResult {
   if (!isCurlbusResponse(body)) {
     throw new Error("curlbus: response is not a JSON object");
   }
@@ -46,7 +51,7 @@ export function parseCurlbus(stopCode: string, body: unknown): StopMonitoringRes
   const rawVisits = body.visits?.[stopCode] ?? Object.values(body.visits ?? {})[0] ?? [];
   return {
     stopCode,
-    visits: rawVisits.map((visit) => toStopVisit(stopCode, visit)),
+    visits: rawVisits.map((visit) => toStopVisit({ stopCode, visit })),
     responseTime: parseTimestamp(body.timestamp) ?? new Date(),
     provider: "curlbus (MOT SIRI proxy)",
   };
@@ -69,19 +74,20 @@ export class CurlbusProvider implements RealtimeProvider {
   }
 
   /** Live visits at one stop. The relay forwards curlbus's error JSON with its non-2xx status. */
-  async getStopVisits(stopCode: string): Promise<StopMonitoringResult> {
+  async getStopVisits({ stopCode }: GetStopVisitsProps): Promise<StopMonitoringResult> {
     if (!/^\d+$/.test(stopCode)) {
       throw new StopNotFoundError(`Invalid stop code ${stopCode}`);
     }
     try {
-      const body = await fetchJson(`${this.relayUrl}/stops/${stopCode}`, {
+      const body = await fetchJson({
+        url: `${this.relayUrl}/stops/${stopCode}`,
         timeoutMs: 20_000,
       });
-      return parseCurlbus(stopCode, body);
+      return parseCurlbus({ stopCode, body });
     } catch (error) {
       if (error instanceof HttpError) {
         try {
-          return parseCurlbus(stopCode, parseJson(error.body));
+          return parseCurlbus({ stopCode, body: parseJson(error.body) });
         } catch (parseError) {
           if (parseError instanceof StopNotFoundError) {
             throw parseError;

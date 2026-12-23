@@ -9,9 +9,9 @@ export const planTrip = definePrompt({
   description:
     "Guide the model to plan a public-transport trip between two places using the raw tools.",
   args: type({
-    from: documented(type("string"), "Origin (place, address, or stop)"),
-    to: documented(type("string"), "Destination"),
-    "when?": documented(type("string"), "Departure time (default: now)"),
+    from: documented({ schema: type("string"), description: "Origin (place, address, or stop)" }),
+    to: documented({ schema: type("string"), description: "Destination" }),
+    "when?": documented({ schema: type("string"), description: "Departure time (default: now)" }),
   }),
   render: ({ from, to, when }) => {
     const departure = when ? ` departing ${when}` : " leaving now";

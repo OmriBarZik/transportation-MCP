@@ -30,7 +30,7 @@ beforeAll(async () => {
   const gtfs = new GtfsStatic({ url: "", maxAgeHours: 24 });
   gtfs.ingest(fixtureFiles);
   gtfs.loadedAt = new Date();
-  server = createServer(new TransitService(readConfig({}), { gtfs }));
+  server = createServer({ service: new TransitService({ config: readConfig({}), gtfs }) });
   client = new Client({ name: "test", version: "0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -162,7 +162,10 @@ test("defineTool keeps the text result of a view tool and adds structured data w
     input: type({}),
     run: async () => await Promise.resolve({ stop, count: 0 }),
   });
-  const result = await tool.call(new TransitService(readConfig({}), { platforms: null }), {});
+  const result = await tool.call({
+    service: new TransitService({ config: readConfig({}), platforms: null }),
+    args: {},
+  });
   const text: unknown = JSON.parse(firstText(result.content));
   const data = typeof text === "object" && text !== null ? text : {};
   const structured: unknown = result.structuredContent;
@@ -192,10 +195,13 @@ test("defineTool keeps the text result of a view tool and adds structured data w
 
 test("server counts each call of a known tool by name only", async () => {
   const counted: unknown[] = [];
-  const counting = createServer(
-    new TransitService(readConfig({}), { gtfs: new GtfsStatic({ url: "", maxAgeHours: 24 }) }),
-    { add: (attributes) => void counted.push(attributes) },
-  );
+  const counting = createServer({
+    service: new TransitService({
+      config: readConfig({}),
+      gtfs: new GtfsStatic({ url: "", maxAgeHours: 24 }),
+    }),
+    toolCalls: { add: (attributes) => void counted.push(attributes) },
+  });
   const caller = new Client({ name: "test", version: "0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([counting.connect(serverTransport), caller.connect(clientTransport)]);

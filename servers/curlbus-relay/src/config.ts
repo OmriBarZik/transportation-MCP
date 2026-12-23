@@ -30,7 +30,11 @@ const configSchema = type({
   curlbusUrl: env.CURLBUS_URL.replace(/\/$/, ""),
   cacheSeconds: env.RELAY_CACHE_SECONDS,
   upstreamTimeoutMs: env.RELAY_UPSTREAM_TIMEOUT_MS,
-  metricsTarget: grafanaTarget(env.GRAFANA_OTLP_URL, env.GRAFANA_INSTANCE_ID, env.GRAFANA_TOKEN),
+  metricsTarget: grafanaTarget({
+    url: env.GRAFANA_OTLP_URL,
+    instanceId: env.GRAFANA_INSTANCE_ID,
+    token: env.GRAFANA_TOKEN,
+  }),
   logLevel: env.LOG_LEVEL,
   logFormat: env.LOG_FORMAT,
 }));

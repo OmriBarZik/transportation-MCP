@@ -1,3 +1,4 @@
+import type { Logger } from "@transit/logger";
 export type GtfsFile = "agency.txt" | "routes.txt" | "stops.txt" | "translations.txt";
 
 export type GtfsTables = Record<GtfsFile, string>;
@@ -66,7 +67,7 @@ export type StationStops = {
   lightRail: Iterable<string>;
 };
 
-export type StopSearchQuery = {
+export type SearchStopsProps = {
   query?: string;
   city?: string;
   lat?: number;
@@ -75,7 +76,7 @@ export type StopSearchQuery = {
   limit?: number;
 };
 
-export type RouteSearchQuery = {
+export type SearchRoutesProps = {
   lineNumber?: string;
   operator?: string;
   text?: string;
@@ -83,11 +84,25 @@ export type RouteSearchQuery = {
   limit?: number;
 };
 
-export type GtfsStaticOptions = {
+export type GtfsStaticProps = {
   url: string;
   maxAgeHours: number;
   /** Test-only override; production always uses the fixed GTFS_CACHE_DIR. */
   cacheDir?: string;
+  logger?: Logger;
 };
 
 export type GtfsCacheMeta = { source: string; lastModified: string; downloadedAt: string };
+
+export type TranslateProps = { hebrew: string | undefined; language?: string };
+
+export type TextScoreProps = {
+  stop: Stop;
+  text: string;
+  queryTokens: string[];
+  fullQuery: string;
+};
+
+export type MatchesCityProps = { stop: Stop; normalizedCity: string };
+
+export type MatchesOperatorProps = { route: Route; operator: string };

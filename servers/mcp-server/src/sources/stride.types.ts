@@ -1,3 +1,5 @@
+import type { Logger } from "@transit/logger";
+
 export type StrideVehicleLocation = {
   id: number;
   recorded_at_time: string;
@@ -15,9 +17,13 @@ export type StrideVehicleLocation = {
 
 export type StrideQueryParams = Record<string, string | number | undefined>;
 
-export type VehicleLocationsQuery = {
+export type VehicleLocationsProps = {
   lineRef: string;
   sinceUtc: Date;
   untilUtc: Date;
   limit?: number;
 };
+
+export type StrideClientProps = { baseUrl: string; logger?: Logger };
+
+export type ListProps = { path: string; params: StrideQueryParams; timeoutMs?: number };

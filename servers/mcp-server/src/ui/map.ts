@@ -2,13 +2,13 @@ import type {
   LineFeature,
   MapData,
   MapFeature,
-  MapFeatureKind,
   MapProperties,
   PointFeature,
   Position,
+  Fields,
+  PickProps,
+  PointProps,
 } from "./map.types.ts";
-
-type Fields = Record<string, unknown>;
 
 /** True for a plain JSON object. */
 function isFields(value: unknown): value is Fields {
@@ -41,7 +41,7 @@ function positionOf(fields: Fields): Position | undefined {
 }
 
 /** The listed fields that are strings, numbers or booleans, under the same names. */
-function pick(fields: Fields, keys: string[]): Record<string, string | number | boolean> {
+function pick({ fields, keys }: PickProps): Record<string, string | number | boolean> {
   const picked: Record<string, string | number | boolean> = {};
   for (const key of keys) {
     const value = fields[key];
@@ -53,11 +53,7 @@ function pick(fields: Fields, keys: string[]): Record<string, string | number | 
 }
 
 /** A point feature. */
-function point(
-  coordinates: Position,
-  kind: MapFeatureKind,
-  properties: Record<string, string | number | boolean>,
-): PointFeature {
+function point({ coordinates, kind, properties }: PointProps): PointFeature {
   const all: MapProperties = { ...properties, kind };
   return { type: "Feature", geometry: { type: "Point", coordinates }, properties: all };
 }
@@ -69,7 +65,13 @@ function focusStop(data: Fields): MapFeature[] {
   const stop = isFields(data.stop) ? data.stop : undefined;
   const position = stop ? positionOf(stop) : undefined;
   return stop && position
-    ? [point(position, "stop", { ...pick(stop, STOP_FIELDS), focus: true })]
+    ? [
+        point({
+          coordinates: position,
+          kind: "stop",
+          properties: { ...pick({ fields: stop, keys: STOP_FIELDS }), focus: true },
+        }),
+      ]
     : [];
 }
 
@@ -86,14 +88,18 @@ function listedStops(data: Fields): MapFeature[] {
     if (position) {
       path.push(position);
       features.push(
-        point(position, "stop", pick(stop, [...STOP_FIELDS, "seq", "minutes_from_start"])),
+        point({
+          coordinates: position,
+          kind: "stop",
+          properties: pick({ fields: stop, keys: [...STOP_FIELDS, "seq", "minutes_from_start"] }),
+        }),
       );
     }
   }
   const line = isFields(data.line) ? data.line : undefined;
   if (line && path.length > 1) {
     const properties: MapProperties = {
-      ...pick(line, ["line_ref", "line_number", "mode", "operator", "to"]),
+      ...pick({ fields: line, keys: ["line_ref", "line_number", "mode", "operator", "to"] }),
       kind: "line",
       path: "stop_sequence",
     };
@@ -116,9 +122,13 @@ function arrivingVehicles(data: Fields): MapFeature[] {
       const position = location ? positionOf(location) : undefined;
       if (position) {
         features.push(
-          point(position, "vehicle", {
-            ...pick(line, ["line_number", "line_ref", "destination"]),
-            ...pick(arrival, ["vehicle", "minutes", "eta"]),
+          point({
+            coordinates: position,
+            kind: "vehicle",
+            properties: {
+              ...pick({ fields: line, keys: ["line_number", "line_ref", "destination"] }),
+              ...pick({ fields: arrival, keys: ["vehicle", "minutes", "eta"] }),
+            },
           }),
         );
       }
@@ -129,15 +139,24 @@ function arrivingVehicles(data: Fields): MapFeature[] {
 
 /** Recorded positions of a line's vehicles (`vehicles`). */
 function lineVehicles(data: Fields): MapFeature[] {
-  const line = isFields(data.line) ? pick(data.line, ["line_number", "line_ref"]) : {};
+  const line = isFields(data.line)
+    ? pick({ fields: data.line, keys: ["line_number", "line_ref"] })
+    : {};
   const features: MapFeature[] = [];
   for (const vehicle of fieldsList(data.vehicles)) {
     const position = positionOf(vehicle);
     if (position) {
       features.push(
-        point(position, "vehicle", {
-          ...line,
-          ...pick(vehicle, ["vehicle", "bearing", "speed_kmh", "recorded_at", "age_minutes"]),
+        point({
+          coordinates: position,
+          kind: "vehicle",
+          properties: {
+            ...line,
+            ...pick({
+              fields: vehicle,
+              keys: ["vehicle", "bearing", "speed_kmh", "recorded_at", "age_minutes"],
+            }),
+          },
         }),
       );
     }

@@ -1,4 +1,8 @@
+import type { GuardRequestProps } from "./request-guard.types.ts";
+
 /**
+ * A 403 response when the request must be refused, otherwise `undefined`.
+ *
  * DNS-rebinding protection for the MCP endpoint (the MCP spec requires servers
  * to validate `Origin`). The SDK's own option is deprecated in favour of doing
  * it in front of the transport, which is this.
@@ -10,22 +14,14 @@
  * - `Host`: when allowed hosts are configured, any other `Host` is refused, so
  *   a rebound DNS name cannot reach the server under a name it doesn't serve.
  */
-export type RequestGuardOptions = {
-  /** Hostnames (without port) the server answers to; empty allows any. */
-  allowedHosts: readonly string[];
-  /** Exact `Origin` values allowed (e.g. `https://inspector.example`); empty allows none. */
-  allowedOrigins: readonly string[];
-};
-
-/** A 403 response when the request must be refused, otherwise `undefined`. */
-export function guardRequest(request: Request, options: RequestGuardOptions): Response | undefined {
+export function guardRequest({ request, allowed }: GuardRequestProps): Response | undefined {
   const origin = request.headers.get("origin");
-  if (origin !== null && !options.allowedOrigins.includes(origin.toLowerCase())) {
+  if (origin !== null && !allowed.allowedOrigins.includes(origin.toLowerCase())) {
     return forbidden(`origin not allowed: ${origin}`);
   }
-  if (options.allowedHosts.length > 0) {
+  if (allowed.allowedHosts.length > 0) {
     const host = hostnameOf(request.headers.get("host"));
-    if (host === undefined || !options.allowedHosts.includes(host)) {
+    if (host === undefined || !allowed.allowedHosts.includes(host)) {
       return forbidden(`host not allowed: ${request.headers.get("host") ?? "(none)"}`);
     }
   }

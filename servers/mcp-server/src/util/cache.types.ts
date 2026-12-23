@@ -1,4 +1,4 @@
-export type CacheOptions<Value> = {
+export type CacheProps<Value> = {
   /** Entry lifetime; omit for entries that live until evicted or cleared, 0 for no caching. */
   ttlMs?: number;
   /** Most entries kept. */
@@ -10,3 +10,9 @@ export type CacheOptions<Value> = {
 
 /** What `Cache.get` runs on a miss. */
 export type CacheLoader<Value> = () => Promise<Value>;
+
+export type GetProps<Value> = {
+  key: string;
+  /** Runs on a miss; its result is cached. */
+  loader: CacheLoader<Value>;
+};

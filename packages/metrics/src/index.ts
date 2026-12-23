@@ -4,8 +4,8 @@ export type { ContainerUsage, FileReader } from "./container.types.ts";
 export type {
   Attributes,
   Counter,
-  CounterOptions,
+  CounterProps,
   GrafanaTarget,
   Metrics,
-  MetricsOptions,
+  CreateMetricsProps,
 } from "./metrics.types.ts";

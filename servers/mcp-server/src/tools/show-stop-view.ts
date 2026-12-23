@@ -14,16 +14,19 @@ export const showStopView = defineTool({
   view: true,
   input: type({
     stop_code: stopCode,
-    "planned?": documented(
-      type("boolean"),
-      "Show the planned timetable instead of live arrivals. Default false.",
-    ),
-    "line?": documented(type("string <= 200"), "Only this public line number."),
+    "planned?": documented({
+      schema: type("boolean"),
+      description: "Show the planned timetable instead of live arrivals. Default false.",
+    }),
+    "line?": documented({
+      schema: type("string <= 200"),
+      description: "Only this public line number.",
+    }),
     "line_ref?": lineRef,
     "date?": serviceDate,
     "from_time?": clockTime("Start time HH:MM Israel time, for the planned timetable."),
   }),
-  run: async (service, args) =>
+  run: async ({ service, args }) =>
     args.planned === true || args.date !== undefined || args.from_time !== undefined
       ? await service.getStopSchedule({
           stop_code: args.stop_code,

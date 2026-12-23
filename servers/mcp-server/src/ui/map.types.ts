@@ -27,3 +27,13 @@ export type MapData = {
   bbox: [number, number, number, number];
   features: MapFeature[];
 };
+
+export type Fields = Record<string, unknown>;
+
+export type PickProps = { fields: Fields; keys: string[] };
+
+export type PointProps = {
+  coordinates: Position;
+  kind: MapFeatureKind;
+  properties: Record<string, string | number | boolean>;
+};

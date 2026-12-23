@@ -1,5 +1,11 @@
+import type {
+  TranslatedText,
+  ServiceAlert,
+  InformedEntity,
+} from "./sources/service-alerts.types.ts";
+
 /** Arguments of get_service_alerts. */
-export type GetServiceAlertsArgs = {
+export type GetServiceAlertsProps = {
   stop_code?: string;
   line_ref?: string;
   line?: string;
@@ -8,3 +14,11 @@ export type GetServiceAlertsArgs = {
   include_upcoming?: boolean;
   limit?: number;
 };
+
+export type InLanguageProps = { text: TranslatedText; language: string };
+
+export type IsUpcomingProps = { serviceAlert: ServiceAlert; at: Date };
+
+export type EntityMatchesProps = { entity: InformedEntity; args: GetServiceAlertsProps };
+
+export type FormatProps = { alerts: ServiceAlert[]; args: GetServiceAlertsProps; at: Date };

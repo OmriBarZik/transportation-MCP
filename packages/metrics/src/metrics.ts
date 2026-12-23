@@ -5,10 +5,13 @@ import { otlpBody } from "./otlp.ts";
 import type {
   Attributes,
   Counter,
-  CounterOptions,
+  CounterProps,
   GrafanaTarget,
   Metrics,
-  MetricsOptions,
+  CreateMetricsProps,
+  SingleProps,
+  SendProps,
+  GrafanaTargetProps,
 } from "./metrics.types.ts";
 import type { MetricSnapshot, Point, Source } from "./otlp.types.ts";
 
@@ -18,11 +21,11 @@ const SEND_TIMEOUT_MS = 10_000;
 const FINAL_SEND_TIMEOUT_MS = 3_000;
 
 /** The target when all three settings are present, otherwise undefined (metrics off). */
-export function grafanaTarget(
-  url: string | undefined,
-  instanceId: string | undefined,
-  token: string | undefined,
-): GrafanaTarget | undefined {
+export function grafanaTarget({
+  url,
+  instanceId,
+  token,
+}: GrafanaTargetProps): GrafanaTarget | undefined {
   return url && instanceId && token ? { url, instanceId, token } : undefined;
 }
 
@@ -32,8 +35,8 @@ class CounterSeries implements Counter {
   readonly description: string;
   private readonly points = new Map<string, Point>();
 
-  constructor(name: string, options: CounterOptions) {
-    this.name = name;
+  constructor(options: CounterProps) {
+    this.name = options.name;
     this.description = options.description;
     for (const attributes of options.series ?? []) {
       this.point(attributes);
@@ -67,16 +70,13 @@ class CounterSeries implements Counter {
 }
 
 /** One value without labels, or nothing when the kernel didn't report it. */
-function single(
-  value: number | undefined,
-  metric: Omit<MetricSnapshot, "points">,
-): MetricSnapshot[] {
+function single({ value, metric }: SingleProps): MetricSnapshot[] {
   return value === undefined ? [] : [{ ...metric, points: [{ attributes: {}, value }] }];
 }
 
 /** Sends counters and the container's CPU and memory to Grafana (see `createMetrics`). */
 class GrafanaMetrics implements Metrics {
-  private readonly options: MetricsOptions;
+  private readonly options: CreateMetricsProps;
   private readonly logger: Logger;
   private readonly source: Source;
   private readonly now: () => Date;
@@ -85,7 +85,7 @@ class GrafanaMetrics implements Metrics {
   private sending: Promise<void> = Promise.resolve();
   private failing = false;
 
-  constructor(options: MetricsOptions) {
+  constructor(options: CreateMetricsProps) {
     this.options = options;
     this.logger = options.logger ?? silentLogger();
     this.now = options.now ?? (() => new Date());
@@ -98,8 +98,8 @@ class GrafanaMetrics implements Metrics {
   }
 
   /** Create a counter. */
-  counter(name: string, options: CounterOptions): Counter {
-    const counter = new CounterSeries(name, options);
+  counter(options: CounterProps): Counter {
+    const counter = new CounterSeries(options);
     this.counters.push(counter);
     return counter;
   }
@@ -115,7 +115,7 @@ class GrafanaMetrics implements Metrics {
       return;
     }
     const tick = (): void => {
-      this.sending = this.send(target, SEND_TIMEOUT_MS);
+      this.sending = this.send({ target, timeoutMs: SEND_TIMEOUT_MS });
     };
     tick();
     this.timer = setInterval(tick, intervalMs);
@@ -130,7 +130,7 @@ class GrafanaMetrics implements Metrics {
     clearInterval(this.timer);
     this.timer = undefined;
     await Promise.race([this.sending, Bun.sleep(FINAL_SEND_TIMEOUT_MS)]);
-    await this.send(target, FINAL_SEND_TIMEOUT_MS);
+    await this.send({ target, timeoutMs: FINAL_SEND_TIMEOUT_MS });
   }
 
   /** Every metric as it is now. */
@@ -138,23 +138,32 @@ class GrafanaMetrics implements Metrics {
     const usage = await readContainerUsage(this.options.readFile);
     return [
       ...this.counters.map((counter) => counter.snapshot()),
-      ...single(usage.cpuSeconds, {
-        name: "container.cpu.time",
-        description: "CPU time the container has used",
-        unit: "s",
-        kind: "sum",
+      ...single({
+        value: usage.cpuSeconds,
+        metric: {
+          name: "container.cpu.time",
+          description: "CPU time the container has used",
+          unit: "s",
+          kind: "sum",
+        },
       }),
-      ...single(usage.memoryBytes, {
-        name: "container.memory.usage",
-        description: "Memory the container uses, without file cache the kernel can drop",
-        unit: "By",
-        kind: "gauge",
+      ...single({
+        value: usage.memoryBytes,
+        metric: {
+          name: "container.memory.usage",
+          description: "Memory the container uses, without file cache the kernel can drop",
+          unit: "By",
+          kind: "gauge",
+        },
       }),
-      ...single(usage.memoryLimitBytes, {
-        name: "container.memory.limit",
-        description: "The container's memory limit",
-        unit: "By",
-        kind: "gauge",
+      ...single({
+        value: usage.memoryLimitBytes,
+        metric: {
+          name: "container.memory.limit",
+          description: "The container's memory limit",
+          unit: "By",
+          kind: "gauge",
+        },
       }),
     ].filter((metric) => metric.points.length > 0);
   }
@@ -164,7 +173,7 @@ class GrafanaMetrics implements Metrics {
    * Values are totals since the start, so a failed send loses nothing; the
    * next one carries it.
    */
-  private async send(target: GrafanaTarget, timeoutMs: number): Promise<void> {
+  private async send({ target, timeoutMs }: SendProps): Promise<void> {
     try {
       const metrics = await this.collect();
       if (metrics.length === 0) {
@@ -174,7 +183,7 @@ class GrafanaMetrics implements Metrics {
       const response = await fetch(`${target.url.replace(/\/$/, "")}/v1/metrics`, {
         method: "POST",
         headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/json" },
-        body: otlpBody(metrics, this.source, this.now()),
+        body: otlpBody({ metrics, source: this.source, now: this.now() }),
         // The credentials go to the configured address and nowhere else.
         redirect: "error",
         signal: AbortSignal.timeout(timeoutMs),
@@ -209,11 +218,11 @@ class GrafanaMetrics implements Metrics {
  * container it runs in, sent straight to Grafana Cloud over OTLP/HTTP.
  *
  *     const metrics = createMetrics({ service: "my-server", version, target, logger });
- *     const jobs = metrics.counter("jobs", { description: "Jobs done" });
+ *     const jobs = metrics.counter({ name: "jobs", description: "Jobs done" });
  *     metrics.start();
  *     jobs.add();
  *     await metrics.stop(); // on SIGTERM
  */
-export function createMetrics(options: MetricsOptions): Metrics {
+export function createMetrics(options: CreateMetricsProps): Metrics {
   return new GrafanaMetrics(options);
 }

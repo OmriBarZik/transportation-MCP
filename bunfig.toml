@@ -28,6 +28,22 @@ suspicious = "warn"
 "promise/prefer-await-to-then" = "error"
 "promise/prefer-await-to-callbacks" = "off"
 "no-console" = "error"
+# Not `max-params`: it also refuses callbacks whose signature a built-in or library sets.
+"no-restricted-syntax" = [
+  "error",
+  { selector = "FunctionDeclaration[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "MethodDefinition > FunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "VariableDeclarator > ArrowFunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "VariableDeclarator > FunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "TSMethodSignature[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "TSFunctionType[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = 'TSMethodSignature > Identifier > TSTypeAnnotation > TSTypeLiteral', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = 'TSFunctionType > Identifier > TSTypeAnnotation > TSTypeLiteral', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = ':function > ObjectPattern > TSTypeAnnotation > :not(TSTypeReference[typeName.name=/Props$/])', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = ':function > AssignmentPattern > ObjectPattern > TSTypeAnnotation > :not(TSTypeReference[typeName.name=/Props$/])', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = ':function > Identifier > TSTypeAnnotation > TSTypeLiteral', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = 'TSTypeAliasDeclaration[id.name=/Props$/]', message = "Move this type to the `*.types.ts` file next to the code (rule 18 in .claude/rules/code-style.md)." },
+]
 "typescript/no-floating-promises" = "error"
 "no-restricted-imports" = [
   "error",
@@ -36,9 +52,23 @@ suspicious = "warn"
   ] },
 ]
 
+# Types files: where `<Function>Props` belong, so all but the rule that refuses them elsewhere.
+[[lint.overrides]]
+files = ["**/*.types.ts"]
+[lint.overrides.rules]
+"no-restricted-syntax" = [
+  "error",
+  { selector = 'TSMethodSignature[params.length>1]', message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = 'TSFunctionType[params.length>1]', message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = 'TSMethodSignature > Identifier > TSTypeAnnotation > TSTypeLiteral', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = 'TSFunctionType > Identifier > TSTypeAnnotation > TSTypeLiteral', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+]
+
+# The logger takes (message, fields) and is what writes to the console. After the types
+# override, because the last match wins.
 [[lint.overrides]]
 files = ["packages/logger/src/**/*.ts"]
-rules = { "no-console" = "off" }
+rules = { "no-console" = "off", "no-restricted-syntax" = "off" }
 
 # Tests: bun:test only, and no describe (see .claude/rules/testing.md).
 [[lint.overrides]]

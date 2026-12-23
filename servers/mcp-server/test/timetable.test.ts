@@ -118,7 +118,7 @@ let liveVisits: StopVisit[] | undefined;
 
 const realtime: RealtimeSource = {
   providerNames: ["test"],
-  getStopVisits: async (stopCode: string) => {
+  getStopVisits: async ({ stopCode }) => {
     if (!liveVisits) {
       return await Promise.reject(new Error("no live data in this test"));
     }
@@ -133,7 +133,7 @@ beforeAll(async () => {
   const gtfs = new GtfsStatic({ url: "", maxAgeHours: 24 });
   gtfs.ingest(fixtureFiles);
   gtfs.loadedAt = new Date();
-  service = new TransitService(readConfig({}), { gtfs, realtime, timetable });
+  service = new TransitService({ config: readConfig({}), gtfs, realtime, timetable });
   // The first query starts the build and says the timetable is not ready yet.
   const error = await rejectionOf(service.getStopSchedule({ stop_code: "17038" }));
   expect(errorMessage(error)).toMatch(/being indexed/);
@@ -148,7 +148,7 @@ test("GtfsTimetable helpers parse GTFS times, dates, calendars and quoted CSV", 
   expect(gtfsSeconds("09:03:00")).toBe(9 * 3600 + 3 * 60);
   expect(gtfsSeconds("25:10:00")).toBe(25 * 3600 + 10 * 60);
   expect(gtfsSeconds("")).toBeUndefined();
-  expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+  expect(addDays({ date: "2026-12-31", days: 1 })).toBe("2027-01-01");
   expect(splitCsvLine('30103,1,t1,"כרמיאל, ""מרכז""",0')).toEqual([
     "30103",
     "1",
@@ -164,11 +164,15 @@ test("GtfsTimetable helpers parse GTFS times, dates, calendars and quoted CSV", 
     added: [],
     removed: [],
   };
-  expect(serviceRunsOn(weekdays, "2026-12-20")).toBe(true); // Sunday
-  expect(serviceRunsOn(weekdays, "2026-12-25")).toBe(false); // Friday
-  expect(serviceRunsOn(weekdays, "2027-03-01")).toBe(false); // after end_date
-  expect(serviceRunsOn({ ...weekdays, removed: ["20261220"] }, "2026-12-20")).toBe(false);
-  expect(serviceRunsOn({ ...weekdays, added: ["20261226"] }, "2026-12-26")).toBe(true);
+  expect(serviceRunsOn({ service: weekdays, date: "2026-12-20" })).toBe(true); // Sunday
+  expect(serviceRunsOn({ service: weekdays, date: "2026-12-25" })).toBe(false); // Friday
+  expect(serviceRunsOn({ service: weekdays, date: "2027-03-01" })).toBe(false); // after end_date
+  expect(
+    serviceRunsOn({ service: { ...weekdays, removed: ["20261220"] }, date: "2026-12-20" }),
+  ).toBe(false);
+  expect(serviceRunsOn({ service: { ...weekdays, added: ["20261226"] }, date: "2026-12-26" })).toBe(
+    true,
+  );
 });
 
 test("GtfsTimetable streams the feed with range requests and indexes it on disk", async () => {
@@ -178,8 +182,12 @@ test("GtfsTimetable streams the feed with range requests and indexes it on disk"
   expect(status.trips).toBe(6);
   expect(status.stopCalls).toBe(13);
   expect(status.coverage).toEqual({ from: "2026-12-15", to: "2027-02-15" });
-  expect(await Bun.file(cacheFilePath(cacheDir, "timetable-meta.json")).exists()).toBe(true);
-  expect(() => cacheFilePath(cacheDir, "timetable-shard-256.bin")).toThrow(/unexpected cache file/);
+  expect(
+    await Bun.file(cacheFilePath({ cacheDir, fileName: "timetable-meta.json" })).exists(),
+  ).toBe(true);
+  expect(() => cacheFilePath({ cacheDir, fileName: "timetable-shard-256.bin" })).toThrow(
+    /unexpected cache file/,
+  );
 });
 
 test("TransitService get_stop_schedule returns planned departures for a future date, with train numbers", async () => {
@@ -282,7 +290,10 @@ test("TransitService get_line_stops and get_line_schedule use the timetable", as
 test("GtfsTimetable reloads its index from disk and rebuilds only when the feed changes", async () => {
   const fromDisk = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir });
   await fromDisk.ensureReady();
-  const calls = await fromDisk.callsOnServiceDates("37358", ["2026-12-20"]);
+  const calls = await fromDisk.callsOnServiceDates({
+    stopId: "37358",
+    serviceDates: ["2026-12-20"],
+  });
   expect(calls.map((call) => call.time.toISOString())).toEqual([
     "2026-12-20T07:03:00.000Z",
     "2026-12-20T22:30:00.000Z",
@@ -451,7 +462,13 @@ test("TransitService shows a train's platform learned from live data on its plan
   const gtfs = new GtfsStatic({ url: "", maxAgeHours: 24 });
   gtfs.ingest(fixtureFiles);
   gtfs.loadedAt = new Date();
-  const learning = new TransitService(readConfig({}), { gtfs, realtime, timetable, platforms });
+  const learning = new TransitService({
+    config: readConfig({}),
+    gtfs,
+    realtime,
+    timetable,
+    platforms,
+  });
   const before = await learning.getStopSchedule({
     stop_code: "17038",
     date: "2026-12-16",
@@ -475,7 +492,7 @@ test("TransitService shows a train's platform learned from live data on its plan
     liveVisits = undefined;
     setSystemTime();
   }
-  expect(platforms?.lookup("406", "17038")).toBe("3");
+  expect(platforms?.lookup({ train: "406", stopCode: "17038" })).toBe("3");
   // Any day's train 406 at Tel Aviv Merkaz now shows it, even though the result was cached before.
   const after = await learning.getStopSchedule({
     stop_code: "17038",
@@ -491,21 +508,30 @@ test("TransitService shows a train's platform learned from live data on its plan
 });
 
 test("show_stop_view and show_line_map return the view's data; data tools return text only", async () => {
-  const board = await showStopView.call(service, {
-    stop_code: "17038",
-    planned: true,
-    date: "2026-12-20",
-    from_time: "09:00",
+  const board = await showStopView.call({
+    service,
+    args: {
+      stop_code: "17038",
+      planned: true,
+      date: "2026-12-20",
+      from_time: "09:00",
+    },
   });
   expect(board.isError).toBeUndefined();
   expect(board.structuredContent).toMatchObject({ stop: { stop_code: "17038" } });
   expect(Array.isArray(board.structuredContent?.departures)).toBe(true);
-  const lineMap = await showLineMap.call(service, { line_ref: "10933", date: "2026-12-20" });
+  const lineMap = await showLineMap.call({
+    service,
+    args: { line_ref: "10933", date: "2026-12-20" },
+  });
   expect(lineMap.structuredContent?.map).toMatchObject({ type: "FeatureCollection" });
-  const plain = await getStopSchedule.call(service, {
-    stop_code: "17038",
-    date: "2026-12-20",
-    from_time: "09:00",
+  const plain = await getStopSchedule.call({
+    service,
+    args: {
+      stop_code: "17038",
+      date: "2026-12-20",
+      from_time: "09:00",
+    },
   });
   expect(plain.structuredContent).toBeUndefined();
 });

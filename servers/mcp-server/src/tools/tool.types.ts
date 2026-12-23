@@ -18,15 +18,31 @@ export type ToolDefinition<Input extends object> = {
   view?: boolean;
   /** Whether the tool is offered on this server (e.g. only once its data source is configured). Default: always. */
   enabled?: (service: TransitService) => boolean;
-  run: (service: TransitService, args: Type<Input>["infer"]) => Promise<unknown>;
+  run: (call: RunProps<Input>) => Promise<unknown>;
 };
 
 /** A registered tool, with its input type erased so tools of any shape fit in one list. */
 export type TransitTool = {
   listing: Tool;
   enabled: (service: TransitService) => boolean;
-  call: (service: TransitService, args: unknown) => Promise<CallToolResult>;
+  call: (call: CallProps) => Promise<CallToolResult>;
 };
 
 /** The `inputSchema` of an MCP tool listing (a JSON Schema object). */
 export type ToolInputSchema = Tool["inputSchema"];
+
+export type ToolSuccessProps = { data: unknown; view: boolean };
+
+export type DocumentedProps<Schema extends Type> = {
+  schema: Schema;
+  description: string;
+  /** Wording of validation errors, instead of arktype's own. */
+  expected?: string;
+};
+
+export type RunProps<Input extends object> = {
+  service: TransitService;
+  args: Type<Input>["infer"];
+};
+
+export type CallProps = { service: TransitService; args: unknown };

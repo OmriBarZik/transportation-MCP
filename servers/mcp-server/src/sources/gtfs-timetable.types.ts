@@ -1,6 +1,9 @@
+import type { ShardWriter } from "./gtfs-timetable.ts";
+import type { RemoteZip } from "./zip-range.ts";
+
 import type { Logger } from "@transit/logger";
 
-export type GtfsTimetableOptions = {
+export type GtfsTimetableProps = {
   url: string;
   maxAgeHours: number;
   /** Test-only override; production always uses the fixed GTFS_CACHE_DIR. */
@@ -85,4 +88,54 @@ export type TimetableStatus = {
   trips?: number;
   stopCalls?: number;
   error?: string;
+};
+
+export type AddDaysProps = { date: string; days: number };
+
+export type ServiceRunsOnProps = { service: ServiceRecord; date: string };
+
+/** One data row, with the positions of the requested columns in it. */
+export type CsvRow = { fields: string[]; positions: readonly number[] };
+
+export type ForEachCsvRowProps = {
+  stream: ReadableStream<Uint8Array>;
+  columns: readonly string[];
+  onRow: (row: CsvRow) => void;
+  afterChunk?: () => Promise<void>;
+};
+
+export type InternKeyProps = { key: string; list: string[]; index: Map<string, number> };
+
+export type AddProps = {
+  stop: number;
+  trip: number;
+  seconds: number;
+  sequence: number;
+  pickup: number;
+  dropOff: number;
+};
+
+export type MakeDataProps = {
+  meta: TimetableMeta;
+  keys: TimetableKeys;
+  trips: Uint32Array;
+  patterns: RoutePatterns;
+};
+
+export type ReadStopRecordsProps = { data: TimetableData; stopId: string };
+
+export type CallsOnServiceDatesProps = { stopId: string; serviceDates: string[] };
+
+export type CallsBetweenProps = { stopId: string; from: Date; to: Date };
+
+export type RouteRunsOnProps = { routeId: string; date: string };
+
+export type IndexStopTimesProps = {
+  zip: RemoteZip;
+  tripIndex: Map<string, number>;
+  trips: Uint32Array;
+  stops: string[];
+  stopIndex: Map<string, number>;
+  patterns: RoutePatterns;
+  writer: ShardWriter;
 };

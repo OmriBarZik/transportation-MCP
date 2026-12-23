@@ -10,3 +10,5 @@ export type ContainerUsage = {
   /** The container's memory limit in bytes; undefined when it has none. */
   memoryLimitBytes?: number;
 };
+
+export type StatValueProps = { text: string | undefined; name: string };

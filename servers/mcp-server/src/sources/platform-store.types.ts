@@ -1,5 +1,7 @@
+import type { Database } from "bun:sqlite";
+
 /** Where the platform store keeps its database and its backup copy. */
-export type PlatformStoreOptions = {
+export type OpenProps = {
   /** Database file, or ":memory:" (tests). */
   path: string;
   /** Backup file written by `backup()`. */
@@ -16,3 +18,17 @@ export type BackupTarget = {
   secretAccessKey: string;
   region: string;
 };
+
+export type PlatformKeyProps = { train: string; stopCode: string };
+
+export type RecordProps = {
+  train: string;
+  stopCode: string;
+  platform: string;
+  seenAt?: Date;
+};
+
+export type BackupProps = { target?: BackupTarget; now?: Date };
+
+/** What the store keeps once its database is open. */
+export type PlatformStoreProps = { database: Database; backupPath?: string };

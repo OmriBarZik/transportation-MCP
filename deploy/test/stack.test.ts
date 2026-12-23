@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { CommandProps } from "./stack.test.types.ts";
 
 // deploy/stack.sh with a fake `bws` (which, like the real one, runs its command
 // through `sh -c` with the project's variables in the environment) and a fake
@@ -27,9 +28,9 @@ beforeEach(() => {
   mkdirSync(bin);
   symlinkSync(REPO, join(app, "repo"));
   writeFileSync(join(app, "bws.token"), "test-token\n", { mode: 0o600 });
-  command(
-    "bws",
-    [
+  command({
+    name: "bws",
+    script: [
       `printf '%s|' "$BWS_ACCESS_TOKEN" "$@" >"${app}/bws.log"`,
       `[[ "$1 $2" == "run --" ]] || exit 9`,
       "shift 2",
@@ -37,8 +38,11 @@ beforeEach(() => {
       `set -a; source "${app}/bitwarden"; set +a`,
       `exec sh -c "$*"`,
     ].join("\n"),
-  );
-  command("docker", `printf '%s\\n' "$*" >>"${app}/docker.log"\nenv >"${app}/docker.env"`);
+  });
+  command({
+    name: "docker",
+    script: `printf '%s\\n' "$*" >>"${app}/docker.log"\nenv >"${app}/docker.env"`,
+  });
   bitwarden({});
 });
 
@@ -47,7 +51,7 @@ afterEach(() => {
 });
 
 /** Put an executable bash script on the PATH. */
-function command(name: string, script: string): void {
+function command({ name, script }: CommandProps): void {
   writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${script}\n`);
   chmodSync(join(bin, name), 0o755);
 }

@@ -1,6 +1,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Subprocess } from "bun";
+import type { StartServerProps } from "./smoke.types.ts";
 
 type ToolCall = { name: string; args: Record<string, unknown>; expectError?: boolean };
 
@@ -45,12 +46,7 @@ function print(line: string): void {
 }
 
 /** Start `bun src/index.ts` in a server package and wait until its /health answers. */
-async function startServer(
-  name: string,
-  cwd: string,
-  baseUrl: string,
-  env: Record<string, string>,
-): Promise<Subprocess> {
+async function startServer({ name, cwd, baseUrl, env }: StartServerProps): Promise<Subprocess> {
   const child = Bun.spawn([process.execPath, "src/index.ts"], {
     cwd,
     env: { ...process.env, ...env },
@@ -77,10 +73,20 @@ async function startServer(
  * Exits non-zero if any call fails unexpectedly, so CI can run it on a schedule.
  */
 async function main(): Promise<number> {
-  const relay = await startServer("curlbus-relay", RELAY_DIR, RELAY_URL, { RELAY_PORT });
-  const mcp = await startServer("mcp-server", PACKAGE_DIR, MCP_URL, {
-    PORT: MCP_PORT,
-    CURLBUS_RELAY_URL: RELAY_URL,
+  const relay = await startServer({
+    name: "curlbus-relay",
+    cwd: RELAY_DIR,
+    baseUrl: RELAY_URL,
+    env: { RELAY_PORT },
+  });
+  const mcp = await startServer({
+    name: "mcp-server",
+    cwd: PACKAGE_DIR,
+    baseUrl: MCP_URL,
+    env: {
+      PORT: MCP_PORT,
+      CURLBUS_RELAY_URL: RELAY_URL,
+    },
   });
   const client = new Client({ name: "smoke", version: "0" });
   await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", MCP_URL)));

@@ -1,6 +1,11 @@
 import { silentLogger } from "@transit/logger";
 import type { Logger } from "@transit/logger";
-import type { CacheEntry, RelayOptions, UpstreamReply } from "./relay.types.ts";
+import type {
+  CacheEntry,
+  CurlbusRelayProps,
+  UpstreamReply,
+  JsonResponseProps,
+} from "./relay.types.ts";
 
 const STOP_CODE = /^\d{1,6}$/;
 const USER_AGENT =
@@ -37,7 +42,7 @@ async function readUpstreamText(upstream: Response): Promise<string> {
 }
 
 /** A JSON response with a status code. */
-function jsonResponse(status: number, body: string): Response {
+function jsonResponse({ status, body }: JsonResponseProps): Response {
   return new Response(body, {
     status,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
@@ -46,12 +51,12 @@ function jsonResponse(status: number, body: string): Response {
 
 /** 405 for anything but GET. */
 function methodNotAllowed(): Response {
-  return jsonResponse(405, errorBody("Only GET is supported"));
+  return jsonResponse({ status: 405, body: errorBody("Only GET is supported") });
 }
 
 /** Fallback for paths no route matches (`Bun.serve({ fetch })`). */
 export function notFound(): Response {
-  return jsonResponse(404, errorBody("Not found. Use GET /stops/<stop_code>"));
+  return jsonResponse({ status: 404, body: errorBody("Not found. Use GET /stops/<stop_code>") });
 }
 
 /** curlbus-shaped error body, so the MCP server parses relay and upstream errors the same way. */
@@ -66,12 +71,12 @@ function errorBody(message: string): string {
  * and de-duplicates concurrent requests for the same stop.
  */
 export class CurlbusRelay {
-  private readonly options: RelayOptions;
+  private readonly options: CurlbusRelayProps;
   private readonly cache = new Map<string, CacheEntry>();
   private readonly inflight = new Map<string, Promise<UpstreamReply>>();
   private readonly logger: Logger;
 
-  constructor(options: RelayOptions) {
+  constructor(options: CurlbusRelayProps) {
     this.options = { ...options, curlbusUrl: options.curlbusUrl.replace(/\/$/, "") };
     this.logger = options.logger ?? silentLogger();
   }
@@ -84,7 +89,7 @@ export class CurlbusRelay {
     return {
       "/health": (request: Request) =>
         request.method === "GET"
-          ? jsonResponse(200, JSON.stringify({ ok: true }))
+          ? jsonResponse({ status: 200, body: JSON.stringify({ ok: true }) })
           : methodNotAllowed(),
       "/stops/:code": async (request: Bun.BunRequest<"/stops/:code">) =>
         request.method === "GET" ? await this.stop(request.params.code) : methodNotAllowed(),
@@ -94,14 +99,14 @@ export class CurlbusRelay {
   /** `GET /stops/:code`: the stop's curlbus reply (status and body unchanged). */
   async stop(stopCode: string): Promise<Response> {
     if (!STOP_CODE.test(stopCode)) {
-      return jsonResponse(
-        400,
-        errorBody("Invalid stop code: use the 1-6 digit code on the stop sign"),
-      );
+      return jsonResponse({
+        status: 400,
+        body: errorBody("Invalid stop code: use the 1-6 digit code on the stop sign"),
+      });
     }
     const reply = await this.stopReply(stopCode);
     this.logger.debug("stop reply", { stopCode, status: reply.status });
-    return jsonResponse(reply.status, reply.body);
+    return jsonResponse({ status: reply.status, body: reply.body });
   }
 
   /** Cached reply for a stop, or one shared upstream call. */

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { createLogger } from "@transit/logger";
 import { createMetrics, grafanaTarget } from "../src/index.ts";
 import type { Server } from "bun";
-import type { Metrics, MetricsOptions } from "../src/index.ts";
+import type { Metrics, CreateMetricsProps } from "../src/index.ts";
 
 type OtlpBody = { resourceMetrics: { scopeMetrics: { metrics: { name: string }[] }[] }[] };
 
@@ -44,7 +44,7 @@ function push(line: string): void {
 }
 
 /** Metrics that send to the fake Grafana. */
-function make(options: Partial<MetricsOptions> = {}): Metrics {
+function make(options: Partial<CreateMetricsProps> = {}): Metrics {
   metrics = createMetrics({
     service: "test-server",
     version: "1.2.3",
@@ -86,7 +86,8 @@ function metricsIn(index: number): Record<string, unknown> {
 }
 
 test("metrics sends counters from 0 at the start, and the final counts on stop", async () => {
-  const counter = make().counter("tool.calls", {
+  const counter = make().counter({
+    name: "tool.calls",
     description: "Tool calls",
     series: [{ tool: "alpha" }, { tool: "beta" }],
   });
@@ -114,7 +115,7 @@ test("metrics sends counters from 0 at the start, and the final counts on stop",
 });
 
 test("metrics signs in to the OTLP path and names the service", async () => {
-  make().counter("jobs", { description: "Jobs", series: [{}] });
+  make().counter({ name: "jobs", description: "Jobs", series: [{}] });
   metrics?.start();
   await requests(1);
   expect(received[0]?.path).toBe("/otlp/v1/metrics");
@@ -141,7 +142,7 @@ test("metrics includes the container's CPU and memory for every server", async (
 
 test("metrics keeps sending after a failure, logs it once, and never logs the token", async () => {
   reply = () => new Response("nope", { status: 500 });
-  make({ intervalMs: 10 }).counter("jobs", { description: "Jobs", series: [{}] });
+  make({ intervalMs: 10 }).counter({ name: "jobs", description: "Jobs", series: [{}] });
   metrics?.start();
   await requests(4);
   reply = () => Response.json({});
@@ -155,7 +156,7 @@ test("metrics keeps sending after a failure, logs it once, and never logs the to
 
 test("metrics logs values that Grafana refused in a 200 reply", async () => {
   reply = () => Response.json({ partialSuccess: { rejectedDataPoints: "1", errorMessage: "old" } });
-  make().counter("jobs", { description: "Jobs", series: [{}] });
+  make().counter({ name: "jobs", description: "Jobs", series: [{}] });
   metrics?.start();
   await metrics?.stop();
   expect(logged.join("\n")).toContain("some values were rejected");
@@ -163,7 +164,7 @@ test("metrics logs values that Grafana refused in a 200 reply", async () => {
 
 test("metrics never sends its credentials on to a redirect", async () => {
   reply = () => Response.redirect(`${grafana.url.origin}/elsewhere`, 307);
-  make().counter("jobs", { description: "Jobs", series: [{}] });
+  make().counter({ name: "jobs", description: "Jobs", series: [{}] });
   metrics?.start();
   await metrics?.stop();
   expect(received.map((request) => request.path)).not.toContain("/elsewhere");
@@ -171,7 +172,7 @@ test("metrics never sends its credentials on to a redirect", async () => {
 });
 
 test("metrics sends nothing without a target, and counting still works", async () => {
-  const counter = make({ target: undefined }).counter("jobs", { description: "Jobs" });
+  const counter = make({ target: undefined }).counter({ name: "jobs", description: "Jobs" });
   metrics?.start();
   counter.add();
   await metrics?.stop();
@@ -179,11 +180,11 @@ test("metrics sends nothing without a target, and counting still works", async (
 });
 
 test("grafanaTarget needs all three settings", () => {
-  expect(grafanaTarget("https://otlp.example", "42", "token")).toEqual({
+  expect(grafanaTarget({ url: "https://otlp.example", instanceId: "42", token: "token" })).toEqual({
     url: "https://otlp.example",
     instanceId: "42",
     token: "token",
   });
-  expect(grafanaTarget("https://otlp.example", "42", undefined)).toBeUndefined();
-  expect(grafanaTarget(undefined, undefined, undefined)).toBeUndefined();
+  expect(grafanaTarget({ url: "https://otlp.example", instanceId: "42" })).toBeUndefined();
+  expect(grafanaTarget({})).toBeUndefined();
 });

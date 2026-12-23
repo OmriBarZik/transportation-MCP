@@ -39,3 +39,34 @@ These rules apply to every `.ts` file in `servers/` and `packages/`. Rules marke
 15. **Prefer Bun and web-standard APIs** (`Bun.serve`, `fetch`, `Request`/`Response`, `Bun.sleep`) over `node:http`
     and other Node-only modules.
 16. Formatting is whatever `bun fmt` produces; do not hand-format.
+17. **More than one parameter: take one object.** _(lint)_ A function, method or constructor that needs two or
+    more values takes a single destructured object, so every call names what it passes: `pop({ stops, count })`,
+    never `pop(stops, count)`. One parameter stays plain: `pop(stops)`. An optional second value counts as a
+    second parameter.
+
+    ```ts
+    /** Remove the last `count` stops from the list. */
+    function pop({ stops, count = 1 }: PopProps): Stop[] { … }
+
+    pop({ stops, count: 2 });
+    ```
+
+    Two exceptions: the logger (`logger.info("message", { fields })`, rule 10), and a signature someone else
+    defines, such as callbacks passed to built-ins or libraries
+    (`(total, stop) => …` in `reduce`, SDK handlers) or methods that implement an outside type.
+
+18. **That object always has a named type,** `<Function>Props`, in the `*.types.ts` file next to the code. Never
+    write the type inline, in tests either (`pop.test.types.ts`). _(lint)_
+
+    ```ts
+    // pop.types.ts
+    export type PopProps = { stops: Stop[]; count?: number };
+
+    // pop.ts
+    import type { PopProps } from "./pop.types.ts";
+
+    function pop({ stops, count = 1 }: PopProps): Stop[] { … }
+    ```
+
+    A constructor's type is named after its class (`new Cache(…)`: `CacheProps`). Functions that take exactly the
+    same object share one type. A value that is a thing of its own (a `Stop`, a `ToolDefinition`) keeps its name.

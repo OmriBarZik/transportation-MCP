@@ -8,5 +8,5 @@ export const getDataSourcesStatus = defineTool({
   description:
     "Which upstream data sources this server uses, feed freshness, and which real-time provider is active.",
   input: type({}),
-  run: async (service) => await service.dataSourcesStatus(),
+  run: async ({ service }) => await service.dataSourcesStatus(),
 });

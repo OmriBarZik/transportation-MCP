@@ -8,9 +8,9 @@ export const whenIsMyBus = definePrompt({
   title: "When is my bus?",
   description: "Find when a given line arrives at a stop (or all lines at a stop).",
   args: type({
-    stop: documented(type("string"), "Stop name, landmark or stop code"),
-    "line?": documented(type("string"), "Line number (optional)"),
-    "city?": documented(type("string"), "City (optional)"),
+    stop: documented({ schema: type("string"), description: "Stop name, landmark or stop code" }),
+    "line?": documented({ schema: type("string"), description: "Line number (optional)" }),
+    "city?": documented({ schema: type("string"), description: "City (optional)" }),
   }),
   render: ({ stop, line, city }) => {
     const where = city ? ` in ${city}` : "";

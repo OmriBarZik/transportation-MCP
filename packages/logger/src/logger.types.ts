@@ -8,7 +8,7 @@ export type LogFields = Record<string, unknown>;
 /** The console methods the logger writes through (injectable for tests). */
 export type LogSink = Pick<Console, "debug" | "info" | "warn" | "error">;
 
-export type LoggerOptions = {
+export type CreateLoggerProps = {
   /** Component name shown on every line, e.g. "mcp-server" or "mcp-server:gtfs". */
   scope: string;
   /** Lowest level that is written. Default "info". */
@@ -32,3 +32,14 @@ export type Logger = {
   /** A logger whose scope is `<scope>:<childScope>`, sharing level, format and sink. */
   child(childScope: string, fields?: LogFields): Logger;
 };
+
+export type FormatLineProps = {
+  format: LogFormat;
+  time: Date;
+  level: LogLevel;
+  scope: string;
+  message: string;
+  fields: LogFields;
+};
+
+export type WriteProps = { lineLevel: LogLevel; message: string; fields?: LogFields };

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { ServiceBlockProps } from "./compose.test.types.ts";
 
 // Every variable a server reads must reach its container: in production through
 // deploy/compose.yaml, which gets them from Bitwarden (stack.sh), and on your own
@@ -22,7 +23,7 @@ const FIXED = new Set([
 ]);
 
 /** The block of a service in a compose file: its lines up to the next service. */
-function serviceBlock(compose: string, service: string): string {
+function serviceBlock({ compose, service }: ServiceBlockProps): string {
   const start = compose.indexOf(`\n  ${service}:\n`);
   expect(start).toBeGreaterThan(-1);
   const rest = compose.slice(start + 1);
@@ -42,7 +43,7 @@ for (const [where, compose] of [
 ] as const) {
   for (const server of ["mcp-server", "curlbus-relay"]) {
     test(`${where} compose passes ${server} every variable it reads`, () => {
-      const block = serviceBlock(compose, server);
+      const block = serviceBlock({ compose, service: server });
       const names = declaredVariables(server);
       expect(names).toContain("LOG_LEVEL");
       const missing = names.filter(
@@ -58,7 +59,7 @@ test("production compose reads no env file", () => {
 });
 
 test("production compose gives the MCP server a safe ALLOWED_HOSTS when none is set", () => {
-  expect(serviceBlock(PRODUCTION, "mcp-server")).toContain(
+  expect(serviceBlock({ compose: PRODUCTION, service: "mcp-server" })).toContain(
     "ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}",
   );
 });

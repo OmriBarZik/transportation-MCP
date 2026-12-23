@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { Server, Subprocess } from "bun";
+import type { WaitForLineProps } from "./shutdown.test.types.ts";
 
 const ENTRY = join(import.meta.dir, "..", "src", "index.ts");
 
@@ -21,7 +22,7 @@ function freePort(): number {
 }
 
 /** Read the process's stdout until a line contains this text. */
-async function waitForLine(stream: ReadableStream<Uint8Array>, text: string): Promise<void> {
+async function waitForLine({ stream, text }: WaitForLineProps): Promise<void> {
   const decoder = new TextDecoder();
   let seen = "";
   for await (const chunk of stream) {
@@ -58,7 +59,7 @@ test("relay finishes a request in flight on SIGTERM, then exits 0", async () => 
     stderr: "pipe",
   });
   const stdout = relay.stdout;
-  await waitForLine(stdout, "listening");
+  await waitForLine({ stream: stdout, text: "listening" });
 
   const response = fetch(`http://127.0.0.1:${port}/stops/21472`);
   await hit;

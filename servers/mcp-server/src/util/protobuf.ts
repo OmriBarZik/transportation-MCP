@@ -1,9 +1,9 @@
-import type { ProtoField } from "./protobuf.types.ts";
+import type { ProtoField, ReadVarintProps } from "./protobuf.types.ts";
 
 const decoder = new TextDecoder();
 
 /** Read a base-128 varint at `offset`; returns the value and the offset after it. */
-function readVarint(bytes: Uint8Array, offset: number): [bigint, number] {
+function readVarint({ bytes, offset }: ReadVarintProps): [bigint, number] {
   let value = 0n;
   let shift = 0n;
   let position = offset;
@@ -30,16 +30,16 @@ export function readFields(bytes: Uint8Array): ProtoField[] {
   const fields: ProtoField[] = [];
   let offset = 0;
   while (offset < bytes.length) {
-    const [key, afterKey] = readVarint(bytes, offset);
+    const [key, afterKey] = readVarint({ bytes, offset });
     const field = Number(key >> 3n);
     const wireType = Number(key & 7n);
     offset = afterKey;
     if (wireType === 0) {
-      const [varint, after] = readVarint(bytes, offset);
+      const [varint, after] = readVarint({ bytes, offset });
       fields.push({ field, varint });
       offset = after;
     } else if (wireType === 2) {
-      const [length, after] = readVarint(bytes, offset);
+      const [length, after] = readVarint({ bytes, offset });
       const end = after + Number(length);
       if (end > bytes.length) {
         throw new Error("protobuf: field runs past the end of the message");

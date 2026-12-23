@@ -7,11 +7,16 @@ import { MotSiriProvider } from "./sources/siri.ts";
 import { Cache } from "./util/cache.ts";
 import type { Config } from "./config.types.ts";
 import type { RealtimeProvider, StopMonitoringResult } from "./sources/realtime.types.ts";
+import type {
+  RealtimeServiceProps,
+  GetStopVisitsProps,
+  QueryProvidersProps,
+} from "./realtime.types.ts";
 
 /** Order of providers to try for a configured mode. */
 function selectProviders(config: Config): RealtimeProvider[] {
   const siri = config.motSiriKey
-    ? new MotSiriProvider(config.motSiriUrl, config.motSiriKey)
+    ? new MotSiriProvider({ url: config.motSiriUrl, key: config.motSiriKey })
     : undefined;
   const curlbus = new CurlbusProvider(config.curlbusRelayUrl);
   if (config.realtimeProvider === "siri") {
@@ -37,7 +42,7 @@ export class RealtimeService {
   private readonly cache: Cache<StopMonitoringResult>;
   private readonly logger: Logger;
 
-  constructor(config: Config, logger: Logger = silentLogger()) {
+  constructor({ config, logger = silentLogger() }: RealtimeServiceProps) {
     this.providers = selectProviders(config);
     // Buses move: live arrivals are kept for REALTIME_CACHE_SECONDS (20 s by default).
     this.cache = new Cache({ ttlMs: config.realtimeCacheSeconds * 1000, max: 2000 });
@@ -53,17 +58,26 @@ export class RealtimeService {
    * Live visits at a stop. Always requests a generous window (≥90 min) so the
    * per-stop cache can serve different filters.
    */
-  async getStopVisits(stopCode: string, previewMinutes: number): Promise<StopMonitoringResult> {
+  async getStopVisits({
+    stopCode,
+    previewMinutes,
+  }: GetStopVisitsProps): Promise<StopMonitoringResult> {
     const window = Math.max(previewMinutes, 90);
-    return await this.cache.get(stopCode, async () => await this.queryProviders(stopCode, window));
+    return await this.cache.get({
+      key: stopCode,
+      loader: async () => await this.queryProviders({ stopCode, window }),
+    });
   }
 
   /** Try each provider in order; an unknown stop is final, other errors fall through. */
-  private async queryProviders(stopCode: string, window: number): Promise<StopMonitoringResult> {
+  private async queryProviders({
+    stopCode,
+    window,
+  }: QueryProvidersProps): Promise<StopMonitoringResult> {
     let lastError: unknown;
     for (const provider of this.providers) {
       try {
-        return await provider.getStopVisits(stopCode, { previewMinutes: window });
+        return await provider.getStopVisits({ stopCode, previewMinutes: window });
       } catch (error) {
         if (error instanceof StopNotFoundError) {
           throw error;

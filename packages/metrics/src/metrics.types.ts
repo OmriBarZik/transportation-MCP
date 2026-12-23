@@ -1,5 +1,6 @@
 import type { Logger } from "@transit/logger";
 import type { FileReader } from "./container.types.ts";
+import type { MetricSnapshot } from "./otlp.types.ts";
 
 /**
  * Labels of one series. Use only values from a small fixed set (a tool name):
@@ -18,7 +19,7 @@ export type GrafanaTarget = {
   token: string;
 };
 
-export type MetricsOptions = {
+export type CreateMetricsProps = {
   /** The service's name in compose.yaml; the `job` label in Grafana. */
   service: string;
   version: string;
@@ -32,7 +33,9 @@ export type MetricsOptions = {
   now?: () => Date;
 };
 
-export type CounterOptions = {
+export type CounterProps = {
+  /** Dotted name; `tool.calls` is `tool_calls_total` in Grafana. */
+  name: string;
   description: string;
   /**
    * Series that exist from the start at 0. Without them a series first appears
@@ -47,10 +50,19 @@ export type Counter = {
 };
 
 export type Metrics = {
-  /** Create a counter. `tool.calls` is `tool_calls_total` in Grafana. */
-  counter(name: string, options: CounterOptions): Counter;
+  /** Create a counter. */
+  counter(options: CounterProps): Counter;
   /** Send now, then once per interval. Does nothing without a target. */
   start(): void;
   /** Stop, and send the final values (at shutdown). Never throws. */
   stop(): Promise<void>;
 };
+
+export type SingleProps = {
+  value: number | undefined;
+  metric: Omit<MetricSnapshot, "points">;
+};
+
+export type SendProps = { target: GrafanaTarget; timeoutMs: number };
+
+export type GrafanaTargetProps = Partial<GrafanaTarget>;
