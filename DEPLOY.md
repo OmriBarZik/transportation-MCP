@@ -39,6 +39,12 @@ server by itself, in two parts:
   only a full commit sha that is on `main`, then pulls those images and updates the stack without
   downtime (next point). If a new container doesn't pass its health check, the job fails and the
   old version keeps running.
+- **Only what changed is deployed.** CD builds a server's image only if something in it changed since
+  its last published image: `servers/<name>/`, or what every server shares (`packages/`, the root
+  `package.json`, `bun.lock`, `bunfig.toml`, `.dockerignore`), which rebuilds all of them
+  (`deploy/needs-build.sh`). An unchanged image just gets the new commit's `sha-…` tag, and `deploy.sh`
+  leaves its container running. A change to a service's settings (`compose.yaml` or Bitwarden) still
+  replaces its container. To build and deploy every server, use **Actions → CD → Run workflow**.
 - **Updates without downtime.** `deploy/rollout.sh` replaces the services one at a time
   (`curlbus-relay`, `mcp-server`, `website`, then `cloudflared` if its image changed): it starts a second
   container with the new image next to the old one (`compose up --no-recreate --scale <service>=2`),
@@ -96,7 +102,7 @@ server by itself, in two parts:
 | -------------------------------- | ------------------------------------------------------------ |
 | `/opt/transit/repo`              | Clone of this repo, checked out at the deployed commit       |
 | `/opt/transit/bws.token`         | Bitwarden machine-account access token (step 4, mode 600)    |
-| `/opt/transit/.env`              | `IMAGE_TAG` of the running deploy, written by each deploy    |
+| `/opt/transit/.env`              | Image tags of the running deploy, written by each deploy     |
 | `/usr/local/bin/bws`             | Bitwarden Secrets Manager CLI, pinned by `bootstrap.sh`      |
 | `/usr/local/bin/transit-deploy`  | Deploy launcher (root-owned copy of `deploy/transit-deploy`) |
 | `/usr/local/lib/transit/repo`    | Root's own clone of `main`, used by `transit-update`         |

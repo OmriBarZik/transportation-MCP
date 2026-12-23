@@ -256,7 +256,7 @@ CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
 | Workflow    | When                    | What                                                                                                                        |
 | ----------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `ci.yml`    | every push to main, PRs | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`, `a11y`; compiles every server and image |
-| `cd.yml`    | push to main, `v*` tags | runs CI, then publishes the images to GHCR (`latest`, `sha-…`, semver tags) with provenance + SBOM                          |
+| `cd.yml`    | push to main, `v*` tags | runs CI, publishes the images of changed servers to GHCR with provenance + SBOM, and deploys them ([DEPLOY.md](DEPLOY.md))  |
 | `smoke.yml` | every 6 hours, manual   | live end-to-end test against the real feeds                                                                                 |
 
 Type checking, linting and formatting are all built into Bun (`bun check`, `bun lint`, `bun fmt`), configured in

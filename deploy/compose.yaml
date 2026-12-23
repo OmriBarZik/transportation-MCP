@@ -7,6 +7,9 @@
 # container_name (either would stop two containers from running at once).
 #
 #   IMAGE_TAG         set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
+#   <SERVER>_TAG      set by deploy.sh next to it: the commit that server's image was built
+#                     from, so a deploy that didn't change a server keeps its container
+#                     (default: IMAGE_TAG)
 #   COMPOSE_PROFILES  set by stack.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
 #   everything else   every variable you set, secret or not, comes from Bitwarden Secrets
 #                     Manager, in compose's environment (`bws run`, see stack.sh). There is
@@ -39,7 +42,7 @@ x-hardening: &hardening
 services:
   curlbus-relay:
     <<: *hardening
-    image: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
+    image: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:${CURLBUS_RELAY_TAG:-${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}}
     environment:
       LOG_FORMAT: json
       # From Bitwarden (stack.sh).
@@ -67,7 +70,7 @@ services:
 
   mcp-server:
     <<: *hardening
-    image: ghcr.io/omribarzik/transportation-mcp/mcp-server:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
+    image: ghcr.io/omribarzik/transportation-mcp/mcp-server:${MCP_SERVER_TAG:-${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}}
     environment:
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
@@ -118,7 +121,7 @@ services:
   # the relay. It holds no data and no secret but the metrics token.
   website:
     <<: *hardening
-    image: ghcr.io/omribarzik/transportation-mcp/website:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
+    image: ghcr.io/omribarzik/transportation-mcp/website:${WEBSITE_TAG:-${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}}
     environment:
       LOG_FORMAT: json
       # From Bitwarden (stack.sh).
