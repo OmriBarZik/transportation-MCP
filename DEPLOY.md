@@ -194,15 +194,16 @@ cloud):
 3. **Add the variables**, in project `transit`: _New → Secret_. The **name** is the variable name, so type
    it exactly. All are optional; leave out the ones you don't need, and the default applies:
 
-   | Name                                                     | Value                                                                                                  |
-   | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-   | `MOT_SIRI_API_KEY`                                       | Your MoT SIRI key (without it, curlbus is used)                                                        |
-   | `CLOUDFLARE_TUNNEL_TOKEN`                                | The tunnel token from step 7 (add it then; without it there is no public URL)                          |
-   | `ALLOWED_HOSTS`                                          | Hostnames `/mcp` answers to. Needed for a public URL (step 7). Default: `localhost,127.0.0.1`          |
-   | `MOT_ALERTS_URL`, `MOT_ALERTS_API_KEY`                   | See "Service alerts" below                                                                             |
-   | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`                 | See "Backups" below                                                                                    |
-   | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | See "Backups" below                                                                                    |
-   | `LOG_LEVEL`, `TRANSIT_REALTIME_PROVIDER`, …              | Any other variable in the README's [Configuration](README.md#configuration-environment-variables-only) |
+   | Name                                                       | Value                                                                                                  |
+   | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+   | `MOT_SIRI_API_KEY`                                         | Your MoT SIRI key (without it, curlbus is used)                                                        |
+   | `CLOUDFLARE_TUNNEL_TOKEN`                                  | The tunnel token from step 7 (add it then; without it there is no public URL)                          |
+   | `ALLOWED_HOSTS`                                            | Hostnames `/mcp` answers to. Needed for a public URL (step 7). Default: `localhost,127.0.0.1`          |
+   | `MOT_ALERTS_URL`, `MOT_ALERTS_API_KEY`                     | See "Service alerts" below                                                                             |
+   | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`                   | See "Backups" below                                                                                    |
+   | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`   | See "Backups" below                                                                                    |
+   | `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | See "Metrics" below                                                                                    |
+   | `LOG_LEVEL`, `TRANSIT_REALTIME_PROVIDER`, …                | Any other variable in the README's [Configuration](README.md#configuration-environment-variables-only) |
 
    `HOST`, `PORT`, `RELAY_HOST`, `RELAY_PORT`, `CURLBUS_RELAY_URL` and `LOG_FORMAT` are fixed by the images
    and `compose.yaml`. Don't create two secrets with the same name: `bws run` then refuses to start.
@@ -404,6 +405,26 @@ docker run --rm -v transit_transit-data:/data -v "$PWD":/in alpine \
   sh -c 'cp /in/platforms-<date>.sqlite /data/platforms.sqlite && rm -f /data/platforms.sqlite-wal /data/platforms.sqlite-shm && chown 65532:65532 /data/platforms.sqlite'
 transit-deploy
 ```
+
+### Metrics
+
+`mcp-server` and `curlbus-relay` each send metrics to Grafana Cloud once a minute: how many times each tool
+was called (`mcp-server`), and their container's CPU and memory. Nothing about users or their questions is
+sent. The free plan is enough: well under 100 of its 10,000 series, kept for 14 days. To turn it on:
+
+1. Create a free account at [grafana.com](https://grafana.com). In your stack's page, on the **OpenTelemetry**
+   tile, choose _Configure_. Note the **OTLP endpoint URL** and the **instance ID**.
+2. Create an **access policy** with the scope `metrics:write` only, and add a token to it. It is shown once.
+3. In Bitwarden (project `transit`) add `GRAFANA_OTLP_URL` (`https://otlp-gateway-….grafana.net/otlp`),
+   `GRAFANA_INSTANCE_ID` and `GRAFANA_TOKEN`, then run `transit-deploy`.
+4. In Grafana: _Dashboards → New → Import_, and upload `deploy/grafana/dashboard.json`.
+
+If nothing shows up after two minutes, look for `sending metrics to Grafana failed` in
+`docker compose -p transit logs mcp-server`. To turn metrics off, delete the three variables and run
+`transit-deploy`. If Grafana is unreachable the servers keep working, and the counts arrive with the next
+send that succeeds. Grafana estimates totals between samples, so they can be off by a call or so.
+
+`cloudflared` and `loopback` are third-party images, so they don't send metrics.
 
 ### Service alerts
 

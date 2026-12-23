@@ -1,3 +1,4 @@
+import { grafanaTarget } from "@transit/metrics";
 import { type } from "arktype";
 import type { RelayConfig } from "./config.types.ts";
 
@@ -17,6 +18,10 @@ const configSchema = type({
   CURLBUS_URL: "string.url = 'https://curlbus.app'",
   RELAY_CACHE_SECONDS: nonNegativeNumber.default("20"),
   RELAY_UPSTREAM_TIMEOUT_MS: positiveInteger.default("20000"),
+  // Grafana Cloud, for metrics (@transit/metrics). Off until all three are set.
+  "GRAFANA_OTLP_URL?": "string.url",
+  "GRAFANA_INSTANCE_ID?": "string",
+  "GRAFANA_TOKEN?": "string",
   LOG_LEVEL: "'debug' | 'info' | 'warn' | 'error' = 'info'",
   LOG_FORMAT: "'json' | 'pretty' = 'pretty'",
 }).pipe((env): RelayConfig => ({
@@ -25,6 +30,7 @@ const configSchema = type({
   curlbusUrl: env.CURLBUS_URL.replace(/\/$/, ""),
   cacheSeconds: env.RELAY_CACHE_SECONDS,
   upstreamTimeoutMs: env.RELAY_UPSTREAM_TIMEOUT_MS,
+  metricsTarget: grafanaTarget(env.GRAFANA_OTLP_URL, env.GRAFANA_INSTANCE_ID, env.GRAFANA_TOKEN),
   logLevel: env.LOG_LEVEL,
   logFormat: env.LOG_FORMAT,
 }));

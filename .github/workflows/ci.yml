@@ -103,5 +103,7 @@ jobs:
             printf 'FROM %s\nHEALTHCHECK --interval=30s --timeout=5s CMD ["/app/%s", "--healthcheck", "--url=http://127.0.0.1:9/health"]\n' \
               "$ref:sha-0ld0000" "$image" | docker build --quiet --tag "$ref:sha-broken0" -
           done
+      - name: deploy/test/metrics-e2e.sh
+        run: bash deploy/test/metrics-e2e.sh sha-0ld0000
       - name: deploy/test/rollout-e2e.sh
         run: bash deploy/test/rollout-e2e.sh sha-0ld0000 sha-new0000 sha-broken0
