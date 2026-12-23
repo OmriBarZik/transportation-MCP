@@ -25,7 +25,7 @@ beforeEach(() => {
       received.push({
         path: new URL(request.url).pathname,
         authorization: request.headers.get("authorization"),
-        body: await request.text(),
+        body: Buffer.from(Bun.gunzipSync(await request.arrayBuffer())).toString(),
       });
       return reply();
     },
@@ -125,11 +125,12 @@ test("metrics signs in to the OTLP path and names the service", async () => {
   );
 });
 
-test("metrics includes the container's CPU and memory for every server", async () => {
+test("metrics includes the container's CPU, memory and traffic for every server", async () => {
   const cgroup: Record<string, string> = {
     "/sys/fs/cgroup/cpu.stat": "usage_usec 1500000\n",
     "/sys/fs/cgroup/memory.current": "2048\n",
     "/sys/fs/cgroup/memory.max": "4096\n",
+    "/proc/net/dev": "eth0: 300 1 0 0 0 0 0 0 700 1 0 0 0 0 0 0\n",
   };
   make({ readFile: async (path) => await Promise.resolve(cgroup[path]) }).start();
   await requests(1);
@@ -137,6 +138,16 @@ test("metrics includes the container's CPU and memory for every server", async (
     "container.cpu.time": { unit: "s", sum: { dataPoints: [{ asDouble: 1.5 }] } },
     "container.memory.usage": { unit: "By", gauge: { dataPoints: [{ asDouble: 2048 }] } },
     "container.memory.limit": { unit: "By", gauge: { dataPoints: [{ asDouble: 4096 }] } },
+    "container.network.io": {
+      unit: "By",
+      sum: {
+        isMonotonic: true,
+        dataPoints: [
+          { attributes: [{ key: "direction", value: { stringValue: "receive" } }], asDouble: 300 },
+          { attributes: [{ key: "direction", value: { stringValue: "transmit" } }], asDouble: 700 },
+        ],
+      },
+    },
   });
 });
 

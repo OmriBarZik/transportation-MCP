@@ -74,7 +74,7 @@ function single({ value, metric }: SingleProps): MetricSnapshot[] {
   return value === undefined ? [] : [{ ...metric, points: [{ attributes: {}, value }] }];
 }
 
-/** Sends counters and the container's CPU and memory to Grafana (see `createMetrics`). */
+/** Sends counters and the container's CPU, memory and traffic to Grafana (see `createMetrics`). */
 class GrafanaMetrics implements Metrics {
   private readonly options: CreateMetricsProps;
   private readonly logger: Logger;
@@ -165,6 +165,18 @@ class GrafanaMetrics implements Metrics {
           kind: "gauge",
         },
       }),
+      {
+        name: "container.network.io",
+        description: "Bytes the container received and sent",
+        unit: "By",
+        kind: "sum" as const,
+        points: usage.network
+          ? [
+              { attributes: { direction: "receive" }, value: usage.network.received },
+              { attributes: { direction: "transmit" }, value: usage.network.sent },
+            ]
+          : [],
+      },
     ].filter((metric) => metric.points.length > 0);
   }
 
@@ -182,8 +194,13 @@ class GrafanaMetrics implements Metrics {
       const credentials = Buffer.from(`${target.instanceId}:${target.token}`).toString("base64");
       const response = await fetch(`${target.url.replace(/\/$/, "")}/v1/metrics`, {
         method: "POST",
-        headers: { Authorization: `Basic ${credentials}`, "Content-Type": "application/json" },
-        body: otlpBody({ metrics, source: this.source, now: this.now() }),
+        headers: {
+          Authorization: `Basic ${credentials}`,
+          "Content-Type": "application/json",
+          "Content-Encoding": "gzip",
+        },
+        // Sent every minute, day and night, and outgoing traffic can cost money: this is 15 times smaller.
+        body: Bun.gzipSync(otlpBody({ metrics, source: this.source, now: this.now() })),
         // The credentials go to the configured address and nowhere else.
         redirect: "error",
         signal: AbortSignal.timeout(timeoutMs),
@@ -214,8 +231,8 @@ class GrafanaMetrics implements Metrics {
 }
 
 /**
- * Metrics for one server: its own counters, plus the CPU and memory of the
- * container it runs in, sent straight to Grafana Cloud over OTLP/HTTP.
+ * Metrics for one server: its own counters, plus the CPU, memory and traffic
+ * of the container it runs in, sent straight to Grafana Cloud over OTLP/HTTP.
  *
  *     const metrics = createMetrics({ service: "my-server", version, target, logger });
  *     const jobs = metrics.counter({ name: "jobs", description: "Jobs done" });

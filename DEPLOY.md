@@ -436,7 +436,8 @@ transit-deploy
 ### Metrics
 
 `mcp-server`, `curlbus-relay` and `website` each send metrics to Grafana Cloud once a minute: how many times each tool
-was called (`mcp-server`), and their container's CPU and memory. Nothing about users or their questions is
+was called (`mcp-server`), and their container's CPU, memory and
+network traffic. Nothing about users or their questions is
 sent. The free plan is enough: well under 100 of its 10,000 series, kept for 14 days. To turn it on:
 
 1. Create a free account at [grafana.com](https://grafana.com). In your stack's page, on the **OpenTelemetry**
@@ -452,6 +453,16 @@ If nothing shows up after two minutes, look for `sending metrics to Grafana fail
 send that succeeds. Grafana estimates totals between samples, so they can be off by a call or so.
 
 `cloudflared` and `loopback` are third-party images, so they don't send metrics.
+
+**Traffic and cost.** `container_network_io_bytes_total` counts the bytes each container received and sent
+(`direction`: `receive` or `transmit`). The website's container talks only to `cloudflared` and Grafana, so what it
+sent is, closely, what the website sends out of the server. To estimate a month's cost, set the dashboard to the
+last 7 days, multiply the website's "sent" by 30/7, and use your provider's price per GB (many include a free
+amount). The provider's bill stays the exact number: it also has the tunnel's own overhead, image downloads, the
+other containers and SSH. For `mcp-server` and `curlbus-relay` the count includes what they send each other, which
+never leaves the server. Pages Cloudflare answers from its cache never reach the server, so they aren't counted.
+
+After an update that changes the dashboard, import `deploy/grafana/dashboard.json` again (step 4) and overwrite.
 
 ### Service alerts
 

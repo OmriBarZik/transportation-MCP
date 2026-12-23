@@ -76,6 +76,13 @@ else
   echo "skipped: CPU and memory (this host has cgroup v1)"
 fi
 
+# Traffic does not depend on the cgroup version.
+for job in curlbus-relay mcp-server website; do
+  for direction in receive transmit; do
+    expect "container_network_io_bytes_total{job=\"$job\", direction=\"$direction\"} >= 0"
+  done
+done
+
 # A call made between two sends is in the final values, sent on SIGTERM. Its
 # arguments are invalid on purpose: no feed is needed to answer it.
 curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null \
@@ -91,6 +98,11 @@ website="http://$(docker port "$name-website" 3002/tcp)"
 curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null -X POST "$website/count/he/copy/claude" \
   || fail "the website did not take the count"
 curl -fsS -o /dev/null -X POST -H 'Sec-GPC: 1' "$website/count/he/copy/claude" || fail "the website refused Sec-GPC"
+page_bytes="$(curl -fsS "$website/" | wc -c)"
+((page_bytes > 1000)) || fail "the website sent no page"
 docker stop "$name-website" >/dev/null
 expect 'website_interactions_total{job="website", language="he", action="copy", item="claude"} == 1'
+# The page it just sent is in its outgoing traffic, and the requests in its incoming traffic.
+expect "container_network_io_bytes_total{job=\"website\", direction=\"transmit\"} > $page_bytes"
+expect 'container_network_io_bytes_total{job="website", direction="receive"} > 0'
 echo "metrics e2e: passed"

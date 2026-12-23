@@ -68,8 +68,8 @@ libraries (`packages/`):
   [Website privacy](#website-privacy).
 - **`packages/logger`** (`@transit/logger`) – the shared logger: levels (`debug` < `info` < `warn` < `error`),
   `json` or `pretty` lines on the console, scoped child loggers (`israel-transit:gtfs`) and structured fields.
-- **`packages/metrics`** (`@transit/metrics`) – the shared metrics: a server's own counters, plus the CPU and
-  memory of the container it runs in, sent once a minute straight to Grafana Cloud (OTLP over HTTPS; no extra
+- **`packages/metrics`** (`@transit/metrics`) – the shared metrics: a server's own counters, plus the CPU,
+  memory and network traffic of the container it runs in, sent once a minute straight to Grafana Cloud (OTLP over HTTPS; no extra
   container, no open port). The MCP server counts tool calls **by tool name only**: never who called, or with what
   arguments. Off until its three `GRAFANA_*` variables are set.
 
@@ -235,6 +235,7 @@ requests. What visitors do reaches Grafana only as **totals**, through `@transit
 - A browser that sends Global Privacy Control or Do Not Track is not counted, by the script or by the server.
 - Anyone can send a count, so the totals are a guide, not proof. At most 600 a minute are counted, for everyone
   together: a limit per visitor would need something to recognise them by.
+- Grafana also gets how many bytes the container received and sent in all, to follow what the traffic costs.
 - The page's policy (`Content-Security-Policy`) allows only its own files, so a proxy can't add analytics to it.
 - When you change what is counted, change the "Privacy" text on the page too (`src/content.ts`).
 
@@ -266,7 +267,7 @@ Layout:
 ```
 packages/
   logger/src/           @transit/logger: levels, json/pretty console output, child scopes
-  metrics/src/          @transit/metrics: counters + container CPU/memory → Grafana Cloud (OTLP)
+  metrics/src/          @transit/metrics: counters + container CPU/memory/traffic → Grafana Cloud (OTLP)
 servers/
   curlbus-relay/src/
     index.ts            entry: Bun.serve HTTP server
