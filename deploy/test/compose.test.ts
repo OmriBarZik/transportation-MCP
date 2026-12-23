@@ -1,0 +1,57 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+// Every variable a server reads must reach its production container through
+// deploy/compose.yaml, which gets them from Bitwarden (stack.sh). See
+// .claude/rules/configuration.md.
+
+const REPO = join(import.meta.dir, "..", "..");
+const COMPOSE = readFileSync(join(REPO, "deploy", "compose.yaml"), "utf8");
+
+/** Variables fixed by the image or the compose network, never set by hand. */
+const FIXED = new Set([
+  "HOST",
+  "PORT",
+  "RELAY_HOST",
+  "RELAY_PORT",
+  "CURLBUS_RELAY_URL",
+  "LOG_FORMAT",
+]);
+
+/** The block of a service in compose.yaml: its lines up to the next service. */
+function serviceBlock(service: string): string {
+  const start = COMPOSE.indexOf(`\n  ${service}:\n`);
+  expect(start).toBeGreaterThan(-1);
+  const rest = COMPOSE.slice(start + 1);
+  const next = rest.slice(1).search(/\n {0,2}[a-z][a-z-]*:\n/);
+  return next === -1 ? rest : rest.slice(0, next + 1);
+}
+
+/** Names of the variables declared in a server's config schema. */
+function declaredVariables(server: string): string[] {
+  const source = readFileSync(join(REPO, "servers", server, "src", "config.ts"), "utf8");
+  return [...source.matchAll(/^ {2}"?([A-Z][A-Z0-9_]*)\??"?:/gm)].map((match) => match[1] ?? "");
+}
+
+for (const server of ["mcp-server", "curlbus-relay"]) {
+  test(`compose passes ${server} every variable it reads, from the environment`, () => {
+    const block = serviceBlock(server);
+    const names = declaredVariables(server);
+    expect(names).toContain("LOG_LEVEL");
+    const missing = names.filter(
+      (name) => !FIXED.has(name) && !block.includes(`\n      ${name}: \${${name}:-`),
+    );
+    expect(missing).toEqual([]);
+  });
+}
+
+test("compose reads no env file", () => {
+  expect(COMPOSE).not.toMatch(/^\s*env_file:/m);
+});
+
+test("compose gives the MCP server a safe ALLOWED_HOSTS when none is set", () => {
+  expect(serviceBlock("mcp-server")).toContain(
+    "ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}",
+  );
+});

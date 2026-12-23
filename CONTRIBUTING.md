@@ -30,6 +30,8 @@ humans follow the same files:
   functions, naming, `type` files, async/await, logging, env, paths).
 - [`.claude/rules/testing.md`](.claude/rules/testing.md) – how tests are written (`bun:test`, **no `describe`**, flat
   top-level `test()` calls to minimise merge conflicts).
+- [`.claude/rules/configuration.md`](.claude/rules/configuration.md) – where variables live: on the production
+  server, every one comes from Bitwarden.
 
 Rules that a linter can check are enforced by `bunfig.toml` (`[lint]`) and fail CI.
 

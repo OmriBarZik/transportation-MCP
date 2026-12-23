@@ -3,11 +3,9 @@
 # (deploy/transit-deploy) after it has validated and checked out the commit;
 # runs as the deploy user, never as root.
 #
-# 1. Syncs what the deploy user owns from this commit: the transit.service user
-#    unit, and new settings from transit.env.example (added commented out; the
-#    real transit.env is never changed otherwise).
+# 1. Syncs the transit.service user unit from this commit.
 # 2. Pulls this commit's images (sha-<commit>) and updates the stack through
-#    stack.sh (secrets from Bitwarden) without downtime: each service gets a new
+#    stack.sh (variables from Bitwarden) without downtime: each service gets a new
 #    container next to the old one, and the old one is stopped only once the new
 #    one is healthy (rollout.sh). If a new container is not healthy, the old one
 #    keeps serving and the deploy fails.
@@ -35,21 +33,10 @@ if ! cmp -s "$REPO_DIR/deploy/transit.service" "$unit_dir/transit.service"; then
 fi
 systemctl --user enable --quiet transit.service
 
-# Settings added to transit.env.example since transit.env was created: append
-# them commented out, so nothing changes until you set them.
-while IFS= read -r line; do
-  name="${line%%=*}"
-  if ! grep -Eq "^#? ?${name}=" "$APP_DIR/transit.env"; then
-    echo "transit.env: adding new setting ${name} (commented out, see transit.env.example)"
-    printf '\n# Added by deploy %s, see deploy/transit.env.example:\n# %s\n' "${commit:0:7}" "$line" \
-      >>"$APP_DIR/transit.env"
-  fi
-done < <(grep -E '^[A-Z][A-Z0-9_]*=' "$REPO_DIR/deploy/transit.env.example")
-
 image_tag="sha-${commit:0:7}"
 echo "deploying ${commit} (${image_tag})"
 
-# stack.sh runs compose with the secrets from Bitwarden Secrets Manager. It
+# stack.sh runs compose with every variable from Bitwarden Secrets Manager. It
 # also starts the Cloudflare Tunnel only when its token is set.
 stack=(bash "$REPO_DIR/deploy/stack.sh")
 export IMAGE_TAG="$image_tag"

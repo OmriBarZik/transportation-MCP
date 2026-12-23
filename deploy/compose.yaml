@@ -8,10 +8,12 @@
 #
 #   IMAGE_TAG         set by deploy.sh in /opt/transit/.env (sha-<commit>, the commit on main)
 #   COMPOSE_PROFILES  set by stack.sh: "tunnel" when CLOUDFLARE_TUNNEL_TOKEN is set
-#   transit.env       settings that are not secret, on the server only (mode 600)
-#   secrets           MOT_SIRI_API_KEY, MOT_ALERTS_API_KEY (optional), CLOUDFLARE_TUNNEL_TOKEN and the backup bucket's
-#                     BACKUP_S3_ACCESS_KEY_ID / BACKUP_S3_SECRET_ACCESS_KEY: only from
-#                     Bitwarden Secrets Manager, in the environment (`bws run`, see stack.sh)
+#   everything else   every variable you set, secret or not, comes from Bitwarden Secrets
+#                     Manager, in compose's environment (`bws run`, see stack.sh). There is
+#                     no env file on the server. Each service lists by name the variables it
+#                     gets, so it sees no other service's secrets; an unset one arrives empty,
+#                     which the servers read as "use the default" (src/config.ts).
+#                     deploy/test/compose.test.ts fails if a variable is missing here.
 name: transit
 
 x-hardening: &hardening
@@ -40,6 +42,11 @@ services:
     image: ghcr.io/omribarzik/transportation-mcp/curlbus-relay:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
     environment:
       LOG_FORMAT: json
+      # From Bitwarden (stack.sh).
+      CURLBUS_URL: ${CURLBUS_URL:-}
+      RELAY_CACHE_SECONDS: ${RELAY_CACHE_SECONDS:-}
+      RELAY_UPSTREAM_TIMEOUT_MS: ${RELAY_UPSTREAM_TIMEOUT_MS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
     mem_limit: 128m
     # Only the MCP server can reach the relay: cloudflared and loopback are
     # not on this network, so no tunnel route can ever expose it.
@@ -58,17 +65,29 @@ services:
   mcp-server:
     <<: *hardening
     image: ghcr.io/omribarzik/transportation-mcp/mcp-server:${IMAGE_TAG:?IMAGE_TAG is set by deploy.sh}
-    env_file:
-      - path: transit.env
-        required: true
     environment:
-      # From Bitwarden (stack.sh); overrides anything in transit.env.
-      MOT_SIRI_API_KEY: ${MOT_SIRI_API_KEY:-}
-      MOT_ALERTS_API_KEY: ${MOT_ALERTS_API_KEY:-}
-      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
-      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
       CURLBUS_RELAY_URL: http://curlbus-relay:3001
       LOG_FORMAT: json
+      # From Bitwarden (stack.sh).
+      MOT_SIRI_API_KEY: ${MOT_SIRI_API_KEY:-}
+      MOT_SIRI_URL: ${MOT_SIRI_URL:-}
+      MOT_ALERTS_API_KEY: ${MOT_ALERTS_API_KEY:-}
+      MOT_ALERTS_URL: ${MOT_ALERTS_URL:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-}
+      BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:-}
+      BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      TRANSIT_REALTIME_PROVIDER: ${TRANSIT_REALTIME_PROVIDER:-}
+      REALTIME_CACHE_SECONDS: ${REALTIME_CACHE_SECONDS:-}
+      GTFS_URL: ${GTFS_URL:-}
+      GTFS_MAX_AGE_HOURS: ${GTFS_MAX_AGE_HOURS:-}
+      STRIDE_URL: ${STRIDE_URL:-}
+      # Unset, only the SSH tunnel's names are answered: the server's own
+      # default (any Host) would turn the DNS-rebinding protection off.
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      LOG_LEVEL: ${LOG_LEVEL:-}
     # Ceiling against a runaway process; GTFS indexing streams and fits well
     # below it. Rollouts run two of these side by side for a moment.
     mem_limit: 768m

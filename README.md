@@ -157,7 +157,8 @@ the MCP server's network. Published images: `ghcr.io/omribarzik/transportation-m
 
 All configuration is via environment variables, validated at startup by each server's `src/config.ts`
 ([arktype](https://arktype.io)). An invalid value stops the server with a message listing every bad variable. Bun
-also loads a `.env` file from the server's directory if present (see `.env.example`).
+also loads a `.env` file from the server's directory if present (see `.env.example`). On the production
+server, every variable comes from Bitwarden Secrets Manager ([DEPLOY.md](DEPLOY.md), step 4).
 
 **mcp-server**
 

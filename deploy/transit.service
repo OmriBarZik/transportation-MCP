@@ -2,7 +2,7 @@
 # ~/.config/systemd/user): brings the stack up at boot. The rootless Docker
 # daemon restarts containers itself (restart: unless-stopped); this also covers
 # a stack that was stopped with `down`. stack.sh starts the image of the last
-# deploy (IMAGE_TAG in .env) with its secrets, from Bitwarden or transit.env.
+# deploy (IMAGE_TAG in .env) with its variables, from Bitwarden.
 [Unit]
 Description=Israel transit MCP stack (docker compose, rootless)
 Requires=docker.service
@@ -14,10 +14,10 @@ RemainAfterExit=yes
 Environment=DOCKER_HOST=unix://%t/docker.sock
 WorkingDirectory=/opt/transit
 ExecStart=/usr/bin/bash /opt/transit/repo/deploy/stack.sh up --detach --remove-orphans
-# Stopping needs no secrets: every container of the project.
+# Stopping needs no variables: every container of the project.
 ExecStop=/usr/bin/docker compose --project-name transit stop
 TimeoutStartSec=300
-# Secrets from Bitwarden need the network, which may not be up yet at boot.
+# Bitwarden needs the network, which may not be up yet at boot.
 Restart=on-failure
 RestartSec=30s
 

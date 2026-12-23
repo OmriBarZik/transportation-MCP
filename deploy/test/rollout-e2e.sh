@@ -51,8 +51,10 @@ fail() {
   failed=1
 }
 
-printf 'TRANSIT_REALTIME_PROVIDER=auto\nLOG_LEVEL=info\nALLOWED_HOSTS=localhost,127.0.0.1\n' \
-  >"$work/transit.env"
+# Compose files from before every variable came from Bitwarden need this file.
+if [[ -n "${OLD_COMPOSE:-}" ]]; then
+  printf 'ALLOWED_HOSTS=localhost,127.0.0.1\n' >"$work/transit.env"
+fi
 
 # Service -> "id image" of its containers.
 containers() {
