@@ -153,7 +153,10 @@ const HEBREW: Content = {
   data: {
     title: "מאיפה הנתונים",
     sources: [
-      { title: "זמן אמת", text: "מיקומי GPS של המפעילים, דרך SIRI של משרד התחבורה." },
+      {
+        title: "זמן אמת",
+        text: "כרגע דרך curlbus, פרויקט קוד פתוח שמעביר את נתוני SIRI של משרד התחבורה. חיבור ישיר ל־SIRI של המשרד: בעבודה.",
+      },
       { title: "לוח הזמנים", text: "קובצי GTFS של משרד התחבורה, מתעדכנים בכל לילה." },
       {
         title: "מיקומי רכבים",
@@ -349,7 +352,7 @@ const ENGLISH: Content = {
     sources: [
       {
         title: "Live times",
-        text: "The operators’ GPS, through the Ministry of Transport’s SIRI feed.",
+        text: "For now through curlbus, an open source project that relays the Ministry of Transport’s SIRI feed. A direct connection to the Ministry’s SIRI: working on it.",
       },
       {
         title: "The timetable",

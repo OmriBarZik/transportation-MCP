@@ -409,3 +409,13 @@ test("sentTypeOf names every kind of file the website serves", () => {
     expect(sentTypeOf(asset.type)).not.toBe("other");
   }
 });
+
+test("website says live times come through curlbus for now, and direct SIRI is in the works", async () => {
+  const hebrew = await html("/");
+  expect(hebrew).toContain("כרגע דרך curlbus");
+  expect(hebrew).toContain("בעבודה");
+  const english = await html("/en");
+  expect(english).toContain("For now through curlbus");
+  expect(english).toContain("working on it");
+  expect(english).not.toContain("The operators’ GPS, through");
+});
