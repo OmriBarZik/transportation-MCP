@@ -13,6 +13,7 @@ import {
 } from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer, createToolCallCounter } from "./server.ts";
 import { TransitService } from "./service.ts";
+import { BUILD_TIMETABLE_FLAG, runTimetableBuild } from "./sources/timetable-child.ts";
 import type {
   HandleMcpRequestProps,
   WarmGtfsProps,
@@ -199,11 +200,26 @@ const { values: flags } = parseArgs({
     healthcheck: { type: "boolean", default: false },
     url: { type: "string" },
     "timeout-ms": { type: "string", default: "3000" },
+    [BUILD_TIMETABLE_FLAG]: { type: "boolean", default: false },
+    "gtfs-url": { type: "string" },
+    "log-level": { type: "string" },
+    "log-format": { type: "string" },
   },
 });
 
 if (flags.healthcheck) {
   process.exit(await healthcheck({ url: flags.url, timeoutMs: Number(flags["timeout-ms"]) }));
+}
+
+// The server starts itself with this flag to build the timetable index (timetable-child.ts).
+if (flags[BUILD_TIMETABLE_FLAG]) {
+  process.exit(
+    await runTimetableBuild({
+      gtfsUrl: flags["gtfs-url"],
+      logLevel: flags["log-level"],
+      logFormat: flags["log-format"],
+    }),
+  );
 }
 
 try {

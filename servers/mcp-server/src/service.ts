@@ -3,6 +3,7 @@ import { UserError, errorMessage } from "./errors.ts";
 import { RealtimeService } from "./realtime.ts";
 import { GtfsStatic } from "./sources/gtfs-static.ts";
 import { GtfsTimetable, TimetableNotReadyError } from "./sources/gtfs-timetable.ts";
+import { childProcessBuilder } from "./sources/timetable-child.ts";
 import { NIGHT_ALTERNATIVES } from "./sources/night-stations.ts";
 import { PLATFORM_BACKUP_FILE, PLATFORM_DB_FILE } from "./paths.ts";
 import { PlatformStore } from "./sources/platform-store.ts";
@@ -159,6 +160,10 @@ export class TransitService {
         url: config.gtfsUrl,
         maxAgeHours: config.gtfsMaxAgeHours,
         logger: logger.child("timetable"),
+        buildIndex: childProcessBuilder({
+          logLevel: config.logLevel,
+          logFormat: config.logFormat,
+        }),
       });
     // Platforms are learned only from MOT SIRI (curlbus does not report them):
     // without its key, only a database learned earlier is opened.

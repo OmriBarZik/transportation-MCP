@@ -9,7 +9,15 @@ export type GtfsTimetableProps = {
   /** Test-only override; production always uses the fixed GTFS_CACHE_DIR. */
   cacheDir?: string;
   logger?: Logger;
+  /**
+   * Writes a new index as .tmp files. Default: in this process
+   * (writeTimetableIndex); the server passes one that runs a child process.
+   */
+  buildIndex?: (props: BuildIndexProps) => Promise<void>;
 };
+
+/** What a build of the timetable index needs. */
+export type BuildIndexProps = { url: string; cacheDir: string; logger: Logger };
 
 /** One service_id of calendar.txt, with its calendar_dates.txt exceptions. Dates are YYYYMMDD. */
 export type ServiceRecord = {

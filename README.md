@@ -94,6 +94,11 @@ executable, and the Docker image contains only that file:
   the timetable index changes (both are part of the key), 6 hours at most, 8 MB per cache. A stop's timetable
   calls: until the index is rebuilt, 32 MB in all. No Redis: there is one server process, so an external cache
   would add memory and a service to secure without sharing anything.
+- **Timetable builds in a short-lived child process:** when the feed changes, the server starts its own binary with
+  `--build-timetable` (no environment, only the feed URL and log settings as flags). It writes the new index as
+  `.tmp` files and exits, and the server swaps them in. Built inside the server, the index left resident memory about
+  70 MB higher after each rebuild, because Bun keeps the pages of the freed build objects; a process that exits gives
+  them all back.
 - **Fixed paths:** the GTFS cache path is fixed in code (`src/paths.ts`, next to the binary when compiled) and only
   an allowlist of file names can be read or written there; no environment variable or tool argument can change it.
 
