@@ -344,7 +344,8 @@ async function readServices(zip: RemoteZip): Promise<ServiceRecord[]> {
       removed: [],
     });
   }
-  if (await zip.has("calendar_dates.txt")) {
+  const hasCalendarDates = await zip.has("calendar_dates.txt");
+  if (hasCalendarDates) {
     const calendarDates = await zip.read("calendar_dates.txt");
     const calendarDatesText = calendarDates.toString("utf8");
     for (const row of parseCsv(calendarDatesText)) {
@@ -353,7 +354,8 @@ async function readServices(zip: RemoteZip): Promise<ServiceRecord[]> {
         service = { id: row.service_id, days: 0, start: "", end: "", added: [], removed: [] };
         services.set(row.service_id, service);
       }
-      (row.exception_type === "2" ? service.removed : service.added).push(row.date);
+      const dates = row.exception_type === "2" ? service.removed : service.added;
+      dates.push(row.date);
     }
   }
   return [...services.values()];
@@ -376,8 +378,9 @@ async function indexStopTimes({
   let currentTrip = -1;
   let collecting: number[] | undefined;
   let startSeconds = 0;
+  const stopTimes = await zip.stream({ name: "stop_times.txt" });
   await forEachCsvRow({
-    stream: await zip.stream({ name: "stop_times.txt" }),
+    stream: stopTimes,
     columns: [
       "trip_id",
       "arrival_time",
@@ -454,8 +457,9 @@ export async function writeTimetableIndex({
   const routeIndex = new Map<string, number>();
   const tripIndex = new Map<string, number>();
   const tripValues: number[] = [];
+  const tripsCsv = await zip.stream({ name: "trips.txt" });
   await forEachCsvRow({
-    stream: await zip.stream({ name: "trips.txt" }),
+    stream: tripsCsv,
     columns: ["route_id", "service_id", "trip_id"],
     onRow: ({ fields, positions: [routeColumn, serviceColumn, tripColumn] }) => {
       const service = serviceIndex.get(fields[serviceColumn] ?? "");
@@ -464,10 +468,9 @@ export async function writeTimetableIndex({
         return;
       }
       tripIndex.set(tripId, tripIndex.size);
-      tripValues.push(
-        internKey({ key: fields[routeColumn] ?? "", list: routes, index: routeIndex }),
-        service,
-      );
+      const routeId = fields[routeColumn] ?? "";
+      const route = internKey({ key: routeId, list: routes, index: routeIndex });
+      tripValues.push(route, service);
     },
   });
   const trips = Uint32Array.from(tripValues);
