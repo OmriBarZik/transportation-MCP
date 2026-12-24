@@ -13,6 +13,6 @@
   "dependencies": {
     "@transit/logger": "workspace:*",
     "@transit/metrics": "workspace:*",
-    "arktype": "^3.0.9"
+    "arktype": "^3.0.10"
   }
 }
