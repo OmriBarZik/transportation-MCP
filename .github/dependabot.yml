@@ -1,0 +1,75 @@
+# Weekly update PRs for everything the repository pins: npm packages (bun.lock),
+# the servers' base images (oven/bun and distroless, by digest), the images in
+# deploy/compose.yaml, and the GitHub Actions (Dependabot keeps their SHA pins
+# and updates the version comment). Each kind comes as one grouped PR, so a week
+# brings a few PRs, not one per package. Every PR runs CI like any other and
+# waits for a person to merge it.
+#
+# A new oven/bun image also needs .bun-version raised to the same version in the
+# same PR: Dependabot doesn't do that, and deploy/test/versions.test.ts fails
+# until it matches.
+version: 2
+
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "06:00"
+      timezone: Asia/Jerusalem
+    # Leave a new release a week to be found out before it is offered.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: deps
+    groups:
+      npm:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: docker
+    directories:
+      - /servers/*
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "06:00"
+      timezone: Asia/Jerusalem
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: deps
+    groups:
+      base-images:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "06:00"
+      timezone: Asia/Jerusalem
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: deps
+    groups:
+      compose-images:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: sunday
+      time: "06:00"
+      timezone: Asia/Jerusalem
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
