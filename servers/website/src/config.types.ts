@@ -9,6 +9,8 @@ export type WebsiteConfig = {
   mcpUrl: string;
   /** Old hostnames that redirect to the new domain; undefined: no redirect. */
   redirect?: HostRedirect;
+  /** The website's public origin (`https://host`), for the sitemap and robots.txt. */
+  siteUrl: string;
   /** Where metrics are sent; undefined turns them off. */
   metricsTarget?: GrafanaTarget;
   logLevel: LogLevel;

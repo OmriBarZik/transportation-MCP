@@ -21,6 +21,9 @@ const configSchema = type({
   // until both are set.
   "REDIRECT_FROM_HOSTS?": "string",
   "REDIRECT_TO?": "/^https:\\/\\/[A-Za-z0-9.-]+$/",
+  // The website's own public address, for the sitemap and robots.txt. Default:
+  // the origin of PUBLIC_MCP_URL (the two share a hostname).
+  "PUBLIC_SITE_URL?": "/^https?:\\/\\/[A-Za-z0-9.-]+(:[0-9]+)?$/",
   // Grafana Cloud, for metrics (@transit/metrics). Off until all three are set.
   "GRAFANA_OTLP_URL?": "string.url",
   "GRAFANA_INSTANCE_ID?": "string",
@@ -32,6 +35,7 @@ const configSchema = type({
   port: env.PORT,
   mcpUrl: env.PUBLIC_MCP_URL,
   redirect: hostRedirect({ fromHosts: env.REDIRECT_FROM_HOSTS, to: env.REDIRECT_TO }),
+  siteUrl: new URL(env.PUBLIC_SITE_URL ?? env.PUBLIC_MCP_URL).origin,
   metricsTarget: grafanaTarget({
     url: env.GRAFANA_OTLP_URL,
     instanceId: env.GRAFANA_INSTANCE_ID,

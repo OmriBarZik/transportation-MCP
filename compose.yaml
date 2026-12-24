@@ -82,6 +82,8 @@ services:
       # After a move to a new domain (DEPLOY.md): old hostnames redirect there. Off until both are set.
       REDIRECT_FROM_HOSTS: ${REDIRECT_FROM_HOSTS:-}
       REDIRECT_TO: ${REDIRECT_TO:-}
+      # For the sitemap and robots.txt; default: the origin of PUBLIC_MCP_URL.
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
       GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
       GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
