@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { HEALTH_PATH, createInternalGuard } from "@transit/internal";
 import { createLogShipper, createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -117,7 +118,7 @@ const MAX_CONCURRENT_MCP_REQUESTS = 32;
 
 /**
  * Serve MCP over Streamable HTTP on HOST:PORT. Routing is Bun's own router:
- * `/mcp` (every method the transport handles), `/health`, anything else 404.
+ * `/mcp` (every method the transport handles), `/internal/health`, anything else 404.
  */
 function serve(): void {
   const config = readConfig();
@@ -150,6 +151,7 @@ function serve(): void {
     logger: logger.child("metrics"),
   });
   const toolCalls = createToolCallCounter({ metrics, service });
+  const guard = createInternalGuard({ metrics, logger: logger.child("internal") });
   metrics.start();
   const limit = new ConcurrencyLimit(MAX_CONCURRENT_MCP_REQUESTS);
   const server = Bun.serve({
@@ -158,7 +160,13 @@ function serve(): void {
     // Backstop for bodies sent without (or with a false) Content-Length.
     maxRequestBodySize: MAX_MCP_BODY_BYTES,
     routes: {
-      "/health": Response.json({ ok: true }),
+      [HEALTH_PATH]: (request) =>
+        guard.blocks(request) ? new Response(null, { status: 404 }) : Response.json({ ok: true }),
+      // Any other internal path: the same 404 as a path that doesn't exist.
+      "/internal/*": (request) => {
+        guard.blocks(request);
+        return new Response(null, { status: 404 });
+      },
       "/mcp": async (request) => {
         const refused = guardRequest({ request, allowed: config });
         if (refused) {
@@ -188,7 +196,7 @@ function serve(): void {
 }
 
 /**
- * `--healthcheck [--url=…] [--timeout-ms=…]`: probe /health and exit 0/1.
+ * `--healthcheck [--url=…] [--timeout-ms=…]`: probe /internal/health and exit 0/1.
  * The image is distroless (no shell, curl or wget), so Docker's HEALTHCHECK
  * runs the binary itself. Both settings are flags, so the probe needs no
  * environment; by default it checks this server's own address.
@@ -203,11 +211,11 @@ async function healthcheck(options: HealthcheckProps): Promise<number> {
   }
 }
 
-/** This server's own /health URL (0.0.0.0 is not connectable, so probe loopback instead). */
+/** This server's own health URL (0.0.0.0 is not connectable, so probe loopback instead). */
 function defaultHealthUrl(): string {
   const config = readConfig();
   const host = config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
-  return `http://${host}:${config.port}/health`;
+  return `http://${host}:${config.port}${HEALTH_PATH}`;
 }
 
 const { values: flags } = parseArgs({
