@@ -456,6 +456,7 @@ test("website sends old hostnames to the same path on the new domain, and nothin
   } finally {
     await moved.stop(true);
   }
+});
 
 test("website says live times come through curlbus for now, and direct SIRI is in the works", async () => {
   const hebrew = await html("/");
