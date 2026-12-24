@@ -391,7 +391,7 @@ The `website` container runs with every deploy, but nobody can reach it until yo
    visit. Cloudflare doesn't cache HTML unless a rule says so, so add one: _Caching → Cache Rules → Create rule_,
    name `website pages`, when _Hostname_ equals `transit.<your-domain>` **and** _URI Path_ does not start with
    `/mcp`; then _Eligible for cache_, _Edge TTL_ → _Use cache-control header if present, bypass cache if not_, and
-   _Browser TTL_ → _Respect origin_. Nothing else is kept: a 404, `/health` and `/count` say `no-store`, the MCP
+   _Browser TTL_ → _Respect origin_. Nothing else is kept: a 404, `/internal/health` and `/count` say `no-store`, the MCP
    is outside the rule, and files under `/assets/` were already cached. To check, load a page twice and look for
    `cf-cache-status: HIT` in the response headers.
 8. **Purge on every deploy that changes the website.** CD then drops the cached pages, so a deploy shows at once and
@@ -402,6 +402,23 @@ The `website` container runs with every deploy, but nobody can reach it until yo
    (`transit.<your-domain>`; several hostnames, comma-separated, are fine if they are in that zone). Until all three
    are set, the purge step warns and succeeds, and new pages show within 6 hours. After a move to a new domain, do
    both steps again for the new zone: its own Cache Rule, a token for that zone, and the new zone ID and hostname.
+
+**Files for search engines, agents and security researchers.** Besides the pages, the website serves:
+
+- `/sitemap.xml` and `/robots.txt` (below);
+- `/llms.txt` ([llmstxt.org](https://llmstxt.org)): the project, the MCP address, the tools and the data sources in plain
+  Markdown, for language models and agents;
+- `/.well-known/security.txt` (RFC 9116): reports go to the repository's private vulnerability reporting. **Turn it
+  on once**: GitHub, _Settings → Code security → Private vulnerability reporting → Enable_. Until then the link in the
+  file leads to a page that says reporting is off;
+- `/.well-known/gpc.json`: says the site honours Global Privacy Control, which it does.
+
+All are built from the site's and the MCP server's addresses, so a move to a new domain changes them by itself.
+
+**Search engines.** The website serves `/sitemap.xml` (both pages, each naming the other as its translation) and
+`/robots.txt` (keeps crawlers out of `/internal/` and `/count/`, and points to the sitemap), both built from the
+site's address: `PUBLIC_SITE_URL`, or by default the address in `PUBLIC_MCP_URL`. To be found sooner, add the site in
+[Google Search Console](https://search.google.com/search-console) and submit `https://transit.<your-domain>/sitemap.xml`.
 
 Check that no cookie is set, from your laptop:
 

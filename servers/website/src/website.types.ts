@@ -5,11 +5,15 @@ import type { SentBytes } from "./sent-bytes.ts";
 
 export type WebsiteProps = {
   mcpUrl: string;
+  /** The website's public origin, for the sitemap and robots.txt. */
+  siteUrl: string;
   interactions: Interactions;
   sent: SentBytes;
   /** Keeps `/internal/*` from the internet (`@transit/internal`). */
   guard: InternalGuard;
 };
+
+export type TextFileProps = { request: Request; body: string; type: string };
 
 export type PageProps = { request: Request; language: Language };
 

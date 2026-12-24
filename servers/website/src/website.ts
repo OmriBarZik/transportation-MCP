@@ -1,12 +1,16 @@
 import { HEALTH_PATH } from "@transit/internal";
 import { ASSETS, ICONS } from "./assets.ts";
 import { renderNotFound, renderPage } from "./page.ts";
+import { renderLlmsTxt } from "./llms.ts";
+import { renderRobots, renderSitemap } from "./sitemap.ts";
+import { renderGpcJson, renderSecurityTxt } from "./well-known.ts";
 import { sentTypeOf } from "./sent-bytes.ts";
 import type { Language } from "./interactions.types.ts";
 import type {
   HtmlResponseProps,
   Icon,
   IconProps,
+  TextFileProps,
   PageProps,
   WebsiteProps,
 } from "./website.types.ts";
@@ -94,6 +98,10 @@ function asksForPrivacy(request: Request): boolean {
 export class Website {
   private readonly options: WebsiteProps;
   private readonly pages: Record<Language, string>;
+  private readonly sitemap: string;
+  private readonly robots: string;
+  private readonly llms: string;
+  private readonly gpc = renderGpcJson();
 
   constructor(options: WebsiteProps) {
     this.options = options;
@@ -101,6 +109,9 @@ export class Website {
       he: renderPage({ language: "he", mcpUrl: options.mcpUrl }),
       en: renderPage({ language: "en", mcpUrl: options.mcpUrl }),
     };
+    this.sitemap = renderSitemap(options.siteUrl);
+    this.robots = renderRobots(options.siteUrl);
+    this.llms = renderLlmsTxt({ siteUrl: options.siteUrl, mcpUrl: options.mcpUrl });
   }
 
   /** Routes for `Bun.serve({ routes })`. */
@@ -119,6 +130,33 @@ export class Website {
       "/internal/*": (request: Request) => {
         this.options.guard.blocks(request);
         return notFound();
+      },
+      "/sitemap.xml": {
+        GET: (request: Request) =>
+          this.textFile({ request, body: this.sitemap, type: "application/xml; charset=utf-8" }),
+      },
+      // For language models and agents (llmstxt.org).
+      "/llms.txt": {
+        GET: (request: Request) =>
+          this.textFile({ request, body: this.llms, type: "text/plain; charset=utf-8" }),
+      },
+      // RFC 9116: where to report a vulnerability. Rendered per request: it carries a date.
+      "/.well-known/security.txt": {
+        GET: (request: Request) =>
+          this.textFile({
+            request,
+            body: renderSecurityTxt({ siteUrl: this.options.siteUrl, now: new Date() }),
+            type: "text/plain; charset=utf-8",
+          }),
+      },
+      // Global Privacy Control: this site honours the signal (nothing is counted).
+      "/.well-known/gpc.json": {
+        GET: (request: Request) =>
+          this.textFile({ request, body: this.gpc, type: "application/json" }),
+      },
+      "/robots.txt": {
+        GET: (request: Request) =>
+          this.textFile({ request, body: this.robots, type: "text/plain; charset=utf-8" }),
       },
       "/favicon.ico": { GET: (request: Request) => this.icon({ request, icon: ICONS.favicon }) },
       "/apple-touch-icon.png": {
@@ -147,6 +185,22 @@ export class Website {
     const html = this.pages[language];
     this.options.sent.record({ request, type: "page", language, body: html });
     return htmlResponse({ status: 200, html, edgeCache: true });
+  }
+
+  /**
+   * A small text file: the sitemap, robots.txt, llms.txt or a `/.well-known/`
+   * file. They change only with the site's address or a deploy, so browsers and
+   * Cloudflare may keep them for an hour.
+   */
+  private textFile({ request, body, type }: TextFileProps): Response {
+    this.options.sent.record({ request, type: "other", body });
+    return new Response(body, {
+      headers: {
+        "Content-Type": type,
+        "Cache-Control": "public, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
 
   /** An icon, counted as an image. */

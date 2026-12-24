@@ -16,6 +16,9 @@ const configSchema = type({
   // Plain host and path only: it goes into a command people paste into a terminal.
   PUBLIC_MCP_URL:
     "/^https?:\\/\\/[A-Za-z0-9.-]+(:[0-9]+)?(\\/[A-Za-z0-9._~\\/-]*)?$/ = 'http://127.0.0.1:3000/mcp'",
+  // The website's own public address, for the sitemap and robots.txt. Default:
+  // the origin of PUBLIC_MCP_URL (the two share a hostname).
+  "PUBLIC_SITE_URL?": "/^https?:\\/\\/[A-Za-z0-9.-]+(:[0-9]+)?$/",
   // Grafana Cloud, for metrics (@transit/metrics). Off until all three are set.
   "GRAFANA_OTLP_URL?": "string.url",
   "GRAFANA_INSTANCE_ID?": "string",
@@ -26,6 +29,7 @@ const configSchema = type({
   host: env.HOST,
   port: env.PORT,
   mcpUrl: env.PUBLIC_MCP_URL,
+  siteUrl: new URL(env.PUBLIC_SITE_URL ?? env.PUBLIC_MCP_URL).origin,
   metricsTarget: grafanaTarget({
     url: env.GRAFANA_OTLP_URL,
     instanceId: env.GRAFANA_INSTANCE_ID,

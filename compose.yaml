@@ -79,6 +79,8 @@ services:
       dockerfile: servers/website/Dockerfile
     environment:
       PUBLIC_MCP_URL: ${PUBLIC_MCP_URL:-}
+      # For the sitemap and robots.txt; default: the origin of PUBLIC_MCP_URL.
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
       GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
       GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
