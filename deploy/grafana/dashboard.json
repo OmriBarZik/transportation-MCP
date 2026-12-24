@@ -21,6 +21,264 @@
   },
   "panels": [
     {
+      "id": 13,
+      "title": "Reboot needed",
+      "description": "Whether Ubuntu asks for a reboot, usually after a kernel or libc security update. Reported hourly by transit-host-status on the server; nothing reboots on its own. No report: it hasn't run in the last two hours.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "No",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Yes",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "No report"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(last_over_time(host_reboot_required[2h]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 14,
+      "title": "Pending updates",
+      "description": "Updates apt would install now. Security updates install on their own every day (unattended-upgrades), so a security count above 0 for more than a day needs a look; other updates wait for you.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "No report"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (kind) (last_over_time(host_updates_pending[2h]))",
+          "legendFormat": "{{kind}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name"
+      }
+    },
+    {
+      "id": 15,
+      "title": "Kernel",
+      "description": "Whether the running kernel is the newest one installed. A newer one starts only after a reboot.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Newest running",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Newer installed",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "No report"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(last_over_time(host_kernel_outdated[2h]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
+      "id": 16,
+      "title": "Up for",
+      "description": "Time since the server last booted.",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dtdurations",
+          "decimals": 0,
+          "noValue": "No report"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(last_over_time(host_uptime_seconds[2h]))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "none",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
       "id": 1,
       "title": "Tool calls",
       "description": "Total tool calls in the selected time range.",
@@ -31,7 +289,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 5,
         "w": 6,
         "h": 9
       },
@@ -77,7 +335,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 0,
+        "y": 5,
         "w": 18,
         "h": 9
       },
@@ -128,7 +386,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 14,
         "w": 24,
         "h": 8
       },
@@ -179,7 +437,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 22,
         "w": 12,
         "h": 8
       },
@@ -229,7 +487,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 17,
+        "y": 22,
         "w": 12,
         "h": 8
       },
@@ -279,7 +537,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 30,
         "w": 24,
         "h": 8
       },
@@ -330,7 +588,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 33,
+        "y": 38,
         "w": 6,
         "h": 9
       },
@@ -376,7 +634,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 33,
+        "y": 38,
         "w": 10,
         "h": 9
       },
@@ -427,7 +685,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 33,
+        "y": 38,
         "w": 8,
         "h": 9
       },
@@ -478,7 +736,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 42,
+        "y": 47,
         "w": 6,
         "h": 8
       },
@@ -535,7 +793,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 42,
+        "y": 47,
         "w": 18,
         "h": 8
       },
@@ -584,6 +842,107 @@
       "interval": "5m"
     },
     {
+      "id": 17,
+      "title": "Website: bytes sent by kind of file",
+      "description": "Bytes of the response bodies the website sent in the selected time range, by kind of file (pages also by language; not-found is addresses that don't exist, mostly scanners). Only what reaches the server: files Cloudflare answers from its cache never do, so Cloudflare's analytics show the total sent to visitors.",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 55,
+        "w": 8,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "min": 0,
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sort_desc(sum by (type, language) (increase(website_sent_bytes_total[$__range])))",
+          "legendFormat": "{{type}} {{language}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 18,
+      "title": "Website: bytes sent over time by kind of file",
+      "description": "",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 55,
+        "w": 16,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (type) (increase(website_sent_bytes_total[$__interval]))",
+          "legendFormat": "{{type}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "5m"
+    },
+    {
       "id": 12,
       "title": "Traffic by container",
       "description": "In the selected time range. It includes traffic between the containers, such as mcp-server and curlbus-relay, which never leaves the server and costs nothing.",
@@ -594,7 +953,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 50,
+        "y": 64,
         "w": 24,
         "h": 8
       },

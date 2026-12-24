@@ -200,7 +200,7 @@ test("server counts each call of a known tool by name only", async () => {
       config: readConfig({}),
       gtfs: new GtfsStatic({ url: "", maxAgeHours: 24 }),
     }),
-    toolCalls: { add: (attributes) => void counted.push(attributes) },
+    toolCalls: { add: (attributes) => void counted.push(attributes), addAmount: () => undefined },
   });
   const caller = new Client({ name: "test", version: "0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

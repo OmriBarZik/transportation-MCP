@@ -16,6 +16,8 @@ on:
       # Where the counters are.
       - "servers/mcp-server/src/server.ts"
       - "servers/website/src/interactions.ts"
+      - "servers/website/src/sent-bytes.ts"
+      - "servers/website/src/website.ts"
       - "package.json"
       - "bun.lock"
       - "bunfig.toml"

@@ -12,7 +12,8 @@
 #
 #   bootstrap.sh update                           re-apply the root-level setup:
 #                                                 packages, Docker, AppArmor, bws,
-#                                                 ufw, the deploy launcher, SSH
+#                                                 ufw, the deploy launcher, the
+#                                                 host status report, SSH
 #                                                 hardening (only if harden-ssh was run)
 set -euo pipefail
 
@@ -322,6 +323,47 @@ UNIT
   systemctl enable --quiet --now transit-update.timer transit-update.path
 }
 
+# transit-host-status: hourly, and a few minutes after boot, report pending
+# updates, whether a reboot is needed and the kernel's state to Grafana
+# (deploy/host-status.sh). It only reports: rebooting stays a person's decision.
+# It runs root's clone as deploy, the owner of bws.token: nothing it reads needs
+# root, and deploy can't change the code it runs.
+install_host_status() {
+  log "Host status report (transit-host-status.timer)"
+  cat >/etc/systemd/system/transit-host-status.service <<UNIT
+[Unit]
+Description=Report pending updates and reboot status to Grafana (deploy/host-status.sh)
+Wants=network-online.target
+After=network-online.target
+# Nothing to report with until the first deploy has the Bitwarden token.
+ConditionPathExists=$APP_DIR/bws.token
+
+[Service]
+Type=oneshot
+User=$DEPLOY_USER
+ExecStart=/usr/bin/bash $ROOT_REPO/deploy/host-status.sh
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+UNIT
+  cat >/etc/systemd/system/transit-host-status.timer <<'UNIT'
+[Unit]
+Description=Hourly report of pending updates and reboot status
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=1h
+RandomizedDelaySec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl daemon-reload
+  systemctl enable --quiet --now transit-host-status.timer
+}
+
 # Run a command as the deploy user inside its systemd user session (needed for
 # the rootless daemon and `systemctl --user`).
 as_deploy() {
@@ -486,6 +528,7 @@ cmd_setup() {
   fi
   # After the deploy, so its .env write doesn't start an update mid-setup.
   install_auto_update
+  install_host_status
   cat <<NEXT
 
 Setup done. Next (DEPLOY.md):
@@ -523,6 +566,7 @@ cmd_update() {
   setup_rootless_docker
   configure_firewall
   install_auto_update
+  install_host_status
   if [[ -f "$SSH_HARDENING" ]]; then
     apply_ssh_hardening
   fi

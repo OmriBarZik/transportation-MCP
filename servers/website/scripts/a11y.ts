@@ -3,7 +3,8 @@ import { type } from "arktype";
 import { createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { Interactions } from "../src/interactions.ts";
-import { Website, notFound } from "../src/website.ts";
+import { SentBytes } from "../src/sent-bytes.ts";
+import { Website } from "../src/website.ts";
 import type { CheckVisitProps, Visit } from "./a11y.types.ts";
 
 /** WCAG 2.2 up to AA, and axe's own good practices. */
@@ -55,12 +56,13 @@ async function main(): Promise<number> {
   const website = new Website({
     mcpUrl: "https://transit.example.org/mcp",
     interactions: new Interactions({ counter }),
+    sent: new SentBytes({ counter }),
   });
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     routes: website.routes(),
-    fetch: notFound,
+    fetch: website.fallback,
   });
   const visits: Visit[] = PATHS.flatMap((path) =>
     WIDTHS.flatMap((width) => SCHEMES.map((scheme) => ({ path, width, scheme }))),
