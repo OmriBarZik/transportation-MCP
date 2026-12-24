@@ -48,7 +48,7 @@ test("mcp-server stops serving and exits 0 on SIGTERM", async () => {
   });
   const stdout = server.stdout;
   await readUntil({ stream: stdout, text: '"listening"' });
-  expect((await fetch(`http://127.0.0.1:${port}/health`)).status).toBe(200);
+  expect((await fetch(`http://127.0.0.1:${port}/internal/health`)).status).toBe(200);
 
   server.kill("SIGTERM");
 

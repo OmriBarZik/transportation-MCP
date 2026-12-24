@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { createInternalGuard } from "@transit/internal";
+import { silentLogger } from "@transit/logger";
+import { createMetrics } from "@transit/metrics";
 import { CurlbusRelay, notFound } from "../src/relay.ts";
 import type { Server } from "bun";
 
@@ -24,6 +27,10 @@ beforeAll(() => {
     curlbusUrl: upstream.url.origin,
     cacheSeconds: 60,
     upstreamTimeoutMs: 5000,
+    guard: createInternalGuard({
+      metrics: createMetrics({ service: "test", version: "0" }),
+      logger: silentLogger(),
+    }),
   });
   relayServer = Bun.serve({
     hostname: "127.0.0.1",
@@ -68,6 +75,9 @@ test("relay rejects anything that is not GET /stops/<digits>", async () => {
   const post = await fetch(`${relayUrl}/stops/21472`, { method: "POST" });
   expect(post.status).toBe(405);
   await post.text();
-  const health = await fetch(`${relayUrl}/health`);
+  const health = await fetch(`${relayUrl}/internal/health`);
   expect(await health.json()).toEqual({ ok: true });
+  const fromInternet = await fetch(`${relayUrl}/internal/health`, { headers: { "cf-ray": "abc" } });
+  expect(fromInternet.status).toBe(404);
+  await fromInternet.text();
 });

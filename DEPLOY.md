@@ -375,11 +375,18 @@ The `website` container runs with every deploy, but nobody can reach it until yo
    password, and with the Access application of step 7 they get a 403. Without Access anyone can use the server,
    and your MoT key with it, so first add a rate limiting rule for `transit.<your-domain>` in Cloudflare
    (_Security → WAF → Rate limiting rules_).
-5. **Keep Cloudflare from adding cookies or scripts.** Leave _Web Analytics_ (automatic setup) and _Bot Fight Mode_
+5. **Keep the internal paths at the edge too.** Each server's health check is at `/internal/health`, and every
+   server already answers any `/internal/*` request that came through Cloudflare with a plain 404, counts it
+   (_Suspicious activity_ on the dashboard) and logs its path and ray id. As a second wall, have Cloudflare refuse
+   them before they reach the server: in the tunnel's _Public Hostname_ tab, add a route for the same hostname with
+   path `^/internal(/|$)` and service `http_status:404`, **above** the other two. If your dashboard doesn't offer
+   that service type, use _Security → WAF → Custom rules_ instead: _URI Path_ starts with `/internal/` →
+   _Block_ (that answers 403 instead of 404).
+6. **Keep Cloudflare from adding cookies or scripts.** Leave _Web Analytics_ (automatic setup) and _Bot Fight Mode_
    off for the website's hostname. The page's policy blocks the analytics script anyway, but bot protection can set a
    `__cf_bm` cookie, and the page says there are none.
 
-6. **Let Cloudflare keep the pages.** The pages are the same for every visitor, so the website tells Cloudflare it may
+7. **Let Cloudflare keep the pages.** The pages are the same for every visitor, so the website tells Cloudflare it may
    keep them for 6 hours (`Cloudflare-CDN-Cache-Control: max-age=21600`), while browsers still check with every
    visit. Cloudflare doesn't cache HTML unless a rule says so, so add one: _Caching → Cache Rules → Create rule_,
    name `website pages`, when _Hostname_ equals `transit.<your-domain>` **and** _URI Path_ does not start with
@@ -387,7 +394,7 @@ The `website` container runs with every deploy, but nobody can reach it until yo
    _Browser TTL_ → _Respect origin_. Nothing else is kept: a 404, `/health` and `/count` say `no-store`, the MCP
    is outside the rule, and files under `/assets/` were already cached. To check, load a page twice and look for
    `cf-cache-status: HIT` in the response headers.
-7. **Purge on every deploy that changes the website.** CD then drops the cached pages, so a deploy shows at once and
+8. **Purge on every deploy that changes the website.** CD then drops the cached pages, so a deploy shows at once and
    not after 6 hours. In Cloudflare, _My Profile → API Tokens → Create Token → Custom token_: permission
    _Zone → Cache Purge → Purge_, zone resources _Include → Specific zone →_ your domain, nothing else. In GitHub,
    in the `production` environment, add it as the **secret** `CLOUDFLARE_CACHE_PURGE_TOKEN`, and add two
@@ -400,6 +407,7 @@ Check that no cookie is set, from your laptop:
 
 ```sh
 curl -sI https://<your-domain>/ | grep -i set-cookie     # prints nothing
+curl -s -o /dev/null -w '%{http_code}\n' https://<your-domain>/internal/health   # 404
 ```
 
 ## Using it

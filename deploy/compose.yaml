@@ -109,7 +109,7 @@ services:
       - gtfs-cache:/app/.cache
       # Learned train platforms (SQLite), kept across deploys; backed up nightly.
       - transit-data:/app/.data
-    # The image's HEALTHCHECK runs `mcp-server --healthcheck` (GET /health).
+    # The image's HEALTHCHECK runs `mcp-server --healthcheck` (GET /internal/health).
     healthcheck: *fast-start
     stop_grace_period: 15s
     depends_on:
@@ -133,7 +133,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-}
     mem_limit: 128m
     networks: [web]
-    # The image's HEALTHCHECK runs `website --healthcheck` (GET /health).
+    # The image's HEALTHCHECK runs `website --healthcheck` (GET /internal/health).
     healthcheck: *fast-start
     stop_grace_period: 15s
 
@@ -151,7 +151,8 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:3000/health"]
+      test:
+        ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:3000/internal/health"]
       interval: 30s
       timeout: 5s
       retries: 3

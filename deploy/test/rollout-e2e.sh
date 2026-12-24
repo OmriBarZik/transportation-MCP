@@ -7,7 +7,7 @@
 #
 # ghcr.io/omribarzik/transportation-mcp/{mcp-server,curlbus-relay,website}:<tag> must
 # exist locally for the three tags; <broken-tag>'s mcp-server must never turn
-# healthy. While probes request /health every 0.1s, both through the compose
+# healthy. While probes request /internal/health every 0.1s, both through the compose
 # network by service name (as cloudflared does) and through the host's
 # 127.0.0.1:3000 (as the SSH tunnel does), it:
 #
@@ -99,7 +99,7 @@ IMAGE_TAG="$old_tag" "${old_compose[@]}" up --detach --wait --wait-timeout 180
 # the first refuses (an old container that is stopping).
 docker run --detach --name "$project-probe" --network "${project}_default" --entrypoint sh \
   "$PROBE_IMAGE" -c 'while :; do
-      if out="$(curl -fsS -m 10 -o /dev/null http://mcp-server:3000/health 2>&1)"; then echo ok; else echo "FAIL $(date +%T) $out"; fi
+      if out="$(curl -fsS -m 10 -o /dev/null http://mcp-server:3000/internal/health 2>&1)"; then echo ok; else echo "FAIL $(date +%T) $out"; fi
       sleep 0.1
     done' >/dev/null
 # As the SSH tunnel: the host's loopback port. One retry (see above), kept in a
@@ -107,7 +107,7 @@ docker run --detach --name "$project-probe" --network "${project}_default" --ent
 host_log="$work/host-probe.log"
 host_retries="$work/host-retries.log"
 : >"$host_retries"
-host_request() { curl -fsS -m 10 -o /dev/null http://127.0.0.1:3000/health 2>&1; }
+host_request() { curl -fsS -m 10 -o /dev/null http://127.0.0.1:3000/internal/health 2>&1; }
 (while :; do
   if out="$(host_request)"; then
     echo ok

@@ -114,9 +114,10 @@ test("purge-cache purges exactly the pages the website serves", () => {
     mcpUrl: "https://transit.example.org/mcp",
     interactions: new Interactions({ counter }),
     sent: new SentBytes({ counter }),
+    guard: { blocks: () => false },
   }).routes();
   const pages = Object.keys(routes).filter(
-    (path) => !path.includes(":") && !/\.|^\/health$/.test(path),
+    (path) => !path.includes(":") && !path.includes(".") && !path.startsWith("/internal"),
   );
   expect(listed.toSorted()).toEqual(pages.toSorted());
 });

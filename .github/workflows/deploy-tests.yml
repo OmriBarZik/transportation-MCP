@@ -83,7 +83,7 @@ jobs:
           for image in mcp-server curlbus-relay website; do
             ref=ghcr.io/omribarzik/transportation-mcp/$image
             docker tag "$ref:sha-0ld0000" "$ref:sha-new0000"
-            printf 'FROM %s\nHEALTHCHECK --interval=30s --timeout=5s CMD ["/app/%s", "--healthcheck", "--url=http://127.0.0.1:9/health"]\n' \
+            printf 'FROM %s\nHEALTHCHECK --interval=30s --timeout=5s CMD ["/app/%s", "--healthcheck", "--url=http://127.0.0.1:9/internal/health"]\n' \
               "$ref:sha-0ld0000" "$image" | docker build --quiet --tag "$ref:sha-broken0" -
           done
       - name: deploy/test/rollout-e2e.sh
