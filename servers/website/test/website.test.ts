@@ -4,6 +4,7 @@ import { readConfig } from "../src/config.ts";
 import { APPS, INTERACTION_SERIES, Interactions } from "../src/interactions.ts";
 import { copyText } from "../src/page.ts";
 import { SENT_SERIES, SENT_TYPES, SentBytes, sentTypeOf } from "../src/sent-bytes.ts";
+import { renderSitemap } from "../src/sitemap.ts";
 import { Website } from "../src/website.ts";
 import type { AddAmountProps, Attributes } from "@transit/metrics";
 import type { Server } from "bun";
@@ -40,6 +41,7 @@ const sentCounter = {
 beforeAll(() => {
   const website = new Website({
     mcpUrl: MCP_URL,
+    siteUrl: "https://transit.example.org",
     interactions: new Interactions({ counter }),
     sent: new SentBytes({ counter: sentCounter }),
   });
@@ -418,4 +420,45 @@ test("website says live times come through curlbus for now, and direct SIRI is i
   expect(english).toContain("For now through curlbus");
   expect(english).toContain("working on it");
   expect(english).not.toContain("The operators’ GPS, through");
+});
+
+test("website serves a sitemap of both pages, each naming the other as its translation", async () => {
+  const response = await fetch(`${origin}/sitemap.xml`);
+  expect(response.headers.get("content-type")).toBe("application/xml; charset=utf-8");
+  expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+  const xml = await response.text();
+  expect([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual([
+    "https://transit.example.org/",
+    "https://transit.example.org/en",
+  ]);
+  for (const hreflang of ["he", "en", "x-default"]) {
+    expect(xml.match(new RegExp(`hreflang="${hreflang}"`, "g"))).toHaveLength(2);
+  }
+  expect(xml).toContain('hreflang="en" href="https://transit.example.org/en"');
+});
+
+test("website robots.txt keeps crawlers out of internal paths and the counter, and names the sitemap", async () => {
+  const response = await fetch(`${origin}/robots.txt`);
+  expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+  const text = await response.text();
+  expect(text).toContain("Disallow: /internal/");
+  expect(text).toContain("Disallow: /count/");
+  expect(text).toContain("Sitemap: https://transit.example.org/sitemap.xml");
+  expect(text).not.toMatch(/Disallow: \/\s*$/m);
+});
+
+test("renderSitemap escapes the address, and readConfig takes the site from the MCP address by default", () => {
+  expect(renderSitemap("https://a.example")).toContain("<loc>https://a.example/</loc>");
+  expect(readConfig({ PUBLIC_MCP_URL: "https://transit.example.org/mcp" }).siteUrl).toBe(
+    "https://transit.example.org",
+  );
+  expect(
+    readConfig({
+      PUBLIC_MCP_URL: "https://transit.example.org/mcp",
+      PUBLIC_SITE_URL: "https://www.example.org",
+    }).siteUrl,
+  ).toBe("https://www.example.org");
+  expect(() => readConfig({ PUBLIC_SITE_URL: "https://www.example.org/path" })).toThrow(
+    "PUBLIC_SITE_URL",
+  );
 });

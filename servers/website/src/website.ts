@@ -1,11 +1,13 @@
 import { ASSETS, ICONS } from "./assets.ts";
 import { renderNotFound, renderPage } from "./page.ts";
+import { renderRobots, renderSitemap } from "./sitemap.ts";
 import { sentTypeOf } from "./sent-bytes.ts";
 import type { Language } from "./interactions.types.ts";
 import type {
   HtmlResponseProps,
   Icon,
   IconProps,
+  TextFileProps,
   PageProps,
   WebsiteProps,
 } from "./website.types.ts";
@@ -77,6 +79,8 @@ function asksForPrivacy(request: Request): boolean {
 export class Website {
   private readonly options: WebsiteProps;
   private readonly pages: Record<Language, string>;
+  private readonly sitemap: string;
+  private readonly robots: string;
 
   constructor(options: WebsiteProps) {
     this.options = options;
@@ -84,6 +88,8 @@ export class Website {
       he: renderPage({ language: "he", mcpUrl: options.mcpUrl }),
       en: renderPage({ language: "en", mcpUrl: options.mcpUrl }),
     };
+    this.sitemap = renderSitemap(options.siteUrl);
+    this.robots = renderRobots(options.siteUrl);
   }
 
   /** Routes for `Bun.serve({ routes })`. */
@@ -94,6 +100,14 @@ export class Website {
       // Docker's health probe, from inside the container: not traffic, so not counted.
       "/health": {
         GET: () => Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } }),
+      },
+      "/sitemap.xml": {
+        GET: (request: Request) =>
+          this.textFile({ request, body: this.sitemap, type: "application/xml; charset=utf-8" }),
+      },
+      "/robots.txt": {
+        GET: (request: Request) =>
+          this.textFile({ request, body: this.robots, type: "text/plain; charset=utf-8" }),
       },
       "/favicon.ico": { GET: (request: Request) => this.icon({ request, icon: ICONS.favicon }) },
       "/apple-touch-icon.png": {
@@ -122,6 +136,21 @@ export class Website {
     const html = this.pages[language];
     this.options.sent.record({ request, type: "page", language, body: html });
     return htmlResponse({ status: 200, html });
+  }
+
+  /**
+   * The sitemap or robots.txt. Both change only with the site's address, so
+   * browsers and Cloudflare may keep them for an hour.
+   */
+  private textFile({ request, body, type }: TextFileProps): Response {
+    this.options.sent.record({ request, type: "other", body });
+    return new Response(body, {
+      headers: {
+        "Content-Type": type,
+        "Cache-Control": "public, max-age=3600",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
 
   /** An icon, counted as an image. */

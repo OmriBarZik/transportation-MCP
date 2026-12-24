@@ -2,7 +2,15 @@ import type { Interactions } from "./interactions.ts";
 import type { Language } from "./interactions.types.ts";
 import type { SentBytes } from "./sent-bytes.ts";
 
-export type WebsiteProps = { mcpUrl: string; interactions: Interactions; sent: SentBytes };
+export type WebsiteProps = {
+  mcpUrl: string;
+  /** The website's public origin, for the sitemap and robots.txt. */
+  siteUrl: string;
+  interactions: Interactions;
+  sent: SentBytes;
+};
+
+export type TextFileProps = { request: Request; body: string; type: string };
 
 export type PageProps = { request: Request; language: Language };
 

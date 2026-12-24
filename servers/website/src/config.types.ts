@@ -7,6 +7,8 @@ export type WebsiteConfig = {
   port: number;
   /** The MCP server's address, shown on the page for people to copy. */
   mcpUrl: string;
+  /** The website's public origin (`https://host`), for the sitemap and robots.txt. */
+  siteUrl: string;
   /** Where metrics are sent; undefined turns them off. */
   metricsTarget?: GrafanaTarget;
   logLevel: LogLevel;

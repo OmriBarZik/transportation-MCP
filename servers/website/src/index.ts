@@ -74,7 +74,12 @@ function serve(): void {
     }),
   });
   metrics.start();
-  const website = new Website({ mcpUrl: config.mcpUrl, interactions, sent });
+  const website = new Website({
+    mcpUrl: config.mcpUrl,
+    siteUrl: config.siteUrl,
+    interactions,
+    sent,
+  });
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,

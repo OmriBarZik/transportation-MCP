@@ -378,6 +378,11 @@ The `website` container runs with every deploy, but nobody can reach it until yo
    off for the website's hostname. The page's policy blocks the analytics script anyway, but bot protection can set a
    `__cf_bm` cookie, and the page says there are none.
 
+**Search engines.** The website serves `/sitemap.xml` (both pages, each naming the other as its translation) and
+`/robots.txt` (keeps crawlers out of `/internal/` and `/count/`, and points to the sitemap), both built from the
+site's address: `PUBLIC_SITE_URL`, or by default the address in `PUBLIC_MCP_URL`. To be found sooner, add the site in
+[Google Search Console](https://search.google.com/search-console) and submit `https://transit.<your-domain>/sitemap.xml`.
+
 Check that no cookie is set, from your laptop:
 
 ```sh
