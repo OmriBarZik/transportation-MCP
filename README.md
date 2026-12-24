@@ -212,12 +212,13 @@ server, every variable comes from Bitwarden Secrets Manager ([DEPLOY.md](DEPLOY.
 
 **website**
 
-| Variable                                                   | Default                     | Description                                                           |
-| ---------------------------------------------------------- | --------------------------- | --------------------------------------------------------------------- |
-| `HOST` / `PORT`                                            | `127.0.0.1` / `3002`        | Listen address                                                        |
-| `PUBLIC_MCP_URL`                                           | `http://127.0.0.1:3000/mcp` | The MCP server's public address, shown on the page for people to copy |
-| `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                           | Same as the MCP server                                                |
-| `LOG_LEVEL` / `LOG_FORMAT`                                 | `info` / `pretty` (`json`…) | Same as the MCP server                                                |
+| Variable                                                   | Default                     | Description                                                                           |
+| ---------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------- |
+| `HOST` / `PORT`                                            | `127.0.0.1` / `3002`        | Listen address                                                                        |
+| `PUBLIC_MCP_URL`                                           | `http://127.0.0.1:3000/mcp` | The MCP server's public address, shown on the page for people to copy                 |
+| `PUBLIC_SITE_URL`                                          | origin of `PUBLIC_MCP_URL`  | The website's public address (`https://<host>`), for `/sitemap.xml` and `/robots.txt` |
+| `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                           | Same as the MCP server                                                                |
+| `LOG_LEVEL` / `LOG_FORMAT`                                 | `info` / `pretty` (`json`…) | Same as the MCP server                                                                |
 
 Proxies: Bun's `fetch` honours `HTTPS_PROXY` / `HTTP_PROXY` / `NO_PROXY` natively.
 

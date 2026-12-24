@@ -77,6 +77,7 @@ function serve(): void {
   metrics.start();
   const website = new Website({
     mcpUrl: config.mcpUrl,
+    siteUrl: config.siteUrl,
     interactions,
     sent,
     guard: createInternalGuard({ metrics, logger: logger.child("internal") }),

@@ -13,7 +13,7 @@ import type {
   StepProps,
 } from "./page.types.ts";
 
-const REPOSITORY = "https://github.com/OmriBarZik/transportation-MCP";
+export const REPOSITORY = "https://github.com/OmriBarZik/transportation-MCP";
 /** The sample board's clock starts at 17:00. */
 const SAMPLE_HOUR = 17;
 const SAMPLE_TIMES: SampleTimes[] = [

@@ -56,6 +56,7 @@ async function main(): Promise<number> {
   });
   const website = new Website({
     mcpUrl: "https://transit.example.org/mcp",
+    siteUrl: "https://transit.example.org",
     interactions: new Interactions({ counter }),
     sent: new SentBytes({ counter }),
     guard: createInternalGuard({
