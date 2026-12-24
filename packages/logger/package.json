@@ -2,7 +2,7 @@
   "name": "@transit/logger",
   "version": "0.1.0",
   "private": true,
-  "description": "Leveled, structured console logger shared by the transit servers",
+  "description": "Leveled, structured console logger shared by the transit servers, with an optional shipper to Grafana Cloud (OTLP logs)",
   "license": "MIT",
   "type": "module",
   "exports": {

@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { createLogger } from "@transit/logger";
+import { createLogShipper, createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { readConfig } from "./config.ts";
 import { CurlbusRelay, notFound } from "./relay.ts";
@@ -13,12 +13,14 @@ const RELAY_VERSION = "0.1.0";
  * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
  * mid-request when Docker's stop timeout runs out.
  */
-function stopOnSignal({ server, metrics, logger }: StopOnSignalProps): void {
+function stopOnSignal({ server, metrics, logs, logger }: StopOnSignalProps): void {
   const stop = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info("stopping", { signal });
     await server.stop();
     // After the last request, so its counts are in the final values sent.
     await metrics.stop();
+    // Last, so the lines about stopping are sent too.
+    await logs.stop();
     process.exit(0);
   };
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
@@ -29,10 +31,24 @@ function stopOnSignal({ server, metrics, logger }: StopOnSignalProps): void {
 /** Start the relay on RELAY_HOST:RELAY_PORT, routed by Bun's router (see `CurlbusRelay.routes`). */
 function serve(): void {
   const config = readConfig();
+  // Writes only to the container's output: the log shipper reports its own trouble here.
+  const local = createLogger({
+    scope: "curlbus-relay",
+    level: config.logLevel,
+    format: config.logFormat,
+  });
+  const logs = createLogShipper({
+    service: "curlbus-relay",
+    version: RELAY_VERSION,
+    target: config.metricsTarget,
+    logger: local.child("logs"),
+  });
+  logs.start();
   const logger = createLogger({
     scope: "curlbus-relay",
     level: config.logLevel,
     format: config.logFormat,
+    shipper: logs,
   });
   const relay = new CurlbusRelay({
     curlbusUrl: config.curlbusUrl,
@@ -56,7 +72,7 @@ function serve(): void {
     routes: relay.routes(),
     fetch: notFound,
   });
-  stopOnSignal({ server, metrics, logger });
+  stopOnSignal({ server, metrics, logs, logger });
   logger.info("listening", { url: server.url.href, upstream: config.curlbusUrl });
 }
 
