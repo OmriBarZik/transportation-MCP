@@ -4,7 +4,10 @@ import { readConfig } from "../src/config.ts";
 import { APPS, INTERACTION_SERIES, Interactions } from "../src/interactions.ts";
 import { copyText } from "../src/page.ts";
 import { SENT_SERIES, SENT_TYPES, SentBytes, sentTypeOf } from "../src/sent-bytes.ts";
+import { LLMS_TOOLS } from "../src/llms.ts";
 import { renderSitemap } from "../src/sitemap.ts";
+import { renderSecurityTxt } from "../src/well-known.ts";
+import { TOOLS } from "../../mcp-server/src/tools/index.ts";
 import { Website } from "../src/website.ts";
 import { createInternalGuard } from "@transit/internal";
 import { createLogger } from "@transit/logger";
@@ -505,4 +508,52 @@ test("website answers its health check from inside, and a plain 404 from the int
   expect(guardLines.at(-1)).toContain("/internal/metrics");
   expect(guardLines.at(-1)).toContain("8f1e2d3c4b5a6978-TLV");
   expect(guardLines.join("\n")).not.toContain("203.0.113.9");
+});
+
+test("website llms.txt describes the server for agents, from the configured addresses", async () => {
+  const response = await fetch(`${origin}/llms.txt`);
+  expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+  expect(response.headers.get("cache-control")).toBe("public, max-age=3600");
+  const text = await response.text();
+  expect(text.split("\n")[0]).toBe("# Israel Transit MCP");
+  expect(text).toMatch(/^> .+/m);
+  expect(text).toContain(`MCP address (Streamable HTTP, no authentication): ${MCP_URL}`);
+  expect(text).toContain("](https://transit.example.org/)");
+  expect(text).toContain("](https://transit.example.org/en)");
+  for (const heading of ["## Connect", "## Tools", "## Data sources", "## Pages", "## Optional"]) {
+    expect(text).toContain(`\n${heading}\n`);
+  }
+});
+
+test("llms.txt lists exactly the MCP server's tools", () => {
+  expect(LLMS_TOOLS.map(([name]) => name)).toEqual(TOOLS.map((tool) => tool.listing.name));
+});
+
+test("website security.txt follows RFC 9116, with no personal address", async () => {
+  const response = await fetch(`${origin}/.well-known/security.txt`);
+  expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+  const text = await response.text();
+  expect(text).toContain(
+    "Contact: https://github.com/OmriBarZik/transportation-MCP/security/advisories/new",
+  );
+  expect(text).toContain("Preferred-Languages: he, en");
+  expect(text).toContain("Canonical: https://transit.example.org/.well-known/security.txt");
+  expect(text).not.toMatch(/mailto:|@/);
+  const expires = Date.parse(/^Expires: (.+)$/m.exec(text)?.[1] ?? "");
+  expect(expires - Date.now()).toBeGreaterThan(300 * 86_400_000);
+  expect(expires - Date.now()).toBeLessThan(365 * 86_400_000);
+});
+
+test("renderSecurityTxt counts the expiry from the day it is asked", () => {
+  const text = renderSecurityTxt({
+    siteUrl: "https://a.example",
+    now: new Date("2027-03-01T15:30:00Z"),
+  });
+  expect(text).toContain("Expires: 2028-02-24T00:00:00Z");
+});
+
+test("website gpc.json says it honours Global Privacy Control", async () => {
+  const response = await fetch(`${origin}/.well-known/gpc.json`);
+  expect(response.headers.get("content-type")).toBe("application/json");
+  expect(await response.json()).toMatchObject({ gpc: true });
 });

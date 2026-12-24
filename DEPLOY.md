@@ -385,6 +385,18 @@ The `website` container runs with every deploy, but nobody can reach it until yo
    off for the website's hostname. The page's policy blocks the analytics script anyway, but bot protection can set a
    `__cf_bm` cookie, and the page says there are none.
 
+**Files for search engines, agents and security researchers.** Besides the pages, the website serves:
+
+- `/sitemap.xml` and `/robots.txt` (below);
+- `/llms.txt` ([llmstxt.org](https://llmstxt.org)): the project, the MCP address, the tools and the data sources in plain
+  Markdown, for language models and agents;
+- `/.well-known/security.txt` (RFC 9116): reports go to the repository's private vulnerability reporting. **Turn it
+  on once**: GitHub, _Settings → Code security → Private vulnerability reporting → Enable_. Until then the link in the
+  file leads to a page that says reporting is off;
+- `/.well-known/gpc.json`: says the site honours Global Privacy Control, which it does.
+
+All are built from the site's and the MCP server's addresses, so a move to a new domain changes them by itself.
+
 **Search engines.** The website serves `/sitemap.xml` (both pages, each naming the other as its translation) and
 `/robots.txt` (keeps crawlers out of `/internal/` and `/count/`, and points to the sitemap), both built from the
 site's address: `PUBLIC_SITE_URL`, or by default the address in `PUBLIC_MCP_URL`. To be found sooner, add the site in
