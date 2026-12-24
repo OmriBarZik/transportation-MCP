@@ -9,6 +9,10 @@
 - `bunfig.toml` refuses packages published less than 3 days ago and installs with the isolated linker; no
   dependency install scripts run (`trustedDependencies` is empty). Add a dependency with `bun add <pkg>` inside
   the workspace that uses it.
+- **Dependabot** (`.github/dependabot.yml`) opens grouped PRs every Sunday for npm packages, the base images,
+  the compose images and the GitHub Actions (SHA pins kept), each release at least 7 days old. Review and merge
+  them like any PR. A new `oven/bun` image needs `.bun-version` (and the version named here and in `README.md`)
+  raised in the same PR; `deploy/test/versions.test.ts` fails until they match.
 - Bun's own tooling does the rest: **`bun check`** type checks (the errors tsc reports), **`bun lint`** lints
   (type-aware, rules in `bunfig.toml` → `[lint]`; any warning fails CI) and **`bun fmt`** formats TS, JSON, YAML
   and Markdown (`[fmt]`).
