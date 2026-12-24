@@ -77,6 +77,11 @@ else
   echo "skipped: CPU and memory (this host has cgroup v1)"
 fi
 
+# Each server says when it started (a restart shows as a new value), within the last 10 minutes.
+for job in curlbus-relay mcp-server website; do
+  expect "time() - process_start_time_seconds{job=\"$job\"} < 600"
+done
+
 # Traffic does not depend on the cgroup version.
 for job in curlbus-relay mcp-server website; do
   for direction in receive transmit; do

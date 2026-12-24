@@ -143,7 +143,7 @@ The script:
   profile for `rootlesskit`, which Ubuntu requires);
 - enables ufw (SSH only, rate-limited), unattended upgrades and the kernel hardening settings;
 - installs the deploy launcher and the automatic root-level updates (`transit-update.timer` and
-  `transit-update.path`), and the hourly host status report to Grafana (`transit-host-status.timer`,
+  `transit-update.path`), and the host status report to Grafana every 15 minutes (`transit-host-status.timer`,
   see [Updates and reboots](#updates-and-reboots));
 - runs a first deploy of the current `main` only if `/opt/transit/bws.token` already exists. On a new
   server it doesn't yet: the first deploy is the `transit-deploy` at the end of step 4.
@@ -511,19 +511,29 @@ shows one server.
 
 Security updates install on their own every day (unattended-upgrades), but nothing ever reboots the server, so
 a new kernel or libc only takes effect when you reboot it. `transit-host-status.timer` reports, a few minutes
-after boot and then hourly, to the same Grafana stack as the containers (the same three `GRAFANA_*` variables
+after boot and then every 15 minutes, to the same Grafana stack as the containers (the same three `GRAFANA_*` variables
 from Bitwarden, read with `bws run`):
 
 - `host_reboot_required`: 1 when Ubuntu asks for a reboot (`/var/run/reboot-required` exists);
 - `host_updates_pending{kind="security"|"other"}`: updates apt would install now;
 - `host_kernel_outdated`: 1 when a newer kernel is installed than the one running;
-- `host_uptime_seconds`: time since the last boot.
+- `host_uptime_seconds`: time since the last boot, and `host_boot_time_seconds`: when it booted;
+- `container_running{service=…}`: 1 when a container of that compose service runs;
+- `container_crash_restarts_total{service=…}`: times Docker restarted a container after it crashed or was
+  killed for memory (`restart: unless-stopped`). A deploy or a reboot doesn't count; the totals are kept in
+  `/var/lib/transit-host-status`.
 
 The top row of the dashboard shows them: _Reboot needed_, _Pending updates_, _Kernel_ and _Up for_. It only
 reports; when to reboot is yours (`sudo reboot`, best at night, when few people use the MCP). _No report_ means
 it hasn't sent in two hours: check `journalctl -u transit-host-status -n 20`. It runs as `deploy` from root's
 clone of `main` (nothing it reads needs root), and arrives with the next daily `transit-update`, so nothing has
 to be run by hand.
+
+**Crash, deploy or reboot?** Each server also sends `process_start_time_seconds` with its metrics, so every
+start is in Grafana within a minute. The dashboard marks the time charts (toggles at the top): blue when a
+server started, orange when Docker restarted one after a crash, red when the server rebooted. A blue marker
+with neither is a deploy. _Restarts in the selected range_ counts the same, and _Containers running_ shows
+what runs now.
 
 ```sh
 systemctl list-timers transit-host-status.timer   # next run
