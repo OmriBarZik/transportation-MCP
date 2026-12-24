@@ -1,4 +1,5 @@
 import { parseArgs } from "node:util";
+import { HEALTH_PATH, createInternalGuard } from "@transit/internal";
 import { createLogShipper, createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { readConfig } from "./config.ts";
@@ -50,18 +51,19 @@ function serve(): void {
     format: config.logFormat,
     shipper: logs,
   });
-  const relay = new CurlbusRelay({
-    curlbusUrl: config.curlbusUrl,
-    cacheSeconds: config.cacheSeconds,
-    upstreamTimeoutMs: config.upstreamTimeoutMs,
-    logger: logger.child("relay"),
-  });
-  // The relay counts nothing of its own: this sends its container's CPU and memory.
+  // The relay counts only refused internal requests: this mostly sends its container's CPU and memory.
   const metrics = createMetrics({
     service: "curlbus-relay",
     version: RELAY_VERSION,
     target: config.metricsTarget,
     logger: logger.child("metrics"),
+  });
+  const relay = new CurlbusRelay({
+    curlbusUrl: config.curlbusUrl,
+    cacheSeconds: config.cacheSeconds,
+    upstreamTimeoutMs: config.upstreamTimeoutMs,
+    guard: createInternalGuard({ metrics, logger: logger.child("internal") }),
+    logger: logger.child("relay"),
   });
   metrics.start();
   const server = Bun.serve({
@@ -77,7 +79,7 @@ function serve(): void {
 }
 
 /**
- * `--healthcheck [--url=…] [--timeout-ms=…]`: probe /health and exit 0/1.
+ * `--healthcheck [--url=…] [--timeout-ms=…]`: probe /internal/health and exit 0/1.
  * The image is distroless (no shell, curl or wget), so Docker's HEALTHCHECK
  * runs the binary itself. Both settings are flags, so the probe needs no
  * environment; by default it checks this relay's own address.
@@ -92,11 +94,11 @@ async function healthcheck(options: HealthcheckProps): Promise<number> {
   }
 }
 
-/** This relay's own /health URL (0.0.0.0 is not connectable, so probe loopback instead). */
+/** This relay's own health URL (0.0.0.0 is not connectable, so probe loopback instead). */
 function defaultHealthUrl(): string {
   const config = readConfig();
   const host = config.host === "0.0.0.0" ? "127.0.0.1" : config.host;
-  return `http://${host}:${config.port}/health`;
+  return `http://${host}:${config.port}${HEALTH_PATH}`;
 }
 
 const { values: flags } = parseArgs({

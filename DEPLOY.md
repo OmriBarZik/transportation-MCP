@@ -375,7 +375,14 @@ The `website` container runs with every deploy, but nobody can reach it until yo
    password, and with the Access application of step 7 they get a 403. Without Access anyone can use the server,
    and your MoT key with it, so first add a rate limiting rule for `transit.<your-domain>` in Cloudflare
    (_Security → WAF → Rate limiting rules_).
-5. **Keep Cloudflare from adding cookies or scripts.** Leave _Web Analytics_ (automatic setup) and _Bot Fight Mode_
+5. **Keep the internal paths at the edge too.** Each server's health check is at `/internal/health`, and every
+   server already answers any `/internal/*` request that came through Cloudflare with a plain 404, counts it
+   (_Suspicious activity_ on the dashboard) and logs its path and ray id. As a second wall, have Cloudflare refuse
+   them before they reach the server: in the tunnel's _Public Hostname_ tab, add a route for the same hostname with
+   path `^/internal(/|$)` and service `http_status:404`, **above** the other two. If your dashboard doesn't offer
+   that service type, use _Security → WAF → Custom rules_ instead: _URI Path_ starts with `/internal/` →
+   _Block_ (that answers 403 instead of 404).
+6. **Keep Cloudflare from adding cookies or scripts.** Leave _Web Analytics_ (automatic setup) and _Bot Fight Mode_
    off for the website's hostname. The page's policy blocks the analytics script anyway, but bot protection can set a
    `__cf_bm` cookie, and the page says there are none.
 
@@ -383,6 +390,7 @@ Check that no cookie is set, from your laptop:
 
 ```sh
 curl -sI https://<your-domain>/ | grep -i set-cookie     # prints nothing
+curl -s -o /dev/null -w '%{http_code}\n' https://<your-domain>/internal/health   # 404
 ```
 
 ## Using it

@@ -47,9 +47,9 @@ jobs:
           PORT=3100 servers/mcp-server/dist/mcp-server &
           PORT=3102 servers/website/dist/website &
           sleep 2
-          servers/curlbus-relay/dist/curlbus-relay --healthcheck --url=http://127.0.0.1:3101/health
-          servers/mcp-server/dist/mcp-server --healthcheck --url=http://127.0.0.1:3100/health
-          servers/website/dist/website --healthcheck --url=http://127.0.0.1:3102/health
+          servers/curlbus-relay/dist/curlbus-relay --healthcheck --url=http://127.0.0.1:3101/internal/health
+          servers/mcp-server/dist/mcp-server --healthcheck --url=http://127.0.0.1:3100/internal/health
+          servers/website/dist/website --healthcheck --url=http://127.0.0.1:3102/internal/health
 
   docker:
     name: Build image (${{ matrix.package }})

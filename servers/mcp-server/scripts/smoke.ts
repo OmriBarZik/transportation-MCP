@@ -45,7 +45,7 @@ function print(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
-/** Start `bun src/index.ts` in a server package and wait until its /health answers. */
+/** Start `bun src/index.ts` in a server package and wait until its /internal/health answers. */
 async function startServer({ name, cwd, baseUrl, env }: StartServerProps): Promise<Subprocess> {
   const child = Bun.spawn([process.execPath, "src/index.ts"], {
     cwd,
@@ -54,7 +54,7 @@ async function startServer({ name, cwd, baseUrl, env }: StartServerProps): Promi
   });
   for (let attempt = 0; attempt < 100; attempt++) {
     try {
-      const health = await fetch(`${baseUrl}/health`);
+      const health = await fetch(`${baseUrl}/internal/health`);
       if (health.ok) {
         return child;
       }
