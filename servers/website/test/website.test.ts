@@ -6,6 +6,9 @@ import { copyText } from "../src/page.ts";
 import { SENT_SERIES, SENT_TYPES, SentBytes, sentTypeOf } from "../src/sent-bytes.ts";
 import { renderSitemap } from "../src/sitemap.ts";
 import { Website } from "../src/website.ts";
+import { createInternalGuard } from "@transit/internal";
+import { createLogger } from "@transit/logger";
+import { createMetrics } from "@transit/metrics";
 import type { AddAmountProps, Attributes } from "@transit/metrics";
 import type { Server } from "bun";
 import type { ContrastProps, CountProps, SentEntry } from "./website.test.types.ts";
@@ -15,6 +18,7 @@ const PAGES = ["/", "/en"];
 
 let counted: Attributes[] = [];
 let sentCounted: SentEntry[] = [];
+let guardLines: string[] = [];
 let server: Server<undefined>;
 let origin: string;
 
@@ -27,6 +31,11 @@ const counter = {
     throw new Error("interactions are counted one at a time");
   },
 };
+
+/** Keep a line the internal guard logged. */
+function keepGuardLine(line: string): void {
+  guardLines.push(line);
+}
 
 /** The counter of bytes sent, kept in memory. */
 const sentCounter = {
@@ -44,6 +53,18 @@ beforeAll(() => {
     siteUrl: "https://transit.example.org",
     interactions: new Interactions({ counter }),
     sent: new SentBytes({ counter: sentCounter }),
+    guard: createInternalGuard({
+      metrics: createMetrics({ service: "test", version: "0" }),
+      logger: createLogger({
+        scope: "test",
+        sink: {
+          debug: keepGuardLine,
+          info: keepGuardLine,
+          warn: keepGuardLine,
+          error: keepGuardLine,
+        },
+      }),
+    }),
   });
   server = Bun.serve({
     hostname: "127.0.0.1",
@@ -57,6 +78,7 @@ beforeAll(() => {
 beforeEach(() => {
   counted = [];
   sentCounted = [];
+  guardLines = [];
 });
 
 afterAll(async () => {
@@ -119,7 +141,7 @@ function themes(): Record<string, string>[] {
 }
 
 test("website sets no cookie on any address", async () => {
-  for (const path of [...PAGES, "/missing", "/health", "/assets/x/site.css"]) {
+  for (const path of [...PAGES, "/missing", "/internal/health", "/assets/x/site.css"]) {
     const response = await fetch(`${origin}${path}`);
     expect(response.headers.get("set-cookie")).toBeNull();
     await response.text();
@@ -382,7 +404,7 @@ test("website counts the bytes it sends by kind of file, and pages by language",
 });
 
 test("website counts no bytes for health checks, counts or HEAD requests", async () => {
-  await bodySize("/health");
+  await bodySize("/internal/health");
   await count({ path: "he/view/page" });
   await fetch(`${origin}/`, { method: "HEAD" });
   expect(sentCounted).toEqual([]);
@@ -461,4 +483,26 @@ test("renderSitemap escapes the address, and readConfig takes the site from the 
   expect(() => readConfig({ PUBLIC_SITE_URL: "https://www.example.org/path" })).toThrow(
     "PUBLIC_SITE_URL",
   );
+});
+
+test("website answers its health check from inside, and a plain 404 from the internet", async () => {
+  const inside = await fetch(`${origin}/internal/health`);
+  expect(await inside.json()).toEqual({ ok: true });
+  for (const header of ["cf-ray", "cf-connecting-ip", "cdn-loop"]) {
+    const outside = await fetch(`${origin}/internal/health`, { headers: { [header]: "x" } });
+    expect(outside.status).toBe(404);
+    expect(await outside.text()).toBe(await (await fetch(`${origin}/no-such-page`)).text());
+  }
+  const unknown = await fetch(`${origin}/internal/metrics`, {
+    headers: { "cf-ray": "8f1e2d3c4b5a6978-TLV", "cf-connecting-ip": "203.0.113.9" },
+  });
+  expect(unknown.status).toBe(404);
+  await unknown.text();
+  const old = await fetch(`${origin}/health`);
+  expect(old.status).toBe(404);
+  await old.text();
+  expect(guardLines).toHaveLength(4);
+  expect(guardLines.at(-1)).toContain("/internal/metrics");
+  expect(guardLines.at(-1)).toContain("8f1e2d3c4b5a6978-TLV");
+  expect(guardLines.join("\n")).not.toContain("203.0.113.9");
 });

@@ -1,3 +1,4 @@
+import type { InternalGuard } from "@transit/internal";
 import type { Interactions } from "./interactions.ts";
 import type { Language } from "./interactions.types.ts";
 import type { SentBytes } from "./sent-bytes.ts";
@@ -8,6 +9,8 @@ export type WebsiteProps = {
   siteUrl: string;
   interactions: Interactions;
   sent: SentBytes;
+  /** Keeps `/internal/*` from the internet (`@transit/internal`). */
+  guard: InternalGuard;
 };
 
 export type TextFileProps = { request: Request; body: string; type: string };

@@ -1,6 +1,7 @@
 import { source as axeSource } from "axe-core";
 import { type } from "arktype";
 import { createLogger } from "@transit/logger";
+import { createInternalGuard } from "@transit/internal";
 import { createMetrics } from "@transit/metrics";
 import { Interactions } from "../src/interactions.ts";
 import { SentBytes } from "../src/sent-bytes.ts";
@@ -21,7 +22,7 @@ const logger = createLogger({ scope: "a11y" });
 async function checkVisit({ origin, path, width, scheme }: CheckVisitProps): Promise<number> {
   await using view = new Bun.WebView({ backend: "chrome", width, height: 800 });
   // A page must be open before Chrome takes settings for it.
-  await view.navigate(`${origin}/health`);
+  await view.navigate(`${origin}/internal/health`);
   await view.cdp("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-color-scheme", value: scheme }],
   });
@@ -58,6 +59,10 @@ async function main(): Promise<number> {
     siteUrl: "https://transit.example.org",
     interactions: new Interactions({ counter }),
     sent: new SentBytes({ counter }),
+    guard: createInternalGuard({
+      metrics: createMetrics({ service: "a11y", version: "0" }),
+      logger,
+    }),
   });
   const server = Bun.serve({
     hostname: "127.0.0.1",

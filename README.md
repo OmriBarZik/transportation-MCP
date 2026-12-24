@@ -61,7 +61,7 @@ libraries (`packages/`):
 - **`servers/mcp-server`** – the MCP server (tools, prompts, resource), served over **Streamable HTTP** at `/mcp`.
   It never talks to curlbus directly.
 - **`servers/curlbus-relay`** – a tiny HTTP server whose only job is to fetch live arrivals from curlbus
-  (`GET /stops/<stop_code>`, `GET /health`). It validates the stop code, caches each stop for a few seconds
+  (`GET /stops/<stop_code>`, `GET /internal/health`). It validates the stop code, caches each stop for a few seconds
   and de-duplicates concurrent requests, so every MCP server instance shares one upstream connection and cache.
 - **`servers/website`** – the public website, in Hebrew (`/`) and English (`/en`): what the MCP server does and how
   to add it. Plain HTML that works without JavaScript, checked for WCAG 2.2 AA in CI (`bun run a11y`). See
@@ -71,6 +71,9 @@ libraries (`packages/`):
   With the `GRAFANA_*` variables set it also sends info, warning and error lines to Grafana Cloud's Loki
   (OTLP logs, gzipped batches, bounded buffer); fields that could hold a visitor's details or a secret are removed
   first, and debug lines never leave the server.
+- **`packages/internal`** (`@transit/internal`) – keeps every server's `/internal/*` routes (the health checks)
+  private: a request that came through Cloudflare gets a plain 404, is counted in `internal_blocked_total` and
+  logged as a warning with its path and Cloudflare ray id only.
 - **`packages/metrics`** (`@transit/metrics`) – the shared metrics: a server's own counters, plus the CPU,
   memory and network traffic of the container it runs in, sent once a minute straight to Grafana Cloud (OTLP over HTTPS; no extra
   container, no open port). The MCP server counts tool calls **by tool name only**: never who called, or with what
@@ -178,7 +181,7 @@ server, every variable comes from Bitwarden Secrets Manager ([DEPLOY.md](DEPLOY.
 
 | Variable                                                   | Default                                                             | Description                                                                                                                                                      |
 | ---------------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `HOST` / `PORT`                                            | `127.0.0.1` / `3000`                                                | Listen address (MCP endpoint at `/mcp`, health at `/health`)                                                                                                     |
+| `HOST` / `PORT`                                            | `127.0.0.1` / `3000`                                                | Listen address (MCP endpoint at `/mcp`, health at `/internal/health`)                                                                                            |
 | `ALLOWED_HOSTS`                                            | _(any)_                                                             | Comma-separated hostnames `/mcp` answers to (`Host` header); others get 403                                                                                      |
 | `ALLOWED_ORIGINS`                                          | _(none)_                                                            | Comma-separated browser `Origin`s allowed on `/mcp`; requests with any other `Origin` get 403 (MCP clients send none)                                            |
 | `TRANSIT_REALTIME_PROVIDER`                                | `auto`                                                              | `auto` (SIRI if a key is set, falling back to curlbus), `siri`, or `curlbus`                                                                                     |
