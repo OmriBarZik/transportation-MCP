@@ -14,4 +14,4 @@ export type Asset = { body: string | Uint8Array<ArrayBuffer>; type: string; hash
 /** An icon served at a fixed address. */
 export type Icon = { body: Uint8Array<ArrayBuffer>; type: string };
 
-export type HtmlResponseProps = { status: number; html: string };
+export type HtmlResponseProps = { status: number; html: string; edgeCache?: boolean };

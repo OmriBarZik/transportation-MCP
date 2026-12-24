@@ -31,9 +31,25 @@ const PAGE_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 
-/** A whole page. */
-function htmlResponse({ status, html }: HtmlResponseProps): Response {
-  return new Response(html, { status, headers: PAGE_HEADERS });
+/**
+ * How long Cloudflare's edge keeps a page: 6 hours. The pages are the same for
+ * every visitor and change only with a deploy, which purges them
+ * (deploy/purge-cache.sh). Browsers still check with every visit (`no-cache`
+ * above), so a purged page reaches them at once. Cloudflare reads this header,
+ * and drops it before the page reaches the browser, only where a Cache Rule makes
+ * the page eligible for caching (DEPLOY.md, step 8).
+ */
+const EDGE_CACHE_SECONDS = 6 * 3600;
+
+/** A whole page: kept at the edge only when `edgeCache` (never a 404). */
+function htmlResponse({ status, html, edgeCache = false }: HtmlResponseProps): Response {
+  return new Response(html, {
+    status,
+    headers: {
+      ...PAGE_HEADERS,
+      "Cloudflare-CDN-Cache-Control": edgeCache ? `max-age=${EDGE_CACHE_SECONDS}` : "no-store",
+    },
+  });
 }
 
 /** An answer with a status and no content. */
@@ -121,7 +137,7 @@ export class Website {
   private page({ request, language }: PageProps): Response {
     const html = this.pages[language];
     this.options.sent.record({ request, type: "page", language, body: html });
-    return htmlResponse({ status: 200, html });
+    return htmlResponse({ status: 200, html, edgeCache: true });
   }
 
   /** An icon, counted as an image. */

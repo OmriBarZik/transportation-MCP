@@ -419,3 +419,23 @@ test("website says live times come through curlbus for now, and direct SIRI is i
   expect(english).toContain("working on it");
   expect(english).not.toContain("The operators’ GPS, through");
 });
+
+test("website lets Cloudflare keep the pages for 6 hours, but browsers check every time", async () => {
+  for (const path of PAGES) {
+    const response = await fetch(`${origin}${path}`);
+    await response.text();
+    expect(response.headers.get("cache-control")).toBe("no-cache");
+    expect(response.headers.get("cloudflare-cdn-cache-control")).toBe("max-age=21600");
+  }
+});
+
+test("website never lets Cloudflare keep a 404, a count or the health check", async () => {
+  const missing = await fetch(`${origin}/wp-login.php`);
+  await missing.text();
+  expect(missing.headers.get("cloudflare-cdn-cache-control")).toBe("no-store");
+  const health = await fetch(`${origin}/health`);
+  await health.text();
+  expect(health.headers.get("cache-control")).toBe("no-store");
+  const countReply = await fetch(`${origin}/count/he/view/page`, { method: "POST" });
+  expect(countReply.headers.get("cache-control")).toBe("no-store");
+});
