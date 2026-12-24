@@ -85,6 +85,27 @@ files = ["**/*.test.ts"]
   ] },
 ]
 
+# The MCP server never starts another program (.claude/rules/mcp-server.md): no Bun.spawn,
+# Bun.$ or child_process anywhere in the code that goes into its binary.
+[[lint.overrides]]
+files = ["servers/mcp-server/src/**/*.ts"]
+[lint.overrides.rules]
+"no-restricted-properties" = [
+  "error",
+  { object = "Bun", property = "spawn", message = "The MCP server never starts another program (.claude/rules/mcp-server.md)." },
+  { object = "Bun", property = "spawnSync", message = "The MCP server never starts another program (.claude/rules/mcp-server.md)." },
+  { object = "Bun", property = "$", message = "The MCP server never starts another program (.claude/rules/mcp-server.md)." },
+]
+"no-restricted-imports" = [
+  "error",
+  { paths = [
+    { name = "zod", message = "Validate with arktype (see .claude/rules/code-style.md)." },
+    { name = "bun", importNames = ["spawn", "spawnSync", "$"], message = "The MCP server never starts another program (.claude/rules/mcp-server.md)." },
+    { name = "node:child_process", message = "The MCP server never starts another program (.claude/rules/mcp-server.md)." },
+    { name = "child_process", message = "The MCP server never starts another program (.claude/rules/mcp-server.md)." },
+  ] },
+]
+
 # `bun fmt`
 [fmt]
 printWidth = 100

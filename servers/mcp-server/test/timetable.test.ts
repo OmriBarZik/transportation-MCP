@@ -1,6 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { silentLogger } from "@transit/logger";
 import { afterAll, beforeAll, expect, setSystemTime, test } from "bun:test";
 import { readConfig } from "../src/config.ts";
 import { errorMessage } from "../src/errors.ts";
@@ -12,7 +13,9 @@ import {
   gtfsSeconds,
   serviceRunsOn,
   splitCsvLine,
+  writeTimetableIndex,
 } from "../src/sources/gtfs-timetable.ts";
+import { workerBuilder } from "../src/sources/timetable-build.ts";
 import { PlatformStore } from "../src/sources/platform-store.ts";
 import { TransitService } from "../src/service.ts";
 import { getStopSchedule } from "../src/tools/get-stop-schedule.ts";
@@ -309,6 +312,90 @@ test("GtfsTimetable reloads its index from disk and rebuilds only when the feed 
   await changed.ensureReady();
   await changed.waitForBuild();
   expect(changed.status().feedPublished).toBe("2026-12-19T02:00:00.000Z");
+});
+
+test("GtfsTimetable swaps in what its builder writes, and keeps the old index when a build fails", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gtfs-timetable-builder-"));
+  const first = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir: dir });
+  await rejectionOf(first.ensureReady());
+  await first.waitForBuild();
+  const feedBefore = first.status().feedPublished;
+  const previous = lastModified;
+  lastModified = "Sun, 20 Dec 2026 02:00:00 GMT";
+  try {
+    const failing = new GtfsTimetable({
+      url,
+      maxAgeHours: 0,
+      cacheDir: dir,
+      buildIndex: async () => await Promise.reject(new Error("build process exited with 1")),
+    });
+    await failing.ensureReady();
+    await failing.waitForBuild();
+    expect(failing.status()).toMatchObject({
+      state: "ready",
+      feedPublished: feedBefore,
+      error: "build process exited with 1",
+    });
+    const calls = await failing.callsOnServiceDates({
+      stopId: "37358",
+      serviceDates: ["2026-12-20"],
+    });
+    expect(calls).toHaveLength(2);
+
+    // A builder that writes nothing leaves no complete index to swap in.
+    const empty = new GtfsTimetable({
+      url,
+      maxAgeHours: 0,
+      cacheDir: dir,
+      buildIndex: async () => {},
+    });
+    await empty.ensureReady();
+    await empty.waitForBuild();
+    expect(empty.status().feedPublished).toBe(feedBefore);
+    expect(empty.status().error).toBeDefined();
+
+    const builds: string[] = [];
+    const working = new GtfsTimetable({
+      url,
+      maxAgeHours: 0,
+      cacheDir: dir,
+      buildIndex: async (props) => {
+        builds.push(props.cacheDir);
+        await writeTimetableIndex(props);
+      },
+    });
+    await working.ensureReady();
+    await working.waitForBuild();
+    expect(builds).toEqual([dir]);
+    expect(working.status()).toMatchObject({
+      state: "ready",
+      feedPublished: "2026-12-20T02:00:00.000Z",
+      error: undefined,
+    });
+    expect(
+      await Bun.file(
+        cacheFilePath({ cacheDir: dir, fileName: "timetable-meta.json.tmp" }),
+      ).exists(),
+    ).toBe(false);
+  } finally {
+    lastModified = previous;
+  }
+});
+
+test("workerBuilder builds the index in a Worker, and reports a failed build", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gtfs-timetable-worker-"));
+  const build = workerBuilder({ logLevel: "error", logFormat: "json" });
+  const fromWorker = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir: dir, buildIndex: build });
+  await rejectionOf(fromWorker.ensureReady());
+  await fromWorker.waitForBuild();
+  expect(fromWorker.status()).toMatchObject({ state: "ready", trips: 6, stopCalls: 13 });
+  // Nothing listens on port 1: the Worker's download fails and the build rejects with its error.
+  const unreachable = "http://127.0.0.1:1/israel-public-transportation.zip";
+  expect(
+    errorMessage(
+      await rejectionOf(build({ url: unreachable, cacheDir: dir, logger: silentLogger() })),
+    ),
+  ).toMatch(/127\.0\.0\.1:1/);
 });
 
 test("TransitService caches feed-only results until the feed changes", async () => {
