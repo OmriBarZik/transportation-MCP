@@ -16,6 +16,12 @@
         "label": "Data source",
         "type": "datasource",
         "query": "prometheus"
+      },
+      {
+        "name": "logs",
+        "label": "Logs data source",
+        "type": "datasource",
+        "query": "loki"
       }
     ]
   },
@@ -991,6 +997,99 @@
         "orientation": "horizontal",
         "displayMode": "basic",
         "showUnfilled": false
+      }
+    },
+    {
+      "id": 19,
+      "title": "Warnings and errors over time",
+      "description": "Warning and error lines per service, from the logs the servers send to Loki.",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 72,
+        "w": 24,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "sum by (service_name) (count_over_time({service_name=~\"mcp-server|curlbus-relay|website\"} | severity_text=~\"WARN|ERROR\" [$__interval]))",
+          "legendFormat": "{{service_name}}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "interval": "5m"
+    },
+    {
+      "id": 20,
+      "title": "Logs",
+      "description": "Info, warning and error lines of mcp-server, curlbus-relay and website (debug lines stay on the server). Fields that could hold a visitor's details or a secret are removed before sending. To see only warnings and errors, add  | severity_text=~\"WARN|ERROR\"  to the query.",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${logs}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "${logs}"
+          },
+          "expr": "{service_name=~\"mcp-server|curlbus-relay|website\"}",
+          "queryType": "range"
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "prettifyLogMessage": false,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none"
       }
     }
   ]

@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { createLogger } from "@transit/logger";
+import { createLogShipper, createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { readConfig } from "./config.ts";
@@ -97,12 +97,14 @@ function scheduleBackups({ service, config, logger }: ScheduleBackupsProps): voi
  * exit 0. As PID 1 the process would otherwise ignore SIGTERM and be killed
  * mid-request when Docker's stop timeout runs out.
  */
-function stopOnSignal({ server, metrics, logger }: StopOnSignalProps): void {
+function stopOnSignal({ server, metrics, logs, logger }: StopOnSignalProps): void {
   const stop = async (signal: NodeJS.Signals): Promise<void> => {
     logger.info("stopping", { signal });
     await server.stop();
     // After the last request, so its counts are in the final values sent.
     await metrics.stop();
+    // Last, so the lines about stopping are sent too.
+    await logs.stop();
     process.exit(0);
   };
   for (const signal of ["SIGTERM", "SIGINT"] as const) {
@@ -119,10 +121,24 @@ const MAX_CONCURRENT_MCP_REQUESTS = 32;
  */
 function serve(): void {
   const config = readConfig();
+  // Writes only to the container's output: the log shipper reports its own trouble here.
+  const local = createLogger({
+    scope: SERVER_NAME,
+    level: config.logLevel,
+    format: config.logFormat,
+  });
+  const logs = createLogShipper({
+    service: "mcp-server",
+    version: SERVER_VERSION,
+    target: config.metricsTarget,
+    logger: local.child("logs"),
+  });
+  logs.start();
   const logger = createLogger({
     scope: SERVER_NAME,
     level: config.logLevel,
     format: config.logFormat,
+    shipper: logs,
   });
   const service = new TransitService({ config, logger });
   void warmGtfs({ service, logger });
@@ -167,7 +183,7 @@ function serve(): void {
     },
     fetch: () => new Response(null, { status: 404 }),
   });
-  stopOnSignal({ server, metrics, logger });
+  stopOnSignal({ server, metrics, logs, logger });
   logger.info("listening", { version: SERVER_VERSION, url: new URL("/mcp", server.url).href });
 }
 

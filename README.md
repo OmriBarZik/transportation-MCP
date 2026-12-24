@@ -68,6 +68,9 @@ libraries (`packages/`):
   [Website privacy](#website-privacy).
 - **`packages/logger`** (`@transit/logger`) – the shared logger: levels (`debug` < `info` < `warn` < `error`),
   `json` or `pretty` lines on the console, scoped child loggers (`israel-transit:gtfs`) and structured fields.
+  With the `GRAFANA_*` variables set it also sends info, warning and error lines to Grafana Cloud's Loki
+  (OTLP logs, gzipped batches, bounded buffer); fields that could hold a visitor's details or a secret are removed
+  first, and debug lines never leave the server.
 - **`packages/metrics`** (`@transit/metrics`) – the shared metrics: a server's own counters, plus the CPU,
   memory and network traffic of the container it runs in, sent once a minute straight to Grafana Cloud (OTLP over HTTPS; no extra
   container, no open port). The MCP server counts tool calls **by tool name only**: never who called, or with what
@@ -189,7 +192,7 @@ server, every variable comes from Bitwarden Secrets Manager ([DEPLOY.md](DEPLOY.
 | `MOT_ALERTS_URL`                                           | –                                                                   | MOT service-alerts feed (GTFS-Realtime). With a key, turns on `get_service_alerts`                                                                               |
 | `MOT_ALERTS_API_KEY`                                       | `MOT_SIRI_API_KEY`                                                  | Key for the alerts feed, if MOT issued a separate one                                                                                                            |
 | `BACKUP_S3_ENDPOINT` / `BACKUP_S3_BUCKET`                  | –                                                                   | S3-compatible bucket (e.g. Cloudflare R2) for the nightly copy of the learned train platforms; keys in `BACKUP_S3_ACCESS_KEY_ID` / `BACKUP_S3_SECRET_ACCESS_KEY` |
-| `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                                                                   | Where metrics are sent ([DEPLOY.md](DEPLOY.md#metrics)). Off until all three are set                                                                             |
+| `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                                                                   | Where metrics and logs are sent ([DEPLOY.md](DEPLOY.md#metrics)). Off until all three are set                                                                    |
 | `LOG_LEVEL`                                                | `info`                                                              | `debug` (also logs every Stride request), `info`, `warn` or `error`                                                                                              |
 | `LOG_FORMAT`                                               | `pretty` (`json` in Docker)                                         | `pretty` for humans, `json` (one object per line) for log collectors                                                                                             |
 

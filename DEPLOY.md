@@ -453,13 +453,15 @@ sent. The free plan is enough: well under 100 of its 10,000 series, kept for 14 
 
 1. Create a free account at [grafana.com](https://grafana.com). In your stack's page, on the **OpenTelemetry**
    tile, choose _Configure_. Note the **OTLP endpoint URL** and the **instance ID**.
-2. Create an **access policy** with the scope `metrics:write` only, and add a token to it. It is shown once.
+2. Create an **access policy** with the scopes `metrics:write` and `logs:write` only, and add a token to it. It is
+   shown once.
 3. In Bitwarden (project `transit`) add `GRAFANA_OTLP_URL` (`https://otlp-gateway-….grafana.net/otlp`),
    `GRAFANA_INSTANCE_ID` and `GRAFANA_TOKEN`, then run `transit-deploy`.
-4. In Grafana: _Dashboards → New → Import_, and upload `deploy/grafana/dashboard.json`.
+4. In Grafana: _Dashboards → New → Import_, upload `deploy/grafana/dashboard.json`, and pick your stack's
+   Prometheus and Loki data sources.
 
 If nothing shows up after two minutes, look for `sending metrics to Grafana failed` in
-`docker compose -p transit logs mcp-server`. To turn metrics off, delete the three variables and run
+`docker compose -p transit logs mcp-server`. To turn metrics and logs off, delete the three variables and run
 `transit-deploy`. If Grafana is unreachable the servers keep working, and the counts arrive with the next
 send that succeeds. Grafana estimates totals between samples, so they can be off by a call or so.
 
@@ -483,6 +485,27 @@ other containers and SSH. For `mcp-server` and `curlbus-relay` the count include
 never leaves the server. Pages Cloudflare answers from its cache never reach the server, so they aren't counted.
 
 After an update that changes the dashboard, import `deploy/grafana/dashboard.json` again (step 4) and overwrite.
+
+### Logs
+
+With the same three `GRAFANA_*` variables, `mcp-server`, `curlbus-relay` and `website` also send their log lines
+to Grafana Cloud's Loki: warnings, errors and the info lines about starting, stopping, GTFS and timetable
+downloads and backups. Debug lines never leave the server, and there is no line per request or tool call. The
+container's own output (`docker compose -p transit logs`) keeps every line as before.
+
+Before a line is sent, `@transit/logger` removes any field that could hold a visitor's details or a secret (names
+like `ip`, `query`, `args`, `arguments`, `headers`, `authorization`, `token`, `cookie`, `password`, `key`, at any
+depth), takes URL query strings and IPv4 addresses out of the text, and cuts long text. Lines go every 10
+seconds, gzipped. While Grafana can't be reached, at most 1,000 lines wait in memory (the oldest are dropped,
+and a line says how many), and retries slow down to once every 5 minutes.
+
+**Already have a token from before logs?** In Grafana Cloud, _Administration → Cloud access policies_, edit
+the policy and add the scope `logs:write`. The token stays the same, so nothing changes in Bitwarden. Until
+then the servers print `sending logs to Grafana failed; still trying` once, and keep working.
+
+In the dashboard, the _Logs_ data source is your stack's Loki (`grafanacloud-<stack>-logs`). The last two
+panels show warnings and errors over time and the log lines; in _Explore_, `{service_name="mcp-server"}`
+shows one server.
 
 ### Updates and reboots
 

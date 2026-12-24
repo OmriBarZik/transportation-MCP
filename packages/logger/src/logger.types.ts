@@ -1,3 +1,5 @@
+import type { LogShipper } from "./shipper.types.ts";
+
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
 /** `json`: one JSON object per line (for log collectors). `pretty`: human-readable. */
@@ -18,6 +20,11 @@ export type CreateLoggerProps = {
   fields?: LogFields;
   sink?: LogSink;
   now?: () => Date;
+  /**
+   * Also sends the info, warning and error lines this logger writes to Grafana
+   * (`createLogShipper`). The container's output keeps every line as it is.
+   */
+  shipper?: LogShipper;
 };
 
 export type Logger = {

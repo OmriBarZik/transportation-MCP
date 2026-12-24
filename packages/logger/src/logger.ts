@@ -63,14 +63,24 @@ export function createLogger(options: CreateLoggerProps): Logger {
       return;
     }
     const merged = serializeFields({ ...baseFields, ...fields });
+    const time = now();
     const line = formatLine({
       format,
-      time: now(),
+      time,
       level: lineLevel,
       scope: options.scope,
       message,
       fields: merged,
     });
+    if (lineLevel !== "debug") {
+      options.shipper?.push({
+        time,
+        level: lineLevel,
+        scope: options.scope,
+        message,
+        fields: merged,
+      });
+    }
     // Each method is named in full: an indexed call such as sink[lineLevel] hides
     // which console method runs, which stops `bun compile --trim` from trimming.
     if (lineLevel === "debug") {
