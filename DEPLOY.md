@@ -304,7 +304,8 @@ In the repository: **Settings → Environments → New environment → `producti
 logs, and the workflow never prints it. Until all three are set, the deploy step says so in a notice and
 succeeds, so CD stays green.
 
-No other secret is needed. Publishing to GHCR uses the built-in `GITHUB_TOKEN`, and pulls are anonymous.
+No other secret is needed to deploy. Publishing to GHCR uses the built-in `GITHUB_TOKEN`, and pulls are anonymous.
+The website adds one optional secret and two variables, for purging Cloudflare's cache (step 8).
 
 To check everything end to end, go to **Actions → CD → Run workflow** on `main`, or merge any PR. The
 `Deploy to production` job should finish with every service `healthy`.
@@ -384,6 +385,23 @@ The `website` container runs with every deploy, but nobody can reach it until yo
 6. **Keep Cloudflare from adding cookies or scripts.** Leave _Web Analytics_ (automatic setup) and _Bot Fight Mode_
    off for the website's hostname. The page's policy blocks the analytics script anyway, but bot protection can set a
    `__cf_bm` cookie, and the page says there are none.
+
+7. **Let Cloudflare keep the pages.** The pages are the same for every visitor, so the website tells Cloudflare it may
+   keep them for 6 hours (`Cloudflare-CDN-Cache-Control: max-age=21600`), while browsers still check with every
+   visit. Cloudflare doesn't cache HTML unless a rule says so, so add one: _Caching → Cache Rules → Create rule_,
+   name `website pages`, when _Hostname_ equals `transit.<your-domain>` **and** _URI Path_ does not start with
+   `/mcp`; then _Eligible for cache_, _Edge TTL_ → _Use cache-control header if present, bypass cache if not_, and
+   _Browser TTL_ → _Respect origin_. Nothing else is kept: a 404, `/internal/health` and `/count` say `no-store`, the MCP
+   is outside the rule, and files under `/assets/` were already cached. To check, load a page twice and look for
+   `cf-cache-status: HIT` in the response headers.
+8. **Purge on every deploy that changes the website.** CD then drops the cached pages, so a deploy shows at once and
+   not after 6 hours. In Cloudflare, _My Profile → API Tokens → Create Token → Custom token_: permission
+   _Zone → Cache Purge → Purge_, zone resources _Include → Specific zone →_ your domain, nothing else. In GitHub,
+   in the `production` environment, add it as the **secret** `CLOUDFLARE_CACHE_PURGE_TOKEN`, and add two
+   **variables**: `CLOUDFLARE_ZONE_ID` (the _Zone ID_ on the domain's _Overview_ page) and `WEBSITE_HOSTS`
+   (`transit.<your-domain>`; several hostnames, comma-separated, are fine if they are in that zone). Until all three
+   are set, the purge step warns and succeeds, and new pages show within 6 hours. After a move to a new domain, do
+   both steps again for the new zone: its own Cache Rule, a token for that zone, and the new zone ID and hostname.
 
 **Files for search engines, agents and security researchers.** Besides the pages, the website serves:
 
