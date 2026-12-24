@@ -456,4 +456,13 @@ test("website sends old hostnames to the same path on the new domain, and nothin
   } finally {
     await moved.stop(true);
   }
+
+test("website says live times come through curlbus for now, and direct SIRI is in the works", async () => {
+  const hebrew = await html("/");
+  expect(hebrew).toContain("כרגע דרך curlbus");
+  expect(hebrew).toContain("בעבודה");
+  const english = await html("/en");
+  expect(english).toContain("For now through curlbus");
+  expect(english).toContain("working on it");
+  expect(english).not.toContain("The operators’ GPS, through");
 });
