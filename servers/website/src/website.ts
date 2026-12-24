@@ -1,7 +1,14 @@
 import { ASSETS, ICONS } from "./assets.ts";
 import { renderNotFound, renderPage } from "./page.ts";
+import { sentTypeOf } from "./sent-bytes.ts";
 import type { Language } from "./interactions.types.ts";
-import type { HtmlResponseProps, Icon, WebsiteProps } from "./website.types.ts";
+import type {
+  HtmlResponseProps,
+  Icon,
+  IconProps,
+  PageProps,
+  WebsiteProps,
+} from "./website.types.ts";
 
 /**
  * Sent with every page. The policy allows only this site's own files and no
@@ -45,9 +52,11 @@ function iconResponse(icon: Icon): Response {
   });
 }
 
-/** Fallback for paths no route matches (`Bun.serve({ fetch })`). */
+const NOT_FOUND_HTML = renderNotFound();
+
+/** The page for a path no route matches. */
 export function notFound(): Response {
-  return htmlResponse({ status: 404, html: renderNotFound() });
+  return htmlResponse({ status: 404, html: NOT_FOUND_HTML });
 }
 
 /** 405 for a method the path doesn't support. */
@@ -80,13 +89,16 @@ export class Website {
   /** Routes for `Bun.serve({ routes })`. */
   routes() {
     return {
-      "/": { GET: () => this.page("he") },
-      "/en": { GET: () => this.page("en") },
+      "/": { GET: (request: Request) => this.page({ request, language: "he" }) },
+      "/en": { GET: (request: Request) => this.page({ request, language: "en" }) },
+      // Docker's health probe, from inside the container: not traffic, so not counted.
       "/health": {
         GET: () => Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } }),
       },
-      "/favicon.ico": { GET: () => iconResponse(ICONS.favicon) },
-      "/apple-touch-icon.png": { GET: () => iconResponse(ICONS.apple) },
+      "/favicon.ico": { GET: (request: Request) => this.icon({ request, icon: ICONS.favicon }) },
+      "/apple-touch-icon.png": {
+        GET: (request: Request) => this.icon({ request, icon: ICONS.apple }),
+      },
       "/assets/:hash/:file": {
         GET: (request: Bun.BunRequest<"/assets/:hash/:file">) => this.asset(request),
       },
@@ -96,9 +108,26 @@ export class Website {
     };
   }
 
+  /**
+   * Fallback for paths no route matches (`Bun.serve({ fetch })`). Scanners
+   * asking for addresses that don't exist land here, so it is counted apart.
+   */
+  readonly fallback = (request: Request): Response => {
+    this.options.sent.record({ request, type: "not-found", body: NOT_FOUND_HTML });
+    return notFound();
+  };
+
   /** The page in a language, rendered once at startup. */
-  private page(language: Language): Response {
-    return htmlResponse({ status: 200, html: this.pages[language] });
+  private page({ request, language }: PageProps): Response {
+    const html = this.pages[language];
+    this.options.sent.record({ request, type: "page", language, body: html });
+    return htmlResponse({ status: 200, html });
+  }
+
+  /** An icon, counted as an image. */
+  private icon({ request, icon }: IconProps): Response {
+    this.options.sent.record({ request, type: "image", body: icon.body });
+    return iconResponse(icon);
   }
 
   /**
@@ -110,8 +139,9 @@ export class Website {
   private asset(request: Bun.BunRequest<"/assets/:hash/:file">): Response {
     const asset = ASSETS.get(request.params.file);
     if (!asset) {
-      return notFound();
+      return this.fallback(request);
     }
+    this.options.sent.record({ request, type: sentTypeOf(asset.type), body: asset.body });
     const current = asset.hash === request.params.hash;
     return new Response(asset.body, {
       headers: {

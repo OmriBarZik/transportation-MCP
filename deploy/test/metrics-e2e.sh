@@ -64,6 +64,7 @@ expect() {
 # Every tool is there from the start, at 0.
 expect 'tool_calls_total{job="mcp-server", tool="get_stop_arrivals"} == 0'
 expect 'website_interactions_total{job="website", language="he", action="copy", item="claude"} == 0'
+expect 'website_sent_bytes_total{job="website", type="page", language="he"} == 0'
 if [[ "$(docker info --format '{{.CgroupVersion}}')" == 2 ]]; then
   expect 'container_memory_limit_bytes{job="curlbus-relay"} == 128 * 1024 * 1024'
   expect 'container_memory_limit_bytes{job="mcp-server"} == 768 * 1024 * 1024'
@@ -102,6 +103,8 @@ page_bytes="$(curl -fsS "$website/" | wc -c)"
 ((page_bytes > 1000)) || fail "the website sent no page"
 docker stop "$name-website" >/dev/null
 expect 'website_interactions_total{job="website", language="he", action="copy", item="claude"} == 1'
+# The page's body, counted as a Hebrew page.
+expect "website_sent_bytes_total{job=\"website\", type=\"page\", language=\"he\"} == $page_bytes"
 # The page it just sent is in its outgoing traffic, and the requests in its incoming traffic.
 expect "container_network_io_bytes_total{job=\"website\", direction=\"transmit\"} > $page_bytes"
 expect 'container_network_io_bytes_total{job="website", direction="receive"} > 0'

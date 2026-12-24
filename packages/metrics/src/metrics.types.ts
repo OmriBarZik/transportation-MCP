@@ -38,6 +38,11 @@ export type CounterProps = {
   name: string;
   description: string;
   /**
+   * UCUM unit of what is counted, for a counter of amounts: `By` makes
+   * `website.sent` `website_sent_bytes_total` in Grafana. Empty (the default) for a plain count.
+   */
+  unit?: string;
+  /**
    * Series that exist from the start at 0. Without them a series first appears
    * at 1, and Grafana's `increase()` misses that first count.
    */
@@ -47,7 +52,11 @@ export type CounterProps = {
 export type Counter = {
   /** Count one. */
   add(attributes?: Attributes): void;
+  /** Add an amount, such as the bytes of a response. Ignores anything but a finite number ≥ 0. */
+  addAmount(props: AddAmountProps): void;
 };
+
+export type AddAmountProps = { attributes?: Attributes; amount: number };
 
 export type Metrics = {
   /** Create a counter. */

@@ -1,6 +1,12 @@
 import type { Interactions } from "./interactions.ts";
+import type { Language } from "./interactions.types.ts";
+import type { SentBytes } from "./sent-bytes.ts";
 
-export type WebsiteProps = { mcpUrl: string; interactions: Interactions };
+export type WebsiteProps = { mcpUrl: string; interactions: Interactions; sent: SentBytes };
+
+export type PageProps = { request: Request; language: Language };
+
+export type IconProps = { request: Request; icon: Icon };
 
 /** A file the pages load, with the hash of its content (part of its address). */
 export type Asset = { body: string | Uint8Array<ArrayBuffer>; type: string; hash: string };

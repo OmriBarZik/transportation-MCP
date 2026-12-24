@@ -199,3 +199,23 @@ test("grafanaTarget needs all three settings", () => {
   expect(grafanaTarget({ url: "https://otlp.example", instanceId: "42" })).toBeUndefined();
   expect(grafanaTarget({})).toBeUndefined();
 });
+
+test("metrics adds amounts with their unit, and ignores amounts a counter can't take", async () => {
+  const counter = make().counter({
+    name: "website.sent",
+    description: "Bytes sent",
+    unit: "By",
+    series: [{ type: "css" }],
+  });
+  counter.addAmount({ attributes: { type: "css" }, amount: 1500 });
+  counter.addAmount({ attributes: { type: "css" }, amount: 500 });
+  counter.addAmount({ attributes: { type: "css" }, amount: -10 });
+  counter.addAmount({ attributes: { type: "css" }, amount: Number.NaN });
+  counter.addAmount({ attributes: { type: "css" }, amount: Number.POSITIVE_INFINITY });
+  metrics?.start();
+  await requests(1);
+  expect(metricsIn(0)["website.sent"]).toMatchObject({
+    unit: "By",
+    sum: { isMonotonic: true, dataPoints: [{ asDouble: 2000 }] },
+  });
+});

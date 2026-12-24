@@ -143,7 +143,8 @@ The script:
   profile for `rootlesskit`, which Ubuntu requires);
 - enables ufw (SSH only, rate-limited), unattended upgrades and the kernel hardening settings;
 - installs the deploy launcher and the automatic root-level updates (`transit-update.timer` and
-  `transit-update.path`);
+  `transit-update.path`), and the hourly host status report to Grafana (`transit-host-status.timer`,
+  see [Updates and reboots](#updates-and-reboots));
 - runs a first deploy of the current `main` only if `/opt/transit/bws.token` already exists. On a new
   server it doesn't yet: the first deploy is the `transit-deploy` at the end of step 4.
 
@@ -464,6 +465,15 @@ send that succeeds. Grafana estimates totals between samples, so they can be off
 
 `cloudflared` and `loopback` are third-party images, so they don't send metrics.
 
+**What the website sends, by kind of file.** `website_sent_bytes_total` adds up the bytes of the response bodies
+the website sent, by `type` (`page`, `css`, `js`, `font`, `image`, `not-found`, `other`) and, for pages,
+`language` (`he`, `en`; `none` for everything else). `not-found` is answers to addresses that don't exist,
+mostly scanners. It is a fixed set of series and says nothing about visitors. It counts only what reaches the
+server: pages are sent with `no-cache`, so every visit reaches it, but files under `/assets/` are kept for a year
+and Cloudflare answers most repeat requests for them from its cache, and those never arrive. The bodies are
+counted before compression, which Cloudflare does on the way to the visitor. So this shows what to make smaller;
+for the total bandwidth to visitors, use Cloudflare's own analytics (the zone's _Analytics & Logs → Traffic_).
+
 **Traffic and cost.** `container_network_io_bytes_total` counts the bytes each container received and sent
 (`direction`: `receive` or `transmit`). The website's container talks only to `cloudflared` and Grafana, so what it
 sent is, closely, what the website sends out of the server. To estimate a month's cost, set the dashboard to the
@@ -473,6 +483,30 @@ other containers and SSH. For `mcp-server` and `curlbus-relay` the count include
 never leaves the server. Pages Cloudflare answers from its cache never reach the server, so they aren't counted.
 
 After an update that changes the dashboard, import `deploy/grafana/dashboard.json` again (step 4) and overwrite.
+
+### Updates and reboots
+
+Security updates install on their own every day (unattended-upgrades), but nothing ever reboots the server, so
+a new kernel or libc only takes effect when you reboot it. `transit-host-status.timer` reports, a few minutes
+after boot and then hourly, to the same Grafana stack as the containers (the same three `GRAFANA_*` variables
+from Bitwarden, read with `bws run`):
+
+- `host_reboot_required`: 1 when Ubuntu asks for a reboot (`/var/run/reboot-required` exists);
+- `host_updates_pending{kind="security"|"other"}`: updates apt would install now;
+- `host_kernel_outdated`: 1 when a newer kernel is installed than the one running;
+- `host_uptime_seconds`: time since the last boot.
+
+The top row of the dashboard shows them: _Reboot needed_, _Pending updates_, _Kernel_ and _Up for_. It only
+reports; when to reboot is yours (`sudo reboot`, best at night, when few people use the MCP). _No report_ means
+it hasn't sent in two hours: check `journalctl -u transit-host-status -n 20`. It runs as `deploy` from root's
+clone of `main` (nothing it reads needs root), and arrives with the next daily `transit-update`, so nothing has
+to be run by hand.
+
+```sh
+systemctl list-timers transit-host-status.timer   # next run
+journalctl -u transit-host-status -n 20           # output of the last runs
+sudo systemctl start transit-host-status          # report now (after a reboot it runs by itself)
+```
 
 ### Service alerts
 

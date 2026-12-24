@@ -3,7 +3,8 @@ import { createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { readConfig } from "./config.ts";
 import { INTERACTION_SERIES, Interactions } from "./interactions.ts";
-import { Website, notFound } from "./website.ts";
+import { SENT_SERIES, SentBytes } from "./sent-bytes.ts";
+import { Website } from "./website.ts";
 import type { StopOnSignalProps, HealthcheckProps } from "./index.types.ts";
 
 const WEBSITE_VERSION = "0.1.0";
@@ -48,15 +49,23 @@ function serve(): void {
       series: INTERACTION_SERIES,
     }),
   });
+  const sent = new SentBytes({
+    counter: metrics.counter({
+      name: "website.sent",
+      description: "Bytes of the response bodies the website sent, by kind of file",
+      unit: "By",
+      series: SENT_SERIES,
+    }),
+  });
   metrics.start();
-  const website = new Website({ mcpUrl: config.mcpUrl, interactions });
+  const website = new Website({ mcpUrl: config.mcpUrl, interactions, sent });
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,
     // No request needs a body: a count is all in its path.
     maxRequestBodySize: 1024,
     routes: website.routes(),
-    fetch: notFound,
+    fetch: website.fallback,
   });
   stopOnSignal({ server, metrics, logger });
   logger.info("listening", { url: server.url.href, mcpUrl: config.mcpUrl });

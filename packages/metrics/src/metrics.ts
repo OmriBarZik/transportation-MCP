@@ -3,6 +3,7 @@ import type { Logger } from "@transit/logger";
 import { readContainerUsage } from "./container.ts";
 import { otlpBody } from "./otlp.ts";
 import type {
+  AddAmountProps,
   Attributes,
   Counter,
   CounterProps,
@@ -33,11 +34,13 @@ export function grafanaTarget({
 class CounterSeries implements Counter {
   readonly name: string;
   readonly description: string;
+  readonly unit: string;
   private readonly points = new Map<string, Point>();
 
   constructor(options: CounterProps) {
     this.name = options.name;
     this.description = options.description;
+    this.unit = options.unit ?? "";
     for (const attributes of options.series ?? []) {
       this.point(attributes);
     }
@@ -48,10 +51,23 @@ class CounterSeries implements Counter {
     this.point(attributes).value++;
   }
 
+  /** Add an amount; a negative, infinite or NaN one is ignored (a counter never goes down). */
+  addAmount({ attributes = {}, amount }: AddAmountProps): void {
+    if (Number.isFinite(amount) && amount >= 0) {
+      this.point(attributes).value += amount;
+    }
+  }
+
   /** The metric as it is now. */
   snapshot(): MetricSnapshot {
     const points = [...this.points.values()].map((point) => ({ ...point }));
-    return { name: this.name, description: this.description, unit: "", kind: "sum", points };
+    return {
+      name: this.name,
+      description: this.description,
+      unit: this.unit,
+      kind: "sum",
+      points,
+    };
   }
 
   /** The series with these attributes, created at 0 if new. */

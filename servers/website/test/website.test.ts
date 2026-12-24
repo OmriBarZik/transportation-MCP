@@ -3,15 +3,17 @@ import { ASSETS } from "../src/assets.ts";
 import { readConfig } from "../src/config.ts";
 import { APPS, INTERACTION_SERIES, Interactions } from "../src/interactions.ts";
 import { copyText } from "../src/page.ts";
-import { Website, notFound } from "../src/website.ts";
-import type { Attributes } from "@transit/metrics";
+import { SENT_SERIES, SENT_TYPES, SentBytes, sentTypeOf } from "../src/sent-bytes.ts";
+import { Website } from "../src/website.ts";
+import type { AddAmountProps, Attributes } from "@transit/metrics";
 import type { Server } from "bun";
-import type { ContrastProps, CountProps } from "./website.test.types.ts";
+import type { ContrastProps, CountProps, SentEntry } from "./website.test.types.ts";
 
 const MCP_URL = "https://transit.example.org/mcp";
 const PAGES = ["/", "/en"];
 
 let counted: Attributes[] = [];
+let sentCounted: SentEntry[] = [];
 let server: Server<undefined>;
 let origin: string;
 
@@ -20,21 +22,39 @@ const counter = {
   add: (attributes: Attributes = {}): void => {
     counted.push(attributes);
   },
+  addAmount: (): void => {
+    throw new Error("interactions are counted one at a time");
+  },
+};
+
+/** The counter of bytes sent, kept in memory. */
+const sentCounter = {
+  add: (): void => {
+    throw new Error("bytes are counted as amounts");
+  },
+  addAmount: ({ attributes = {}, amount }: AddAmountProps): void => {
+    sentCounted.push({ attributes, amount });
+  },
 };
 
 beforeAll(() => {
-  const website = new Website({ mcpUrl: MCP_URL, interactions: new Interactions({ counter }) });
+  const website = new Website({
+    mcpUrl: MCP_URL,
+    interactions: new Interactions({ counter }),
+    sent: new SentBytes({ counter: sentCounter }),
+  });
   server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
     routes: website.routes(),
-    fetch: notFound,
+    fetch: website.fallback,
   });
   origin = server.url.origin;
 });
 
 beforeEach(() => {
   counted = [];
+  sentCounted = [];
 });
 
 afterAll(async () => {
@@ -324,4 +344,68 @@ test("readConfig works with nothing set, and refuses an address that isn't one",
   // It becomes part of a command people paste into a terminal.
   expect(() => readConfig({ PUBLIC_MCP_URL: "https://a.example/mcp;id" })).toThrow();
   expect(() => readConfig({ PUBLIC_MCP_URL: "https://a.example/$(id)" })).toThrow();
+});
+
+/** Fetch a path and return the size of the body that arrived. */
+async function bodySize(path: string): Promise<number> {
+  const response = await fetch(`${origin}${path}`);
+  return (await response.arrayBuffer()).byteLength;
+}
+
+test("website counts the bytes it sends by kind of file, and pages by language", async () => {
+  const css = ASSETS.get("site.css");
+  const font = ASSETS.get("miriam-hebrew-400.woff2");
+  const script = ASSETS.get("site.js");
+  const sizes = {
+    he: await bodySize("/"),
+    en: await bodySize("/en"),
+    css: await bodySize(`/assets/${css?.hash}/site.css`),
+    font: await bodySize(`/assets/${font?.hash}/miriam-hebrew-400.woff2`),
+    js: await bodySize(`/assets/${script?.hash}/site.js`),
+    icon: await bodySize("/favicon.ico"),
+    svg: await bodySize(`/assets/x/icon.svg`),
+    missing: await bodySize("/wp-login.php"),
+  };
+  expect(sentCounted).toEqual([
+    { attributes: { type: "page", language: "he" }, amount: sizes.he },
+    { attributes: { type: "page", language: "en" }, amount: sizes.en },
+    { attributes: { type: "css", language: "none" }, amount: sizes.css },
+    { attributes: { type: "font", language: "none" }, amount: sizes.font },
+    { attributes: { type: "js", language: "none" }, amount: sizes.js },
+    { attributes: { type: "image", language: "none" }, amount: sizes.icon },
+    { attributes: { type: "image", language: "none" }, amount: sizes.svg },
+    { attributes: { type: "not-found", language: "none" }, amount: sizes.missing },
+  ]);
+  expect(Object.values(sizes).every((size) => size > 0)).toBe(true);
+});
+
+test("website counts no bytes for health checks, counts or HEAD requests", async () => {
+  await bodySize("/health");
+  await count({ path: "he/view/page" });
+  await fetch(`${origin}/`, { method: "HEAD" });
+  expect(sentCounted).toEqual([]);
+});
+
+test("website only ever counts bytes under its fixed series", async () => {
+  for (const path of [...PAGES, "/apple-touch-icon.png", "/nope", "/assets/x/unknown.css"]) {
+    await bodySize(path);
+  }
+  const allowed = new Set(SENT_SERIES.map((series) => JSON.stringify(series)));
+  for (const entry of sentCounted) {
+    expect(allowed.has(JSON.stringify(entry.attributes))).toBe(true);
+  }
+  expect(SENT_SERIES).toHaveLength(SENT_TYPES.length + 1);
+});
+
+test("sentTypeOf names every kind of file the website serves", () => {
+  expect(sentTypeOf("text/html; charset=utf-8")).toBe("page");
+  expect(sentTypeOf("text/css; charset=utf-8")).toBe("css");
+  expect(sentTypeOf("text/javascript; charset=utf-8")).toBe("js");
+  expect(sentTypeOf("font/woff2")).toBe("font");
+  expect(sentTypeOf("image/svg+xml")).toBe("image");
+  expect(sentTypeOf("image/x-icon")).toBe("image");
+  expect(sentTypeOf("application/json")).toBe("other");
+  for (const asset of ASSETS.values()) {
+    expect(sentTypeOf(asset.type)).not.toBe("other");
+  }
 });
