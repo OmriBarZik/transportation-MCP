@@ -80,6 +80,7 @@ function serve(): void {
     siteUrl: config.siteUrl,
     interactions,
     sent,
+    redirect: config.redirect,
     guard: createInternalGuard({ metrics, logger: logger.child("internal") }),
   });
   const server = Bun.serve({
@@ -91,7 +92,12 @@ function serve(): void {
     fetch: website.fallback,
   });
   stopOnSignal({ server, metrics, logs, logger });
-  logger.info("listening", { url: server.url.href, mcpUrl: config.mcpUrl });
+  logger.info("listening", {
+    url: server.url.href,
+    mcpUrl: config.mcpUrl,
+    redirectFrom: config.redirect?.fromHosts,
+    redirectTo: config.redirect?.to,
+  });
 }
 
 /**

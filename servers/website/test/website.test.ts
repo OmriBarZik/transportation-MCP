@@ -14,7 +14,7 @@ import { createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import type { AddAmountProps, Attributes } from "@transit/metrics";
 import type { Server } from "bun";
-import type { ContrastProps, CountProps, SentEntry } from "./website.test.types.ts";
+import type { AtHostProps, ContrastProps, CountProps, SentEntry } from "./website.test.types.ts";
 
 const MCP_URL = "https://transit.example.org/mcp";
 const PAGES = ["/", "/en"];
@@ -434,6 +434,67 @@ test("sentTypeOf names every kind of file the website serves", () => {
   expect(sentTypeOf("application/json")).toBe("other");
   for (const asset of ASSETS.values()) {
     expect(sentTypeOf(asset.type)).not.toBe("other");
+  }
+});
+
+test("readConfig turns the old-domain redirect on only with both settings, and refuses a loop", () => {
+  expect(readConfig({}).redirect).toBeUndefined();
+  expect(readConfig({ REDIRECT_FROM_HOSTS: "old.example" }).redirect).toBeUndefined();
+  expect(readConfig({ REDIRECT_TO: "https://new.example" }).redirect).toBeUndefined();
+  expect(
+    readConfig({
+      REDIRECT_FROM_HOSTS: " Old.Example, www.old.example ",
+      REDIRECT_TO: "https://new.example",
+    }).redirect,
+  ).toEqual({ fromHosts: ["old.example", "www.old.example"], to: "https://new.example" });
+  expect(() =>
+    readConfig({ REDIRECT_FROM_HOSTS: "new.example", REDIRECT_TO: "https://new.example" }),
+  ).toThrow("loop");
+  expect(() =>
+    readConfig({ REDIRECT_FROM_HOSTS: "old.example", REDIRECT_TO: "http://new.example" }),
+  ).toThrow("REDIRECT_TO");
+  expect(() =>
+    readConfig({ REDIRECT_FROM_HOSTS: "old.example", REDIRECT_TO: "https://new.example/path" }),
+  ).toThrow("REDIRECT_TO");
+});
+
+test("website sends old hostnames to the same path on the new domain, and nothing else", async () => {
+  const moved = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    routes: new Website({
+      mcpUrl: MCP_URL,
+      siteUrl: "https://new.example",
+      interactions: new Interactions({ counter }),
+      sent: new SentBytes({ counter: sentCounter }),
+      guard: createInternalGuard({
+        metrics: createMetrics({ service: "test", version: "0" }),
+        logger: createLogger({
+          scope: "test",
+          sink: {
+            debug: keepGuardLine,
+            info: keepGuardLine,
+            warn: keepGuardLine,
+            error: keepGuardLine,
+          },
+        }),
+      }),
+      redirect: { fromHosts: ["old.example"], to: "https://new.example" },
+    }).routes(),
+  });
+  try {
+    const at = async ({ path, host }: AtHostProps): Promise<Response> =>
+      await fetch(`${moved.url.origin}${path}`, { headers: { host }, redirect: "manual" });
+    for (const path of ["/", "/en?x=1", "/favicon.ico", "/assets/x/site.css"]) {
+      const response = await at({ path, host: "old.example:443" });
+      expect(response.status).toBe(301);
+      expect(response.headers.get("location")).toBe(`https://new.example${path}`);
+    }
+    expect((await at({ path: "/en", host: "new.example" })).status).toBe(200);
+    expect((await at({ path: "/internal/health", host: "old.example" })).status).toBe(200);
+    expect(sentCounted.filter((entry) => entry.attributes.language === "en")).toHaveLength(1);
+  } finally {
+    await moved.stop(true);
   }
 });
 

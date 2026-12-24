@@ -1,3 +1,4 @@
+import type { HostRedirect } from "./config.types.ts";
 import type { InternalGuard } from "@transit/internal";
 import type { Interactions } from "./interactions.ts";
 import type { Language } from "./interactions.types.ts";
@@ -9,6 +10,8 @@ export type WebsiteProps = {
   siteUrl: string;
   interactions: Interactions;
   sent: SentBytes;
+  /** Old hostnames to send to the new domain (see `movedToNewDomain`). */
+  redirect?: HostRedirect;
   /** Keeps `/internal/*` from the internet (`@transit/internal`). */
   guard: InternalGuard;
 };

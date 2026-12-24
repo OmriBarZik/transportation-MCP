@@ -69,6 +69,11 @@ function methodNotAllowed(): Response {
   return emptyResponse(405);
 }
 
+/** The `Host` header's hostname, lowercased and without a port. */
+function hostnameOf(request: Request): string {
+  return (request.headers.get("host") ?? "").toLowerCase().split(":")[0] ?? "";
+}
+
 /** Whether the visitor's browser asks not to be tracked (Global Privacy Control or Do Not Track). */
 function asksForPrivacy(request: Request): boolean {
   return request.headers.get("sec-gpc") === "1" || request.headers.get("dnt") === "1";
@@ -160,12 +165,42 @@ export class Website {
    * asking for addresses that don't exist land here, so it is counted apart.
    */
   readonly fallback = (request: Request): Response => {
+    const moved = this.movedToNewDomain(request);
+    if (moved) {
+      return moved;
+    }
     this.options.sent.record({ request, type: "not-found", body: NOT_FOUND_HTML });
     return notFound();
   };
 
+  /**
+   * After a move to a new domain (`REDIRECT_FROM_HOSTS`, `REDIRECT_TO`): a
+   * permanent redirect to the same path there when the request came to an old
+   * hostname, otherwise undefined. Browsers keep it for a day, so a mistake can
+   * still be taken back. `/health` and `/count` are never redirected.
+   */
+  private movedToNewDomain(request: Request): Response | undefined {
+    const { redirect } = this.options;
+    if (!redirect || !redirect.fromHosts.includes(hostnameOf(request))) {
+      return undefined;
+    }
+    const url = new URL(request.url);
+    const keepsMethod = request.method !== "GET" && request.method !== "HEAD";
+    return new Response(null, {
+      status: keepsMethod ? 308 : 301,
+      headers: {
+        Location: `${redirect.to}${url.pathname}${url.search}`,
+        "Cache-Control": "public, max-age=86400",
+      },
+    });
+  }
+
   /** The page in a language, rendered once at startup. */
   private page({ request, language }: PageProps): Response {
+    const moved = this.movedToNewDomain(request);
+    if (moved) {
+      return moved;
+    }
     const html = this.pages[language];
     this.options.sent.record({ request, type: "page", language, body: html });
     return htmlResponse({ status: 200, html });
@@ -189,6 +224,10 @@ export class Website {
 
   /** An icon, counted as an image. */
   private icon({ request, icon }: IconProps): Response {
+    const moved = this.movedToNewDomain(request);
+    if (moved) {
+      return moved;
+    }
     this.options.sent.record({ request, type: "image", body: icon.body });
     return iconResponse(icon);
   }
@@ -200,6 +239,10 @@ export class Website {
    * tells the browser not to keep it under that address.
    */
   private asset(request: Bun.BunRequest<"/assets/:hash/:file">): Response {
+    const moved = this.movedToNewDomain(request);
+    if (moved) {
+      return moved;
+    }
     const asset = ASSETS.get(request.params.file);
     if (!asset) {
       return this.fallback(request);
