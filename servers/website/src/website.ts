@@ -1,3 +1,4 @@
+import { HEALTH_PATH } from "@transit/internal";
 import { ASSETS, ICONS } from "./assets.ts";
 import { renderNotFound, renderPage } from "./page.ts";
 import { sentTypeOf } from "./sent-bytes.ts";
@@ -92,8 +93,16 @@ export class Website {
       "/": { GET: (request: Request) => this.page({ request, language: "he" }) },
       "/en": { GET: (request: Request) => this.page({ request, language: "en" }) },
       // Docker's health probe, from inside the container: not traffic, so not counted.
-      "/health": {
-        GET: () => Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } }),
+      [HEALTH_PATH]: {
+        GET: (request: Request) =>
+          this.options.guard.blocks(request)
+            ? notFound()
+            : Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } }),
+      },
+      // Any other internal path: the same page as a path that doesn't exist.
+      "/internal/*": (request: Request) => {
+        this.options.guard.blocks(request);
+        return notFound();
       },
       "/favicon.ico": { GET: (request: Request) => this.icon({ request, icon: ICONS.favicon }) },
       "/apple-touch-icon.png": {

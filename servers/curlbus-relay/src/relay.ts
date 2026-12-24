@@ -1,3 +1,4 @@
+import { HEALTH_PATH } from "@transit/internal";
 import { silentLogger } from "@transit/logger";
 import type { Logger } from "@transit/logger";
 import type {
@@ -66,7 +67,7 @@ function errorBody(message: string): string {
 
 /**
  * The curlbus relay: the only process that talks to curlbus.app. It exposes
- * `GET /stops/<stop_code>` and `GET /health`, validates the stop code, caches
+ * `GET /stops/<stop_code>` and `GET /internal/health`, validates the stop code, caches
  * each stop's reply for a few seconds (shared by every MCP server instance)
  * and de-duplicates concurrent requests for the same stop.
  */
@@ -87,10 +88,19 @@ export class CurlbusRelay {
    */
   routes() {
     return {
-      "/health": (request: Request) =>
-        request.method === "GET"
+      [HEALTH_PATH]: (request: Request) => {
+        if (this.options.guard.blocks(request)) {
+          return notFound();
+        }
+        return request.method === "GET"
           ? jsonResponse({ status: 200, body: JSON.stringify({ ok: true }) })
-          : methodNotAllowed(),
+          : methodNotAllowed();
+      },
+      // Any other internal path: the same 404 as a path that doesn't exist.
+      "/internal/*": (request: Request) => {
+        this.options.guard.blocks(request);
+        return notFound();
+      },
       "/stops/:code": async (request: Bun.BunRequest<"/stops/:code">) =>
         request.method === "GET" ? await this.stop(request.params.code) : methodNotAllowed(),
     };

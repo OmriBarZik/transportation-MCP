@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@transit/internal": "workspace:*",
     "@transit/logger": "workspace:*",
     "@transit/metrics": "workspace:*",
     "arktype": "^3.0.10",
