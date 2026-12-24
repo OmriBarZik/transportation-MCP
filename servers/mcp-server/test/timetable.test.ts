@@ -15,7 +15,7 @@ import {
   splitCsvLine,
   writeTimetableIndex,
 } from "../src/sources/gtfs-timetable.ts";
-import { childProcessBuilder, runTimetableBuild } from "../src/sources/timetable-child.ts";
+import { workerBuilder } from "../src/sources/timetable-build.ts";
 import { PlatformStore } from "../src/sources/platform-store.ts";
 import { TransitService } from "../src/service.ts";
 import { getStopSchedule } from "../src/tools/get-stop-schedule.ts";
@@ -382,13 +382,20 @@ test("GtfsTimetable swaps in what its builder writes, and keeps the old index wh
   }
 });
 
-test("runTimetableBuild and childProcessBuilder take only an http(s) feed URL and the fixed cache directory", async () => {
-  expect(await runTimetableBuild({ gtfsUrl: "file:///etc/passwd", logFormat: "json" })).toBe(2);
-  expect(await runTimetableBuild({ logFormat: "json" })).toBe(2);
-  const build = childProcessBuilder({ logLevel: "error", logFormat: "json" });
-  expect(errorMessage(await rejectionOf(build({ url, cacheDir, logger: silentLogger() })))).toMatch(
-    /fixed GTFS cache directory/,
-  );
+test("workerBuilder builds the index in a Worker, and reports a failed build", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "gtfs-timetable-worker-"));
+  const build = workerBuilder({ logLevel: "error", logFormat: "json" });
+  const fromWorker = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir: dir, buildIndex: build });
+  await rejectionOf(fromWorker.ensureReady());
+  await fromWorker.waitForBuild();
+  expect(fromWorker.status()).toMatchObject({ state: "ready", trips: 6, stopCalls: 13 });
+  // Nothing listens on port 1: the Worker's download fails and the build rejects with its error.
+  const unreachable = "http://127.0.0.1:1/israel-public-transportation.zip";
+  expect(
+    errorMessage(
+      await rejectionOf(build({ url: unreachable, cacheDir: dir, logger: silentLogger() })),
+    ),
+  ).toMatch(/127\.0\.0\.1:1/);
 });
 
 test("TransitService caches feed-only results until the feed changes", async () => {

@@ -11,7 +11,7 @@ export type GtfsTimetableProps = {
   logger?: Logger;
   /**
    * Writes a new index as .tmp files. Default: in this process
-   * (writeTimetableIndex); the server passes one that runs a child process.
+   * (writeTimetableIndex); the server passes one that runs it in a Worker.
    */
   buildIndex?: (props: BuildIndexProps) => Promise<void>;
 };

@@ -29,8 +29,7 @@ These rules apply to every `.ts` file in `servers/` and `packages/`. Rules marke
 11. **Configuration is read in exactly one place per server: `src/config.ts`** (`readConfig()`), which
     validates the environment variables with **arktype** and maps them to the typed `Config` the code uses.
     Nothing else reads `process.env`. The only CLI flags are the `--healthcheck` probe's (`--url`,
-    `--timeout-ms`) and those of the timetable build process the MCP server starts itself
-    (`--build-timetable`, `--gtfs-url`, `--log-level`, `--log-format`), parsed with `parseArgs`.
+    `--timeout-ms`), parsed with `parseArgs`.
 12. **Validation is arktype, never zod** (not even for MCP: tools and prompts declare arktype schemas through
     `defineTool` / `definePrompt`, and clients get their JSON Schema from `toJsonSchema()`).
 13. **Routing is Bun's router** (`Bun.serve({ routes })`, `:param` segments). Do not match paths by hand with

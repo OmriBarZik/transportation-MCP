@@ -1,7 +1,7 @@
 import { dirname, resolve } from "node:path";
 
 /** True when running as a `bun build --compile` binary, whose modules live in Bun's virtual `/$bunfs`. */
-export function isCompiledBinary(): boolean {
+function isCompiledBinary(): boolean {
   return import.meta.dirname.startsWith("/$bunfs") || import.meta.dirname.startsWith("B:\\~BUN");
 }
 

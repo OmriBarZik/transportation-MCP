@@ -328,7 +328,9 @@ export class ShardWriter {
 /** calendar.txt, plus calendar_dates.txt when the feed has it. */
 async function readServices(zip: RemoteZip): Promise<ServiceRecord[]> {
   const services = new Map<string, ServiceRecord>();
-  for (const row of parseCsv((await zip.read("calendar.txt")).toString("utf8"))) {
+  const calendar = await zip.read("calendar.txt");
+  const calendarText = calendar.toString("utf8");
+  for (const row of parseCsv(calendarText)) {
     let days = 0;
     WEEKDAYS.forEach((day, bit) => {
       days |= row[day] === "1" ? 1 << bit : 0;
@@ -343,7 +345,9 @@ async function readServices(zip: RemoteZip): Promise<ServiceRecord[]> {
     });
   }
   if (await zip.has("calendar_dates.txt")) {
-    for (const row of parseCsv((await zip.read("calendar_dates.txt")).toString("utf8"))) {
+    const calendarDates = await zip.read("calendar_dates.txt");
+    const calendarDatesText = calendarDates.toString("utf8");
+    for (const row of parseCsv(calendarDatesText)) {
       let service = services.get(row.service_id);
       if (!service) {
         service = { id: row.service_id, days: 0, start: "", end: "", added: [], removed: [] };
@@ -430,7 +434,7 @@ async function indexStopTimes({
  * index as .tmp files in `cacheDir`, for GtfsTimetable to swap in. For the
  * full MoT feed this holds a few hundred MB of short-lived objects, and Bun
  * keeps most of those pages after they are freed, so the server runs it in a
- * child process (timetable-child.ts) whose memory all goes back when it exits.
+ * Worker (timetable-worker.ts), whose memory all goes back when it ends.
  */
 export async function writeTimetableIndex({
   url,
@@ -523,7 +527,7 @@ export async function writeTimetableIndex({
  * calls at a stop are in one shard. A query reads one shard (a few MB).
  * Trips (route, service), the service calendar and one sample stop pattern
  * per route are small and kept in memory. The index is rebuilt in the
- * background when the feed changes (in a child process on the server, see
+ * background when the feed changes (in a Worker on the server, see
  * writeTimetableIndex); until then the previous one is served.
  */
 export class GtfsTimetable {
@@ -645,12 +649,15 @@ export class GtfsTimetable {
   private async readIndex(suffix: "" | ".tmp"): Promise<TimetableData | undefined> {
     const path = (fileName: string): string =>
       cacheFilePath({ cacheDir: this.cacheDir, fileName: `${fileName}${suffix}` });
-    const meta = parseJson(await readFile(path("timetable-meta.json"), "utf8"));
+    const metaText = await readFile(path("timetable-meta.json"), "utf8");
+    const meta = parseJson(metaText);
     if (!isMeta(meta) || meta.version !== FORMAT_VERSION) {
       return undefined;
     }
-    const keys = parseJson(await readFile(path("timetable-keys.json"), "utf8"));
-    const patterns = parseJson(await readFile(path("timetable-patterns.json"), "utf8"));
+    const keysText = await readFile(path("timetable-keys.json"), "utf8");
+    const keys = parseJson(keysText);
+    const patternsText = await readFile(path("timetable-patterns.json"), "utf8");
+    const patterns = parseJson(patternsText);
     const tripBytes = await readFile(path("timetable-trips.bin"));
     if (!isKeys(keys) || !isPatterns(patterns)) {
       return undefined;
@@ -676,8 +683,8 @@ export class GtfsTimetable {
 
   /**
    * Write a new index for the feed, unless it has not changed since the
-   * current one was built (then only its age is reset). `buildIndex` (a child
-   * process in production) writes the new index as .tmp files, which are
+   * current one was built (then only its age is reset). `buildIndex` (a Worker
+   * in production) writes the new index as .tmp files, which are
    * then read and swapped in.
    */
   private async buildFiles(): Promise<void> {
