@@ -219,3 +219,12 @@ test("metrics adds amounts with their unit, and ignores amounts a counter can't 
     sum: { isMonotonic: true, dataPoints: [{ asDouble: 2000 }] },
   });
 });
+
+test("metrics reports when the process started, so a restart shows", async () => {
+  make({ now: () => new Date("2026-12-24T10:00:30.900Z") }).start();
+  await requests(1);
+  expect(metricsIn(0)["process.start.time"]).toMatchObject({
+    unit: "s",
+    gauge: { dataPoints: [{ asDouble: Date.parse("2026-12-24T10:00:30Z") / 1000 }] },
+  });
+});

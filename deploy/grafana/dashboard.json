@@ -29,7 +29,7 @@
     {
       "id": 13,
       "title": "Reboot needed",
-      "description": "Whether Ubuntu asks for a reboot, usually after a kernel or libc security update. Reported hourly by transit-host-status on the server; nothing reboots on its own. No report: it hasn't run in the last two hours.",
+      "description": "Whether Ubuntu asks for a reboot, usually after a kernel or libc security update. Reported every 15 minutes by transit-host-status on the server; nothing reboots on its own. No report: it hasn't run in the last two hours.",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -285,6 +285,151 @@
       }
     },
     {
+      "id": 21,
+      "title": "Restarts in the selected range",
+      "description": "Server reboots, each server's starts, and the restarts Docker did after a container crashed or was killed for using too much memory. A start that is neither a crash restart nor after a reboot is a deploy. The markers on the time charts show when each happened (toggle them at the top).",
+      "type": "bargauge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 16,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(changes(host_boot_time_seconds[$__range]))",
+          "legendFormat": "Server reboots",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "count by (job) (max_over_time(process_start_time_seconds{job=~\"mcp-server|curlbus-relay|website\"}[$__range]) > time() - $__range_s)",
+          "legendFormat": "{{job}}: started",
+          "instant": true,
+          "range": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "round(sum by (service) (increase(container_crash_restarts_total[$__range])))",
+          "legendFormat": "{{service}}: crash restarts",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 22,
+      "title": "Containers running",
+      "description": "Whether a container of each service runs now, from Docker on the server (every 15 minutes).",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 5,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Stopped",
+                  "color": "red",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Running",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          },
+          "noValue": "No report"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (service) (last_over_time(container_running[30m]))",
+          "legendFormat": "{{service}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": ["lastNotNull"],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "orientation": "horizontal"
+      }
+    },
+    {
       "id": 1,
       "title": "Tool calls",
       "description": "Total tool calls in the selected time range.",
@@ -295,7 +440,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 5,
+        "y": 12,
         "w": 6,
         "h": 9
       },
@@ -341,7 +486,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 5,
+        "y": 12,
         "w": 18,
         "h": 9
       },
@@ -392,7 +537,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 14,
+        "y": 21,
         "w": 24,
         "h": 8
       },
@@ -443,7 +588,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 29,
         "w": 12,
         "h": 8
       },
@@ -493,7 +638,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 29,
         "w": 12,
         "h": 8
       },
@@ -543,7 +688,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 37,
         "w": 24,
         "h": 8
       },
@@ -594,7 +739,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 38,
+        "y": 45,
         "w": 6,
         "h": 9
       },
@@ -640,7 +785,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 38,
+        "y": 45,
         "w": 10,
         "h": 9
       },
@@ -691,7 +836,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 38,
+        "y": 45,
         "w": 8,
         "h": 9
       },
@@ -742,7 +887,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 54,
         "w": 6,
         "h": 8
       },
@@ -799,7 +944,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 47,
+        "y": 54,
         "w": 18,
         "h": 8
       },
@@ -858,7 +1003,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 55,
+        "y": 62,
         "w": 8,
         "h": 9
       },
@@ -905,7 +1050,7 @@
       },
       "gridPos": {
         "x": 8,
-        "y": 55,
+        "y": 62,
         "w": 16,
         "h": 9
       },
@@ -959,7 +1104,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 71,
         "w": 24,
         "h": 8
       },
@@ -1010,7 +1155,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 72,
+        "y": 79,
         "w": 24,
         "h": 7
       },
@@ -1066,7 +1211,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 79,
+        "y": 86,
         "w": 24,
         "h": 12
       },
@@ -1092,5 +1237,48 @@
         "dedupStrategy": "none"
       }
     }
-  ]
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Server reboots",
+        "enable": true,
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "iconColor": "red",
+        "expr": "changes(max(host_boot_time_seconds)[16m:1m]) > 0",
+        "step": "1m",
+        "titleFormat": "Server rebooted",
+        "textFormat": "Reported by transit-host-status within 15 minutes of the boot."
+      },
+      {
+        "name": "Crash restarts",
+        "enable": true,
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "iconColor": "orange",
+        "expr": "round(increase(container_crash_restarts_total[16m])) > 0",
+        "step": "1m",
+        "titleFormat": "{{service}}: Docker restarted it after a crash",
+        "textFormat": "Reported within 15 minutes."
+      },
+      {
+        "name": "Container starts",
+        "enable": true,
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "iconColor": "blue",
+        "expr": "changes(max by (job) (process_start_time_seconds{job=~\"mcp-server|curlbus-relay|website\"})[2m:1m]) > 0",
+        "step": "1m",
+        "titleFormat": "{{job}} started",
+        "textFormat": "A deploy, a crash restart or a reboot. The orange and red markers say which."
+      }
+    ]
+  }
 }

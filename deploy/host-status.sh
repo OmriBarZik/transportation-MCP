@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Report the server's own state to Grafana: updates waiting to be installed,
 # whether Ubuntu asks for a reboot, whether the running kernel is the newest
-# installed one, and how long the server has been up. It only reports; it never
-# installs, reboots or changes anything. Installed by bootstrap.sh as
-# transit-host-status.timer (hourly, and shortly after boot), and run as the
-# deploy user: nothing it reads needs root.
+# installed one, when the server booted, and for each container of the stack
+# whether it runs and how often Docker restarted it after a crash. It only
+# reports; it never installs, reboots, restarts or changes anything. Installed
+# by bootstrap.sh as transit-host-status.timer (every 15 minutes, and shortly
+# after boot), and run as the deploy user, who owns the rootless Docker daemon:
+# nothing it reads needs root.
 #
 #   host-status.sh            collect, and send with the Grafana settings from Bitwarden
 #   host-status.sh --print    collect, and print the OTLP request body instead (no Bitwarden)
@@ -20,6 +22,14 @@ readonly TOKEN_FILE="$APP_DIR/bws.token"
 readonly REBOOT_FLAG="${TRANSIT_REBOOT_FLAG:-/var/run/reboot-required}"
 readonly BOOT_DIR="${TRANSIT_BOOT_DIR:-/boot}"
 readonly UPTIME_FILE="${TRANSIT_UPTIME_FILE:-/proc/uptime}"
+readonly STAT_FILE="${TRANSIT_STAT_FILE:-/proc/stat}"
+# Where the crash restart totals are kept between runs (systemd's StateDirectory=).
+readonly STATE_DIR="${TRANSIT_STATE_DIR:-${STATE_DIRECTORY:-/var/lib/transit-host-status}}"
+readonly STATE_FILE="$STATE_DIR/restarts"
+# The deploy user's rootless Docker daemon.
+export DOCKER_HOST="${DOCKER_HOST:-unix:///run/user/$(id -u)/docker.sock}"
+# --print shows what would be sent, and changes nothing.
+save_state=true
 readonly SCRIPT="${BASH_SOURCE[0]}"
 
 die() { printf 'host-status: %s\n' "$*" >&2; exit 1; }
@@ -56,13 +66,99 @@ uptime_seconds() {
   echo "${seconds%%.*}"
 }
 
-# One OTLP gauge data point: <value> [<attribute key> <attribute value>].
+# When the server booted, in seconds since the epoch, rounded down to the
+# minute: the kernel's figure can move by a second, and a new value must mean
+# a new boot.
+boot_time() {
+  local seconds
+  seconds="$(awk '$1 == "btime" { print $2 }' "$STAT_FILE")"
+  [[ "$seconds" =~ ^[0-9]+$ ]] || die "no boot time in $STAT_FILE"
+  echo $((seconds / 60 * 60))
+}
+
+# The containers of the compose project `transit`, one line each:
+# <service> <running: true|false> <times Docker restarted it> <container id>.
+# Nothing (and a note in the journal) when Docker can't be asked.
+list_containers() {
+  local listed ids=()
+  if ! listed="$(docker ps --all --quiet --filter label=com.docker.compose.project=transit 2>/dev/null)"; then
+    echo "host-status: could not list the containers" >&2
+    return 0
+  fi
+  [[ -n "$listed" ]] || return 0
+  mapfile -t ids <<<"$listed"
+  docker inspect --format \
+    '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Running}} {{.RestartCount}} {{.Id}}' \
+    "${ids[@]}" 2>/dev/null || echo "host-status: could not inspect the containers" >&2
+}
+
+# Per service: whether a container of it runs (running_points), and how many
+# times in all Docker restarted one after it crashed or was killed for memory
+# (restart_points, a counter kept in $STATE_FILE). A deploy or a reboot makes a
+# new container or starts it again, which RestartCount doesn't count, so only
+# crashes add up here. Labels are compose service names, a small fixed set;
+# anything else is skipped.
+collect_containers() {
+  local -A seen=() totals=() running=() now_seen=()
+  local kind name value service is_running count id previous since=""
+  if [[ -f "$STATE_FILE" ]]; then
+    while read -r kind name value; do
+      case "$kind" in
+        seen) [[ "$value" =~ ^[0-9]+$ ]] && seen[$name]="$value" ;;
+        total) [[ "$value" =~ ^[0-9]+$ ]] && totals[$name]="$value" ;;
+        since) [[ "$name" =~ ^[0-9]+$ ]] && since="$name" ;;
+      esac
+    done <"$STATE_FILE"
+  fi
+  [[ -n "$since" ]] || since="$now"
+  while read -r service is_running count id; do
+    [[ "$service" =~ ^[a-z0-9][a-z0-9-]{0,31}$ && "$count" =~ ^[0-9]+$ && "$id" =~ ^[0-9a-f]{12,64}$ ]] \
+      || continue
+    previous="${seen[$id]:-0}"
+    totals[$service]=$((${totals[$service]:-0} + (count > previous ? count - previous : 0)))
+    now_seen[$id]="$count"
+    if [[ "$is_running" == true ]]; then
+      running[$service]=1
+    else
+      running[$service]="${running[$service]:-0}"
+    fi
+  done < <(list_containers)
+  running_points=""
+  for service in "${!running[@]}"; do
+    running_points+="${running_points:+,}$(point "${running[$service]}" service "$service")"
+  done
+  restart_points=""
+  if $save_state; then
+    # Only a total that was saved is sent, so a run that can't save never
+    # counts the same restart twice.
+    local new
+    new="$( {
+      echo "since $since"
+      for service in "${!totals[@]}"; do echo "total $service ${totals[$service]}"; done
+      for id in "${!now_seen[@]}"; do echo "seen $id ${now_seen[$id]}"; done
+    } )"
+    if mkdir -p "$STATE_DIR" 2>/dev/null && printf '%s\n' "$new" >"$STATE_FILE.new" 2>/dev/null \
+      && mv "$STATE_FILE.new" "$STATE_FILE"; then
+      for service in "${!totals[@]}"; do
+        restart_points+="${restart_points:+,}$(point "${totals[$service]}" service "$service" "$since")"
+      done
+    else
+      echo "host-status: could not save $STATE_FILE; crash restarts not sent" >&2
+    fi
+  fi
+}
+
+# One OTLP data point: <value> [<attribute key> <attribute value> [<start, ns>]].
+# A counter's points carry the time it started counting.
 point() {
-  local attributes=""
-  if (($# == 3)); then
+  local attributes="" start=""
+  if (($# >= 3)); then
     attributes="{\"key\":\"$2\",\"value\":{\"stringValue\":\"$3\"}}"
   fi
-  printf '{"attributes":[%s],"timeUnixNano":"%s","asDouble":%s}' "$attributes" "$now" "$1"
+  if (($# == 4)); then
+    start="\"startTimeUnixNano\":\"$4\","
+  fi
+  printf '{"attributes":[%s],%s"timeUnixNano":"%s","asDouble":%s}' "$attributes" "$start" "$now" "$1"
 }
 
 # One OTLP gauge: <name> <unit> <description> <points JSON>.
@@ -70,15 +166,23 @@ gauge() {
   printf '{"name":"%s","unit":"%s","description":"%s","gauge":{"dataPoints":[%s]}}' "$1" "$2" "$3" "$4"
 }
 
+# One OTLP counter (cumulative, only goes up): <name> <description> <points JSON>.
+counter() {
+  printf '{"name":"%s","unit":"","description":"%s","sum":{"aggregationTemporality":2,"isMonotonic":true,"dataPoints":[%s]}}' \
+    "$1" "$2" "$3"
+}
+
 # The OTLP/HTTP (JSON) request body. Every value is a number this script
 # computed, and every name is fixed here, so nothing needs escaping.
 otlp_body() {
-  local security other reboot outdated uptime now
+  local security other reboot outdated uptime boot now running_points restart_points
+  now="$(date +%s%N)"
   count_updates
   reboot="$(reboot_required)"
   outdated="$(kernel_outdated)"
   uptime="$(uptime_seconds)"
-  now="$(date +%s%N)"
+  boot="$(boot_time)"
+  collect_containers
   local metrics=(
     "$(gauge host.updates.pending "" "Updates apt would install now, by kind" \
       "$(point "$security" kind security),$(point "$other" kind other)")"
@@ -86,7 +190,15 @@ otlp_body() {
     "$(gauge host.kernel.outdated "" "1 when a newer kernel is installed than the one running" \
       "$(point "$outdated")")"
     "$(gauge host.uptime s "Time since the server booted" "$(point "$uptime")")"
+    "$(gauge host.boot.time s "When the server booted, in seconds since the epoch" "$(point "$boot")")"
   )
+  if [[ -n "$running_points" ]]; then
+    metrics+=("$(gauge container.running "" "1 when a container of the service runs" "$running_points")")
+  fi
+  if [[ -n "$restart_points" ]]; then
+    metrics+=("$(counter container.crash.restarts \
+      "Times Docker restarted a container of the service after it crashed or was killed" "$restart_points")")
+  fi
   local joined
   joined="$(IFS=,; echo "${metrics[*]}")"
   # A fixed instance: one series per value, not a new one every run.
@@ -126,6 +238,7 @@ send() {
 
 case "${1:-}" in
   --print)
+    save_state=false
     otlp_body
     ;;
   --with-secrets)

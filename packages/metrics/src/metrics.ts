@@ -154,6 +154,17 @@ class GrafanaMetrics implements Metrics {
     const usage = await readContainerUsage(this.options.readFile);
     return [
       ...this.counters.map((counter) => counter.snapshot()),
+      // A new value (with a new instance) marks a start: a deploy, a crash
+      // Docker restarted, or a server reboot.
+      ...single({
+        value: Math.floor(this.source.startedAt.getTime() / 1000),
+        metric: {
+          name: "process.start.time",
+          description: "When this server process started, in seconds since the epoch",
+          unit: "s",
+          kind: "gauge",
+        },
+      }),
       ...single({
         value: usage.cpuSeconds,
         metric: {

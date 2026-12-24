@@ -323,16 +323,18 @@ UNIT
   systemctl enable --quiet --now transit-update.timer transit-update.path
 }
 
-# transit-host-status: hourly, and a few minutes after boot, report pending
-# updates, whether a reboot is needed and the kernel's state to Grafana
+# transit-host-status: every 15 minutes, and a few minutes after boot, report
+# pending updates, whether a reboot is needed, the kernel's state, when the
+# server booted and the containers' crash restarts to Grafana
 # (deploy/host-status.sh). It only reports: rebooting stays a person's decision.
-# It runs root's clone as deploy, the owner of bws.token: nothing it reads needs
-# root, and deploy can't change the code it runs.
+# It runs root's clone as deploy, the owner of bws.token and of the rootless
+# Docker daemon: nothing it reads needs root, and deploy can't change the code
+# it runs.
 install_host_status() {
   log "Host status report (transit-host-status.timer)"
   cat >/etc/systemd/system/transit-host-status.service <<UNIT
 [Unit]
-Description=Report pending updates and reboot status to Grafana (deploy/host-status.sh)
+Description=Report updates, reboots and container restarts to Grafana (deploy/host-status.sh)
 Wants=network-online.target
 After=network-online.target
 # Nothing to report with until the first deploy has the Bitwarden token.
@@ -343,17 +345,19 @@ Type=oneshot
 User=$DEPLOY_USER
 ExecStart=/usr/bin/bash $ROOT_REPO/deploy/host-status.sh
 TimeoutStartSec=5min
+# /var/lib/transit-host-status: the crash restart totals between runs.
+StateDirectory=transit-host-status
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=full
 UNIT
   cat >/etc/systemd/system/transit-host-status.timer <<'UNIT'
 [Unit]
-Description=Hourly report of pending updates and reboot status
+Description=Report pending updates, reboots and container restarts every 15 minutes
 
 [Timer]
 OnBootSec=3min
-OnUnitActiveSec=1h
+OnUnitActiveSec=15min
 RandomizedDelaySec=2min
 Persistent=true
 

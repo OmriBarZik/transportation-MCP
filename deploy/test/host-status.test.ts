@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Server } from "bun";
-import type { CommandProps, Gauge, Received, RunResult } from "./host-status.test.types.ts";
+import type { CommandProps, Gauge, Point, Received, RunResult } from "./host-status.test.types.ts";
 
 // deploy/host-status.sh with a fake `apt-get` (its simulated upgrade plan), a
 // fake `uname`, a fake `bws` that runs its command with the Bitwarden project's
@@ -30,6 +30,18 @@ beforeEach(() => {
   mkdirSync(bin);
   mkdirSync(join(dir, "boot"));
   writeFileSync(join(dir, "uptime"), "266400.53 500000.10\n");
+  writeFileSync(join(dir, "stat"), "cpu  1 2 3 4\nbtime 1798100119\nprocesses 12345\n");
+  containers([]);
+  command({
+    name: "docker",
+    script: [
+      `[[ "$DOCKER_HOST" == "unix:///run/user/$(id -u)/docker.sock" ]] || exit 7`,
+      `[[ -f "${dir}/docker-down" ]] && exit 1`,
+      `if [[ "$1" == ps ]]; then cut -d' ' -f4 "${dir}/containers" | cut -c1-12; exit 0; fi`,
+      `[[ "$1" == inspect ]] || exit 9`,
+      `cat "${dir}/containers"`,
+    ].join("\n"),
+  });
   writeFileSync(join(dir, "bws.token"), "test-token\n", { mode: 0o600 });
   command({ name: "apt-get", script: `cat <<'PLAN'\n${PLAN}\nPLAN` });
   command({ name: "uname", script: "echo 7.0.0-10-generic" });
@@ -83,6 +95,25 @@ function kernels(versions: string[]): void {
   }
 }
 
+/** The stack's containers as `docker inspect` describes them: service, running, restarts, id. */
+function containers(lines: string[]): void {
+  writeFileSync(join(dir, "containers"), lines.length > 0 ? `${lines.join("\n")}\n` : "");
+}
+
+/** A container id of 64 hex digits, from a short one. */
+function containerId(short: string): string {
+  return short.padEnd(64, "0");
+}
+
+/** Run with --with-secrets (as bws would) and return the gauges and counters that were sent. */
+async function sentAfterRun(): Promise<Record<string, Gauge>> {
+  const before = received.length;
+  const result = await run();
+  expect(result.code).toBe(0);
+  expect(received).toHaveLength(before + 1);
+  return metricsOf(received.at(-1)?.body ?? "{}");
+}
+
 /** Set the variables the Bitwarden project holds. */
 function bitwarden(variables: Record<string, string>): void {
   const lines = Object.entries(variables).map(([name, value]) => `${name}='${value}'`);
@@ -99,6 +130,8 @@ async function run(...args: string[]): Promise<RunResult> {
       TRANSIT_REBOOT_FLAG: join(dir, "reboot-required"),
       TRANSIT_BOOT_DIR: join(dir, "boot"),
       TRANSIT_UPTIME_FILE: join(dir, "uptime"),
+      TRANSIT_STAT_FILE: join(dir, "stat"),
+      TRANSIT_STATE_DIR: join(dir, "state"),
     },
     stdout: "pipe",
     stderr: "pipe",
@@ -111,33 +144,50 @@ async function run(...args: string[]): Promise<RunResult> {
   return { code, output: stdout + stderr };
 }
 
-/** True for one gauge of the body, as far as these tests look into it. */
-function isGauge(value: unknown): value is Gauge {
-  return typeof value === "object" && value !== null && "gauge" in value && "name" in value;
+/** True for one metric of the body (a gauge or a counter), as far as these tests look into it. */
+function isMetric(value: unknown): value is Gauge {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "name" in value &&
+    ("gauge" in value || "sum" in value)
+  );
 }
 
-/** The gauges in an OTLP body, by name. */
-function gauges(body: string): Record<string, Gauge> {
+/** The metrics in an OTLP body, by name. */
+function metricsOf(body: string): Record<string, Gauge> {
   const parsed: unknown = JSON.parse(body);
   const found: Gauge[] = [];
   JSON.stringify(parsed, (_key, value: unknown) => {
-    if (isGauge(value)) {
+    if (isMetric(value)) {
       found.push(value);
     }
     return value;
   });
-  return Object.fromEntries(found.map((gauge) => [gauge.name, gauge]));
+  return Object.fromEntries(found.map((metric) => [metric.name, metric]));
 }
 
-/** The values of a gauge's points. */
-function values(gauge: Gauge | undefined): number[] {
-  return gauge?.gauge.dataPoints.map((point) => point.asDouble) ?? [];
+/** A metric's points. */
+function pointsOf(metric: Gauge | undefined): Point[] {
+  return metric?.gauge?.dataPoints ?? metric?.sum?.dataPoints ?? [];
+}
+
+/** The values of a metric's points. */
+function values(metric: Gauge | undefined): number[] {
+  return pointsOf(metric).map((point) => point.asDouble);
+}
+
+/** A metric's values by its `service` attribute. */
+function byService(metric: Gauge | undefined): Record<string, number> {
+  return Object.fromEntries(
+    pointsOf(metric).map((point) => [point.attributes[0]?.value.stringValue ?? "", point.asDouble]),
+  );
 }
 
 test("host-status counts security and other updates, and reports an up-to-date kernel", async () => {
   const result = await run("--print");
   expect(result.code).toBe(0);
-  const reported = gauges(result.output);
+  const reported = metricsOf(result.output);
   expect(values(reported["host.updates.pending"])).toEqual([2, 1]);
   expect(reported["host.updates.pending"]?.gauge.dataPoints[0]?.attributes).toEqual([
     { key: "kind", value: { stringValue: "security" } },
@@ -151,14 +201,14 @@ test("host-status counts security and other updates, and reports an up-to-date k
 test("host-status reports a reboot Ubuntu asks for and a newer kernel waiting", async () => {
   writeFileSync(join(dir, "reboot-required"), "*** System restart required ***\n");
   kernels(["7.0.0-9-generic", "7.0.0-12-generic"]);
-  const reported = gauges((await run("--print")).output);
+  const reported = metricsOf((await run("--print")).output);
   expect(values(reported["host.reboot.required"])).toEqual([1]);
   expect(values(reported["host.kernel.outdated"])).toEqual([1]);
 });
 
 test("host-status reports no updates when apt has none", async () => {
   command({ name: "apt-get", script: "echo 'NOTE: This is only a simulation!'" });
-  const reported = gauges((await run("--print")).output);
+  const reported = metricsOf((await run("--print")).output);
   expect(values(reported["host.updates.pending"])).toEqual([0, 0]);
 });
 
@@ -179,7 +229,7 @@ test("host-status sends to Grafana with the settings from Bitwarden, and never p
   expect(received[0]?.path).toBe("/otlp/v1/metrics");
   expect(received[0]?.authorization).toBe(`Basic ${btoa("42:secret-token")}`);
   expect(received[0]?.body).toContain('{"key":"service.name","value":{"stringValue":"host"}}');
-  expect(values(gauges(received[0]?.body ?? "{}")["host.updates.pending"])).toEqual([2, 1]);
+  expect(values(metricsOf(received[0]?.body ?? "{}")["host.updates.pending"])).toEqual([2, 1]);
 });
 
 test("host-status sends nothing when the Grafana settings aren't in Bitwarden", async () => {
@@ -195,4 +245,85 @@ test("host-status needs the Bitwarden token", async () => {
   const result = await run();
   expect(result.code).not.toBe(0);
   expect(result.output).toContain("bws.token is missing");
+});
+
+test("host-status reports when the server booted, to the minute", async () => {
+  const reported = metricsOf((await run("--print")).output);
+  expect(values(reported["host.boot.time"])).toEqual([1798100100]);
+  expect(reported["host.boot.time"]?.unit).toBe("s");
+});
+
+test("host-status reports which services run and counts only the restarts Docker did", async () => {
+  containers([
+    `mcp-server true 0 ${containerId("aaaa")}`,
+    `website true 2 ${containerId("bbbb")}`,
+    `curlbus-relay false 0 ${containerId("cccc")}`,
+  ]);
+  let sent = await sentAfterRun();
+  expect(byService(sent["container.running"])).toEqual({
+    "mcp-server": 1,
+    website: 1,
+    "curlbus-relay": 0,
+  });
+  expect(byService(sent["container.crash.restarts"])).toEqual({
+    "mcp-server": 0,
+    website: 2,
+    "curlbus-relay": 0,
+  });
+  expect(sent["container.crash.restarts"]?.sum?.isMonotonic).toBe(true);
+
+  // The website crashed once more; mcp-server was deployed (a new container);
+  // the old curlbus-relay container is gone and a new one runs.
+  containers([
+    `mcp-server true 0 ${containerId("dddd")}`,
+    `website true 3 ${containerId("bbbb")}`,
+    `curlbus-relay true 0 ${containerId("eeee")}`,
+  ]);
+  sent = await sentAfterRun();
+  expect(byService(sent["container.crash.restarts"])).toEqual({
+    "mcp-server": 0,
+    website: 3,
+    "curlbus-relay": 0,
+  });
+  expect(byService(sent["container.running"])["curlbus-relay"]).toBe(1);
+
+  // Counting starts once: every point carries the same start time.
+  const starts = new Set(
+    pointsOf(sent["container.crash.restarts"]).map((point) => point.startTimeUnixNano),
+  );
+  expect(starts.size).toBe(1);
+});
+
+test("host-status counts a crash restart once, however often it runs", async () => {
+  containers([`website true 1 ${containerId("bbbb")}`]);
+  await sentAfterRun();
+  await sentAfterRun();
+  const sent = await sentAfterRun();
+  expect(byService(sent["container.crash.restarts"])).toEqual({ website: 1 });
+});
+
+test("host-status --print changes nothing, and sends no counter it hasn't saved", async () => {
+  containers([`website true 4 ${containerId("bbbb")}`]);
+  const printed = metricsOf((await run("--print")).output);
+  expect(printed["container.crash.restarts"]).toBeUndefined();
+  expect(byService(printed["container.running"])).toEqual({ website: 1 });
+  const sent = await sentAfterRun();
+  expect(byService(sent["container.crash.restarts"])).toEqual({ website: 4 });
+});
+
+test("host-status skips labels that aren't compose service names", async () => {
+  containers([`Bad_Name! true 1 ${containerId("bbbb")}`, `website true 0 not-an-id`]);
+  const sent = await sentAfterRun();
+  expect(sent["container.running"]).toBeUndefined();
+  expect(sent["container.crash.restarts"]).toBeUndefined();
+});
+
+test("host-status still sends the server's state when Docker can't be asked", async () => {
+  writeFileSync(join(dir, "docker-down"), "");
+  const result = await run();
+  expect(result.code).toBe(0);
+  expect(result.output).toContain("could not list the containers");
+  const sent = metricsOf(received.at(-1)?.body ?? "{}");
+  expect(values(sent["host.reboot.required"])).toEqual([0]);
+  expect(sent["container.running"]).toBeUndefined();
 });
