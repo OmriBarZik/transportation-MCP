@@ -1,8 +1,15 @@
+import type { HostRedirect } from "./config.types.ts";
 import type { Interactions } from "./interactions.ts";
 import type { Language } from "./interactions.types.ts";
 import type { SentBytes } from "./sent-bytes.ts";
 
-export type WebsiteProps = { mcpUrl: string; interactions: Interactions; sent: SentBytes };
+export type WebsiteProps = {
+  mcpUrl: string;
+  interactions: Interactions;
+  sent: SentBytes;
+  /** Old hostnames to send to the new domain (see `movedToNewDomain`). */
+  redirect?: HostRedirect;
+};
 
 export type PageProps = { request: Request; language: Language };
 

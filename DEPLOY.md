@@ -207,6 +207,7 @@ cloud):
    | `CLOUDFLARE_TUNNEL_TOKEN`                                  | The tunnel token from step 7 (add it then; without it there is no public URL)                                 |
    | `PUBLIC_MCP_URL`                                           | The MCP server's public address, shown on the website (step 8). Default: `https://transit.omribarzik.com/mcp` |
    | `ALLOWED_HOSTS`                                            | Hostnames `/mcp` answers to. Needed for a public URL (step 7). Default: `localhost,127.0.0.1`                 |
+   | `REDIRECT_FROM_HOSTS`, `REDIRECT_TO`                       | Only after a move to a new domain, see "Moving to a new domain" below                                         |
    | `MOT_ALERTS_URL`, `MOT_ALERTS_API_KEY`                     | See "Service alerts" below                                                                                    |
    | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`                   | See "Backups" below                                                                                           |
    | `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`   | See "Backups" below                                                                                           |
@@ -417,6 +418,40 @@ systemctl --user status docker transit   # rootless daemon and boot unit
 
 The images are tagged `sha-<first 7 chars of the commit>`, so the commit you deploy must be one that CD
 has published, which is every commit merged to `main`.
+
+### Moving to a new domain
+
+Everything that names the public address is a setting, so a move (say from `transit.<your-domain>` to
+`transit-mcp.co.il`) changes no code, and the old and the new address work side by side until you turn the old one
+off. The MoT key is bound to the server's IP, not to a domain, so the move doesn't touch it.
+
+1. **Register the domain** at an Israeli registrar accredited for `.co.il` (Cloudflare's registrar doesn't sell
+   `.co.il`). Nothing else at the registrar: no hosting, no DNS records.
+2. **Add it to Cloudflare.** _Add a domain_, Free plan. At the registrar, replace the nameservers with the two
+   Cloudflare shows, and wait until Cloudflare says the domain is _Active_.
+3. **Give the new zone the old zone's protection.** The same rate limiting rule on `/mcp` (_Security → WAF → Rate
+   limiting rules_), and _Bot Fight Mode_ and _Web Analytics_ off (step 8). A rule on the old zone doesn't cover
+   the new one.
+4. **Route the new hostname** in the tunnel's _Public Hostname_ tab, like step 8: `transit-mcp.co.il` with path
+   `^/mcp(/|$)` → `HTTP mcp-server:3000`, then below it `transit-mcp.co.il` with no path → `HTTP website:3002`.
+   Keep the old routes for now.
+5. **In Bitwarden**, add the new hostname to `ALLOWED_HOSTS` (for example
+   `localhost,127.0.0.1,transit.<your-domain>,transit-mcp.co.il`), set `PUBLIC_MCP_URL` to
+   `https://transit-mcp.co.il/mcp`, and if `ALLOWED_ORIGINS` is set, add `https://transit-mcp.co.il` to it. Then run
+   `transit-deploy`.
+6. **Check** from your laptop: `https://transit-mcp.co.il/` shows the website with the new address in every app's
+   steps, a tool call to `https://transit-mcp.co.il/mcp` answers, and
+   `curl -sI https://transit-mcp.co.il/ | grep -i set-cookie` prints nothing.
+7. **Send the old address to the new one.** In Bitwarden add `REDIRECT_FROM_HOSTS` = `transit.<your-domain>` and
+   `REDIRECT_TO` = `https://transit-mcp.co.il`, and run `transit-deploy`. The website's pages on the old hostname
+   then answer with a permanent redirect to the same path on the new one (browsers keep it for a day, so you can
+   still take it back). `/mcp` keeps answering on the old hostname, so apps already set up with the old address
+   go on working.
+8. **Update the address where you shared it**: connector listings, posts, the MoT request.
+9. **Later, retire the old address**, once Cloudflare's analytics for the old zone show (almost) no `/mcp`
+   requests: remove it from `ALLOWED_HOSTS`, remove its two routes from the tunnel, and delete
+   `REDIRECT_FROM_HOSTS` and `REDIRECT_TO` (or keep the redirect, and only the website route, for as long as you
+   like).
 
 ### Backups
 

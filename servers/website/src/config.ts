@@ -1,6 +1,6 @@
 import { grafanaTarget } from "@transit/metrics";
 import { type } from "arktype";
-import type { WebsiteConfig } from "./config.types.ts";
+import type { HostRedirect, HostRedirectProps, WebsiteConfig } from "./config.types.ts";
 
 const port = type("string.integer.parse").to("1 <= number.integer <= 65535");
 
@@ -16,6 +16,11 @@ const configSchema = type({
   // Plain host and path only: it goes into a command people paste into a terminal.
   PUBLIC_MCP_URL:
     "/^https?:\\/\\/[A-Za-z0-9.-]+(:[0-9]+)?(\\/[A-Za-z0-9._~\\/-]*)?$/ = 'http://127.0.0.1:3000/mcp'",
+  // Moving to a new domain (DEPLOY.md): requests whose Host is one of these
+  // hostnames get a permanent redirect to the same path at REDIRECT_TO. Off
+  // until both are set.
+  "REDIRECT_FROM_HOSTS?": "string",
+  "REDIRECT_TO?": "/^https:\\/\\/[A-Za-z0-9.-]+$/",
   // Grafana Cloud, for metrics (@transit/metrics). Off until all three are set.
   "GRAFANA_OTLP_URL?": "string.url",
   "GRAFANA_INSTANCE_ID?": "string",
@@ -26,6 +31,7 @@ const configSchema = type({
   host: env.HOST,
   port: env.PORT,
   mcpUrl: env.PUBLIC_MCP_URL,
+  redirect: hostRedirect({ fromHosts: env.REDIRECT_FROM_HOSTS, to: env.REDIRECT_TO }),
   metricsTarget: grafanaTarget({
     url: env.GRAFANA_OTLP_URL,
     instanceId: env.GRAFANA_INSTANCE_ID,
@@ -34,6 +40,27 @@ const configSchema = type({
   logLevel: env.LOG_LEVEL,
   logFormat: env.LOG_FORMAT,
 }));
+
+/**
+ * The old-domain redirect, or undefined (off) unless both settings are set.
+ * Throws when the target is itself one of the hosts to redirect (a loop).
+ */
+function hostRedirect({ fromHosts, to }: HostRedirectProps): HostRedirect | undefined {
+  const hosts = (fromHosts ?? "")
+    .split(",")
+    .map((host) => host.trim().toLowerCase())
+    .filter((host) => host !== "");
+  if (hosts.length === 0 || to === undefined) {
+    return undefined;
+  }
+  const target = new URL(to);
+  if (hosts.includes(target.hostname)) {
+    throw new Error(
+      `REDIRECT_TO (${target.hostname}) is one of REDIRECT_FROM_HOSTS: that would loop`,
+    );
+  }
+  return { fromHosts: hosts, to: target.origin };
+}
 
 /** Drop unset and empty variables so their defaults apply. */
 function withoutEmptyValues(source: Record<string, string | undefined>): Record<string, string> {

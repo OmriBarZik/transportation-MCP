@@ -74,7 +74,12 @@ function serve(): void {
     }),
   });
   metrics.start();
-  const website = new Website({ mcpUrl: config.mcpUrl, interactions, sent });
+  const website = new Website({
+    mcpUrl: config.mcpUrl,
+    interactions,
+    sent,
+    redirect: config.redirect,
+  });
   const server = Bun.serve({
     hostname: config.host,
     port: config.port,
@@ -84,7 +89,12 @@ function serve(): void {
     fetch: website.fallback,
   });
   stopOnSignal({ server, metrics, logs, logger });
-  logger.info("listening", { url: server.url.href, mcpUrl: config.mcpUrl });
+  logger.info("listening", {
+    url: server.url.href,
+    mcpUrl: config.mcpUrl,
+    redirectFrom: config.redirect?.fromHosts,
+    redirectTo: config.redirect?.to,
+  });
 }
 
 /**

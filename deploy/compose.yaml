@@ -127,6 +127,9 @@ services:
       # From Bitwarden (stack.sh). Without it the page must still show an address
       # that works for visitors, never the local default.
       PUBLIC_MCP_URL: ${PUBLIC_MCP_URL:-https://transit.omribarzik.com/mcp}
+      # After a move to a new domain (DEPLOY.md): old hostnames redirect there. Off until both are set.
+      REDIRECT_FROM_HOSTS: ${REDIRECT_FROM_HOSTS:-}
+      REDIRECT_TO: ${REDIRECT_TO:-}
       GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
       GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
       GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
