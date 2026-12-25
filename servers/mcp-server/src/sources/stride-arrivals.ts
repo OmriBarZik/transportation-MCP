@@ -36,6 +36,8 @@ const LATE_LOOKBACK_MS = 30 * 60_000;
 const MATCH_TOLERANCE_MS = 20 * 60_000;
 /** A vehicle farther than this from every stop of its line is off its route (depot, bad GPS). */
 const MAX_OFF_ROUTE_METERS = 3000;
+/** An estimate this far in the past still shows (as due now); an older one has passed. */
+const PASSED_GRACE_MS = 60_000;
 /** Positions read per stop: a few minutes of every vehicle on its lines. */
 const LOCATIONS_LIMIT = 2000;
 
@@ -222,7 +224,11 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     const leaves =
       nearest.index === 0 ? Math.max(recordedAt.getTime(), start.getTime()) : recordedAt.getTime();
     const estimated = leaves + (sampleToStop - sampleToNearest) * scale;
-    // Not past the stop yet, so it is still to come, however late the estimate says it is.
+    // Its position is minutes old: a bus whose estimate has passed has most likely
+    // reached the stop since, so it is left out rather than shown as due now.
+    if (estimated < now.getTime() - PASSED_GRACE_MS) {
+      return undefined;
+    }
     const expected = new Date(Math.max(estimated, now.getTime()));
     if (expected.getTime() > now.getTime() + previewMinutes * 60_000) {
       return undefined;
