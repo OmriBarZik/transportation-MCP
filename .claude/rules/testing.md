@@ -19,3 +19,8 @@ paths:
 6. For rejected promises, await the rejection and assert on it (see `rejectionOf` in `service.test.ts`).
 7. The code style rules in `code-style.md` apply to tests too (braces, no one-letter names, `import type`).
 8. Never skip, disable or delete a test to make CI green.
+9. **No loops in tests; one case per test.** To check several variations, use `test.each`, with the variation in
+   the test's name (`test.each(PAGE_PATHS)("website page %s loads nothing from anywhere else", …)`), so a failure
+   names the case and the other cases still run. To check many values from one result, compare them in one
+   `expect` on an array (`expect(paths.filter(isBad)).toEqual([])`). Helpers and setup may loop.
+   _(lint: `no-restricted-syntax` refuses `for`, `while` and `forEach` inside `test()`, and a loop that makes tests)_

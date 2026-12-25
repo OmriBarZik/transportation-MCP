@@ -277,10 +277,11 @@ test("rollout skips a service that is not enabled (cloudflared without its profi
   expect(commands()).toEqual(["compose --file compose.yaml config --services"]);
 });
 
-test("rollout refuses to run without services or a compose command", () => {
-  for (const args of [["--", "docker", "compose"], ["mcp-server"], ["mcp-server", "--"]]) {
+test.each([["--", "docker", "compose"], ["mcp-server"], ["mcp-server", "--"]])(
+  "rollout refuses to run without services or a compose command: %p",
+  (...args) => {
     const result = Bun.spawnSync(["bash", ROLLOUT, ...args]);
     expect(result.exitCode).toBe(2);
     expect(result.stderr.toString()).toContain("usage: rollout.sh");
-  }
-});
+  },
+);

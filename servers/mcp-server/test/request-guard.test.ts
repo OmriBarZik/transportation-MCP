@@ -88,9 +88,10 @@ test("redirectBrowser sends a browser to the website and leaves MCP clients alon
   expect(redirect?.status).toBe(302);
   expect(redirect?.headers.get("location")).toBe("/");
   expect(redirect?.headers.get("cache-control")).toBe("no-store");
-  for (const accept of ["text/event-stream", "application/json, text/event-stream", "*/*"]) {
-    expect(redirectBrowser(new Request(url, { headers: { accept } }))).toBeUndefined();
-  }
+  const clients = ["text/event-stream", "application/json, text/event-stream", "*/*"];
+  expect(
+    clients.map((accept) => redirectBrowser(new Request(url, { headers: { accept } }))),
+  ).toEqual(clients.map(() => undefined));
   expect(redirectBrowser(new Request(url))).toBeUndefined();
   expect(
     redirectBrowser(new Request(url, { method: "POST", headers: { accept: page } })),

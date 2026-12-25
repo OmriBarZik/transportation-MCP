@@ -31,13 +31,17 @@ function requestFor(headers: Record<string, string> = {}): Request {
   return new Request("http://website:3002/internal/health", { headers });
 }
 
-test("cameThroughCloudflare: any Cloudflare header means the internet, none means inside", () => {
+test("cameThroughCloudflare: no Cloudflare header means inside", () => {
   expect(cameThroughCloudflare(requestFor())).toBe(false);
   expect(cameThroughCloudflare(requestFor({ "user-agent": "Docker-Health" }))).toBe(false);
-  for (const header of ["cf-ray", "CF-Connecting-IP", "cdn-loop", "cf-visitor", "cf-ipcountry"]) {
-    expect(cameThroughCloudflare(requestFor({ [header]: "x" }))).toBe(true);
-  }
 });
+
+test.each(["cf-ray", "CF-Connecting-IP", "cdn-loop", "cf-visitor", "cf-ipcountry"])(
+  "cameThroughCloudflare: a %s header means the internet",
+  (header) => {
+    expect(cameThroughCloudflare(requestFor({ [header]: "x" }))).toBe(true);
+  },
+);
 
 test("internal guard lets inside requests through without counting or logging", () => {
   const { metrics, counted, created } = recordingMetrics();
@@ -81,11 +85,10 @@ test("internal guard counts every hit from the internet, but logs at most its li
       },
     }),
   });
-  for (let index = 0; index < 5; index++) {
-    expect(
-      guard.blocks(requestFor({ "cf-ray": `ray-${index}`, "cf-connecting-ip": "203.0.113.9" })),
-    ).toBe(true);
-  }
+  const blocked = Array.from({ length: 5 }, (_entry, index) =>
+    guard.blocks(requestFor({ "cf-ray": `ray-${index}`, "cf-connecting-ip": "203.0.113.9" })),
+  );
+  expect(blocked).toEqual([true, true, true, true, true]);
   expect(counted).toHaveLength(5);
   expect(lines).toHaveLength(2);
   expect(lines[0]).toContain("/internal/health");

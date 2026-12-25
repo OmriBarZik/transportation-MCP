@@ -84,6 +84,27 @@ files = ["**/*.test.ts"]
     { name = "zod", message = "Validate with arktype (see .claude/rules/code-style.md)." },
   ] },
 ]
+# Tests repeat the rules above (an override replaces a rule's whole list) and add the loop rule.
+"no-restricted-syntax" = [
+  "error",
+  { selector = "FunctionDeclaration[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "MethodDefinition > FunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "VariableDeclarator > ArrowFunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "VariableDeclarator > FunctionExpression[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "TSMethodSignature[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = "TSFunctionType[params.length>1]", message = "Take one object instead of several parameters (rule 17 in .claude/rules/code-style.md)." },
+  { selector = 'TSMethodSignature > Identifier > TSTypeAnnotation > TSTypeLiteral', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = 'TSFunctionType > Identifier > TSTypeAnnotation > TSTypeLiteral', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = ':function > ObjectPattern > TSTypeAnnotation > :not(TSTypeReference[typeName.name=/Props$/])', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = ':function > AssignmentPattern > ObjectPattern > TSTypeAnnotation > :not(TSTypeReference[typeName.name=/Props$/])', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = ':function > Identifier > TSTypeAnnotation > TSTypeLiteral', message = "Give the object a named type, `<Function>Props`, in the `*.types.ts` file (rule 18 in .claude/rules/code-style.md)." },
+  { selector = 'TSTypeAliasDeclaration[id.name=/Props$/]', message = "Move this type to the `*.types.ts` file next to the code (rule 18 in .claude/rules/code-style.md)." },
+  { selector = "CallExpression[callee.name='test'] :matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement)", message = "No loops in a test. One case per test: check variations with test.each, and many values from one result with one expect on an array (rule 9 in .claude/rules/testing.md)." },
+  { selector = "CallExpression[callee.callee.object.name='test'] :matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement)", message = "No loops in a test. One case per test: check variations with test.each, and many values from one result with one expect on an array (rule 9 in .claude/rules/testing.md)." },
+  { selector = "CallExpression[callee.name='test'] CallExpression[callee.property.name='forEach']", message = "No loops in a test. One case per test: check variations with test.each, and many values from one result with one expect on an array (rule 9 in .claude/rules/testing.md)." },
+  { selector = "CallExpression[callee.callee.object.name='test'] CallExpression[callee.property.name='forEach']", message = "No loops in a test. One case per test: check variations with test.each, and many values from one result with one expect on an array (rule 9 in .claude/rules/testing.md)." },
+  { selector = "Program > :matches(ForStatement, ForInStatement, ForOfStatement, WhileStatement, DoWhileStatement)", message = "No loop that makes tests: use test.each (rule 9 in .claude/rules/testing.md)." },
+]
 
 # The MCP server never starts another program (.claude/rules/mcp-server.md): no Bun.spawn,
 # Bun.$ or child_process anywhere in the code that goes into its binary.

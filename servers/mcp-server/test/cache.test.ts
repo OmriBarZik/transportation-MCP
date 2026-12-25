@@ -66,14 +66,19 @@ test("Cache does not keep failed loads", async () => {
   ).toBe(1);
 });
 
-test("Cache stays within its size budget and can be cleared", async () => {
-  const cache = new Cache<{ text: string }>({ max: 100, maxSize: 100, sizeOf: jsonSize });
+/** Load ten entries of ~31 bytes of JSON each, one after the other. */
+async function fillWithTen(cache: Cache<{ text: string }>): Promise<void> {
   for (let index = 0; index < 10; index++) {
     await cache.get({
       key: `key${index}`,
       loader: async () => await Promise.resolve({ text: "x".repeat(20) }),
     });
   }
+}
+
+test("Cache stays within its size budget and can be cleared", async () => {
+  const cache = new Cache<{ text: string }>({ max: 100, maxSize: 100, sizeOf: jsonSize });
+  await fillWithTen(cache);
   // Each entry is ~31 bytes of JSON, so only three fit in 100.
   expect(cache.size).toBe(3);
   cache.clear();

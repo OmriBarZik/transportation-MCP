@@ -180,9 +180,10 @@ test("log shipper keeps a bounded buffer while Grafana is down, and says how man
   const logger = loggerWith(logs);
   logger.info("one");
   await requests(1);
-  for (const message of ["two", "three", "four", "five"]) {
-    logger.info(message);
-  }
+  logger.info("two");
+  logger.info("three");
+  logger.info("four");
+  logger.info("five");
   reply = () => Response.json({});
   await logs.stop();
 

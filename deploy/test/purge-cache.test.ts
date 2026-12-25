@@ -78,14 +78,15 @@ test("purge-cache purges every page of every website hostname, and nothing else"
   expect(result.output).not.toContain("purge-token");
 });
 
-test("purge-cache skips with a warning, and succeeds, until it is set up", async () => {
-  for (const missing of Object.keys(SETTINGS)) {
+test.each(Object.keys(SETTINGS))(
+  "purge-cache skips with a warning, and succeeds, until %s is set",
+  async (missing) => {
     const result = await purge({ ...SETTINGS, [missing]: "" });
     expect(result.code).toBe(0);
     expect(result.output).toContain("::warning");
-  }
-  expect(received).toHaveLength(0);
-});
+    expect(received).toHaveLength(0);
+  },
+);
 
 test("purge-cache warns, without failing the deploy, when Cloudflare refuses", async () => {
   reply = () =>

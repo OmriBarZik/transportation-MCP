@@ -156,12 +156,16 @@ function themes(): Record<string, string>[] {
   return [colours(light), { ...colours(light), ...colours(dark) }];
 }
 
-test("website sets no cookie on any address", async () => {
-  for (const path of [...A11Y_PATHS, "/internal/health", "/assets/x/site.css"]) {
+test.each([...A11Y_PATHS, "/internal/health", "/assets/x/site.css"])(
+  "website sets no cookie on %s",
+  async (path) => {
     const response = await fetch(`${origin}${path}`);
     expect(response.headers.get("set-cookie")).toBeNull();
     await response.text();
-  }
+  },
+);
+
+test("website sets no cookie when it counts", async () => {
   const response = await fetch(`${origin}/count/he/view/page`, { method: "POST" });
   expect(response.headers.get("set-cookie")).toBeNull();
 });
@@ -172,14 +176,15 @@ test("website script uses no cookies and no storage", () => {
   expect(script).not.toMatch(/document\.cookie|localStorage|sessionStorage|indexedDB/);
 });
 
-test("website pages load nothing from anywhere else", async () => {
-  for (const path of PAGE_PATHS) {
-    const page = await html(path);
-    expect(attributeValues("src")(page).filter((url) => !url.startsWith("/assets/"))).toEqual([]);
-    expect(page).not.toMatch(/<(iframe|img|embed|object)\b/);
-    expect(page).not.toMatch(/<link[^>]+href="https?:/);
-    expect(page).not.toMatch(/ style="|<style|<script>/);
-  }
+test.each(PAGE_PATHS)("website page %s loads nothing from anywhere else", async (path) => {
+  const page = await html(path);
+  expect(attributeValues("src")(page).filter((url) => !url.startsWith("/assets/"))).toEqual([]);
+  expect(page).not.toMatch(/<(iframe|img|embed|object)\b/);
+  expect(page).not.toMatch(/<link[^>]+href="https?:/);
+  expect(page).not.toMatch(/ style="|<style|<script>/);
+});
+
+test("website stylesheet loads nothing from anywhere else", () => {
   expect(assetText("site.css")).not.toMatch(/https?:/);
 });
 
@@ -193,19 +198,18 @@ test("website policy allows only its own files and sends no referrer", async () 
   expect(response.headers.get("referrer-policy")).toBe("no-referrer");
 });
 
-test("website pages preload only fonts the stylesheet uses, at the same address", async () => {
-  const css = assetText("site.css");
-  for (const path of PAGE_PATHS) {
+test.each(PAGE_PATHS)(
+  "website page %s preloads only fonts the stylesheet uses, at the same address",
+  async (path) => {
+    const css = assetText("site.css");
     const page = await html(path);
     const preloads = [
       ...page.matchAll(/<link rel="preload" href="([^"]+)" as="font"[^>]*crossorigin>/g),
-    ];
+    ].map(([, url = ""]) => url);
     expect(preloads).toHaveLength(2);
-    for (const [, url = ""] of preloads) {
-      expect(css).toContain(`url("${url}")`);
-    }
-  }
-});
+    expect(preloads.filter((url) => !css.includes(`url("${url}")`))).toEqual([]);
+  },
+);
 
 test("website counts an interaction as three fixed words and nothing else", async () => {
   const headers = { "User-Agent": "Someone/1.0", "X-Forwarded-For": "203.0.113.7" };
@@ -239,26 +243,28 @@ test("Interactions stops counting past the limit, until the next minute", () => 
   let time = 1_000_000;
   const interactions = new Interactions({ counter, perMinute: 2, now: () => time });
   const view = { language: "en", action: "view", item: "page" };
-  for (let sent = 0; sent < 5; sent++) {
-    expect(interactions.record(view)).toBe(true);
-  }
+  expect(Array.from({ length: 5 }, () => interactions.record(view))).toEqual([
+    true,
+    true,
+    true,
+    true,
+    true,
+  ]);
   expect(counted).toHaveLength(2);
   time += 60_000;
   interactions.record(view);
   expect(counted).toHaveLength(3);
 });
 
-test("website counts everything its page can report", async () => {
+test.each(PAGE_PATHS)("website counts everything page %s can report", async (path) => {
   const known = new Set(INTERACTION_SERIES.map((series) => `${series.action}/${series.item}`));
-  for (const path of PAGE_PATHS) {
-    const page = await html(path);
-    const reported = [
-      ...attributeValues("data-count")(page),
-      ...attributeValues("data-copy")(page).map((app) => `copy/${app}`),
-      "view/page",
-    ];
-    expect(reported.filter((name) => !known.has(name))).toEqual([]);
-  }
+  const page = await html(path);
+  const reported = [
+    ...attributeValues("data-count")(page),
+    ...attributeValues("data-copy")(page).map((app) => `copy/${app}`),
+    "view/page",
+  ];
+  expect(reported.filter((name) => !known.has(name))).toEqual([]);
 });
 
 test("website pages say their language and direction, and link to each other", async () => {
@@ -268,31 +274,26 @@ test("website pages say their language and direction, and link to each other", a
   expect(await html("/en")).toContain('href="/" lang="he" hreflang="he">עברית</a>');
 });
 
-test("website pages have the same parts in both languages", async () => {
-  for (const kind of PAGE_KINDS) {
-    const versions = PAGES.filter((page) => page.kind === kind).map((page) => page.path);
-    const [hebrew = "", english = ""] = await Promise.all(versions.map(html));
-    expect(attributeValues("id")(hebrew)).toEqual(attributeValues("id")(english));
-    expect(attributeValues("data-count")(hebrew)).toEqual(attributeValues("data-count")(english));
-    expect([...hebrew.matchAll(/<h[1-6]/g)].length).toBe([...english.matchAll(/<h[1-6]/g)].length);
-  }
+test.each(PAGE_KINDS)("website %s page has the same parts in both languages", async (kind) => {
+  const versions = PAGES.filter((page) => page.kind === kind).map((page) => page.path);
+  const [hebrew = "", english = ""] = await Promise.all(versions.map(html));
+  expect(attributeValues("id")(hebrew)).toEqual(attributeValues("id")(english));
+  expect(attributeValues("data-count")(hebrew)).toEqual(attributeValues("data-count")(english));
+  expect([...hebrew.matchAll(/<h[1-6]/g)].length).toBe([...english.matchAll(/<h[1-6]/g)].length);
 });
 
-test("website headings never skip a level, under one h1", async () => {
-  for (const path of A11Y_PATHS) {
-    const page = await html(path);
-    const levels = [...page.matchAll(/<h([1-6])/g)].map((match) => Number(match[1]));
-    expect(levels[0]).toBe(1);
-    expect(levels.filter((level) => level === 1)).toHaveLength(1);
-    levels.reduce((previous, level) => {
-      expect(level - previous).toBeLessThanOrEqual(1);
-      return level;
-    });
-  }
+test.each(A11Y_PATHS)("website headings on %s never skip a level, under one h1", async (path) => {
+  const page = await html(path);
+  const levels = [...page.matchAll(/<h([1-6])/g)].map((match) => Number(match[1]));
+  expect(levels[0]).toBe(1);
+  expect(levels.filter((level) => level === 1)).toHaveLength(1);
+  const skips = levels.filter((level, index) => index > 0 && level - (levels[index - 1] ?? 0) > 1);
+  expect(skips).toEqual([]);
 });
 
-test("website ids are unique, and every reference to one resolves", async () => {
-  for (const path of A11Y_PATHS) {
+test.each(A11Y_PATHS)(
+  "website ids on %s are unique, and every reference to one resolves",
+  async (path) => {
     const page = await html(path);
     const ids = attributeValues("id")(page);
     expect(new Set(ids).size).toBe(ids.length);
@@ -303,20 +304,29 @@ test("website ids are unique, and every reference to one resolves", async () => 
       ),
     ];
     expect(references.filter((id) => !ids.includes(id))).toEqual([]);
-  }
+  },
+);
+
+const THEMES = ["light", "dark"] as const;
+
+test.each(
+  THEMES.flatMap((theme) =>
+    ["text", "muted", "time-live", "time-aging", "time-old"].map((name) => [theme, name] as const),
+  ),
+)("website %s theme: %s has at least 4.5:1 contrast on the page", (theme, name) => {
+  const colour = themes()[THEMES.indexOf(theme)] ?? {};
+  const ratio = contrast({ text: colour[name] ?? "", background: colour.page ?? "" });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
 
-test("website text has at least 4.5:1 contrast in light and dark", () => {
-  for (const theme of themes()) {
-    for (const name of ["text", "muted", "time-live", "time-aging", "time-old"]) {
-      const ratio = contrast({ text: theme[name] ?? "", background: theme.page ?? "" });
-      expect(ratio, `${name} on ${theme.page}`).toBeGreaterThanOrEqual(4.5);
-    }
-    for (const stock of ["stock-bus", "stock-rail", "stock-light-rail"]) {
-      const ratio = contrast({ text: theme.ink ?? "", background: theme[stock] ?? "" });
-      expect(ratio, `ink on ${stock}`).toBeGreaterThanOrEqual(7);
-    }
-  }
+test.each(
+  THEMES.flatMap((theme) =>
+    ["stock-bus", "stock-rail", "stock-light-rail"].map((stock) => [theme, stock] as const),
+  ),
+)("website %s theme: ink has at least 7:1 contrast on %s", (theme, stock) => {
+  const colour = themes()[THEMES.indexOf(theme)] ?? {};
+  const ratio = contrast({ text: colour.ink ?? "", background: colour[stock] ?? "" });
+  expect(ratio).toBeGreaterThanOrEqual(7);
 });
 
 test("website shows the configured address in every app's steps", async () => {
@@ -325,12 +335,13 @@ test("website shows the configured address in every app's steps", async () => {
   expect(copyText({ app: "claude-code", mcpUrl: MCP_URL })).toBe(
     `claude mcp add --scope user --transport http israel-transit ${MCP_URL}`,
   );
-  for (const app of ["grok-bot", "muse"] as const) {
-    expect(copyText({ app, mcpUrl: MCP_URL })).toContain(` ${MCP_URL}`);
-  }
   expect(JSON.parse(copyText({ app: "grok-build", mcpUrl: MCP_URL }))).toEqual({
     mcpServers: { "israel-transit": { url: MCP_URL } },
   });
+});
+
+test.each(["grok-bot", "muse"] as const)("website copy text for %s holds the address", (app) => {
+  expect(copyText({ app, mcpUrl: MCP_URL })).toContain(` ${MCP_URL}`);
 });
 
 test("website files are kept for good only under their own address", async () => {
@@ -344,27 +355,29 @@ test("website files are kept for good only under their own address", async () =>
   await older.text();
   const fonts = [...css.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1] ?? "");
   expect(fonts).toHaveLength(6);
-  for (const url of fonts) {
-    const font = await fetch(`${origin}${url}`);
-    expect(font.status).toBe(200);
-    expect(font.headers.get("content-type")).toBe("font/woff2");
-    expect(font.headers.get("cache-control")).toContain("immutable");
-    await font.bytes();
-  }
+  const answers = await Promise.all(
+    fonts.map(async (url) => {
+      const font = await fetch(`${origin}${url}`);
+      await font.bytes();
+      return {
+        status: font.status,
+        type: font.headers.get("content-type"),
+        immutable: font.headers.get("cache-control")?.includes("immutable"),
+      };
+    }),
+  );
+  expect(answers).toEqual(fonts.map(() => ({ status: 200, type: "font/woff2", immutable: true })));
 });
 
-test("website serves its icons at the addresses browsers ask for", async () => {
-  const page = await html("/");
-  for (const [path, type] of [
-    ["/favicon.ico", "image/x-icon"],
-    ["/apple-touch-icon.png", "image/png"],
-  ] as const) {
-    expect(page).toContain(`href="${path}"`);
-    const icon = await fetch(`${origin}${path}`);
-    expect(icon.status).toBe(200);
-    expect(icon.headers.get("content-type")).toBe(type);
-    expect((await icon.bytes()).length).toBeGreaterThan(100);
-  }
+test.each([
+  ["/favicon.ico", "image/x-icon"],
+  ["/apple-touch-icon.png", "image/png"],
+] as const)("website serves its icon at %s, where browsers ask for it", async (path, type) => {
+  expect(await html("/")).toContain(`href="${path}"`);
+  const icon = await fetch(`${origin}${path}`);
+  expect(icon.status).toBe(200);
+  expect(icon.headers.get("content-type")).toBe(type);
+  expect((await icon.bytes()).length).toBeGreaterThan(100);
 });
 
 test("website answers 404 with a page for an unknown address", async () => {
@@ -459,13 +472,12 @@ test("website counts no bytes for health checks, counts or HEAD requests", async
 });
 
 test("website only ever counts bytes under its fixed series", async () => {
-  for (const path of [...PAGE_PATHS, "/apple-touch-icon.png", "/nope", "/assets/x/unknown.css"]) {
-    await bodySize(path);
-  }
+  await Promise.all(
+    [...PAGE_PATHS, "/apple-touch-icon.png", "/nope", "/assets/x/unknown.css"].map(bodySize),
+  );
   const allowed = new Set(SENT_SERIES.map((series) => JSON.stringify(series)));
-  for (const entry of sentCounted) {
-    expect(allowed.has(JSON.stringify(entry.attributes))).toBe(true);
-  }
+  expect(sentCounted.length).toBeGreaterThan(0);
+  expect(sentCounted.filter((entry) => !allowed.has(JSON.stringify(entry.attributes)))).toEqual([]);
   expect(SENT_SERIES).toHaveLength(SENT_TYPES.length + 1);
 });
 
@@ -477,9 +489,7 @@ test("sentTypeOf names every kind of file the website serves", () => {
   expect(sentTypeOf("image/svg+xml")).toBe("image");
   expect(sentTypeOf("image/x-icon")).toBe("image");
   expect(sentTypeOf("application/json")).toBe("other");
-  for (const asset of ASSETS.values()) {
-    expect(sentTypeOf(asset.type)).not.toBe("other");
-  }
+  expect([...ASSETS.values()].filter((asset) => sentTypeOf(asset.type) === "other")).toEqual([]);
 });
 
 test("website says live times come through curlbus for now, and direct SIRI is in the works", async () => {
@@ -492,14 +502,15 @@ test("website says live times come through curlbus for now, and direct SIRI is i
   expect(english).not.toContain("The operators’ GPS, through");
 });
 
-test("website lets Cloudflare keep the pages for 6 hours, but browsers check every time", async () => {
-  for (const path of PAGE_PATHS) {
+test.each(PAGE_PATHS)(
+  "website lets Cloudflare keep %s for 6 hours, but browsers check every time",
+  async (path) => {
     const response = await fetch(`${origin}${path}`);
     await response.text();
     expect(response.headers.get("cache-control")).toBe("no-cache");
     expect(response.headers.get("cloudflare-cdn-cache-control")).toBe("max-age=21600");
-  }
-});
+  },
+);
 
 test("website never lets Cloudflare keep a 404, a count or the health check", async () => {
   const missing = await fetch(`${origin}/wp-login.php`);
@@ -520,9 +531,10 @@ test("website serves a sitemap of every page, each naming its other language as 
   expect([...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])).toEqual(
     PAGES.map((page) => `https://transit.example.org${page.path}`),
   );
-  for (const hreflang of ["he", "en", "x-default"]) {
-    expect(xml.match(new RegExp(`hreflang="${hreflang}"`, "g"))).toHaveLength(PAGES.length);
-  }
+  const hreflangs = ["he", "en", "x-default"];
+  expect(
+    hreflangs.map((hreflang) => xml.match(new RegExp(`hreflang="${hreflang}"`, "g"))?.length),
+  ).toEqual(hreflangs.map(() => PAGES.length));
   expect(xml).toContain('hreflang="en" href="https://transit.example.org/en"');
   expect(xml).toContain('hreflang="en" href="https://transit.example.org/en/privacy"');
 });
@@ -556,11 +568,15 @@ test("renderSitemap escapes the address, and readConfig takes the site from the 
 test("website answers its health check from inside, and a plain 404 from the internet", async () => {
   const inside = await fetch(`${origin}/internal/health`);
   expect(await inside.json()).toEqual({ ok: true });
-  for (const header of ["cf-ray", "cf-connecting-ip", "cdn-loop"]) {
-    const outside = await fetch(`${origin}/internal/health`, { headers: { [header]: "x" } });
-    expect(outside.status).toBe(404);
-    expect(await outside.text()).toBe(await (await fetch(`${origin}/no-such-page`)).text());
-  }
+  const missing = await (await fetch(`${origin}/no-such-page`)).text();
+  const headers = ["cf-ray", "cf-connecting-ip", "cdn-loop"];
+  const outside = await Promise.all(
+    headers.map(async (header) => {
+      const answer = await fetch(`${origin}/internal/health`, { headers: { [header]: "x" } });
+      return { status: answer.status, same: (await answer.text()) === missing };
+    }),
+  );
+  expect(outside).toEqual(headers.map(() => ({ status: 404, same: true })));
   const unknown = await fetch(`${origin}/internal/metrics`, {
     headers: { "cf-ray": "8f1e2d3c4b5a6978-TLV", "cf-connecting-ip": "203.0.113.9" },
   });
@@ -585,9 +601,8 @@ test("website llms.txt describes the server for agents, from the configured addr
   expect(text).toContain(`MCP address (Streamable HTTP, no authentication): ${MCP_URL}`);
   expect(text).toContain("](https://transit.example.org/)");
   expect(text).toContain("](https://transit.example.org/en)");
-  for (const heading of ["## Connect", "## Tools", "## Data sources", "## Pages", "## Optional"]) {
-    expect(text).toContain(`\n${heading}\n`);
-  }
+  const headings = ["## Connect", "## Tools", "## Data sources", "## Pages", "## Optional"];
+  expect(headings.filter((heading) => !text.includes(`\n${heading}\n`))).toEqual([]);
 });
 
 test("llms.txt lists exactly the MCP server's tools", () => {
@@ -623,23 +638,30 @@ test("website gpc.json says it honours Global Privacy Control", async () => {
   expect(await response.json()).toMatchObject({ gpc: true });
 });
 
-test("website sends HSTS for a year on every answer, without subdomains or preload", async () => {
-  const paths = [...A11Y_PATHS, "/internal/health", "/assets/x/site.css", "/robots.txt"];
-  for (const path of paths) {
+test.each([...A11Y_PATHS, "/internal/health", "/assets/x/site.css", "/robots.txt"])(
+  "website sends HSTS for a year on %s, without subdomains or preload",
+  async (path) => {
     const response = await fetch(`${origin}${path}`);
     expect(response.headers.get("strict-transport-security")).toBe("max-age=31536000");
     await response.text();
-  }
+  },
+);
+
+test("website sends HSTS when it counts", async () => {
   const countAnswer = await fetch(`${origin}/count/he/view/page`, { method: "POST" });
   expect(countAnswer.headers.get("strict-transport-security")).toBe("max-age=31536000");
 });
 
-test("website home page header lists its sections, not privacy or accessibility", async () => {
-  for (const path of ["/", "/en"]) {
+test.each(["/", "/en"])(
+  "website home page %s header lists its sections, not privacy or accessibility",
+  async (path) => {
     const top = pageHeader(await html(path));
     expect(top).toContain('href="#add"');
     expect(top).not.toMatch(/privacy|accessibility/);
-  }
+  },
+);
+
+test("website home page has no privacy or accessibility section", async () => {
   const page = await html("/");
   expect(page).not.toContain('id="privacy"');
   expect(page).not.toContain('id="accessibility"');
@@ -648,31 +670,35 @@ test("website home page header lists its sections, not privacy or accessibility"
 // 320 px wide, the narrowest screen axe checks, fits about 24 characters of links.
 const ONE_LINE_CHARACTERS = 24;
 
-test("website home page header links fit on one line on a phone, and lead to the sections", async () => {
-  for (const language of ["he", "en"] as const) {
+test.each(["he", "en"] as const)(
+  "website home page header links fit on one line on a phone in %s, and lead to the sections",
+  async (language) => {
     const { jump } = CONTENT[language];
     const page = await html(language === "he" ? "/" : "/en");
     const top = pageHeader(page);
-    for (const [id, label] of Object.entries(jump)) {
-      expect(top).toContain(`<a href="#${id}">${label}</a>`);
-      expect(page).toContain(`id="${id}"`);
-    }
+    const links = Object.entries(jump);
+    expect(links.filter(([id, label]) => !top.includes(`<a href="#${id}">${label}</a>`))).toEqual(
+      [],
+    );
+    expect(links.filter(([id]) => !page.includes(`id="${id}"`))).toEqual([]);
     expect(Object.values(jump).join("").length).toBeLessThanOrEqual(ONE_LINE_CHARACTERS);
-  }
-});
+  },
+);
 
-test("website links privacy and accessibility from every page's footer, in its language", async () => {
-  for (const path of A11Y_PATHS) {
+test.each(A11Y_PATHS)(
+  "website links privacy and accessibility from the footer of %s, in its language",
+  async (path) => {
     const english = path.startsWith("/en");
     const bottom = pageFooter(await html(path));
     expect(bottom).toContain(`href="${english ? "/en/privacy" : "/privacy"}"`);
     expect(bottom).toContain(`href="${english ? "/en/accessibility" : "/accessibility"}"`);
-  }
-});
+  },
+);
 
-test("website policy pages have one language, a language link to their translation, and a way home", async () => {
-  for (const page of PAGES.filter((entry) => entry.kind !== "home")) {
-    const response = await fetch(`${origin}${page.path}`);
+test.each(PAGES.filter((entry) => entry.kind !== "home").map((page) => [page.path, page] as const))(
+  "website policy page %s has one language, a language link to its translation, and a way home",
+  async (path, page) => {
+    const response = await fetch(`${origin}${path}`);
     expect(response.status).toBe(200);
     const text = await response.text();
     const content = CONTENT[page.language];
@@ -689,25 +715,23 @@ test("website policy pages have one language, a language link to their translati
     const otherContent = CONTENT[page.language === "he" ? "en" : "he"];
     const otherPolicy = page.kind === "privacy" ? otherContent.privacy : otherContent.accessibility;
     expect(text).not.toContain(otherPolicy.lead);
-  }
-});
+  },
+);
 
-test("website accessibility statement names every page axe checks", () => {
-  const names = {
-    he: ["דף הבית", "מדיניות הפרטיות", "הצהרת הנגישות", "דף 404"],
-    en: ["home page", "privacy policy", "accessibility statement", "404 page"],
-  };
-  for (const language of ["he", "en"] as const) {
+test.each([
+  ["he", ["דף הבית", "מדיניות הפרטיות", "הצהרת הנגישות", "דף 404"]],
+  ["en", ["home page", "privacy policy", "accessibility statement", "404 page"]],
+] as const)(
+  "website accessibility statement in %s names every page axe checks",
+  (language, names) => {
     const checked = CONTENT[language].accessibility.sections
       .flatMap((section) => section.paragraphs ?? [])
       .join(" ");
     // A new kind of page needs its name here, and in the statement.
-    expect(names[language]).toHaveLength(PAGE_KINDS.length + 1);
-    for (const name of names[language]) {
-      expect(checked).toContain(name);
-    }
-  }
-});
+    expect(names).toHaveLength(PAGE_KINDS.length + 1);
+    expect(names.filter((name) => !checked.includes(name))).toEqual([]);
+  },
+);
 
 test("axe checks every address the website answers with an HTML page", async () => {
   const silent = { add: () => undefined, addAmount: () => undefined };
@@ -719,18 +743,25 @@ test("axe checks every address the website answers with an HTML page", async () 
     guard: { blocks: () => false },
   }).routes();
   const fixed = Object.keys(routes).filter((path) => !path.includes(":") && !path.includes("*"));
-  const htmlPaths: string[] = [];
-  for (const path of fixed) {
-    const response = await fetch(`${origin}${path}`);
-    await response.arrayBuffer();
-    if (response.headers.get("content-type")?.startsWith("text/html") && response.status === 200) {
-      htmlPaths.push(path);
-    }
-  }
+  const answers = await Promise.all(
+    fixed.map(async (path) => {
+      const response = await fetch(`${origin}${path}`);
+      await response.arrayBuffer();
+      const page =
+        response.headers.get("content-type")?.startsWith("text/html") && response.status === 200;
+      return page ? [path] : [];
+    }),
+  );
+  const htmlPaths = answers.flat();
   expect(htmlPaths.length).toBeGreaterThan(0);
   expect(htmlPaths.filter((path) => !A11Y_PATHS.includes(path))).toEqual([]);
-  // And the 404 page in both languages.
-  for (const path of A11Y_PATHS.filter((entry) => !PAGES.some((page) => page.path === entry))) {
-    expect((await fetch(`${origin}${path}`)).status).toBe(404);
-  }
 });
+
+test.each(A11Y_PATHS.filter((entry) => !PAGES.some((page) => page.path === entry)))(
+  "axe checks the 404 page at %s",
+  async (path) => {
+    const response = await fetch(`${origin}${path}`);
+    await response.text();
+    expect(response.status).toBe(404);
+  },
+);

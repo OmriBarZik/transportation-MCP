@@ -14,9 +14,10 @@ function bunImageTag(server: string): string | undefined {
   return /^FROM oven\/bun:([^@\s]+)@sha256:[0-9a-f]{64}\b/m.exec(dockerfile)?.[1];
 }
 
-test("versions: every Dockerfile builds with the Bun in .bun-version (raise both together), pinned by digest", () => {
-  const version = readFileSync(join(REPO, ".bun-version"), "utf8").trim();
-  for (const server of SERVERS) {
-    expect({ server, bun: bunImageTag(server) }).toEqual({ server, bun: version });
-  }
-});
+test.each(SERVERS)(
+  "versions: the %s Dockerfile builds with the Bun in .bun-version (raise both together), pinned by digest",
+  (server) => {
+    const version = readFileSync(join(REPO, ".bun-version"), "utf8").trim();
+    expect(bunImageTag(server)).toBe(version);
+  },
+);
