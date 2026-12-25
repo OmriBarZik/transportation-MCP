@@ -1,6 +1,6 @@
 import { type } from "arktype";
 import { defineTool } from "./tool.ts";
-import { lineRef, serviceDate } from "./shared.ts";
+import { lineRef, serviceDate, viewLanguage } from "./shared.ts";
 
 /** `show_line_map`: a line's stops drawn on a map. Opt-in, like show_stop_view. */
 export const showLineMap = defineTool({
@@ -12,6 +12,10 @@ export const showLineMap = defineTool({
   input: type({
     line_ref: lineRef,
     "date?": serviceDate,
+    "language?": viewLanguage,
   }),
-  run: async ({ service, args }) => await service.getLineStops(args),
+  run: async ({ service, args }) => ({
+    ...(await service.getLineStops({ line_ref: args.line_ref, date: args.date })),
+    view_language: args.language,
+  }),
 });
