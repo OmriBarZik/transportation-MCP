@@ -577,3 +577,14 @@ test("website gpc.json says it honours Global Privacy Control", async () => {
   expect(response.headers.get("content-type")).toBe("application/json");
   expect(await response.json()).toMatchObject({ gpc: true });
 });
+
+test("website sends HSTS for a year on every answer, without subdomains or preload", async () => {
+  const paths = [...PAGES, "/missing", "/internal/health", "/assets/x/site.css", "/robots.txt"];
+  for (const path of paths) {
+    const response = await fetch(`${origin}${path}`);
+    expect(response.headers.get("strict-transport-security")).toBe("max-age=31536000");
+    await response.text();
+  }
+  const countAnswer = await fetch(`${origin}/count/he/view/page`, { method: "POST" });
+  expect(countAnswer.headers.get("strict-transport-security")).toBe("max-age=31536000");
+});

@@ -73,7 +73,9 @@ libraries (`packages/`):
   first, and debug lines never leave the server.
 - **`packages/internal`** (`@transit/internal`) – keeps every server's `/internal/*` routes (the health checks)
   private: a request that came through Cloudflare gets a plain 404, is counted in `internal_blocked_total` and
-  logged as a warning with its path and Cloudflare ray id only.
+  logged as a warning with its path and Cloudflare ray id only. Its `secure()` wrapper gives every answer of the
+  website and the MCP server `Strict-Transport-Security: max-age=31536000` (this host only: no `includeSubDomains`,
+  no `preload`), set in code rather than for the whole Cloudflare zone.
 - **`packages/metrics`** (`@transit/metrics`) – the shared metrics: a server's own counters, plus the CPU,
   memory and network traffic of the container it runs in, sent once a minute straight to Grafana Cloud (OTLP over HTTPS; no extra
   container, no open port). The MCP server counts tool calls **by tool name only**: never who called, or with what

@@ -32,7 +32,7 @@ async function readUntil({ stream, text }: ReadUntilProps): Promise<string> {
   return seen;
 }
 
-test("mcp-server stops serving and exits 0 on SIGTERM", async () => {
+test("mcp-server sends HSTS, then stops serving and exits 0 on SIGTERM", async () => {
   const port = freePort();
   server = Bun.spawn(["bun", ENTRY], {
     env: {
@@ -48,7 +48,13 @@ test("mcp-server stops serving and exits 0 on SIGTERM", async () => {
   });
   const stdout = server.stdout;
   await readUntil({ stream: stdout, text: '"listening"' });
-  expect((await fetch(`http://127.0.0.1:${port}/internal/health`)).status).toBe(200);
+  const health = await fetch(`http://127.0.0.1:${port}/internal/health`);
+  expect(health.status).toBe(200);
+  // Every answer carries HSTS, also a path that doesn't exist.
+  expect(health.headers.get("strict-transport-security")).toBe("max-age=31536000");
+  const missing = await fetch(`http://127.0.0.1:${port}/missing`);
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get("strict-transport-security")).toBe("max-age=31536000");
 
   server.kill("SIGTERM");
 
