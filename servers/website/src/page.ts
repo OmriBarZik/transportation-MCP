@@ -9,6 +9,7 @@ import type {
   CopyTextProps,
   DocumentProps,
   RenderPageProps,
+  RenderTopProps,
   SampleTimes,
   StepProps,
 } from "./page.types.ts";
@@ -159,6 +160,31 @@ function preloadFonts(language: Language): string {
     .join("\n");
 }
 
+/** This language's home page: the other language's "other" page. */
+function homePath(language: Language): string {
+  return CONTENT[language === "he" ? "en" : "he"].other.path;
+}
+
+/**
+ * The skip link and the header every page shares: the name, the sections of
+ * the home page and the other language. `home` goes before each section's `#`:
+ * empty on the home page itself, its address on any other page.
+ */
+function renderTop({ content, home }: RenderTopProps): string {
+  const { add, ask, data, privacy, other } = content;
+  return `<a class="skip" href="#main">${content.skip}</a>
+<header class="top">
+<p class="name"><bdi lang="en">Israel Transit</bdi></p>
+<nav aria-label="${content.navigation}"><ul role="list">
+<li><a href="${home}#add">${add.title}</a></li>
+<li><a href="${home}#ask">${ask.title}</a></li>
+<li><a href="${home}#data">${data.title}</a></li>
+<li><a href="${home}#privacy">${privacy.title}</a></li>
+</ul></nav>
+<a class="other" href="${other.path}" lang="${other.language}" hreflang="${other.language}">${other.name}</a>
+</header>`;
+}
+
 /** A whole HTML document. */
 function renderDocument({ language, title, head = "", body }: DocumentProps): string {
   return `<!doctype html>
@@ -190,17 +216,7 @@ export function renderPage({ language, mcpUrl }: RenderPageProps): string {
   const head = `<meta name="description" content="${content.description}">
 <link rel="alternate" hreflang="${other.language}" href="${other.path}">
 <script src="${assetUrl("site.js")}" defer></script>`;
-  const body = `<a class="skip" href="#main">${content.skip}</a>
-<header class="top">
-<p class="name"><bdi lang="en">Israel Transit</bdi></p>
-<nav aria-label="${content.navigation}"><ul role="list">
-<li><a href="#add">${add.title}</a></li>
-<li><a href="#ask">${ask.title}</a></li>
-<li><a href="#data">${data.title}</a></li>
-<li><a href="#privacy">${privacy.title}</a></li>
-</ul></nav>
-<a class="other" href="${other.path}" lang="${other.language}" hreflang="${other.language}">${other.name}</a>
-</header>
+  const body = `${renderTop({ content, home: "" })}
 <main>
 <div class="card">
 <div class="say"><h1 id="main" tabindex="-1">${content.headline}</h1><p>${content.lead}</p><a class="go" href="#add" data-count="start/add">${content.start}</a></div>
@@ -268,18 +284,20 @@ function renderEmptyBoard(content: Content): string {
 }
 
 /**
- * The page for an address that doesn't exist, in both languages: a stop where
- * the bus never came. The drawing only repeats the words, so its alt is empty.
+ * The page for an address that doesn't exist, in one language: a stop where
+ * the bus never came. It has the same header as the home page, whose sections
+ * it links to, and the other language's home page. The drawing only repeats
+ * the words, so its alt is empty.
  */
-export function renderNotFound(): string {
-  const { he: hebrew, en: english } = CONTENT;
-  const body = `<header class="top"><p class="name"><bdi lang="en">Israel Transit</bdi></p></header>
+export function renderNotFound(language: Language): string {
+  const content = CONTENT[language];
+  const home = homePath(language);
+  const body = `${renderTop({ content, home })}
 <main>
 <div class="card">
-<div class="say"><h1>${hebrew.notFound.headline}</h1><p>${hebrew.notFound.text}</p><a class="go" href="/">${hebrew.notFound.link}</a></div>
-<div class="tear"><img class="stop" src="${assetUrl("bus-stop.svg")}" alt="" width="420" height="236">${renderEmptyBoard(hebrew)}</div>
+<div class="say"><h1 id="main" tabindex="-1">${content.notFound.headline}</h1><p>${content.notFound.text}</p><a class="go" href="${home}">${content.notFound.link}</a></div>
+<div class="tear"><img class="stop" src="${assetUrl("bus-stop.svg")}" alt="" width="420" height="236">${renderEmptyBoard(content)}</div>
 </div>
-<div class="section" lang="en" dir="ltr"><h2>${english.notFound.headline}</h2><div class="prose"><p>${english.notFound.text}</p><p><a href="/en">${english.notFound.link}</a></p></div></div>
 </main>`;
-  return renderDocument({ language: "he", title: hebrew.notFound.title, body });
+  return renderDocument({ language, title: content.notFound.title, body });
 }

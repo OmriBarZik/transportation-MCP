@@ -27,3 +27,9 @@ export type DocumentProps = {
   head?: string;
   body: string;
 };
+
+export type RenderTopProps = {
+  content: Content;
+  /** The home page's address before each section's `#`; empty on the home page. */
+  home: string;
+};
