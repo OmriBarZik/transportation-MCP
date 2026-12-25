@@ -1,6 +1,6 @@
 import { type } from "arktype";
 import { defineTool, documented } from "./tool.ts";
-import { clockTime, lineRef, serviceDate, stopCode } from "./shared.ts";
+import { clockTime, lineRef, serviceDate, stopCode, viewLanguage } from "./shared.ts";
 
 /**
  * `show_stop_view`: a stop's timetable shown as a view. Opt-in: the data
@@ -25,9 +25,10 @@ export const showStopView = defineTool({
     "line_ref?": lineRef,
     "date?": serviceDate,
     "from_time?": clockTime("Start time HH:MM Israel time, for the planned timetable."),
+    "language?": viewLanguage,
   }),
-  run: async ({ service, args }) =>
-    args.planned === true || args.date !== undefined || args.from_time !== undefined
+  run: async ({ service, args }) => ({
+    ...(args.planned === true || args.date !== undefined || args.from_time !== undefined
       ? await service.getStopSchedule({
           stop_code: args.stop_code,
           line: args.line,
@@ -39,5 +40,7 @@ export const showStopView = defineTool({
           stop_code: args.stop_code,
           line: args.line,
           line_ref: args.line_ref,
-        }),
+        })),
+    view_language: args.language,
+  }),
 });

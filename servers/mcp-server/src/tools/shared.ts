@@ -29,3 +29,11 @@ export function clockTime(description: string): typeof stopCode {
     expected: "a time in HH:MM format",
   });
 }
+
+/** The language a view is drawn in: the user's, which the app's own setting may not match. */
+export const viewLanguage = documented({
+  schema: type("'he' | 'en'"),
+  description:
+    'Language of the view: "he" (Hebrew, right to left) when the user writes in Hebrew, "en" otherwise. Without it, the view follows the app\'s language setting.',
+  expected: '"he" or "en"',
+});
