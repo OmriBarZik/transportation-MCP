@@ -9,3 +9,5 @@ export type Visit = {
 export type CheckVisitProps = Visit & { origin: string };
 
 export type ViewPageProps = { fixture: string; language: string; scheme: string };
+
+export type CheckResizeProps = { origin: string; fixture: string };

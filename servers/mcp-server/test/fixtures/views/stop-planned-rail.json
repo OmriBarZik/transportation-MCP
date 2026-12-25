@@ -98,6 +98,42 @@
       "to_en": "Yerushalayim/Yits'hak Navon, Jerusalem",
       "platform": "3",
       "platform_source": "live_history"
+    },
+    {
+      "time": "08:18",
+      "line_number": "504",
+      "line_ref": "44742",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya"
+    },
+    {
+      "time": "08:22",
+      "line_number": "309",
+      "line_ref": "30864",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "רשל''צ משה דיין, ראשון לציון",
+      "to_en": "Rishon LeTziyon Moshe Dayan, Rishon LeTsiyon"
+    },
+    {
+      "time": "08:22",
+      "line_number": "794",
+      "line_ref": "45649",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "חדרה מערב, חדרה",
+      "to_en": "Hadera West, Hadera"
+    },
+    {
+      "time": "08:23",
+      "line_number": "624",
+      "line_ref": "30229",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya"
     }
   ],
   "truncated": true,

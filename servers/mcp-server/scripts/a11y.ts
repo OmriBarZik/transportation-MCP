@@ -2,7 +2,7 @@ import { source as axeSource } from "axe-core";
 import { type } from "arktype";
 import { createLogger } from "@transit/logger";
 import { transitViewHtml } from "../src/ui/view.ts";
-import type { CheckVisitProps, ViewPageProps, Visit } from "./a11y.types.ts";
+import type { CheckResizeProps, CheckVisitProps, ViewPageProps, Visit } from "./a11y.types.ts";
 
 /** WCAG 2.2 up to AA, and axe's own good practices: the same rules as the website. */
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
@@ -15,6 +15,7 @@ const SCHEMES = ["light", "dark"] as const;
 const FIXTURE_DIR = new URL("../test/fixtures/views/", import.meta.url);
 
 const problemList = type({ rule: "string", element: "string" }).array();
+const sizeList = type("number[]");
 const logger = createLogger({ scope: "a11y" });
 
 /**
@@ -69,6 +70,45 @@ async function checkVisit({
   return found.length;
 }
 
+/**
+ * The view grows when "Show all" opens and must shrink back when it closes. The
+ * window is taller than the board, as a frame is once the host has grown it, so
+ * a size taken from the window (not the content) can't pass.
+ */
+async function checkResize({ origin, fixture }: CheckResizeProps): Promise<number> {
+  await using view = new Bun.WebView({ backend: "chrome", width: 390, height: 3000 });
+  await view.navigate(`${origin}/view/${fixture}/he/light`);
+  const heights = sizeList.assert(
+    await view.evaluate(`(async () => {
+      const sizes = [];
+      addEventListener("message", (event) => {
+        if (event.data?.method === "ui/notifications/size-changed") {
+          sizes.push(event.data.params.height);
+        }
+      });
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+      const button = document.querySelector("button.more");
+      if (!button) {
+        return [];
+      }
+      await settle();
+      const before = Math.ceil(document.body.getBoundingClientRect().height);
+      button.click();
+      await settle();
+      const open = sizes.at(-1) ?? 0;
+      button.click();
+      await settle();
+      return [before, open, sizes.at(-1) ?? 0];
+    })()`),
+  );
+  const [before = 0, open = 0, after = 0] = heights;
+  if (heights.length && !(open > before && after === before && before < 3000)) {
+    logger.error("view keeps its height after Show fewer", { fixture, before, open, after });
+    return 1;
+  }
+  return 0;
+}
+
 /** Check every tool result at every width, in both languages, light and dark. Needs Chrome installed. */
 async function main(): Promise<number> {
   const server = Bun.serve({
@@ -89,6 +129,9 @@ async function main(): Promise<number> {
   let problems = 0;
   for (const visit of visits) {
     problems += await checkVisit({ origin: server.url.origin, ...visit });
+  }
+  for (const fixture of FIXTURES) {
+    problems += await checkResize({ origin: server.url.origin, fixture });
   }
   await server.stop(true);
   logger.info("checked", { visits: visits.length, problems });
