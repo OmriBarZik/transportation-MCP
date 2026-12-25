@@ -21,6 +21,16 @@ afterAll(async () => {
   await upstream.stop(true);
 });
 
+/** The value a promise rejects with; fails the test if it resolves. */
+async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    await promise;
+  } catch (error) {
+    return error;
+  }
+  throw new Error("expected the promise to reject");
+}
+
 test("fetchJson counts each call under its service, endpoint and result", async () => {
   const tally = new TallyRecorder();
   useUpstreamRecorder(tally);
@@ -72,13 +82,9 @@ test("fetchJson counts a call to a resting service as resting, and doesn't send 
   useProviderRests(new ProviderRests());
   const target = { service: "stride", endpoint: "/siri_routes/list" };
   const busy = new URL("/busy", upstream.url).href;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      await fetchJson({ url: busy, upstream: target });
-    } catch {
-      // The first is the 429, the second is refused unsent.
-    }
-  }
+  // The first is the 429, the second is refused unsent.
+  await rejectionOf(fetchJson({ url: busy, upstream: target }));
+  await rejectionOf(fetchJson({ url: busy, upstream: target }));
   expect(tally.tally().map(({ outcome, status }) => `${outcome} ${status}`)).toEqual([
     "http_error 429",
     "resting none",

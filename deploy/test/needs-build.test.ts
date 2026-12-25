@@ -64,12 +64,13 @@ test("needs-build builds nothing when no server's image changed", () => {
   expect(toBuild()).toEqual([]);
 });
 
-for (const file of ["packages/logger/src/index.ts", "bun.lock", "package.json"]) {
-  test(`needs-build builds every server when ${file} changed`, () => {
+test.each(["packages/logger/src/index.ts", "bun.lock", "package.json"])(
+  "needs-build builds every server when %s changed",
+  (file) => {
     commit({ file, content: "changed" });
     expect(toBuild()).toEqual(SERVERS);
-  });
-}
+  },
+);
 
 test("needs-build builds when the published image's commit is missing or unknown", () => {
   expect(needsBuild({ server: "website", revision: "" })).toBe("true");

@@ -116,9 +116,9 @@ test("server shows the view only through the opt-in show_* tools, never from a d
   );
   // The view is opt-in: no tool that answers a question carries it (MCP Apps or Codex/ChatGPT).
   expect(withView.map((tool) => tool.name).toSorted()).toEqual(["show_line_map", "show_stop_view"]);
-  for (const tool of withView) {
-    expect(tool.description).toContain("ONLY when the user explicitly asks");
-  }
+  expect(
+    withView.filter((tool) => !tool.description?.includes("ONLY when the user explicitly asks")),
+  ).toEqual([]);
   const stopView = tools.find((tool) => tool.name === "show_stop_view");
   expect(stopView).toMatchObject({
     _meta: {

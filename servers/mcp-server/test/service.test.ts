@@ -164,10 +164,13 @@ test("TransitService.getStopArrivals marks Stride estimates and shows when each 
     providerNames: ["stride"],
     getStopVisits: async (props) => {
       const result = await fakeRealtime.getStopVisits(props);
-      for (const visit of result.visits) {
-        visit.recordedAt = new Date(Date.now() - 180_000);
-      }
-      return { ...result, provider: "stride", note: "estimated from positions" };
+      const recordedAt = new Date(Date.now() - 180_000);
+      return {
+        ...result,
+        visits: result.visits.map((visit) => ({ ...visit, recordedAt })),
+        provider: "stride",
+        note: "estimated from positions",
+      };
     },
   };
   const estimated = new TransitService({ config, gtfs: makeGtfs(), realtime: estimating });

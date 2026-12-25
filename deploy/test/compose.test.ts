@@ -37,22 +37,22 @@ function declaredVariables(server: string): string[] {
   return [...source.matchAll(/^ {2}"?([A-Z][A-Z0-9_]*)\??"?:/gm)].map((match) => match[1] ?? "");
 }
 
-for (const [where, compose] of [
-  ["production", PRODUCTION],
-  ["local", LOCAL],
-] as const) {
-  for (const server of ["mcp-server", "curlbus-relay", "website"]) {
-    test(`${where} compose passes ${server} every variable it reads`, () => {
-      const block = serviceBlock({ compose, service: server });
-      const names = declaredVariables(server);
-      expect(names).toContain("LOG_LEVEL");
-      const missing = names.filter(
-        (name) => !FIXED.has(name) && !block.includes(`\n      ${name}: \${${name}:-`),
-      );
-      expect(missing).toEqual([]);
-    });
-  }
-}
+test.each(
+  (["production", "local"] as const).flatMap((where) =>
+    ["mcp-server", "curlbus-relay", "website"].map((server) => [where, server] as const),
+  ),
+)("%s compose passes %s every variable it reads", (where, server) => {
+  const block = serviceBlock({
+    compose: where === "production" ? PRODUCTION : LOCAL,
+    service: server,
+  });
+  const names = declaredVariables(server);
+  expect(names).toContain("LOG_LEVEL");
+  const missing = names.filter(
+    (name) => !FIXED.has(name) && !block.includes(`\n      ${name}: \${${name}:-`),
+  );
+  expect(missing).toEqual([]);
+});
 
 test("production compose reads no env file", () => {
   expect(PRODUCTION).not.toMatch(/^\s*env_file:/m);
