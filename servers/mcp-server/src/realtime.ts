@@ -5,8 +5,7 @@ import { CurlbusProvider } from "./sources/curlbus.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
 import { MotSiriProvider } from "./sources/siri.ts";
 import { Cache } from "./util/cache.ts";
-import { HttpError } from "./util/http.ts";
-import { toIsraelHHMM } from "./util/time.ts";
+import { ProviderRestingError } from "./util/rest.ts";
 import type { RealtimeProvider, StopMonitoringResult } from "./sources/realtime.types.ts";
 import type {
   RealtimeServiceProps,
@@ -14,16 +13,6 @@ import type {
   QueryProvidersProps,
   SelectProvidersProps,
 } from "./realtime.types.ts";
-
-/**
- * How long a provider that refused us (HTTP 403 or 429) is left alone. Asking
- * again at once only adds to whatever made it refuse, and costs a round trip
- * before every fallback answer.
- */
-export const REFUSED_COOLDOWN_MS = 5 * 60_000;
-
-/** Statuses that mean "stop asking for now", not "this request failed". */
-const REFUSED_STATUSES = new Set([403, 429]);
 
 /** Order of providers to try for a configured mode. */
 function selectProviders({ config, fallback }: SelectProvidersProps): RealtimeProvider[] {
@@ -56,19 +45,16 @@ function selectProviders({ config, fallback }: SelectProvidersProps): RealtimePr
  *  - "stride":  estimates from Open Bus Stride's recorded vehicle positions only
  *  - "auto":    SIRI when a key is configured, then curlbus, then Stride, each on the one before failing
  *
- * A provider that refuses us (403/429) is skipped for `REFUSED_COOLDOWN_MS`.
+ * A provider resting after it refused us or kept failing (`ProviderRests`, in
+ * every outside call) fails at once, unsent, so the next one answers.
  */
 export class RealtimeService {
   private readonly providers: RealtimeProvider[];
   private readonly cache: Cache<StopMonitoringResult>;
   private readonly logger: Logger;
-  private readonly now: () => number;
-  /** Provider name → when it may be asked again, after it refused us. */
-  private readonly refusedUntil = new Map<string, number>();
 
-  constructor({ config, fallback, logger = silentLogger(), now = Date.now }: RealtimeServiceProps) {
+  constructor({ config, fallback, logger = silentLogger() }: RealtimeServiceProps) {
     this.providers = selectProviders({ config, fallback });
-    this.now = now;
     // Buses move: live arrivals are kept for REALTIME_CACHE_SECONDS (20 s by default).
     this.cache = new Cache({ ttlMs: config.realtimeCacheSeconds * 1000, max: 2000 });
     this.logger = logger;
@@ -96,22 +82,15 @@ export class RealtimeService {
 
   /**
    * Try each provider in order; an unknown stop is final, other errors fall
-   * through. Providers resting after a refusal are skipped.
+   * through. A resting provider fails at once and isn't logged again: its
+   * rest was logged when it began.
    */
   private async queryProviders({
     stopCode,
     window,
   }: QueryProvidersProps): Promise<StopMonitoringResult> {
     let lastError: unknown;
-    const now = this.now();
     for (const provider of this.providers) {
-      const until = this.refusedUntil.get(provider.name) ?? 0;
-      if (until > now) {
-        lastError ??= new Error(
-          `${provider.name} refused our requests; asking it again after ${toIsraelHHMM(new Date(until))}`,
-        );
-        continue;
-      }
       try {
         return await provider.getStopVisits({ stopCode, previewMinutes: window });
       } catch (error) {
@@ -119,19 +98,12 @@ export class RealtimeService {
           throw error;
         }
         lastError = error;
-        if (error instanceof HttpError && REFUSED_STATUSES.has(error.status)) {
-          this.refusedUntil.set(provider.name, now + REFUSED_COOLDOWN_MS);
-          this.logger.warn("real-time provider refused us; resting it", {
+        if (!(error instanceof ProviderRestingError)) {
+          this.logger.warn("real-time provider failed", {
             provider: provider.name,
-            status: error.status,
-            minutes: REFUSED_COOLDOWN_MS / 60_000,
+            error: errorMessage(error),
           });
-          continue;
         }
-        this.logger.warn("real-time provider failed", {
-          provider: provider.name,
-          error: errorMessage(error),
-        });
       }
     }
     throw lastError instanceof Error ? lastError : new Error(String(lastError));

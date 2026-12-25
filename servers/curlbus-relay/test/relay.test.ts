@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { createInternalGuard } from "@transit/internal";
 import { silentLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
-import { CurlbusRelay, notFound } from "../src/relay.ts";
+import { CurlbusRelay, cleanRetryAfter, notFound } from "../src/relay.ts";
 import type { UpstreamCall } from "@transit/metrics";
 import type { Server } from "bun";
 
@@ -18,6 +18,12 @@ beforeAll(() => {
     fetch: (request) => {
       const path = new URL(request.url).pathname;
       upstreamCalls.push(path);
+      if (path === "/429") {
+        return new Response(JSON.stringify({ errors: ["slow down"] }), {
+          status: 429,
+          headers: { "Retry-After": "90" },
+        });
+      }
       if (path === "/1") {
         return new Response(JSON.stringify({ errors: ["Invalid stop code 1"] }), { status: 400 });
       }
@@ -110,4 +116,18 @@ test("relay counts the calls that reach curlbus, by result, and not the cached o
     { service: "curlbus", endpoint: "/:stop_code", outcome: "http_error", status: "400" },
   ]);
   expect(recorded.every((call) => call.seconds >= 0)).toBe(true);
+});
+
+test("relay passes on curlbus's Retry-After only when it is seconds or an HTTP date", () => {
+  expect(cleanRetryAfter("120")).toBe("120");
+  expect(cleanRetryAfter("Wed, 21 Oct 2026 07:28:00 GMT")).toBe("Wed, 21 Oct 2026 07:28:00 GMT");
+  expect(cleanRetryAfter("soon\r\nX-Evil: 1")).toBeUndefined();
+  expect(cleanRetryAfter(null)).toBeUndefined();
+});
+
+test("relay forwards curlbus's Retry-After with its refusal", async () => {
+  const response = await fetch(`${relayUrl}/stops/429`);
+  expect(response.status).toBe(429);
+  expect(response.headers.get("retry-after")).toBe("90");
+  await response.text();
 });

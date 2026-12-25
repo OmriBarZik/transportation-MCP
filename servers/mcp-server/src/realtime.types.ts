@@ -7,8 +7,6 @@ export type RealtimeServiceProps = {
   /** Tried last in "auto" mode, and alone in "stride" mode (the Stride estimates). */
   fallback?: RealtimeProvider;
   logger?: Logger;
-  /** The clock, in ms (tests). */
-  now?: () => number;
 };
 
 export type SelectProvidersProps = { config: Config; fallback?: RealtimeProvider };

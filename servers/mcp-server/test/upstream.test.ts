@@ -1,6 +1,7 @@
 import { afterAll, afterEach, expect, test } from "bun:test";
 import { silentUpstreamRecorder } from "@transit/metrics";
 import { fetchJson } from "../src/util/http.ts";
+import { ProviderRests, useProviderRests } from "../src/util/rest.ts";
 import { TallyRecorder, isUpstreamTally, useUpstreamRecorder } from "../src/util/upstream.ts";
 
 const upstream = Bun.serve({
@@ -13,6 +14,7 @@ const upstream = Bun.serve({
 
 afterEach(() => {
   useUpstreamRecorder(silentUpstreamRecorder);
+  useProviderRests(new ProviderRests());
 });
 
 afterAll(async () => {
@@ -62,4 +64,23 @@ test("isUpstreamTally refuses anything but a list of calls", () => {
     isUpstreamTally([{ service: "x", endpoint: "y", outcome: "weird", status: "200", seconds: 1 }]),
   ).toBe(false);
   expect(isUpstreamTally([])).toBe(true);
+});
+
+test("fetchJson counts a call to a resting service as resting, and doesn't send it", async () => {
+  const tally = new TallyRecorder();
+  useUpstreamRecorder(tally);
+  useProviderRests(new ProviderRests());
+  const target = { service: "stride", endpoint: "/siri_routes/list" };
+  const busy = new URL("/busy", upstream.url).href;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await fetchJson({ url: busy, upstream: target });
+    } catch {
+      // The first is the 429, the second is refused unsent.
+    }
+  }
+  expect(tally.tally().map(({ outcome, status }) => `${outcome} ${status}`)).toEqual([
+    "http_error 429",
+    "resting none",
+  ]);
 });
