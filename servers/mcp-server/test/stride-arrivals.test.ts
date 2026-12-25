@@ -165,19 +165,36 @@ test("StrideArrivalsProvider leaves out a bus far off its line", async () => {
   expect(result.visits).toEqual([]);
 });
 
-test("StrideArrivalsProvider shows a bus at the stop whose estimate has passed as due now", async () => {
+test("StrideArrivalsProvider shows a bus due within the last minute as due now", async () => {
   const rows = [
+    // At B 5.5 minutes ago, five planned minutes from C: due 30 seconds ago.
     location({
-      vehicle: "slow",
-      lat: 32.019,
+      vehicle: "due",
+      lat: 32.01,
       lon: 34.8,
-      recordedAt: new Date(NOW.getTime() - MINUTE),
+      recordedAt: new Date(NOW.getTime() - 5.5 * MINUTE),
       start: new Date("2026-12-25T08:50:00Z"),
     }),
   ];
   const { provider } = makeProvider({ rows, now: NOW });
   const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
   expect(result.visits[0]?.expectedArrival?.toISOString()).toBe(NOW.toISOString());
+});
+
+test("StrideArrivalsProvider leaves out a bus whose estimate passed minutes ago", async () => {
+  const rows = [
+    // At C itself four minutes ago: it has most likely left since.
+    location({
+      vehicle: "left",
+      lat: 32.02,
+      lon: 34.8,
+      recordedAt: new Date(NOW.getTime() - 4 * MINUTE),
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(result.visits).toEqual([]);
 });
 
 test("StrideArrivalsProvider leaves out a bus whose nearest stop comes after the stop asked about", async () => {
