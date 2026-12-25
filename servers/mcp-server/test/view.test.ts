@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { DARK, LIGHT, colorCss } from "@transit/brand";
 import { readConfig } from "../src/config.ts";
+import { TOOLS } from "../src/tools/index.ts";
 import { readTransitView, transitViewHtml, transitViewResource } from "../src/ui/view.ts";
 import { ASSETS } from "../../website/src/assets.ts";
 import type { SiteOriginCase } from "./view.test.types.ts";
@@ -75,3 +76,14 @@ test("view speaks Hebrew right to left and English left to right", () => {
   expect(html).toContain('live: "הגעות בזמן אמת"');
   expect(html).toContain('live: "Live arrivals"');
 });
+
+test.each(["show_stop_view", "show_line_map"])(
+  "view tool %s lets the model draw the view in the user's language",
+  (name) => {
+    const tool = TOOLS.find((candidate) => candidate.listing.name === name);
+    expect(tool?.listing.inputSchema.properties).toMatchObject({
+      language: { enum: ["en", "he"] },
+    });
+    expect(transitViewHtml(undefined)).toContain("setLanguage(data.view_language)");
+  },
+);

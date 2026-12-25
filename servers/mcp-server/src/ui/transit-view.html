@@ -1175,6 +1175,10 @@
         lastResult = result;
         const data = resultData(result);
         app.replaceChildren();
+        // The model passes the user's language; it wins over the app's setting.
+        if (data?.view_language) {
+          setLanguage(data.view_language);
+        }
         if (result?.isError || !data || data.error) {
           const text =
             (result?.content ?? []).map((block) => block.text ?? "").join("\n") ||
