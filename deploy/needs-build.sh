@@ -26,8 +26,11 @@ answer() {
 git merge-base --is-ancestor "$revision" HEAD 2>/dev/null \
   || answer true "the published image's commit ($revision) is not in this one's history"
 
-# What goes into the image: the server itself, and what every server shares.
+# What goes into the image: the server itself, and what every server shares. Tests
+# never reach the image (it holds only the compiled server), so a change to a test/
+# folder alone builds nothing.
 changed="$(git diff --name-only --no-renames "$revision" HEAD -- \
-  "servers/$server" packages package.json bun.lock bunfig.toml .dockerignore)"
+  "servers/$server" packages package.json bun.lock bunfig.toml .dockerignore \
+  ':(exclude,glob)**/test/**')"
 [[ -z "$changed" ]] || answer true "changed since ${revision:0:7}:"$'\n'"$changed"
 answer false "unchanged since ${revision:0:7}"
