@@ -174,7 +174,11 @@ export class MotSiriProvider implements RealtimeProvider {
     if (lineRef) {
       params.set("LineRef", lineRef);
     }
-    const body = await fetchJson({ url: `${this.url}?${params.toString()}`, timeoutMs: 20_000 });
+    const body = await fetchJson({
+      url: `${this.url}?${params.toString()}`,
+      timeoutMs: 20_000,
+      upstream: { service: "mot-siri", endpoint: "SmQuery" },
+    });
     return parseSiriStopMonitoring({ stopCode, body });
   }
 }

@@ -1,3 +1,4 @@
+import { isUpstreamTally, upstreamRecorder } from "../util/upstream.ts";
 import type { BuildIndexProps } from "./gtfs-timetable.types.ts";
 import type { WorkerBuilderProps, WorkerResultProps } from "./timetable-build.types.ts";
 import type { TimetableBuildResult } from "./timetable-worker.types.ts";
@@ -58,6 +59,12 @@ export function workerBuilder({
         worker,
         request: { url, cacheDir, logLevel, logFormat },
       });
+      // The feed downloads the Worker made, counted with the server's own.
+      if (isUpstreamTally(result.upstream)) {
+        for (const call of result.upstream) {
+          upstreamRecorder().record(call);
+        }
+      }
       if (!result.ok) {
         throw new Error(result.error);
       }

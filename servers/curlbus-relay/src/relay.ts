@@ -1,5 +1,6 @@
 import { HEALTH_PATH } from "@transit/internal";
 import { silentLogger } from "@transit/logger";
+import { silentUpstreamRecorder, timed } from "@transit/metrics";
 import type { Logger } from "@transit/logger";
 import type {
   CacheEntry,
@@ -160,9 +161,16 @@ export class CurlbusRelay {
   private async fetchUpstream(stopCode: string): Promise<UpstreamReply> {
     const url = `${this.options.curlbusUrl}/${stopCode}`;
     try {
-      const upstream = await fetch(url, {
-        headers: { Accept: "application/json", "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(this.options.upstreamTimeoutMs),
+      // Counted: only the calls that reach curlbus (cache misses), by result.
+      const upstream = await timed({
+        recorder: this.options.upstream ?? silentUpstreamRecorder,
+        target: { service: "curlbus", endpoint: "/:stop_code" },
+        run: async () =>
+          await fetch(url, {
+            headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+            signal: AbortSignal.timeout(this.options.upstreamTimeoutMs),
+          }),
+        statusOf: (response) => response.status,
       });
       return { status: upstream.status, body: await readUpstreamText(upstream) };
     } catch (error) {

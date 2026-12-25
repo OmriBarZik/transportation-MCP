@@ -58,7 +58,12 @@ export class StrideClient {
     }
     const url = `${this.baseUrl}${path}?${query.toString()}`;
     this.logger.debug("Stride request", { url });
-    const rows = await fetchJson({ url, timeoutMs });
+    // `path` is always one of the fixed endpoint paths below, never built from input.
+    const rows = await fetchJson({
+      url,
+      timeoutMs,
+      upstream: { service: "stride", endpoint: path },
+    });
     if (!isRowList<Row>(rows)) {
       throw new Error(`Stride: expected a JSON array from ${path}`);
     }

@@ -1,5 +1,7 @@
 import { Database } from "bun:sqlite";
 import { S3Client } from "bun";
+import { timed } from "@transit/metrics";
+import { upstreamRecorder } from "../util/upstream.ts";
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import type {
@@ -126,8 +128,13 @@ export class PlatformStore {
       });
       const day = now.toISOString().slice(0, 10);
       // One object per day (kept or expired by the bucket's lifecycle rule), plus "latest".
+      const file = Bun.file(this.backupPath);
       for (const key of [`platforms/platforms-${day}.sqlite`, "platforms/latest.sqlite"]) {
-        await client.write(key, Bun.file(this.backupPath));
+        await timed({
+          recorder: upstreamRecorder(),
+          target: { service: "backup-bucket", endpoint: "PUT object" },
+          run: async () => await client.write(key, file),
+        });
       }
     }
     return this.backupPath;

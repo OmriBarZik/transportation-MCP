@@ -77,7 +77,10 @@ libraries (`packages/`):
 - **`packages/metrics`** (`@transit/metrics`) – the shared metrics: a server's own counters, plus the CPU,
   memory and network traffic of the container it runs in, sent once a minute straight to Grafana Cloud (OTLP over HTTPS; no extra
   container, no open port). The MCP server counts tool calls **by tool name only**: never who called, or with what
-  arguments. Off until its three `GRAFANA_*` variables are set.
+  arguments. Every call to an outside service (curlbus, the relay, Stride, MOT GTFS, SIRI and alerts, the
+  backup bucket) is counted in `upstream_calls_total`, by service, endpoint template (`/stops/:code`, never a
+  URL with ids), outcome (`ok`, `http_error`, `timeout`, `network_error`) and status, with the time to the answer
+  in `upstream_duration_seconds_total`. Off until its three `GRAFANA_*` variables are set.
 
 ### Runtime and security model
 

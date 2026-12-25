@@ -3,6 +3,7 @@ import { createInternalGuard } from "@transit/internal";
 import { silentLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import { CurlbusRelay, notFound } from "../src/relay.ts";
+import type { UpstreamCall } from "@transit/metrics";
 import type { Server } from "bun";
 
 const upstreamCalls: string[] = [];
@@ -80,4 +81,33 @@ test("relay rejects anything that is not GET /stops/<digits>", async () => {
   const fromInternet = await fetch(`${relayUrl}/internal/health`, { headers: { "cf-ray": "abc" } });
   expect(fromInternet.status).toBe(404);
   await fromInternet.text();
+});
+
+test("relay counts the calls that reach curlbus, by result, and not the cached ones", async () => {
+  const recorded: UpstreamCall[] = [];
+  const counted = new CurlbusRelay({
+    curlbusUrl: upstream.url.origin,
+    cacheSeconds: 60,
+    upstreamTimeoutMs: 5000,
+    guard: createInternalGuard({
+      metrics: createMetrics({ service: "test", version: "0" }),
+      logger: silentLogger(),
+    }),
+    upstream: { record: (call) => recorded.push(call) },
+  });
+  await counted.stop("21472");
+  await counted.stop("21472");
+  await counted.stop("1");
+  expect(
+    recorded.map(({ service, endpoint, outcome, status }) => ({
+      service,
+      endpoint,
+      outcome,
+      status,
+    })),
+  ).toEqual([
+    { service: "curlbus", endpoint: "/:stop_code", outcome: "ok", status: "200" },
+    { service: "curlbus", endpoint: "/:stop_code", outcome: "http_error", status: "400" },
+  ]);
+  expect(recorded.every((call) => call.seconds >= 0)).toBe(true);
 });

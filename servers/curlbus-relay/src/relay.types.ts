@@ -1,5 +1,6 @@
 import type { InternalGuard } from "@transit/internal";
 import type { Logger } from "@transit/logger";
+import type { UpstreamRecorder } from "@transit/metrics";
 
 /** What the relay sends back for one stop: curlbus's status code and JSON body, unchanged. */
 export type UpstreamReply = { status: number; body: string };
@@ -11,6 +12,8 @@ export type CurlbusRelayProps = {
   upstreamTimeoutMs: number;
   /** Keeps `/internal/*` from the internet (`@transit/internal`). */
   guard: InternalGuard;
+  /** Counts the calls to curlbus (`@transit/metrics`); none by default. */
+  upstream?: UpstreamRecorder;
   logger?: Logger;
 };
 
