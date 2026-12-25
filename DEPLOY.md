@@ -546,7 +546,7 @@ and a line says how many), and retries slow down to once every 5 minutes.
 the policy and add the scope `logs:write`. The token stays the same, so nothing changes in Bitwarden. Until
 then the servers print `sending logs to Grafana failed; still trying` once, and keep working.
 
-In the dashboard, the _Logs_ data source is your stack's Loki (`grafanacloud-<stack>-logs`). The last two
+In the dashboard, the _Logs_ data source is your stack's Loki (`grafanacloud-<stack>-logs`). Grafana Cloud also has Loki data sources for alert history and usage, which hold none of these lines, so the dashboard only offers data sources whose name ends in `-logs`. The last two
 panels show warnings and errors over time and the log lines; in _Explore_, `{service_name="mcp-server"}`
 shows one server.
 

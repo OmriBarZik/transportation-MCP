@@ -21,7 +21,8 @@
         "name": "logs",
         "label": "Logs data source",
         "type": "datasource",
-        "query": "loki"
+        "query": "loki",
+        "regex": "/-logs$/"
       }
     ]
   },
