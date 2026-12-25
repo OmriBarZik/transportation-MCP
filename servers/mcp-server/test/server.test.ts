@@ -109,16 +109,22 @@ test("server serves the data-sources resource", async () => {
   expect(JSON.stringify(contents)).toContain("Israeli public transport data sources");
 });
 
-test("server shows the view only through the opt-in show_* tools, never from a data tool", async () => {
+test("server shows the view only through the show_* tools, never from a data tool", async () => {
   const { tools } = await client.listTools();
   const withView = tools.filter(
     ({ _meta: meta }) => meta?.ui !== undefined || meta?.["openai/outputTemplate"] !== undefined,
   );
-  // The view is opt-in: no tool that answers a question carries it (MCP Apps or Codex/ChatGPT).
+  // No tool that answers a question carries the view (MCP Apps or Codex/ChatGPT).
   expect(withView.map((tool) => tool.name).toSorted()).toEqual(["show_line_map", "show_stop_view"]);
+  // The stop board comes once, after the text answer; the map only when asked for.
   expect(
-    withView.filter((tool) => !tool.description?.includes("ONLY when the user explicitly asks")),
-  ).toEqual([]);
+    Object.fromEntries(
+      withView.map((tool) => [tool.name, tool.description?.includes("ONCE, as the LAST step")]),
+    ),
+  ).toEqual({ show_line_map: false, show_stop_view: true });
+  expect(tools.find((tool) => tool.name === "show_line_map")?.description).toContain(
+    "ONLY when the user explicitly asks",
+  );
   const stopView = tools.find((tool) => tool.name === "show_stop_view");
   expect(stopView).toMatchObject({
     _meta: {
@@ -127,6 +133,16 @@ test("server shows the view only through the opt-in show_* tools, never from a d
     },
   });
 });
+
+test.each(["get_stop_arrivals", "get_stop_schedule"])(
+  "server's %s tells the model to show the stop's board once, after its text answer",
+  async (name) => {
+    const { tools } = await client.listTools();
+    expect(tools.find((tool) => tool.name === name)?.description).toContain(
+      "call show_stop_view ONCE, as the last step",
+    );
+  },
+);
 
 test("server serves the view as a self-contained MCP Apps resource that declares its tile domain", async () => {
   const { resources } = await client.listResources();

@@ -3,14 +3,14 @@ import { defineTool, documented } from "./tool.ts";
 import { clockTime, lineRef, serviceDate, stopCode, viewLanguage } from "./shared.ts";
 
 /**
- * `show_stop_view`: a stop's timetable shown as a view. Opt-in: the data
- * tools answer in text, and this one is for when the user asks to see it.
+ * `show_stop_view`: a stop's timetable shown as a view. The data tools answer
+ * in text; this one comes once, last, when the question was a stop's timetable.
  */
 export const showStopView = defineTool({
   name: "show_stop_view",
   title: "Show a stop's timetable",
   description:
-    "Shows a stop's timetable as a visual view (table and map) in clients that support it. Call this ONLY when the user explicitly asks to see a timetable, a board, a view or a map of a stop (e.g. 'show me the board', 'show it as a table'). To answer a question such as 'when does the bus come', use get_stop_arrivals or get_stop_schedule instead; their text answer is enough. Live arrivals by default; planned times with planned=true, or when date or from_time is given.",
+    "Shows a stop's timetable as a visual board in clients that support it. Call it ONCE, as the LAST step, when the user asked for a stop's timetable or when a bus or train comes there: first answer in text with get_stop_arrivals or get_stop_schedule, then call this with the same stop_code (and line, line_ref, date, from_time) and the user's language. Never call it twice in one answer or instead of the text answer, and not for other questions (finding stops, a line's route, vehicle positions). Also call it when the user asks to see a stop's board or table. Live arrivals by default; planned times with planned=true, or when date or from_time is given.",
   view: true,
   input: type({
     stop_code: stopCode,

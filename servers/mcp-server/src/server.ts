@@ -28,7 +28,7 @@ Typical flow:
 4. search_lines → get_line_stops — the ordered stops of a line (to know where to get off, or whether a line passes from A to B).
 5. get_line_vehicles — recent positions of all vehicles on a line.
 
-Views: answer in text. Only when the user explicitly asks to SEE a timetable, board or map, call show_stop_view (a stop) or show_line_map (a line); never call them just to answer a question.
+Views: when the user asks for a stop's timetable or when a bus or train comes there (live or planned), answer in text first (get_stop_arrivals / get_stop_schedule), then call show_stop_view ONCE, as the last step, for the main stop of the answer, with the same stop_code, line, date and from_time, and the user's language. Never call it twice in one answer, never instead of the text, and not for other questions. Call show_line_map only when the user asks to see a line's route or map.
 
 Notes: All times are Israel local time (Asia/Jerusalem). A "line number" (e.g. 5) exists in many cities and operators; a line_ref identifies one specific route+direction. Service is reduced on Friday afternoon/Saturday (Shabbat) and holidays. Trains appear as operator "רכבת ישראל"; their line_number is the train number. This server does not compute routes — combine the tools to plan trips yourself.`;
 

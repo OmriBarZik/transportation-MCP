@@ -12,8 +12,8 @@ export type ToolDefinition<Input extends object> = {
   /**
    * Show the result in the timetable and map view (MCP Apps). The result then
    * also carries its data, with a GeoJSON `map`, as `structuredContent`.
-   * Only the opt-in show_* tools have it: the view appears when the user asks
-   * to see something, never as a side effect of answering a question.
+   * Only the show_* tools have it, never a data tool: the view comes once,
+   * after the text answer to a timetable question, or when the user asks to see it.
    */
   view?: boolean;
   /** Whether the tool is offered on this server (e.g. only once its data source is configured). Default: always. */
