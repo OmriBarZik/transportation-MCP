@@ -30,6 +30,29 @@ export type BoardRow = {
 
 export type Section = { title: string; text: string };
 
+/** A link in a policy section: a fixed address and its words. */
+export type PolicyLink = { href: string; text: string };
+
+/** One part of a policy page: a heading, then paragraphs, a list and links, each optional. */
+export type PolicySection = {
+  title: string;
+  paragraphs?: string[];
+  items?: string[];
+  links?: PolicyLink[];
+};
+
+/** The privacy policy or the accessibility statement. */
+export type PolicyPage = {
+  /** Its name: the page's h1, and the footer link to it. */
+  title: string;
+  lead: string;
+  sections: PolicySection[];
+  /** "Last updated: …", written out. */
+  updated: string;
+  /** The link back to the home page. */
+  home: string;
+};
+
 /** Every word on the page, in one language. */
 export type Content = {
   direction: "rtl" | "ltr";
@@ -47,9 +70,16 @@ export type Content = {
   apps: Record<App, AppGuide>;
   ask: { title: string; questions: Question[] };
   data: { title: string; sources: Section[] };
-  privacy: { title: string; paragraphs: string[] };
-  accessibility: { title: string; text: string; link: string };
-  footer: { text: string; code: string };
+  /** The privacy policy, a page of its own. */
+  privacy: PolicyPage;
+  /** The accessibility statement, a page of its own. */
+  accessibility: PolicyPage;
+  footer: {
+    text: string;
+    code: string;
+    /** The spoken name of the footer's links. */
+    links: string;
+  };
   board: {
     title: string;
     area: string;

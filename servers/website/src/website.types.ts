@@ -15,7 +15,10 @@ export type WebsiteProps = {
 
 export type TextFileProps = { request: Request; body: string; type: string };
 
-export type PageProps = { request: Request; language: Language };
+export type PageProps = { request: Request; path: string };
+
+/** A page's HTML and its language. */
+export type RenderedPage = { html: string; language: Language };
 
 export type IconProps = { request: Request; icon: Icon };
 

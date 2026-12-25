@@ -1,6 +1,7 @@
 import { HEALTH_PATH, secure, withHsts } from "@transit/internal";
 import { ASSETS, ICONS } from "./assets.ts";
-import { renderNotFound, renderPage } from "./page.ts";
+import { renderNotFound, renderPage, renderPolicy } from "./page.ts";
+import { PAGES } from "./pages.ts";
 import { renderLlmsTxt } from "./llms.ts";
 import { renderRobots, renderSitemap } from "./sitemap.ts";
 import { renderGpcJson, renderSecurityTxt } from "./well-known.ts";
@@ -12,6 +13,7 @@ import type {
   IconProps,
   TextFileProps,
   PageProps,
+  RenderedPage,
   WebsiteProps,
 } from "./website.types.ts";
 
@@ -108,7 +110,8 @@ function asksForPrivacy(request: Request): boolean {
  */
 export class Website {
   private readonly options: WebsiteProps;
-  private readonly pages: Record<Language, string>;
+  /** Every page's HTML, by address, rendered once at startup. */
+  private readonly pages: ReadonlyMap<string, RenderedPage>;
   private readonly sitemap: string;
   private readonly robots: string;
   private readonly llms: string;
@@ -116,20 +119,36 @@ export class Website {
 
   constructor(options: WebsiteProps) {
     this.options = options;
-    this.pages = {
-      he: renderPage({ language: "he", mcpUrl: options.mcpUrl }),
-      en: renderPage({ language: "en", mcpUrl: options.mcpUrl }),
-    };
+    this.pages = new Map(
+      PAGES.map((page) => [
+        page.path,
+        {
+          language: page.language,
+          html:
+            page.kind === "home"
+              ? renderPage({ language: page.language, mcpUrl: options.mcpUrl })
+              : renderPolicy({ language: page.language, kind: page.kind }),
+        },
+      ]),
+    );
     this.sitemap = renderSitemap(options.siteUrl);
     this.robots = renderRobots(options.siteUrl);
     this.llms = renderLlmsTxt({ siteUrl: options.siteUrl, mcpUrl: options.mcpUrl });
   }
 
-  /** Routes for `Bun.serve({ routes })`. Every answer carries HSTS (`secure`). */
+  /**
+   * Routes for `Bun.serve({ routes })`: every page in `PAGES`, then the files.
+   * Every answer carries HSTS (`secure`).
+   */
   routes() {
+    const pages = Object.fromEntries(
+      PAGES.map(({ path }) => [
+        path,
+        { GET: secure((request: Request) => this.page({ request, path })) },
+      ]),
+    );
     return {
-      "/": { GET: secure((request: Request) => this.page({ request, language: "he" })) },
-      "/en": { GET: secure((request: Request) => this.page({ request, language: "en" })) },
+      ...pages,
       // Docker's health probe, from inside the container: not traffic, so not counted.
       [HEALTH_PATH]: {
         GET: secure((request: Request) =>
@@ -201,11 +220,14 @@ export class Website {
     return withHsts(notFound(language));
   };
 
-  /** The page in a language, rendered once at startup. */
-  private page({ request, language }: PageProps): Response {
-    const html = this.pages[language];
-    this.options.sent.record({ request, type: "page", language, body: html });
-    return htmlResponse({ status: 200, html, edgeCache: true });
+  /** A page, rendered once at startup. */
+  private page({ request, path }: PageProps): Response {
+    const page = this.pages.get(path);
+    if (!page) {
+      return this.fallback(request);
+    }
+    this.options.sent.record({ request, type: "page", language: page.language, body: page.html });
+    return htmlResponse({ status: 200, html: page.html, edgeCache: true });
   }
 
   /**

@@ -16,7 +16,7 @@ set -euo pipefail
 # The pages the website serves (Website.routes); deploy/test/purge-cache.test.ts
 # checks that they match. Assets have their content's hash in their address, so a
 # deploy never needs them purged.
-readonly PAGE_PATHS=(/ /en)
+readonly PAGE_PATHS=(/ /en /privacy /en/privacy /accessibility /en/accessibility)
 # Overridden only by deploy/test/purge-cache.test.ts.
 readonly API="${CLOUDFLARE_API:-https://api.cloudflare.com/client/v4}"
 

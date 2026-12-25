@@ -1,7 +1,8 @@
 import { assetUrl } from "./assets.ts";
 import { APP_NAMES, CONTENT } from "./content.ts";
 import { APPS } from "./interactions.ts";
-import type { Content } from "./content.types.ts";
+import { pagePath } from "./pages.ts";
+import type { Content, PolicySection } from "./content.types.ts";
 import type { App, Language } from "./interactions.types.ts";
 import type {
   AppPanelProps,
@@ -9,6 +10,7 @@ import type {
   CopyTextProps,
   DocumentProps,
   RenderPageProps,
+  RenderPolicyProps,
   RenderTopProps,
   SampleTimes,
   StepProps,
@@ -160,29 +162,42 @@ function preloadFonts(language: Language): string {
     .join("\n");
 }
 
-/** This language's home page: the other language's "other" page. */
-function homePath(language: Language): string {
-  return CONTENT[language === "he" ? "en" : "he"].other.path;
+/** The other language of a page. */
+function otherLanguage(language: Language): Language {
+  return language === "he" ? "en" : "he";
 }
 
 /**
- * The skip link and the header every page shares: the name, the sections of
- * the home page and the other language. `home` goes before each section's `#`:
- * empty on the home page itself, its address on any other page.
+ * The skip link and the header every page shares: the name and the link to
+ * this page in the other language (`otherPath`). Only the home page lists its
+ * sections there; every other page has just the language.
  */
-function renderTop({ content, home }: RenderTopProps): string {
-  const { add, ask, data, privacy, other } = content;
+function renderTop({ content, otherPath, sections }: RenderTopProps): string {
+  const { add, ask, data, other } = content;
+  const nav = sections
+    ? `<nav aria-label="${content.navigation}"><ul role="list">
+<li><a href="#add">${add.title}</a></li>
+<li><a href="#ask">${ask.title}</a></li>
+<li><a href="#data">${data.title}</a></li>
+</ul></nav>
+`
+    : "";
   return `<a class="skip" href="#main">${content.skip}</a>
 <header class="top">
 <p class="name"><bdi lang="en">Israel Transit</bdi></p>
-<nav aria-label="${content.navigation}"><ul role="list">
-<li><a href="${home}#add">${add.title}</a></li>
-<li><a href="${home}#ask">${ask.title}</a></li>
-<li><a href="${home}#data">${data.title}</a></li>
-<li><a href="${home}#privacy">${privacy.title}</a></li>
-</ul></nav>
-<a class="other" href="${other.path}" lang="${other.language}" hreflang="${other.language}">${other.name}</a>
+${nav}<a class="other" href="${otherPath}" lang="${other.language}" hreflang="${other.language}">${other.name}</a>
 </header>`;
+}
+
+/** The footer every page shares: what the project is, and the privacy, accessibility and code links. */
+function renderFooter(language: Language): string {
+  const { footer, privacy, accessibility } = CONTENT[language];
+  return `<footer><p>${footer.text}</p>
+<nav aria-label="${footer.links}"><ul role="list">
+<li><a href="${pagePath({ language, kind: "privacy" })}">${privacy.title}</a></li>
+<li><a href="${pagePath({ language, kind: "accessibility" })}">${accessibility.title}</a></li>
+<li><a href="${REPOSITORY}" data-count="link/github">${footer.code}</a></li>
+</ul></nav></footer>`;
 }
 
 /** A whole HTML document. */
@@ -211,12 +226,12 @@ ${body}
 /** The page in one language. Everything is in the HTML; the script only adds comfort. */
 export function renderPage({ language, mcpUrl }: RenderPageProps): string {
   const content = CONTENT[language];
-  const { add, ask, data, privacy, accessibility, footer, other } = content;
+  const { add, ask, data, other } = content;
   const panels = APPS.map((app: App) => appPanel({ app, mcpUrl, content }));
   const head = `<meta name="description" content="${content.description}">
 <link rel="alternate" hreflang="${other.language}" href="${other.path}">
 <script src="${assetUrl("site.js")}" defer></script>`;
-  const body = `${renderTop({ content, home: "" })}
+  const body = `${renderTop({ content, otherPath: other.path, sections: true })}
 <main>
 <div class="card">
 <div class="say"><h1 id="main" tabindex="-1">${content.headline}</h1><p>${content.lead}</p><a class="go" href="#add" data-count="start/add">${content.start}</a></div>
@@ -244,16 +259,8 @@ export function renderPage({ language, mcpUrl }: RenderPageProps): string {
 <h2>${data.title}</h2>
 <div class="columns">${data.sources.map((source) => `<div><h3>${source.title}</h3><p>${source.text}</p></div>`).join("")}</div>
 </section>
-<section class="section" id="privacy">
-<h2>${privacy.title}</h2>
-<div class="prose">${privacy.paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>
-</section>
-<section class="section" id="accessibility">
-<h2>${accessibility.title}</h2>
-<div class="prose"><p>${accessibility.text} <a href="${REPOSITORY}/issues" data-count="link/issues">${accessibility.link}</a>.</p></div>
-</section>
 </main>
-<footer><p>${footer.text}</p><a href="${REPOSITORY}" data-count="link/github">${footer.code}</a></footer>`;
+${renderFooter(language)}`;
   return renderDocument({ language, title: content.title, head, body });
 }
 
@@ -285,19 +292,54 @@ function renderEmptyBoard(content: Content): string {
 
 /**
  * The page for an address that doesn't exist, in one language: a stop where
- * the bus never came. It has the same header as the home page, whose sections
- * it links to, and the other language's home page. The drawing only repeats
- * the words, so its alt is empty.
+ * the bus never came. Its header has only the other language's home page; the
+ * button leads home. The drawing only repeats the words, so its alt is empty.
  */
 export function renderNotFound(language: Language): string {
   const content = CONTENT[language];
-  const home = homePath(language);
-  const body = `${renderTop({ content, home })}
+  const home = pagePath({ language, kind: "home" });
+  const otherPath = pagePath({ language: otherLanguage(language), kind: "home" });
+  const body = `${renderTop({ content, otherPath, sections: false })}
 <main>
 <div class="card">
 <div class="say"><h1 id="main" tabindex="-1">${content.notFound.headline}</h1><p>${content.notFound.text}</p><a class="go" href="${home}">${content.notFound.link}</a></div>
 <div class="tear"><img class="stop" src="${assetUrl("bus-stop.svg")}" alt="" width="420" height="236">${renderEmptyBoard(content)}</div>
 </div>
-</main>`;
+</main>
+${renderFooter(language)}`;
   return renderDocument({ language, title: content.notFound.title, body });
+}
+
+/** One part of a policy page: its heading, then its paragraphs, list and links. */
+function renderPolicySection(section: PolicySection): string {
+  const paragraphs = (section.paragraphs ?? []).map((text) => `<p>${text}</p>`).join("");
+  const items = section.items?.length
+    ? `<ul class="points" role="list">${section.items.map((item) => `<li>${item}</li>`).join("")}</ul>`
+    : "";
+  const links = section.links?.length
+    ? `<ul class="links" role="list">${section.links.map((link) => `<li><a href="${link.href}">${link.text}</a></li>`).join("")}</ul>`
+    : "";
+  return `<section class="section"><h2>${section.title}</h2><div class="prose">${paragraphs}${items}${links}</div></section>`;
+}
+
+/**
+ * The privacy policy or the accessibility statement, in one language. Like the
+ * 404 page, its header has only the language link: here, to the same page in
+ * the other language.
+ */
+export function renderPolicy({ language, kind }: RenderPolicyProps): string {
+  const content = CONTENT[language];
+  const policy = content[kind];
+  const otherPath = pagePath({ language: otherLanguage(language), kind });
+  const head = `<meta name="description" content="${policy.lead}">
+<link rel="alternate" hreflang="${content.other.language}" href="${otherPath}">`;
+  const body = `${renderTop({ content, otherPath, sections: false })}
+<main class="policy">
+<div class="card">
+<div class="say"><h1 id="main" tabindex="-1">${policy.title}</h1><p>${policy.lead}</p><p class="updated">${policy.updated}</p><a class="go" href="${pagePath({ language, kind: "home" })}">${policy.home}</a></div>
+</div>
+${policy.sections.map(renderPolicySection).join("\n")}
+</main>
+${renderFooter(language)}`;
+  return renderDocument({ language, title: `${policy.title} · Israel Transit`, head, body });
 }
