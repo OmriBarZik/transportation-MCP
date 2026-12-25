@@ -4,13 +4,15 @@ import { createLogger } from "@transit/logger";
 import { createInternalGuard } from "@transit/internal";
 import { createMetrics } from "@transit/metrics";
 import { Interactions } from "../src/interactions.ts";
+import { A11Y_PATHS } from "../src/pages.ts";
 import { SentBytes } from "../src/sent-bytes.ts";
 import { Website } from "../src/website.ts";
 import type { CheckVisitProps, Visit } from "./a11y.types.ts";
 
 /** WCAG 2.2 up to AA, and axe's own good practices. */
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
-const PATHS = ["/", "/en", "/missing"];
+/** Every page in both languages and the 404 page in both, from the list the routes come from. */
+const PATHS = A11Y_PATHS;
 /** 320 is a phone, and a 1280 pixel window zoomed to 400% (WCAG 1.4.10). */
 const WIDTHS = [320, 768, 1280];
 const SCHEMES = ["light", "dark"] as const;

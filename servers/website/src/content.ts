@@ -165,22 +165,115 @@ const HEBREW: Content = {
     ],
   },
   privacy: {
-    title: "פרטיות",
-    paragraphs: [
-      "האתר לא משתמש בעוגיות ולא שומר שום דבר בדפדפן שלכם.",
-      "סופרים רק סכומים, לפי שפה: כמה פעמים נפתח הדף, באיזו אפליקציה בחרו, כמה פעמים העתיקו את הטקסט ואילו קישורים נפתחו. לא שומרים כתובת IP, סוג מכשיר או כל מזהה אחר. הסכומים נשלחים ל־Grafana Cloud.",
-      "לא רוצים להיספר? הפעילו בדפדפן Global Privacy Control או Do Not Track, ולא נספור כלום.",
-      "התעבורה לאתר עוברת דרך Cloudflare, שרואה כתובות IP כדי להעביר אותה.",
+    title: "מדיניות פרטיות",
+    lead: "הסבר קצר, במילים פשוטות, על מה שהאתר ושרת ה־MCP יודעים עליכם. בקיצור: כמעט כלום.",
+    sections: [
+      {
+        title: "מה אין כאן",
+        items: [
+          "אין עוגיות, ושום דבר לא נשמר בדפדפן שלכם.",
+          "אין פרסומות, אין חשבונות ואין הרשמה.",
+          "אין סקריפטים, גופנים או כלי מדידה של אף אחד אחר: כל מה שהדף טוען מגיע מהאתר עצמו.",
+        ],
+      },
+      {
+        title: "מה האתר סופר",
+        paragraphs: [
+          "רק סכומים, לפי שפה: כמה פעמים נפתח דף הבית, באיזו אפליקציה בחרו, כמה פעמים העתיקו את הטקסט ואילו קישורים נפתחו. סופרים גם כמה בייטים נשלחו, לפי סוג הקובץ. לא שומרים כתובת IP, סוג מכשיר או כל מזהה אחר.",
+          "הסכומים נשלחים ל־Grafana Cloud, ושם אנחנו רואים אותם בגרפים.",
+          "לא רוצים להיספר? הפעילו בדפדפן Global Privacy Control או Do Not Track, ולא נספור כלום.",
+          "בקשה מהאינטרנט לכתובת פנימית של השרתים נרשמת עם הנתיב שלה ומזהה הבקשה של Cloudflare בלבד, כדי לזהות ניסיונות פריצה.",
+        ],
+      },
+      {
+        title: "מה שרת ה־MCP יודע",
+        paragraphs: [
+          "השרת סופר כמה פעמים קראו לכל כלי, לפי שם הכלי בלבד: לא מי שאל ולא מה שאל.",
+          "כדי לענות, השרת שואל שירותים חיצוניים על התחנה או הקו שבשאלה: curlbus, ‏Open Bus Stride ומשרד התחבורה. הם רואים את השרת שלנו, לא אתכם.",
+          "ביומן השרת נרשמות אזהרות ושגיאות. שגיאה של שירות חיצוני יכולה להזכיר את התחנה או הקו שעליהם נשאל, אבל אף פעם לא את מי ששאל: כתובות IP לא נרשמות.",
+          "השיחה עצמה מתנהלת באפליקציה שבחרתם, כמו Claude או ChatGPT, ומדיניות הפרטיות של האפליקציה חלה עליה.",
+        ],
+      },
+      {
+        title: "Cloudflare",
+        paragraphs: [
+          "התעבורה לאתר ולשרת עוברת דרך Cloudflare, שרואה כתובות IP כדי להעביר אותה, להגביל עומס ולחסום שימוש לרעה. על זה חלה מדיניות הפרטיות של Cloudflare.",
+        ],
+        links: [
+          {
+            href: "https://www.cloudflare.com/privacypolicy/",
+            text: "מדיניות הפרטיות של Cloudflare",
+          },
+        ],
+      },
+      {
+        title: "שאלות",
+        paragraphs: [
+          "יש שאלה או בקשה? פתחו issue ב־GitHub. על בעיית אבטחה אפשר לדווח בפרטיות, גם דרך GitHub.",
+        ],
+        links: [
+          {
+            href: "https://github.com/OmriBarZik/transportation-MCP/issues",
+            text: "שאלה או בקשה ב־GitHub",
+          },
+          {
+            href: "https://github.com/OmriBarZik/transportation-MCP/security/advisories/new",
+            text: "דיווח פרטי על בעיית אבטחה",
+          },
+        ],
+      },
     ],
+    updated: "עדכון אחרון: 25 בדצמבר 2026",
+    home: "לדף הראשי",
   },
   accessibility: {
-    title: "נגישות",
-    text: "האתר נבנה לפי WCAG 2.2 ברמה AA: אפשר להשתמש בו במקלדת, עם קורא מסך, בהגדלה ובלי JavaScript. נתקלתם בבעיה?",
-    link: "ספרו לנו ב־GitHub",
+    title: "הצהרת נגישות",
+    lead: "Israel Transit הוא פרויקט עצמאי בקוד פתוח, לא חברה ולא גוף ציבורי. האתר נבנה לפי WCAG 2.2 ברמה AA, שכוללת גם את מה שדורש התקן הישראלי ת״י 5568 (‏WCAG 2.0 ברמה AA).",
+    sections: [
+      {
+        title: "מה יש באתר",
+        items: [
+          "אפשר לעבור על הכול במקלדת, עם קישור דילוג לתוכן ומסגרת פוקוס גלויה.",
+          "כל דף מסמן את השפה והכיוון שלו, ולכל אזור, קישור וכפתור יש שם שקורא מסך יכול להקריא.",
+          "אפשר להגדיל עד 400% בלי גלילה הצידה.",
+          "ניגודיות של 4.5:1 לפחות, במצב בהיר ובמצב כהה. האתר מתאים את עצמו גם למצב ניגודיות גבוהה של מערכת ההפעלה.",
+          "הכול עובד גם בלי JavaScript.",
+        ],
+      },
+      {
+        title: "איך זה נבדק",
+        paragraphs: [
+          "כל שינוי נבדק אוטומטית לפני שהוא עולה לאוויר, בכלי axe-core: כללי WCAG 2.0, ‏2.1 ו־2.2 ברמות A ו־AA, ועוד כללים של עבודה טובה.",
+          "הבדיקה עוברת על כל דף באתר, בעברית ובאנגלית: דף הבית, מדיניות הפרטיות, הצהרת הנגישות ודף 404. כל דף נבדק ברוחב של טלפון, טאבלט ומחשב, במצב בהיר ובמצב כהה.",
+          "בדיקות נוספות מוודאות שהכותרות לא מדלגות על רמה, שכל מזהה בדף ייחודי ושצבעי הטקסט עומדים בניגודיות.",
+        ],
+      },
+      {
+        title: "מה עוד פתוח",
+        paragraphs: [
+          "התשובות של שרת ה־MCP מוצגות בתוך אפליקציית הצ׳אט שבחרתם, והנגישות שלהן תלויה באפליקציה.",
+          "לוח התחנה ומפת הקו, שהשרת יכול להציג בתוך הצ׳אט, עוד לא עוברים את אותן בדיקות אוטומטיות.",
+          "בדיקה אוטומטית לא מחליפה שימוש אמיתי בקורא מסך, ולכן נשמח לשמוע מכם.",
+        ],
+      },
+      {
+        title: "פנייה",
+        paragraphs: ["מצאתם משהו שלא נגיש לכם? ספרו לנו ב־GitHub, ונתקן."],
+        links: [
+          {
+            href: "https://github.com/OmriBarZik/transportation-MCP/issues",
+            text: "דיווח על בעיית נגישות ב־GitHub",
+          },
+        ],
+      },
+    ],
+    updated: "עדכון אחרון: 25 בדצמבר 2026",
+    home: "לדף הראשי",
   },
   footer: {
     text: "פרויקט עצמאי בקוד פתוח. לא שירות רשמי של משרד התחבורה.",
     code: "הקוד ב־GitHub",
+    links: "על האתר",
   },
   board: {
     title: "סביב תחנת סבידור",
@@ -362,22 +455,117 @@ const ENGLISH: Content = {
     ],
   },
   privacy: {
-    title: "Privacy",
-    paragraphs: [
-      "This site uses no cookies and stores nothing in your browser.",
-      "We count totals only, by language: how often the page was opened, which app was chosen, how often the text was copied and which links were followed. We don’t keep your IP address, your device type or any other identifier. The totals go to Grafana Cloud.",
-      "Don’t want to be counted? Turn on Global Privacy Control or Do Not Track in your browser, and we count nothing.",
-      "Traffic to this site passes through Cloudflare, which sees IP addresses in order to deliver it.",
+    title: "Privacy policy",
+    lead: "A short, plain-language account of what this site and the MCP server know about you. In short: next to nothing.",
+    sections: [
+      {
+        title: "What isn’t here",
+        items: [
+          "No cookies, and nothing is stored in your browser.",
+          "No ads, no accounts and no sign-up.",
+          "No scripts, fonts or measuring tools from anyone else: everything the page loads comes from this site.",
+        ],
+      },
+      {
+        title: "What the site counts",
+        paragraphs: [
+          "Totals only, by language: how often the home page was opened, which app was chosen, how often the text was copied and which links were followed. We also count how many bytes were sent, by kind of file. We don’t keep your IP address, your device type or any other identifier.",
+          "The totals go to Grafana Cloud, where we see them as charts.",
+          "Don’t want to be counted? Turn on Global Privacy Control or Do Not Track in your browser, and we count nothing.",
+          "A request from the internet for one of the servers’ internal addresses is logged with its path and Cloudflare’s request id only, to spot break-in attempts.",
+        ],
+      },
+      {
+        title: "What the MCP server knows",
+        paragraphs: [
+          "The server counts how often each tool was called, by the tool’s name only: not who asked, and not what they asked.",
+          "To answer, the server asks outside services about the stop or line in the question: curlbus, Open Bus Stride and the Ministry of Transport. They see our server, not you.",
+          "The server’s log keeps warnings and errors. An outside service’s error can name the stop or line it was asked about, but never who asked: IP addresses aren’t logged.",
+          "The conversation itself happens in the app you chose, such as Claude or ChatGPT, and that app’s privacy policy covers it.",
+        ],
+      },
+      {
+        title: "Cloudflare",
+        paragraphs: [
+          "Traffic to the site and the server passes through Cloudflare, which sees IP addresses in order to deliver it, limit load and block abuse. Cloudflare’s privacy policy covers that.",
+        ],
+        links: [
+          {
+            href: "https://www.cloudflare.com/privacypolicy/",
+            text: "Cloudflare’s privacy policy",
+          },
+        ],
+      },
+      {
+        title: "Questions",
+        paragraphs: [
+          "A question or a request? Open an issue on GitHub. A security problem can be reported privately, also on GitHub.",
+        ],
+        links: [
+          {
+            href: "https://github.com/OmriBarZik/transportation-MCP/issues",
+            text: "Ask on GitHub",
+          },
+          {
+            href: "https://github.com/OmriBarZik/transportation-MCP/security/advisories/new",
+            text: "Report a security problem privately",
+          },
+        ],
+      },
     ],
+    updated: "Last updated: 25 December 2026",
+    home: "Go to the home page",
   },
   accessibility: {
-    title: "Accessibility",
-    text: "This site is built to WCAG 2.2, level AA: it works with a keyboard, with a screen reader, zoomed in and without JavaScript. Found a problem?",
-    link: "Tell us on GitHub",
+    title: "Accessibility statement",
+    lead: "Israel Transit is an independent open source project, not a company or a public body. The site is built to WCAG 2.2 at level AA, which also covers what Israeli Standard 5568 asks for (WCAG 2.0 at level AA).",
+    sections: [
+      {
+        title: "What the site offers",
+        items: [
+          "Everything works with a keyboard, with a skip link to the content and a visible focus ring.",
+          "Every page states its language and direction, and every region, link and button has a name a screen reader can read out.",
+          "You can zoom to 400% without scrolling sideways.",
+          "Text has a contrast of at least 4.5:1, in light and dark mode. The site also adapts to your system’s high contrast mode.",
+          "Everything works without JavaScript.",
+        ],
+      },
+      {
+        title: "How it’s checked",
+        paragraphs: [
+          "Every change is checked automatically before it goes live, with axe-core: the WCAG 2.0, 2.1 and 2.2 rules at levels A and AA, plus its good-practice rules.",
+          "The check covers every page of the site, in Hebrew and English: the home page, the privacy policy, the accessibility statement and the 404 page. Each is checked at phone, tablet and desktop widths, in light and dark mode.",
+          "More tests make sure headings never skip a level, every id on a page is unique and text colours meet the contrast ratio.",
+        ],
+      },
+      {
+        title: "What’s still open",
+        paragraphs: [
+          "The MCP server’s answers appear inside the chat app you chose, and their accessibility depends on that app.",
+          "The stop board and line map the server can show inside the chat don’t go through the same automatic checks yet.",
+          "Automatic checks don’t replace real use with a screen reader, so we’d like to hear from you.",
+        ],
+      },
+      {
+        title: "Contact",
+        paragraphs: [
+          "Found something that isn’t accessible to you? Tell us on GitHub, and we’ll fix it.",
+        ],
+        links: [
+          {
+            href: "https://github.com/OmriBarZik/transportation-MCP/issues",
+            text: "Report an accessibility problem on GitHub",
+          },
+        ],
+      },
+    ],
+    updated: "Last updated: 25 December 2026",
+    home: "Go to the home page",
   },
   footer: {
     text: "An independent open source project. Not an official Ministry of Transport service.",
     code: "Code on GitHub",
+    links: "About this site",
   },
   board: {
     title: "Around Savidor station",

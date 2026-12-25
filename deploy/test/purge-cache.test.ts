@@ -69,12 +69,11 @@ test("purge-cache purges every page of every website hostname, and nothing else"
   expect(received[0]?.path).toBe(`/client/v4/zones/${ZONE}/purge_cache`);
   expect(received[0]?.authorization).toBe("Bearer purge-token");
   expect(JSON.parse(received[0]?.body ?? "{}")).toEqual({
-    files: [
-      "https://transit.example.org/",
-      "https://transit.example.org/en",
-      "https://transit.example.net/",
-      "https://transit.example.net/en",
-    ],
+    files: ["transit.example.org", "transit.example.net"].flatMap((host) =>
+      ["/", "/en", "/privacy", "/en/privacy", "/accessibility", "/en/accessibility"].map(
+        (path) => `https://${host}${path}`,
+      ),
+    ),
   });
   expect(result.output).not.toContain("purge-token");
 });

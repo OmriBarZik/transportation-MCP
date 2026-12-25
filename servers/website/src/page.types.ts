@@ -30,6 +30,10 @@ export type DocumentProps = {
 
 export type RenderTopProps = {
   content: Content;
-  /** The home page's address before each section's `#`; empty on the home page. */
-  home: string;
+  /** This page in the other language. */
+  otherPath: string;
+  /** List the home page's sections: only on the home page itself. */
+  sections: boolean;
 };
+
+export type RenderPolicyProps = { language: Language; kind: "privacy" | "accessibility" };

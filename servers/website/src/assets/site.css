@@ -653,6 +653,11 @@ button[hidden] {
 .questions p span {
   color: var(--muted);
 }
+footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+}
 footer a {
   display: inline-grid;
   align-items: center;
@@ -667,6 +672,39 @@ footer {
   margin-block-start: 5.5rem;
   padding-block-start: 1.25rem;
   border-block-start: 3px dotted var(--text);
+}
+/* the privacy policy and the accessibility statement: one column of words */
+.policy .card {
+  grid-template-columns: minmax(0, 1fr);
+}
+.policy .say p {
+  max-inline-size: 42em;
+}
+.policy .say .updated {
+  font-weight: 700;
+}
+.points {
+  display: grid;
+  gap: 0.5rem;
+}
+.points li {
+  position: relative;
+  padding-inline-start: 1.25em;
+}
+.points li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.6em;
+  inset-inline-start: 0.25em;
+  inline-size: 0.4em;
+  block-size: 0.4em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.links a {
+  display: inline-grid;
+  align-items: center;
+  min-block-size: 2.75rem;
 }
 /* the stop where the bus never came (404) */
 .stop {
@@ -736,6 +774,9 @@ footer {
   }
   .apps [aria-current] {
     border-color: Highlight;
+  }
+  .points li::before {
+    background: CanvasText;
   }
   .stop {
     background: var(--stock-bus);
