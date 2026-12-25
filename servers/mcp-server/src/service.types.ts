@@ -117,7 +117,14 @@ export type FetchStopVisitsProps = { stopCode: string; maxMinutes: number };
 
 export type PlannedTrainTimesProps = { stop: Stop | undefined; visits: StopVisit[] };
 
-export type FormatVisitProps = { visit: StopVisit; now: Date; stop?: Stop; plannedTime?: Date };
+export type FormatVisitProps = {
+  visit: StopVisit;
+  now: Date;
+  stop?: Stop;
+  plannedTime?: Date;
+  /** Show when the vehicle's position was recorded (estimated ETAs, whose age matters). */
+  showRecordedAt?: boolean;
+};
 
 export type TimeWindowProps = { date?: string; fromTime?: string; hours?: number };
 

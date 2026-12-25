@@ -6,7 +6,24 @@ import type {
   VehicleLocationsProps,
   StrideClientProps,
   ListProps,
+  RecentLocationsProps,
+  StrideSiriRoute,
 } from "./stride.types.ts";
+
+/** Short timeout for the live fallback: a person is waiting for the answer. */
+const LIVE_TIMEOUT_MS = 15_000;
+
+/** True when a `/siri_routes/list` row has the fields the live fallback uses. */
+function isSiriRoute(row: unknown): row is StrideSiriRoute {
+  return (
+    typeof row === "object" &&
+    row !== null &&
+    "id" in row &&
+    "line_ref" in row &&
+    typeof row.id === "number" &&
+    typeof row.line_ref === "number"
+  );
+}
 
 /** Stride `/list` endpoints return a JSON array of row objects. */
 function isRowList<Row>(value: unknown): value is Row[] {
@@ -62,6 +79,40 @@ export class StrideClient {
         order_by: "recorded_at_time desc",
         limit: query.limit ?? 1000,
       },
+    });
+  }
+
+  /** Stride's ids of SIRI lines, by line ref (one call for all of them). */
+  async siriRoutes(lineRefs: string[]): Promise<StrideSiriRoute[]> {
+    if (lineRefs.length === 0) {
+      return [];
+    }
+    const rows = await this.list<unknown>({
+      path: "/siri_routes/list",
+      params: { line_refs: lineRefs.join(","), limit: Math.max(100, lineRefs.length * 2) },
+      timeoutMs: LIVE_TIMEOUT_MS,
+    });
+    return rows.filter(isSiriRoute);
+  }
+
+  /**
+   * The newest recorded positions of every vehicle on these lines, newest
+   * first: one call for every line that serves a stop.
+   */
+  async recentLocations(query: RecentLocationsProps): Promise<StrideVehicleLocation[]> {
+    if (query.siriRouteIds.length === 0) {
+      return [];
+    }
+    return await this.list<StrideVehicleLocation>({
+      path: "/siri_vehicle_locations/list",
+      params: {
+        siri_routes__ids: query.siriRouteIds.join(","),
+        recorded_at_time_from: query.sinceUtc.toISOString(),
+        recorded_at_time_to: query.untilUtc.toISOString(),
+        order_by: "recorded_at_time desc",
+        limit: query.limit ?? 2000,
+      },
+      timeoutMs: LIVE_TIMEOUT_MS,
     });
   }
 }

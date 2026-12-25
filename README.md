@@ -37,11 +37,11 @@ All times are Israel local time (`Asia/Jerusalem`), returned both as `HH:MM` and
 
 ## Data sources (short version)
 
-|                     |                                                                                                                                                                                                                                                                                                                                                                   |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Static**          | MOT GTFS, `gtfs.mot.gov.il` (nightly). `agency`, `routes`, `stops`, `translations` (~2.5MB of the 140MB zip) are fetched with HTTP Range requests and cached on disk. The timetable (`calendar`, `trips`, `stop_times`) is streamed once per feed into an on-disk index (a few hundred MB): planned times for every date the feed covers, about two months ahead. |
-| **Real-time**       | MOT **SIRI-SM**. Used directly if you have a MOT key (`MOT_SIRI_API_KEY`). Otherwise the server uses [curlbus.app](https://curlbus.app), a public open-source proxy of the same feed, through the curlbus-relay server.                                                                                                                                           |
-| **Vehicle history** | [Open Bus Stride](https://open-bus-stride-api.hasadna.org.il/docs) by Hasadna, a public database of all GTFS and SIRI data (its timetables cover only past days, so they are not used).                                                                                                                                                                           |
+|                     |                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Static**          | MOT GTFS, `gtfs.mot.gov.il` (nightly). `agency`, `routes`, `stops`, `translations` (~2.5MB of the 140MB zip) are fetched with HTTP Range requests and cached on disk. The timetable (`calendar`, `trips`, `stop_times`) is streamed once per feed into an on-disk index (a few hundred MB): planned times for every date the feed covers, about two months ahead.                                             |
+| **Real-time**       | MOT **SIRI-SM**. Used directly if you have a MOT key (`MOT_SIRI_API_KEY`). Otherwise the server uses [curlbus.app](https://curlbus.app), a public open-source proxy of the same feed, through the curlbus-relay server. When neither answers, ETAs are estimated from Open Bus Stride's recorded vehicle positions (usually 2-5 minutes old) plus the planned travel time from there, and marked `estimated`. |
+| **Vehicle history** | [Open Bus Stride](https://open-bus-stride-api.hasadna.org.il/docs) by Hasadna, a public database of all GTFS and SIRI data (its timetables cover only past days, so they are not used).                                                                                                                                                                                                                       |
 
 Full research (Hebrew): [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
@@ -96,7 +96,7 @@ executable, and the Docker image contains only that file:
   binary included (mode `555`), belongs to `nonroot`. The MCP server's only writable path is its GTFS cache volume; the relay writes nothing.
 - **In-memory caching** (the `lru-cache` package, pinned): every cache has an expiry and a size bound, and
   concurrent requests for the same key share one upstream call. Live arrivals: `REALTIME_CACHE_SECONDS` (20 s).
-  Stride vehicle positions: 1 minute. Stop searches, line lookups and planned schedules: until the GTFS feed or
+  Stride vehicle positions, and arrivals estimated from them: 1 minute (Stride's line ids: 6 hours). Stop searches, line lookups and planned schedules: until the GTFS feed or
   the timetable index changes (both are part of the key), 6 hours at most, 8 MB per cache. A stop's timetable
   calls: until the index is rebuilt, 32 MB in all. No Redis: there is one server process, so an external cache
   would add memory and a service to secure without sharing anything.
@@ -184,7 +184,7 @@ server, every variable comes from Bitwarden Secrets Manager ([DEPLOY.md](DEPLOY.
 | `HOST` / `PORT`                                            | `127.0.0.1` / `3000`                                                | Listen address (MCP endpoint at `/mcp`, health at `/internal/health`)                                                                                            |
 | `ALLOWED_HOSTS`                                            | _(any)_                                                             | Comma-separated hostnames `/mcp` answers to (`Host` header); others get 403                                                                                      |
 | `ALLOWED_ORIGINS`                                          | _(none)_                                                            | Comma-separated browser `Origin`s allowed on `/mcp`; requests with any other `Origin` get 403 (MCP clients send none)                                            |
-| `TRANSIT_REALTIME_PROVIDER`                                | `auto`                                                              | `auto` (SIRI if a key is set, falling back to curlbus), `siri`, or `curlbus`                                                                                     |
+| `TRANSIT_REALTIME_PROVIDER`                                | `auto`                                                              | `auto` (SIRI if a key is set, then curlbus, then Stride estimates), `siri`, `curlbus`, or `stride`. A source that refuses us (403/429) is skipped for 5 minutes  |
 | `MOT_SIRI_API_KEY`                                         | –                                                                   | MOT SIRI key. It must be used from the IP address registered with the key.                                                                                       |
 | `MOT_SIRI_URL`                                             | `http://moran.mot.gov.il:110/Channels/HTTPChannel/SmQuery/2.8/json` | SIRI-SM endpoint                                                                                                                                                 |
 | `CURLBUS_RELAY_URL`                                        | `http://127.0.0.1:3001`                                             | Where the curlbus-relay server listens                                                                                                                           |
@@ -307,6 +307,7 @@ servers/
       siri.ts           MOT SIRI-SM client + parser
       curlbus.ts        client of the curlbus-relay + parser
       stride.ts         Open Bus Stride API client (vehicle positions)
+      stride-arrivals.ts  live-arrival fallback: ETAs estimated from Stride positions
 ```
 
 Every `*.ts` with types has a matching `*.types.ts`.

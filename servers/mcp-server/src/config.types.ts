@@ -2,7 +2,7 @@ import type { LogFormat, LogLevel } from "@transit/logger";
 import type { GrafanaTarget } from "@transit/metrics";
 import type { BackupTarget } from "./sources/platform-store.types.ts";
 
-export type RealtimeProviderName = "auto" | "siri" | "curlbus";
+export type RealtimeProviderName = "auto" | "siri" | "curlbus" | "stride";
 
 /** The server's whole configuration, read once at startup by `readConfig()`. */
 export type Config = {

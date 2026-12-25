@@ -1,0 +1,281 @@
+import { Cache } from "../util/cache.ts";
+import { haversine } from "../util/geo.ts";
+import { parseTimestamp } from "../util/time.ts";
+import { StopNotFoundError } from "./realtime-errors.ts";
+import type { PatternStop, StopCall } from "./gtfs-timetable.types.ts";
+import type {
+  GetStopVisitsProps,
+  RealtimeProvider,
+  StopMonitoringResult,
+  StopVisit,
+} from "./realtime.types.ts";
+import type {
+  CachedSiriRoute,
+  EstimateVisitProps,
+  MatchCallProps,
+  MatchedCall,
+  NearestPatternStop,
+  NearestPatternStopProps,
+  StrideArrivalsProps,
+} from "./stride-arrivals.types.ts";
+import type { StrideVehicleLocation } from "./stride.types.ts";
+
+/**
+ * How long an answer for a stop is kept. Stride records one position per
+ * vehicle per minute, so asking again sooner brings nothing new.
+ */
+const RESULT_TTL_MS = 60_000;
+/** Line ref → Stride line id hardly ever changes. */
+const SIRI_ROUTE_TTL_MS = 6 * 3_600_000;
+const MAX_SIRI_ROUTES = 20_000;
+/** Oldest position used. Stride is usually 2–5 minutes behind, sometimes more. */
+const MAX_POSITION_AGE_MS = 10 * 60_000;
+/** A bus this late at the stop is still matched to its planned call. */
+const LATE_LOOKBACK_MS = 30 * 60_000;
+/** Farthest a planned call can be from where the trip's start puts it, to match. */
+const MATCH_TOLERANCE_MS = 20 * 60_000;
+/** A vehicle farther than this from every stop of its line is off its route (depot, bad GPS). */
+const MAX_OFF_ROUTE_METERS = 3000;
+/** Positions read per stop: a few minutes of every vehicle on its lines. */
+const LOCATIONS_LIMIT = 2000;
+
+export const STRIDE_PROVIDER_LABEL =
+  "Open Bus Stride (ETAs estimated from recorded vehicle positions)";
+
+export const STRIDE_NOTE =
+  "Estimated ETAs: the live feed is unavailable, so each ETA is the bus's last recorded GPS position (Open Bus Stride, usually 2-5 minutes old, see recorded_at) plus the planned travel time from there. Buses that have not started their trip are not listed; compare with get_stop_schedule.";
+
+/** Newest position of each vehicle trip (rows come newest first). */
+function latestPerTrip(rows: StrideVehicleLocation[]): StrideVehicleLocation[] {
+  const latest = new Map<string, StrideVehicleLocation>();
+  for (const row of rows) {
+    const key = `${row.siri_ride__journey_ref}|${row.siri_ride__vehicle_ref}`;
+    const current = latest.get(key);
+    if (!current || row.recorded_at_time > current.recorded_at_time) {
+      latest.set(key, row);
+    }
+  }
+  return [...latest.values()];
+}
+
+/**
+ * The planned call at the stop that a trip starting at `start` makes: the
+ * call nearest to where the line's sample trip puts it.
+ */
+export function matchCall({ calls, pattern, start }: MatchCallProps): MatchedCall | undefined {
+  let best: MatchedCall | undefined;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const call of calls) {
+    const patternIndex = pattern.findIndex((stop) => stop.stopSequence === call.stopSequence);
+    if (patternIndex < 0) {
+      continue;
+    }
+    const expected = start.getTime() + pattern[patternIndex].secondsFromStart * 1000;
+    const distance = Math.abs(call.time.getTime() - expected);
+    if (distance <= MATCH_TOLERANCE_MS && distance < bestDistance) {
+      best = { call, patternIndex };
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/**
+ * Live arrivals estimated from Open Bus Stride, the fallback when curlbus
+ * (and MOT SIRI) cannot answer. Stride records the SIRI vehicle positions, not
+ * the operators' ETAs, so for each vehicle on a line that serves the stop:
+ * find where it is on the line (its nearest stop), and add the planned time
+ * from there to the stop, scaled to its own trip's timetable.
+ *
+ * Two Stride calls per stop (the lines' Stride ids, cached for hours, then
+ * their newest positions), cached for a minute.
+ */
+export class StrideArrivalsProvider implements RealtimeProvider {
+  readonly name = "stride";
+  private readonly options: StrideArrivalsProps;
+  private readonly now: () => Date;
+  private readonly results = new Cache<StopMonitoringResult>({ ttlMs: RESULT_TTL_MS, max: 2000 });
+  private readonly siriRouteIds = new Map<string, CachedSiriRoute>();
+
+  constructor(options: StrideArrivalsProps) {
+    this.options = options;
+    this.now = options.now ?? (() => new Date());
+  }
+
+  /** Estimated arrivals at a stop in the next `previewMinutes`. */
+  async getStopVisits({
+    stopCode,
+    previewMinutes,
+  }: GetStopVisitsProps): Promise<StopMonitoringResult> {
+    return await this.results.get({
+      key: `${stopCode}|${previewMinutes}`,
+      loader: async () => await this.estimate({ stopCode, previewMinutes }),
+    });
+  }
+
+  /** Compute the estimate (uncached). */
+  private async estimate({
+    stopCode,
+    previewMinutes,
+  }: GetStopVisitsProps): Promise<StopMonitoringResult> {
+    const { gtfs, timetable, stride } = this.options;
+    const stopIds = gtfs.stopIds(stopCode);
+    if (stopIds.length === 0) {
+      throw new StopNotFoundError(`Unknown stop code ${stopCode}`);
+    }
+    const now = this.now();
+    const from = new Date(now.getTime() - LATE_LOOKBACK_MS);
+    const to = new Date(now.getTime() + previewMinutes * 60_000);
+    const calls = (
+      await Promise.all(
+        stopIds.map(async (stopId) => await timetable.callsBetween({ stopId, from, to })),
+      )
+    ).flat();
+    const callsByRoute = new Map<string, StopCall[]>();
+    for (const call of calls) {
+      const list = callsByRoute.get(call.routeId) ?? [];
+      list.push(call);
+      callsByRoute.set(call.routeId, list);
+    }
+    const empty = { stopCode, visits: [], responseTime: now, provider: STRIDE_PROVIDER_LABEL };
+    const routeIds = await this.lookUpSiriRoutes([...callsByRoute.keys()]);
+    if (routeIds.length === 0) {
+      return { ...empty, note: STRIDE_NOTE };
+    }
+    const rows = await stride.recentLocations({
+      siriRouteIds: routeIds,
+      sinceUtc: new Date(now.getTime() - MAX_POSITION_AGE_MS),
+      untilUtc: now,
+      limit: LOCATIONS_LIMIT,
+    });
+    const patterns = new Map<string, PatternStop[]>();
+    const visits: StopVisit[] = [];
+    let newest: Date | undefined;
+    for (const location of latestPerTrip(rows)) {
+      const lineRef = String(location.siri_route__line_ref);
+      const routeCalls = callsByRoute.get(lineRef);
+      if (!routeCalls) {
+        continue;
+      }
+      let pattern = patterns.get(lineRef);
+      if (!pattern) {
+        pattern = await timetable.routePattern(lineRef);
+        patterns.set(lineRef, pattern);
+      }
+      const visit = this.estimateVisit({
+        stopCode,
+        location,
+        calls: routeCalls,
+        pattern,
+        now,
+        previewMinutes,
+      });
+      if (visit) {
+        visits.push(visit);
+        if (visit.recordedAt && (!newest || visit.recordedAt > newest)) {
+          newest = visit.recordedAt;
+        }
+      }
+    }
+    visits.sort(
+      (first, second) =>
+        (first.expectedArrival?.getTime() ?? 0) - (second.expectedArrival?.getTime() ?? 0),
+    );
+    return { ...empty, visits, responseTime: newest ?? now, note: STRIDE_NOTE };
+  }
+
+  /** One vehicle's estimated arrival, or undefined when it passed the stop or can't be placed. */
+  private estimateVisit({
+    stopCode,
+    location,
+    calls,
+    pattern,
+    now,
+    previewMinutes,
+  }: EstimateVisitProps): StopVisit | undefined {
+    const start = parseTimestamp(location.siri_ride__scheduled_start_time);
+    const recordedAt = parseTimestamp(location.recorded_at_time);
+    // Some vehicles report a clock hours off; a position "from the future" says nothing.
+    if (
+      !start ||
+      !recordedAt ||
+      recordedAt.getTime() > now.getTime() + 60_000 ||
+      pattern.length === 0
+    ) {
+      return undefined;
+    }
+    const matched = matchCall({ calls, pattern, start });
+    if (!matched) {
+      return undefined;
+    }
+    const position = { lat: location.lat, lon: location.lon };
+    const nearest = this.nearestPatternStop({ pattern, position });
+    if (!nearest || nearest.meters > MAX_OFF_ROUTE_METERS || nearest.index > matched.patternIndex) {
+      return undefined;
+    }
+    const sampleToStop = pattern[matched.patternIndex].secondsFromStart * 1000;
+    const sampleToNearest = pattern[nearest.index].secondsFromStart * 1000;
+    // The sample trip may run faster or slower than this one (rush hour): scale to this trip's timetable.
+    const tripToStop = matched.call.time.getTime() - start.getTime();
+    const scale = sampleToStop > 0 ? Math.min(2, Math.max(0.5, tripToStop / sampleToStop)) : 1;
+    // A bus still at its first stop before its start time leaves at its start time.
+    const leaves =
+      nearest.index === 0 ? Math.max(recordedAt.getTime(), start.getTime()) : recordedAt.getTime();
+    const estimated = leaves + (sampleToStop - sampleToNearest) * scale;
+    // Not past the stop yet, so it is still to come, however late the estimate says it is.
+    const expected = new Date(Math.max(estimated, now.getTime()));
+    if (expected.getTime() > now.getTime() + previewMinutes * 60_000) {
+      return undefined;
+    }
+    const route = this.options.gtfs.getRoute(String(location.siri_route__line_ref));
+    return {
+      stopCode,
+      lineNumber: route?.shortName,
+      lineRef: String(location.siri_route__line_ref),
+      operatorRef: String(location.siri_route__operator_ref),
+      expectedArrival: expected,
+      aimedArrival: matched.call.time,
+      originAimedDeparture: start,
+      vehicleRef: location.siri_ride__vehicle_ref,
+      vehicleLocation: position,
+      tripRef: location.siri_ride__journey_ref,
+      recordedAt,
+    };
+  }
+
+  /** The line's stop nearest to a position. */
+  private nearestPatternStop({
+    pattern,
+    position,
+  }: NearestPatternStopProps): NearestPatternStop | undefined {
+    let best: NearestPatternStop | undefined;
+    for (const [index, patternStop] of pattern.entries()) {
+      const stop = this.options.gtfs.stopsById.get(patternStop.stopId);
+      if (!stop) {
+        continue;
+      }
+      const meters = haversine({ from: position, to: stop });
+      if (!best || meters < best.meters) {
+        best = { index, meters };
+      }
+    }
+    return best;
+  }
+
+  /** Stride's ids for these line refs, from the cache or one call for the missing ones. */
+  private async lookUpSiriRoutes(lineRefs: string[]): Promise<number[]> {
+    const now = Date.now();
+    const missing = lineRefs.filter((ref) => (this.siriRouteIds.get(ref)?.expires ?? 0) <= now);
+    if (missing.length > 0) {
+      const rows = await this.options.stride.siriRoutes(missing);
+      if (this.siriRouteIds.size + missing.length > MAX_SIRI_ROUTES) {
+        this.siriRouteIds.clear();
+      }
+      for (const ref of missing) {
+        const ids = rows.filter((row) => String(row.line_ref) === ref).map((row) => row.id);
+        this.siriRouteIds.set(ref, { ids, expires: now + SIRI_ROUTE_TTL_MS });
+      }
+    }
+    return lineRefs.flatMap((ref) => this.siriRouteIds.get(ref)?.ids ?? []);
+  }
+}

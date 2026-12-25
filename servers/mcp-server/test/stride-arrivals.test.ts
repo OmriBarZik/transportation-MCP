@@ -1,0 +1,232 @@
+import { expect, test } from "bun:test";
+import { StopNotFoundError } from "../src/sources/realtime-errors.ts";
+import { STRIDE_NOTE, StrideArrivalsProvider, matchCall } from "../src/sources/stride-arrivals.ts";
+import type { Stop } from "../src/sources/gtfs-static.types.ts";
+import type { PatternStop, StopCall } from "../src/sources/gtfs-timetable.types.ts";
+import type { StrideVehicleLocation } from "../src/sources/stride.types.ts";
+import type {
+  LocationProps,
+  MakeProviderProps,
+  StopProps,
+  StrideCalls,
+} from "./stride-arrivals.test.types.ts";
+
+const NOW = new Date("2026-12-25T09:00:00Z");
+const MINUTE = 60_000;
+
+/** A stop of the made-up line 100: A, B, C along a meridian, about 1.1 km apart. */
+function stop({ id, lat }: StopProps): Stop {
+  return { id, code: id, name: id, lat, lon: 34.8, locationType: 0 };
+}
+
+const stops = new Map([
+  ["A", stop({ id: "A", lat: 32.0 })],
+  ["B", stop({ id: "B", lat: 32.01 })],
+  ["C", stop({ id: "C", lat: 32.02 })],
+]);
+
+/** Line 100's sample trip: A at 0, B at 5 minutes, C at 10. */
+const pattern: PatternStop[] = [
+  { stopId: "A", secondsFromStart: 0, stopSequence: 1, pickupType: 0, dropOffType: 0 },
+  { stopId: "B", secondsFromStart: 300, stopSequence: 2, pickupType: 0, dropOffType: 0 },
+  { stopId: "C", secondsFromStart: 600, stopSequence: 3, pickupType: 0, dropOffType: 0 },
+];
+
+/** Planned calls at B and C: trips that start at 08:50 and 09:00 (UTC), at B 5 and at C 10 minutes later. */
+const calls: StopCall[] = [8 * 60 + 50, 9 * 60].flatMap((minutes) =>
+  [
+    { stopId: "B", stopSequence: 2, offset: 5 },
+    { stopId: "C", stopSequence: 3, offset: 10 },
+  ].map(({ stopId, stopSequence, offset }) => ({
+    stopId,
+    routeId: "100",
+    serviceDate: "2026-12-25",
+    time: new Date(Date.UTC(2026, 11, 25, 0, minutes + offset)),
+    stopSequence,
+    pickupType: 0,
+    dropOffType: 0,
+  })),
+);
+
+/** A Stride position row of line 100. */
+function location({ vehicle, lat, lon, recordedAt, start }: LocationProps): StrideVehicleLocation {
+  return {
+    id: 1,
+    recorded_at_time: recordedAt.toISOString(),
+    lat,
+    lon,
+    bearing: 0,
+    velocity: 30,
+    distance_from_journey_start: 0,
+    siri_route__line_ref: 100,
+    siri_route__operator_ref: 5,
+    siri_ride__journey_ref: `journey-${vehicle}`,
+    siri_ride__scheduled_start_time: start.toISOString(),
+    siri_ride__vehicle_ref: vehicle,
+  };
+}
+
+/** A provider over fakes for the GTFS, the timetable and Stride, counting the Stride calls. */
+function makeProvider({ rows, now }: MakeProviderProps): {
+  provider: StrideArrivalsProvider;
+  strideCalls: StrideCalls;
+} {
+  const strideCalls: StrideCalls = { routes: 0, locations: 0 };
+  const provider = new StrideArrivalsProvider({
+    now: () => now,
+    gtfs: {
+      stopIds: (code: string) => (stops.has(code) ? [code] : []),
+      stopsById: stops,
+      getRoute: () => undefined,
+    },
+    timetable: {
+      callsBetween: async ({ stopId, from, to }) =>
+        await Promise.resolve(
+          calls.filter((call) => call.stopId === stopId && call.time >= from && call.time <= to),
+        ),
+      routePattern: async () => await Promise.resolve(pattern),
+    },
+    stride: {
+      siriRoutes: async () => {
+        strideCalls.routes++;
+        return await Promise.resolve([{ id: 7, line_ref: 100, operator_ref: 5 }]);
+      },
+      recentLocations: async () => {
+        strideCalls.locations++;
+        return await Promise.resolve(rows);
+      },
+    },
+  });
+  return { provider, strideCalls };
+}
+
+test("matchCall picks the planned call the trip's start time leads to", () => {
+  const callsAtC = calls.filter((call) => call.stopId === "C");
+  const matched = matchCall({ calls: callsAtC, pattern, start: new Date("2026-12-25T09:00:00Z") });
+  expect(matched?.call.time.toISOString()).toBe("2026-12-25T09:10:00.000Z");
+  expect(matched?.patternIndex).toBe(2);
+  expect(
+    matchCall({ calls: callsAtC, pattern, start: new Date("2026-12-25T12:00:00Z") }),
+  ).toBeUndefined();
+});
+
+test("StrideArrivalsProvider adds the planned time from the bus's nearest stop to its last position", async () => {
+  const recordedAt = new Date(NOW.getTime() - 2 * MINUTE);
+  const rows = [
+    // At B two minutes ago, trip of 08:50: five planned minutes from C.
+    location({
+      vehicle: "late",
+      lat: 32.0101,
+      lon: 34.8,
+      recordedAt,
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(result.note).toBe(STRIDE_NOTE);
+  expect(result.visits).toHaveLength(1);
+  const [visit] = result.visits;
+  expect(visit.expectedArrival?.toISOString()).toBe("2026-12-25T09:03:00.000Z");
+  expect(visit.aimedArrival?.toISOString()).toBe("2026-12-25T09:00:00.000Z");
+  expect(visit.recordedAt?.toISOString()).toBe(recordedAt.toISOString());
+  expect(visit.lineRef).toBe("100");
+  expect(visit.vehicleRef).toBe("late");
+});
+
+test("StrideArrivalsProvider waits for a bus at its first stop to leave at its start time", async () => {
+  const rows = [
+    location({
+      vehicle: "waiting",
+      lat: 32.0,
+      lon: 34.8,
+      recordedAt: new Date(NOW.getTime() - 6 * MINUTE),
+      start: new Date("2026-12-25T09:00:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: new Date(NOW.getTime() - 5 * MINUTE) });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(result.visits[0]?.expectedArrival?.toISOString()).toBe("2026-12-25T09:10:00.000Z");
+});
+
+test("StrideArrivalsProvider leaves out a bus far off its line", async () => {
+  const rows = [
+    // Tens of kilometres from every stop of the line (a depot, or bad GPS).
+    location({
+      vehicle: "depot",
+      lat: 31.5,
+      lon: 34.8,
+      recordedAt: new Date(NOW.getTime() - MINUTE),
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(result.visits).toEqual([]);
+});
+
+test("StrideArrivalsProvider shows a bus at the stop whose estimate has passed as due now", async () => {
+  const rows = [
+    location({
+      vehicle: "slow",
+      lat: 32.019,
+      lon: 34.8,
+      recordedAt: new Date(NOW.getTime() - MINUTE),
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(result.visits[0]?.expectedArrival?.toISOString()).toBe(NOW.toISOString());
+});
+
+test("StrideArrivalsProvider leaves out a bus whose nearest stop comes after the stop asked about", async () => {
+  const rows = [
+    location({
+      vehicle: "gone",
+      lat: 32.02,
+      lon: 34.8,
+      recordedAt: new Date(NOW.getTime() - MINUTE),
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "B", previewMinutes: 90 });
+  expect(result.visits).toEqual([]);
+});
+
+test("StrideArrivalsProvider caches answers for a minute and Stride's line ids for hours", async () => {
+  const { provider, strideCalls } = makeProvider({ rows: [], now: NOW });
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(strideCalls).toEqual({ routes: 1, locations: 1 });
+  // Another window: new positions, but the line id is known.
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 60 });
+  expect(strideCalls).toEqual({ routes: 1, locations: 2 });
+});
+
+test("StrideArrivalsProvider ignores a position recorded after now (a vehicle's clock is off)", async () => {
+  const rows = [
+    location({
+      vehicle: "future",
+      lat: 32.0101,
+      lon: 34.8,
+      recordedAt: new Date(NOW.getTime() + 9 * 3_600_000),
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(result.visits).toEqual([]);
+});
+
+test("StrideArrivalsProvider says an unknown stop code is unknown", async () => {
+  const { provider } = makeProvider({ rows: [], now: NOW });
+  let error: unknown;
+  try {
+    await provider.getStopVisits({ stopCode: "999999", previewMinutes: 90 });
+  } catch (caught) {
+    error = caught;
+  }
+  expect(error).toBeInstanceOf(StopNotFoundError);
+});

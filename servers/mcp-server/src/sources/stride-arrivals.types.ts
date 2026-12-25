@@ -1,0 +1,36 @@
+import type { GtfsStatic } from "./gtfs-static.ts";
+import type { GtfsTimetable } from "./gtfs-timetable.ts";
+import type { StopCall, PatternStop } from "./gtfs-timetable.types.ts";
+import type { StrideClient } from "./stride.ts";
+import type { StrideVehicleLocation } from "./stride.types.ts";
+
+export type StrideArrivalsProps = {
+  stride: Pick<StrideClient, "siriRoutes" | "recentLocations">;
+  gtfs: Pick<GtfsStatic, "stopIds" | "stopsById" | "getRoute">;
+  timetable: Pick<GtfsTimetable, "callsBetween" | "routePattern">;
+  /** The clock (tests). */
+  now?: () => Date;
+};
+
+/** Stride's ids for one line ref (usually one; none when Stride has no such line). */
+export type CachedSiriRoute = { ids: number[]; expires: number };
+
+export type EstimateVisitProps = {
+  stopCode: string;
+  location: StrideVehicleLocation;
+  calls: StopCall[];
+  pattern: PatternStop[];
+  now: Date;
+  previewMinutes: number;
+};
+
+export type MatchCallProps = { calls: StopCall[]; pattern: PatternStop[]; start: Date };
+
+export type MatchedCall = { call: StopCall; patternIndex: number };
+
+export type NearestPatternStopProps = {
+  pattern: PatternStop[];
+  position: { lat: number; lon: number };
+};
+
+export type NearestPatternStop = { index: number; meters: number };
