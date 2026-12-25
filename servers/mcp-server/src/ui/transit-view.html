@@ -433,6 +433,7 @@
           minutes: "דקות",
           now: "עכשיו",
           liveData: "בזמן אמת",
+          estimatedData: "משוער",
           timetableOnly: "לפי לוח הזמנים",
           updated: (minutes) => `עודכן לפני ${minutes} דק׳`,
           updatedAt: (time) => `עודכן ב־${time}`,
@@ -479,6 +480,7 @@
           minutes: "minutes",
           now: "Now",
           liveData: "Live",
+          estimatedData: "Estimated",
           timetableOnly: "Timetable only",
           updated: (minutes) => `Updated ${minutes} min ago`,
           updatedAt: (time) => `Updated at ${time}`,
@@ -718,19 +720,32 @@
         return table;
       }
 
-      /** How fresh a live arrival's data is: live, aging, old, or planned (no vehicle seen). */
+      /**
+       * How fresh a live arrival's data is: live, aging, old, or planned (no
+       * vehicle seen), from the server's trust and data age; older results
+       * without them are read from the vehicle and the times.
+       */
       function freshness(arrival, data) {
-        if (!arrival.vehicle && !arrival.recorded_at) {
-          return { kind: "planned" };
+        const estimated = arrival.trust === "estimated";
+        if (
+          arrival.trust === "planned" ||
+          (!arrival.trust && !arrival.vehicle && !arrival.recorded_at)
+        ) {
+          return { kind: "planned", estimated };
         }
-        const seen = arrival.recorded_at ?? clockOf(data.source_timestamp);
-        const age = minutesBetween(seen, clockOf(data.now)) ?? 0;
-        // A clock a minute ahead of "now" is the same minute, not a day old.
-        const minutes = age > 720 ? 0 : age;
+        let minutes;
+        if (typeof arrival.data_age_seconds === "number") {
+          minutes = Math.floor(arrival.data_age_seconds / 60);
+        } else {
+          const seen = arrival.recorded_at ?? clockOf(data.source_timestamp);
+          const age = minutesBetween(seen, clockOf(data.now)) ?? 0;
+          // A clock a minute ahead of "now" is the same minute, not a day old.
+          minutes = age > 720 ? 0 : age;
+        }
         if (minutes < 1) {
-          return { kind: "live", minutes };
+          return { kind: "live", minutes, estimated };
         }
-        return { kind: minutes <= 4 ? "aging" : "old", minutes };
+        return { kind: minutes <= 4 ? "aging" : "old", minutes, estimated };
       }
 
       /** A time mark on the strip, at a minute of the coming hour. */
@@ -785,7 +800,7 @@
         clock.append(el("time", "", arrival.eta));
         time.append(clock);
         if (age.kind === "live") {
-          time.append(el("span", "state", words.liveData));
+          time.append(el("span", "state", age.estimated ? words.estimatedData : words.liveData));
         } else if (age.kind === "planned") {
           time.append(el("span", "state", words.timetableOnly));
         }

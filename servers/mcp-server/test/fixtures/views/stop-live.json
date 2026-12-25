@@ -12,6 +12,7 @@
   "now": "2026-12-27T08:00:30+02:00",
   "source": "Open Bus Stride (ETAs estimated from recorded vehicle positions)",
   "source_timestamp": "2026-12-27T08:00:30+02:00",
+  "data_age_seconds": 0,
   "estimated": true,
   "window_minutes": 60,
   "total_arrivals": 6,
@@ -29,6 +30,8 @@
           "eta": "08:00",
           "planned": "08:00",
           "delay_minutes": 0,
+          "trust": "estimated",
+          "data_age_seconds": 30,
           "vehicle": "7612345",
           "recorded_at": "08:00"
         },
@@ -37,6 +40,8 @@
           "eta": "08:14",
           "planned": "08:10",
           "delay_minutes": 4,
+          "trust": "estimated",
+          "data_age_seconds": 150,
           "vehicle": "7612399",
           "recorded_at": "07:58"
         }
@@ -55,6 +60,8 @@
           "eta": "08:03",
           "planned": "08:02",
           "delay_minutes": 1,
+          "trust": "estimated",
+          "data_age_seconds": 330,
           "vehicle": "4410021",
           "recorded_at": "07:55"
         },
@@ -62,7 +69,9 @@
           "minutes": 12,
           "eta": "08:12",
           "planned": "08:12",
-          "cancelled": true
+          "cancelled": true,
+          "trust": "cancelled",
+          "data_age_seconds": 30
         }
       ]
     },
@@ -79,6 +88,8 @@
           "eta": "08:06",
           "planned": "08:05",
           "delay_minutes": 1,
+          "trust": "estimated",
+          "data_age_seconds": 570,
           "vehicle": "R101",
           "recorded_at": "07:51"
         }
@@ -95,7 +106,8 @@
         {
           "minutes": 9,
           "eta": "08:09",
-          "planned": "08:09"
+          "planned": "08:09",
+          "trust": "planned"
         }
       ]
     }
