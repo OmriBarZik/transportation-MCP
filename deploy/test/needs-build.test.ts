@@ -72,6 +72,25 @@ test.each(["packages/logger/src/index.ts", "bun.lock", "package.json"])(
   },
 );
 
+test.each(["servers/website/test/website.test.ts", "packages/logger/test/shipper.test.ts"])(
+  "needs-build builds nothing when only a test changed: %s",
+  (file) => {
+    commit({ file, content: "changed" });
+    expect(toBuild()).toEqual([]);
+  },
+);
+
+test("needs-build still builds the server when its code changed along with a test", () => {
+  commit({ file: "servers/website/test/website.test.ts", content: "changed" });
+  commit({ file: "servers/website/src/page.ts", content: "changed" });
+  expect(toBuild()).toEqual(["website"]);
+});
+
+test("needs-build builds every server when bunfig.toml changed (it sets how bun install runs)", () => {
+  commit({ file: "bunfig.toml", content: "changed" });
+  expect(toBuild()).toEqual(SERVERS);
+});
+
 test("needs-build builds when the published image's commit is missing or unknown", () => {
   expect(needsBuild({ server: "website", revision: "" })).toBe("true");
   expect(needsBuild({ server: "website", revision: "0".repeat(40) })).toBe("true");
