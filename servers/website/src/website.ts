@@ -265,11 +265,14 @@ export class Website {
     }
     this.options.sent.record({ request, type: sentTypeOf(asset.type), body: asset.body });
     const current = asset.hash === request.params.hash;
+    // The MCP server's view, in a sandboxed frame inside a chat app, loads the fonts too.
+    const font = asset.type === "font/woff2";
     return new Response(asset.body, {
       headers: {
         "Content-Type": asset.type,
         "Cache-Control": current ? "public, max-age=31536000, immutable" : "no-store",
-        "Cross-Origin-Resource-Policy": "same-origin",
+        "Cross-Origin-Resource-Policy": font ? "cross-origin" : "same-origin",
+        ...(font ? { "Access-Control-Allow-Origin": "*" } : {}),
         "X-Content-Type-Options": "nosniff",
       },
     });

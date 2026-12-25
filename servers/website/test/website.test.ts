@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
-import { ASSETS } from "../src/assets.ts";
+import { ASSETS, assetUrl } from "../src/assets.ts";
 import { readConfig } from "../src/config.ts";
 import { APPS, INTERACTION_SERIES, Interactions } from "../src/interactions.ts";
 import { copyText } from "../src/page.ts";
@@ -367,6 +367,21 @@ test("website files are kept for good only under their own address", async () =>
     }),
   );
   expect(answers).toEqual(fonts.map(() => ({ status: 200, type: "font/woff2", immutable: true })));
+});
+
+test("website lets the MCP server's view load its fonts, and only its fonts, from another origin", async () => {
+  const css = await (await fetch(`${origin}${assetUrl("site.css")}`)).text();
+  const font = /url\("([^"]+\.woff2)"\)/.exec(css)?.[1] ?? "";
+  const fontAnswer = await fetch(`${origin}${font}`);
+  await fontAnswer.bytes();
+  const cssAnswer = await fetch(`${origin}${assetUrl("site.css")}`);
+  await cssAnswer.text();
+  expect(
+    [fontAnswer, cssAnswer].map((answer) => answer.headers.get("cross-origin-resource-policy")),
+  ).toEqual(["cross-origin", "same-origin"]);
+  expect(
+    [fontAnswer, cssAnswer].map((answer) => answer.headers.get("access-control-allow-origin")),
+  ).toEqual(["*", null]);
 });
 
 test.each([

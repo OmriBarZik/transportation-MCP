@@ -1,38 +1,67 @@
 import TRANSIT_VIEW_HTML from "./transit-view.html" with { type: "text" };
+import { colorCss, fontFaceCss, loadFonts } from "@transit/brand";
 import type { ReadResourceResult, Resource } from "@modelcontextprotocol/sdk/types.js";
 
 /** MIME type of an MCP Apps view (SEP-1865, `io.modelcontextprotocol/ui`). */
 export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 
-/** The resource meta every host reads: a host-drawn border, and no outside origins at all. */
-/** The view loads OpenStreetMap tiles (images only); everything else is inline. */
-const VIEW_META = {
-  ui: { prefersBorder: true, csp: { resourceDomains: ["https://tile.openstreetmap.org"] } },
-};
+const TILES = "https://tile.openstreetmap.org";
+/** Where the page keeps its `@font-face` rules: filled in when the website's address is known. */
+const FONTS_MARK = "/* @font-face */";
+/** Where the page keeps the website's colours, light and dark (by the host's theme). */
+const COLORS_MARK = "/* @colors */";
+const fonts = await loadFonts();
+
+export const TRANSIT_VIEW_URI = "ui://israel-transit/transit-view.html";
 
 /**
- * The timetable and map view, one self-contained page with no external
- * requests (so its CSP needs no domains). MCP Apps hosts, MCP-UI hosts
+ * The resource meta every host reads: a host-drawn border, and the only outside
+ * origins the page may load from: OpenStreetMap tiles (images) and, when known,
+ * the website, for its fonts.
+ */
+function viewMeta(siteOrigin: string | undefined): Resource["_meta"] {
+  const resourceDomains = siteOrigin === undefined ? [TILES] : [TILES, siteOrigin];
+  return { ui: { prefersBorder: true, csp: { resourceDomains } } };
+}
+
+/**
+ * The timetable and map view, one self-contained page whose only outside
+ * requests are map tiles and the website's fonts. MCP Apps hosts, MCP-UI hosts
  * (@mcp-ui implements MCP Apps) and Codex render it next to a tool result.
  */
-export const TRANSIT_VIEW_RESOURCE: Resource = {
-  uri: "ui://israel-transit/transit-view.html",
-  name: "transit-view",
-  title: "Timetable and map",
-  description: "Timetables, live arrivals and a map of stops, lines and vehicles for tool results",
-  mimeType: MCP_APP_MIME_TYPE,
-  _meta: VIEW_META,
-};
+export function transitViewResource(siteOrigin: string | undefined): Resource {
+  return {
+    uri: TRANSIT_VIEW_URI,
+    name: "transit-view",
+    title: "Timetable and map",
+    description:
+      "Timetables, live arrivals and a map of stops, lines and vehicles for tool results",
+    mimeType: MCP_APP_MIME_TYPE,
+    _meta: viewMeta(siteOrigin),
+  };
+}
+
+/**
+ * The view's page, in the website's colours: with the website's fonts when its
+ * address is known, else in the app's own font.
+ */
+export function transitViewHtml(siteOrigin: string | undefined): string {
+  const faces = siteOrigin === undefined ? "" : fontFaceCss({ origin: siteOrigin, fonts });
+  return TRANSIT_VIEW_HTML.replace(FONTS_MARK, faces).replace(
+    COLORS_MARK,
+    colorCss({ dark: "attribute" }),
+  );
+}
 
 /** `resources/read` for the view. */
-export function readTransitView(): ReadResourceResult {
+export function readTransitView(siteOrigin: string | undefined): ReadResourceResult {
   return {
     contents: [
       {
-        uri: TRANSIT_VIEW_RESOURCE.uri,
+        uri: TRANSIT_VIEW_URI,
         mimeType: MCP_APP_MIME_TYPE,
-        text: TRANSIT_VIEW_HTML,
-        _meta: VIEW_META,
+        text: transitViewHtml(siteOrigin),
+        _meta: viewMeta(siteOrigin),
       },
     ],
   };
@@ -44,6 +73,6 @@ export function readTransitView(): ReadResourceResult {
  * that older ChatGPT and Codex builds read). Other clients ignore it.
  */
 export const VIEW_TOOL_META = {
-  ui: { resourceUri: TRANSIT_VIEW_RESOURCE.uri },
-  "openai/outputTemplate": TRANSIT_VIEW_RESOURCE.uri,
+  ui: { resourceUri: TRANSIT_VIEW_URI },
+  "openai/outputTemplate": TRANSIT_VIEW_URI,
 };

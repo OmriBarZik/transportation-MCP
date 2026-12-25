@@ -19,14 +19,19 @@
     "start": "bun src/index.ts",
     "build": "bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts src/sources/timetable-worker.ts --outfile dist/mcp-server",
     "test": "bun test",
-    "smoke": "bun scripts/smoke.ts"
+    "smoke": "bun scripts/smoke.ts",
+    "a11y": "bun scripts/a11y.ts"
   },
   "dependencies": {
+    "@transit/brand": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@transit/internal": "workspace:*",
     "@transit/logger": "workspace:*",
     "@transit/metrics": "workspace:*",
     "arktype": "^3.0.10",
     "lru-cache": "11.6.0"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1"
   }
 }

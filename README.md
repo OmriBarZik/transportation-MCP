@@ -201,6 +201,7 @@ server, every variable comes from Bitwarden Secrets Manager ([DEPLOY.md](DEPLOY.
 | `MOT_ALERTS_API_KEY`                                       | `MOT_SIRI_API_KEY`                                                  | Key for the alerts feed, if MOT issued a separate one                                                                                                                                |
 | `BACKUP_S3_ENDPOINT` / `BACKUP_S3_BUCKET`                  | –                                                                   | S3-compatible bucket (e.g. Cloudflare R2) for the nightly copy of the learned train platforms; keys in `BACKUP_S3_ACCESS_KEY_ID` / `BACKUP_S3_SECRET_ACCESS_KEY`                     |
 | `GRAFANA_OTLP_URL`, `GRAFANA_INSTANCE_ID`, `GRAFANA_TOKEN` | –                                                                   | Where metrics and logs are sent ([DEPLOY.md](DEPLOY.md#metrics)). Off until all three are set                                                                                        |
+| `PUBLIC_MCP_URL` / `PUBLIC_SITE_URL`                       | – / origin of `PUBLIC_MCP_URL`                                      | The website's address (as the website reads them). The stop board view loads the website's fonts from there; unset, it uses the chat app's font                                      |
 | `LOG_LEVEL`                                                | `info`                                                              | `debug` (also logs every Stride request), `info`, `warn` or `error`                                                                                                                  |
 | `LOG_FORMAT`                                               | `pretty` (`json` in Docker)                                         | `pretty` for humans, `json` (one object per line) for log collectors                                                                                                                 |
 
@@ -279,6 +280,7 @@ Layout:
 
 ```
 packages/
+  brand/src/            @transit/brand: the look the website and the view share (fonts, colours)
   logger/src/           @transit/logger: levels, json/pretty console output, child scopes
   metrics/src/          @transit/metrics: counters + container CPU/memory/traffic → Grafana Cloud (OTLP)
 servers/
@@ -293,7 +295,7 @@ servers/
     interactions.ts     the fixed list of what is counted
     content.ts          every word on the page, in Hebrew and English
     page.ts             content → HTML
-    assets/             stylesheet, script, icon and fonts (embedded in the executable)
+    assets/             stylesheet, script and icons (embedded in the executable)
   mcp-server/src/
     index.ts            entry: Bun.serve, Streamable HTTP at /mcp
     config.ts           readConfig(): all env vars, validated (arktype)

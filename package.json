@@ -17,7 +17,7 @@
     "start": "bun --filter './servers/*' start",
     "build": "bun --filter './servers/*' build",
     "verify": "bun check && bun lint --max-warnings=0 && bun fmt --check && bun test",
-    "a11y": "bun --filter website a11y",
+    "a11y": "bun --filter website a11y && bun --filter israel-transit-mcp a11y",
     "smoke": "bun --filter israel-transit-mcp smoke"
   },
   "devDependencies": {

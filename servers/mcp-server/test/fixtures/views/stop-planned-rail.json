@@ -1,0 +1,125 @@
+{
+  "stop": {
+    "stop_code": "17038",
+    "name": "תל אביב מרכז",
+    "name_en": "Tel Aviv Center",
+    "lat": 32.083715,
+    "lon": 34.798247,
+    "is_station": true
+  },
+  "date": "2026-12-27",
+  "from": "08:00",
+  "to": "10:00",
+  "source": "MOT GTFS planned timetable",
+  "count": 62,
+  "departures": [
+    {
+      "time": "08:02",
+      "line_number": "230",
+      "line_ref": "34156",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "בנימינה, בנימינה גבעת עדה",
+      "to_en": "Binyamina, Binyamina Giv'at Ada",
+      "platform": "1",
+      "platform_source": "live_history"
+    },
+    {
+      "time": "08:03",
+      "line_number": "795",
+      "line_ref": "45512",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "ירושלים/יצחק נבון, ירושלים",
+      "to_en": "Yerushalayim/Yits'hak Navon, Jerusalem",
+      "platform": "3",
+      "platform_source": "live_history"
+    },
+    {
+      "time": "08:07",
+      "line_number": "621",
+      "line_ref": "30910",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "אשקלון, אשקלון",
+      "to_en": "Ashkelon, Ashkelon",
+      "platform": "2",
+      "platform_source": "live_history"
+    },
+    {
+      "time": "08:07",
+      "line_number": "718",
+      "line_ref": "44777",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "נתניה, נתניה",
+      "to_en": "Netanya, Netanya",
+      "platform": "1",
+      "platform_source": "live_history"
+    },
+    {
+      "time": "08:08",
+      "line_number": "310",
+      "line_ref": "30865",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya"
+    },
+    {
+      "time": "08:12",
+      "line_number": "23",
+      "line_ref": "30031",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "באר שבע מרכז, באר שבע",
+      "to_en": "Be'er Sheba - Center, Be'er Sheva",
+      "platform": "2",
+      "platform_source": "live_history"
+    },
+    {
+      "time": "08:13",
+      "line_number": "24",
+      "line_ref": "30042",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "נהריה, נהריה",
+      "to_en": "Nahariya, Nahariya",
+      "platform": "1",
+      "platform_source": "live_history"
+    },
+    {
+      "time": "08:18",
+      "line_number": "723",
+      "line_ref": "44782",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "ירושלים/יצחק נבון, ירושלים",
+      "to_en": "Yerushalayim/Yits'hak Navon, Jerusalem",
+      "platform": "3",
+      "platform_source": "live_history"
+    }
+  ],
+  "truncated": true,
+  "note": "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs.",
+  "map": {
+    "type": "FeatureCollection",
+    "bbox": [34.798247, 32.083715, 34.798247, 32.083715],
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.798247, 32.083715]
+        },
+        "properties": {
+          "stop_code": "17038",
+          "name": "תל אביב מרכז",
+          "name_en": "Tel Aviv Center",
+          "focus": true,
+          "kind": "stop"
+        }
+      }
+    ]
+  }
+}

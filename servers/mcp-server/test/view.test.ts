@@ -1,0 +1,77 @@
+import { expect, test } from "bun:test";
+import { DARK, LIGHT, colorCss } from "@transit/brand";
+import { readConfig } from "../src/config.ts";
+import { readTransitView, transitViewHtml, transitViewResource } from "../src/ui/view.ts";
+import { ASSETS } from "../../website/src/assets.ts";
+import type { SiteOriginCase } from "./view.test.types.ts";
+
+const SITE = "https://transit.example.org";
+
+/** The text of a website asset. */
+function websiteText(name: string): string {
+  const body = ASSETS.get(name)?.body;
+  return typeof body === "string" ? body : new TextDecoder().decode(body);
+}
+
+test.each<SiteOriginCase>([
+  { env: {}, origin: undefined },
+  { env: { PUBLIC_MCP_URL: `${SITE}/mcp` }, origin: SITE },
+  {
+    env: { PUBLIC_MCP_URL: `${SITE}/mcp`, PUBLIC_SITE_URL: "https://other.example" },
+    origin: "https://other.example",
+  },
+])("view config finds the website's origin in %o", ({ env, origin }) => {
+  expect(readConfig(env).siteOrigin).toBe(origin);
+});
+
+test("view without the website's address uses the app's font and loads only map tiles", () => {
+  const html = transitViewHtml(undefined);
+  expect(html).not.toContain("@font-face");
+  expect(transitViewResource(undefined)).toMatchObject({
+    _meta: {
+      ui: { prefersBorder: true, csp: { resourceDomains: ["https://tile.openstreetmap.org"] } },
+    },
+  });
+});
+
+test("view loads the website's own font files, at the website's addresses, and declares the website", () => {
+  const view = readTransitView(SITE).contents[0];
+  const html = view && "text" in view ? view.text : "";
+  const viewFonts = [...html.matchAll(/url\("([^"]+)"\)/g)].map((match) => match[1]);
+  const siteFonts = [...websiteText("site.css").matchAll(/url\("([^"]+)"\)/g)].map(
+    (match) => `${SITE}${match[1]}`,
+  );
+  expect(viewFonts).toHaveLength(6);
+  expect(viewFonts).toEqual(siteFonts);
+  expect(view).toMatchObject({
+    _meta: {
+      ui: {
+        prefersBorder: true,
+        csp: { resourceDomains: ["https://tile.openstreetmap.org", SITE] },
+      },
+    },
+  });
+});
+
+test("view and website take their colours from the same palette, light and dark", () => {
+  const view = transitViewHtml(undefined);
+  const site = websiteText("site.css");
+  expect(view).toContain(colorCss({ dark: "attribute" }));
+  expect(site).toContain(colorCss({ dark: "media" }));
+  // Neither sets a colour of its own on top of the palette.
+  const own = [...Object.keys(LIGHT), ...Object.keys(DARK)].map((name) => `--${name}:`);
+  const count = (css: string): number =>
+    own.reduce((total, name) => total + css.split(name).length - 1, 0);
+  expect([count(view), count(site)]).toEqual([
+    count(colorCss({ dark: "attribute" })),
+    count(colorCss({ dark: "media" })),
+  ]);
+});
+
+test("view speaks Hebrew right to left and English left to right", () => {
+  const html = transitViewHtml(undefined);
+  expect(html).toContain('<html lang="he" dir="rtl">');
+  expect(html).toContain('root.dir = lang === "he" ? "rtl" : "ltr";');
+  expect(html).toContain('live: "הגעות בזמן אמת"');
+  expect(html).toContain('live: "Live arrivals"');
+});

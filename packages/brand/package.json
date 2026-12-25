@@ -1,0 +1,14 @@
+{
+  "name": "@transit/brand",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The project's look, shared by the website and the MCP server's view: its fonts and the @font-face rules that load them from the website",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test"
+  }
+}

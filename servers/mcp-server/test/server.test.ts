@@ -149,7 +149,8 @@ test("server serves the view as a self-contained MCP Apps resource that declares
   expect(html).toContain('"https://tile.openstreetmap.org"');
   expect(html).toContain("© OpenStreetMap contributors");
   expect(html).toContain("Show all (");
-  expect(html.length).toBeLessThan(32 * 1024);
+  // Small enough to send with every view: two languages, no images.
+  expect(html.length).toBeLessThan(48 * 1024);
 });
 
 test("defineTool keeps the text result of a view tool and adds structured data with a GeoJSON map", async () => {

@@ -12,7 +12,7 @@ import {
 import { PROMPTS } from "./prompts/index.ts";
 import { DATA_SOURCES_MD, DATA_SOURCES_RESOURCE } from "./resources/data-sources.ts";
 import { TOOLS } from "./tools/index.ts";
-import { TRANSIT_VIEW_RESOURCE, readTransitView } from "./ui/view.ts";
+import { TRANSIT_VIEW_URI, readTransitView, transitViewResource } from "./ui/view.ts";
 import type { Counter } from "@transit/metrics";
 import type { CreateToolCallCounterProps, CreateServerProps } from "./server.types.ts";
 
@@ -55,6 +55,7 @@ export function createToolCallCounter({ metrics, service }: CreateToolCallCounte
  * schemas are arktype and their JSON Schema, with no zod in this package.
  */
 export function createServer({ service, toolCalls }: CreateServerProps): Server {
+  const { siteOrigin } = service.config;
   const server = new Server(
     { name: SERVER_NAME, version: SERVER_VERSION },
     { capabilities: { tools: {}, prompts: {}, resources: {} }, instructions: INSTRUCTIONS },
@@ -82,11 +83,11 @@ export function createServer({ service, toolCalls }: CreateServerProps): Server 
     return prompt.get(request.params.arguments);
   });
   server.setRequestHandler(ListResourcesRequestSchema, () => ({
-    resources: [DATA_SOURCES_RESOURCE, TRANSIT_VIEW_RESOURCE],
+    resources: [DATA_SOURCES_RESOURCE, transitViewResource(siteOrigin)],
   }));
   server.setRequestHandler(ReadResourceRequestSchema, (request) => {
-    if (request.params.uri === TRANSIT_VIEW_RESOURCE.uri) {
-      return readTransitView();
+    if (request.params.uri === TRANSIT_VIEW_URI) {
+      return readTransitView(siteOrigin);
     }
     if (request.params.uri !== DATA_SOURCES_RESOURCE.uri) {
       throw new McpError(ErrorCode.InvalidParams, `Unknown resource: ${request.params.uri}`);

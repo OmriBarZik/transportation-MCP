@@ -30,6 +30,10 @@ export type Config = {
   backupTarget?: BackupTarget;
   /** Where metrics are sent; undefined turns them off. */
   metricsTarget?: GrafanaTarget;
+  /** The website's origin, where the view loads its fonts; undefined: the app's own font. */
+  siteOrigin?: string;
   logLevel: LogLevel;
   logFormat: LogFormat;
 };
+
+export type SiteOriginProps = { siteUrl?: string; mcpUrl?: string };

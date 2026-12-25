@@ -9,6 +9,7 @@
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
 WORKDIR /repo
 COPY package.json bun.lock bunfig.toml ./
+COPY packages/brand/package.json packages/brand/
 COPY packages/internal/package.json packages/internal/
 COPY packages/logger/package.json packages/logger/
 COPY packages/metrics/package.json packages/metrics/
@@ -16,6 +17,7 @@ COPY servers/mcp-server/package.json servers/mcp-server/
 COPY servers/curlbus-relay/package.json servers/curlbus-relay/
 COPY servers/website/package.json servers/website/
 RUN bun install --frozen-lockfile --production --filter website
+COPY packages/brand packages/brand
 COPY packages/internal packages/internal
 COPY packages/logger packages/logger
 COPY packages/metrics packages/metrics
