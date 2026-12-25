@@ -8,7 +8,8 @@ import { LLMS_TOOLS } from "../src/llms.ts";
 import { renderSitemap } from "../src/sitemap.ts";
 import { renderSecurityTxt } from "../src/well-known.ts";
 import { TOOLS } from "../../mcp-server/src/tools/index.ts";
-import { Website } from "../src/website.ts";
+import { Website, languageOfPath } from "../src/website.ts";
+import { CONTENT } from "../src/content.ts";
 import { createInternalGuard } from "@transit/internal";
 import { createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
@@ -355,13 +356,39 @@ test("website answers 404 with a page for an unknown address", async () => {
   expect(response.status).toBe(404);
   const page = await response.text();
   expect(page).toContain("<title>הדף לא נמצא</title>");
-  expect(page).toContain('href="/"');
-  expect(page).toContain('<a href="/en">');
+  expect(page).toContain('<html lang="he" dir="rtl">');
+  expect(page).toContain('class="go" href="/"');
+  // The home page's header: its sections, and the other language.
+  expect(page).toContain('<header class="top">');
+  expect(page).toContain('<li><a href="/#add">');
+  expect(page).toContain('class="other" href="/en"');
+  // One language only: none of the English words.
+  expect(page).not.toContain(CONTENT.en.notFound.text);
   // Line 404 is in the timetable, and no real bus ever came.
   expect(page).toContain('class="printed ');
   expect(page).not.toContain('class="hole ');
   const drawing = /src="(\/assets\/[^"]+\.svg)"/.exec(page)?.[1] ?? "";
   expect((await fetch(`${origin}${drawing}`)).headers.get("content-type")).toBe("image/svg+xml");
+});
+
+test("website answers 404 in English under /en, with the English header", async () => {
+  const response = await fetch(`${origin}/en/nothing`);
+  expect(response.status).toBe(404);
+  const page = await response.text();
+  expect(page).toContain('<html lang="en" dir="ltr">');
+  expect(page).toContain(`<title>${CONTENT.en.notFound.title}</title>`);
+  expect(page).toContain('class="go" href="/en"');
+  expect(page).toContain('<li><a href="/en#add">');
+  expect(page).toContain('class="other" href="/"');
+  expect(page).not.toContain(CONTENT.he.notFound.text);
+});
+
+test("languageOfPath picks English only under /en", () => {
+  expect(languageOfPath("/en")).toBe("en");
+  expect(languageOfPath("/en/stops/1")).toBe("en");
+  expect(languageOfPath("/EN/x")).toBe("en");
+  expect(languageOfPath("/english")).toBe("he");
+  expect(languageOfPath("/nothing")).toBe("he");
 });
 
 test("readConfig works with nothing set, and refuses an address that isn't one", () => {

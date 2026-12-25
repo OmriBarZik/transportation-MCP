@@ -73,11 +73,22 @@ function iconResponse(icon: Icon): Response {
   });
 }
 
-const NOT_FOUND_HTML = renderNotFound();
+const NOT_FOUND_HTML: Record<Language, string> = {
+  he: renderNotFound("he"),
+  en: renderNotFound("en"),
+};
 
-/** The page for a path no route matches. */
-export function notFound(): Response {
-  return htmlResponse({ status: 404, html: NOT_FOUND_HTML });
+/**
+ * The language of an address that doesn't exist, the way the site picks it
+ * elsewhere: English under `/en`, Hebrew (the home page's) otherwise.
+ */
+export function languageOfPath(pathname: string): Language {
+  return /^\/en(\/|$)/i.test(pathname) ? "en" : "he";
+}
+
+/** The page for a path no route matches, in one language (Hebrew unless told). */
+export function notFound(language: Language = "he"): Response {
+  return htmlResponse({ status: 404, html: NOT_FOUND_HTML[language] });
 }
 
 /** 405 for a method the path doesn't support. */
@@ -185,8 +196,9 @@ export class Website {
    * asking for addresses that don't exist land here, so it is counted apart.
    */
   readonly fallback = (request: Request): Response => {
-    this.options.sent.record({ request, type: "not-found", body: NOT_FOUND_HTML });
-    return withHsts(notFound());
+    const language = languageOfPath(new URL(request.url).pathname);
+    this.options.sent.record({ request, type: "not-found", body: NOT_FOUND_HTML[language] });
+    return withHsts(notFound(language));
   };
 
   /** The page in a language, rendered once at startup. */
