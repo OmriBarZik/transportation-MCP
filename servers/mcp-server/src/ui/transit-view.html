@@ -1214,11 +1214,16 @@
         }
       }
 
-      /** Tell the host the content size, so it can size the frame (only when it changed). */
+      /**
+       * Tell the host the content size, so it can size the frame (only when it
+       * changed). Measured on the body: the page's own scroll size never drops
+       * below the frame, so after "Show fewer" it would keep the taller size.
+       */
       function reportSize() {
         requestAnimationFrame(() => {
-          const width = Math.ceil(root.scrollWidth);
-          const height = Math.ceil(root.scrollHeight);
+          const box = document.body.getBoundingClientRect();
+          const width = Math.ceil(box.width);
+          const height = Math.ceil(box.height);
           const size = `${width}x${height}`;
           if (size !== lastSize) {
             lastSize = size;
