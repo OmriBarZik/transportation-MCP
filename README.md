@@ -14,22 +14,22 @@ Examples of what an agent can now answer:
 
 ## Tools
 
-| Tool                      | What it returns                                                                                                  | Source                              |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                              | MOT GTFS (local index)              |
-| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                                   | GTFS                                |
-| `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, live GPS position, optional line filter      | **SIRI-SM** (MOT direct or curlbus) |
-| `get_stop_schedule`       | Planned departures at a stop for any date/time window                                                            | GTFS                                |
-| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                               | GTFS                                |
-| `search_lines`            | Lines by number / operator / origin-destination text / mode                                                      | GTFS (local index)                  |
-| `get_line_stops`          | Ordered stops of a line with planned minutes from start                                                          | GTFS                                |
-| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                         | GTFS                                |
-| `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                       | SIRI archive (Stride)               |
-| `get_service_alerts`      | Current disruptions (detours, closed stops, works). Listed only when the alerts feed is configured               | MOT service alerts (GTFS-RT)        |
-| `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                                   | GTFS                                |
-| `get_data_sources_status` | Feed freshness and active real-time provider                                                                     | –                                   |
-| `show_stop_view`          | Opt-in: shows a stop's live or planned timetable as a view (MCP Apps / Codex). Only when the user asks to see it | Same as arrivals / schedule         |
-| `show_line_map`           | Opt-in: shows a line's stops on a map. Only when the user asks to see it                                         | GTFS                                |
+| Tool                      | What it returns                                                                                                            | Source                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                                        | MOT GTFS (local index)              |
+| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                                             | GTFS                                |
+| `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, live GPS position, optional line filter                | **SIRI-SM** (MOT direct or curlbus) |
+| `get_stop_schedule`       | Planned departures at a stop for any date/time window                                                                      | GTFS                                |
+| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                                         | GTFS                                |
+| `search_lines`            | Lines by number / operator / origin-destination text / mode                                                                | GTFS (local index)                  |
+| `get_line_stops`          | Ordered stops of a line with planned minutes from start                                                                    | GTFS                                |
+| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                                   | GTFS                                |
+| `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                                 | SIRI archive (Stride)               |
+| `get_service_alerts`      | Current disruptions (detours, closed stops, works). Listed only when the alerts feed is configured                         | MOT service alerts (GTFS-RT)        |
+| `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                                             | GTFS                                |
+| `get_data_sources_status` | Feed freshness and active real-time provider                                                                               | –                                   |
+| `show_stop_view`          | Shows a stop's live or planned timetable as a view (MCP Apps / Codex), once, after the text answer to a timetable question | Same as arrivals / schedule         |
+| `show_line_map`           | Shows a line's stops on a map. Only when the user asks to see it                                                           | GTFS                                |
 
 Also provided: resource `israel-transit://data-sources` (what the data is and where it comes from) and prompts `when-is-my-bus` and `plan-trip`.
 

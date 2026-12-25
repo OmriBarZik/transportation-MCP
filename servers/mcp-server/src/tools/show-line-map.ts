@@ -2,7 +2,7 @@ import { type } from "arktype";
 import { defineTool } from "./tool.ts";
 import { lineRef, serviceDate, viewLanguage } from "./shared.ts";
 
-/** `show_line_map`: a line's stops drawn on a map. Opt-in, like show_stop_view. */
+/** `show_line_map`: a line's stops drawn on a map. Only when the user asks to see it. */
 export const showLineMap = defineTool({
   name: "show_line_map",
   title: "Show a line on a map",
