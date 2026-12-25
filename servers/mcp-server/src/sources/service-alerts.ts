@@ -1,4 +1,4 @@
-import { HttpError } from "../util/http.ts";
+import { fetchWithTimeout, HttpError } from "../util/http.ts";
 import { fieldText, readFields } from "../util/protobuf.ts";
 import type { ProtoField } from "../util/protobuf.types.ts";
 import type {
@@ -188,7 +188,11 @@ export class ServiceAlertsClient {
   private async fetchFeed(): Promise<ServiceAlertsFeed> {
     const url = new URL(this.options.url);
     url.searchParams.set("Key", this.options.key);
-    const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+    const response = await fetchWithTimeout({
+      url: url.href,
+      timeoutMs: 20_000,
+      upstream: { service: "mot-alerts", endpoint: "GTFS-RT alerts" },
+    });
     if (!response.ok) {
       throw new HttpError({
         status: response.status,

@@ -82,6 +82,7 @@ export class CurlbusProvider implements RealtimeProvider {
       const body = await fetchJson({
         url: `${this.relayUrl}/stops/${stopCode}`,
         timeoutMs: 20_000,
+        upstream: { service: "curlbus-relay", endpoint: "/stops/:code" },
       });
       return parseCurlbus({ stopCode, body });
     } catch (error) {

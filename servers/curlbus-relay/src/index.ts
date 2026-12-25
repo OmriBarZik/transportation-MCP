@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { HEALTH_PATH, createInternalGuard } from "@transit/internal";
 import { createLogShipper, createLogger } from "@transit/logger";
-import { createMetrics } from "@transit/metrics";
+import { createMetrics, createUpstreamRecorder } from "@transit/metrics";
 import { readConfig } from "./config.ts";
 import { CurlbusRelay, notFound } from "./relay.ts";
 import type { StopOnSignalProps, HealthcheckProps } from "./index.types.ts";
@@ -51,7 +51,7 @@ function serve(): void {
     format: config.logFormat,
     shipper: logs,
   });
-  // The relay counts only refused internal requests: this mostly sends its container's CPU and memory.
+  // The relay counts its calls to curlbus and refused internal requests, besides its container's CPU and memory.
   const metrics = createMetrics({
     service: "curlbus-relay",
     version: RELAY_VERSION,
@@ -63,6 +63,7 @@ function serve(): void {
     cacheSeconds: config.cacheSeconds,
     upstreamTimeoutMs: config.upstreamTimeoutMs,
     guard: createInternalGuard({ metrics, logger: logger.child("internal") }),
+    upstream: createUpstreamRecorder(metrics),
     logger: logger.child("relay"),
   });
   metrics.start();

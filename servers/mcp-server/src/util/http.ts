@@ -1,4 +1,6 @@
+import { timed } from "@transit/metrics";
 import { errorMessage } from "../errors.ts";
+import { upstreamRecorder } from "./upstream.ts";
 import type { FetchWithTimeoutProps, HttpErrorProps, ReadTextLimitedProps } from "./http.types.ts";
 
 export const USER_AGENT =
@@ -67,22 +69,30 @@ export function redact(url: string): string {
 }
 
 /**
- * `fetch` with a timeout and our User-Agent. Proxies come from the
- * environment through Node's own `--use-env-proxy` flag.
+ * `fetch` with a timeout and our User-Agent, counted under `upstream` (calls,
+ * result, time to the answer's headers). Proxies come from the environment
+ * through Node's own `--use-env-proxy` flag.
  */
 export async function fetchWithTimeout({
   url,
   timeoutMs = 20_000,
   headers,
+  upstream,
   ...rest
 }: FetchWithTimeoutProps): Promise<Response> {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("User-Agent", USER_AGENT);
   try {
-    return await fetch(url, {
-      ...rest,
-      headers: requestHeaders,
-      signal: AbortSignal.timeout(timeoutMs),
+    return await timed({
+      recorder: upstreamRecorder(),
+      target: upstream,
+      run: async () =>
+        await fetch(url, {
+          ...rest,
+          headers: requestHeaders,
+          signal: AbortSignal.timeout(timeoutMs),
+        }),
+      statusOf: (response) => response.status,
     });
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {

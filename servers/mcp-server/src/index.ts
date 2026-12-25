@@ -1,7 +1,7 @@
 import { parseArgs } from "node:util";
 import { HEALTH_PATH, createInternalGuard } from "@transit/internal";
 import { createLogShipper, createLogger } from "@transit/logger";
-import { createMetrics } from "@transit/metrics";
+import { createMetrics, createUpstreamRecorder } from "@transit/metrics";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { readConfig } from "./config.ts";
 import { errorMessage } from "./errors.ts";
@@ -14,6 +14,7 @@ import {
 } from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer, createToolCallCounter } from "./server.ts";
 import { TransitService } from "./service.ts";
+import { useUpstreamRecorder } from "./util/upstream.ts";
 import type {
   HandleMcpRequestProps,
   WarmGtfsProps,
@@ -141,15 +142,17 @@ function serve(): void {
     format: config.logFormat,
     shipper: logs,
   });
-  const service = new TransitService({ config, logger });
-  void warmGtfs({ service, logger });
-  scheduleBackups({ service, config, logger });
   const metrics = createMetrics({
     service: "mcp-server",
     version: SERVER_VERSION,
     target: config.metricsTarget,
     logger: logger.child("metrics"),
   });
+  // Before the first outside call (the GTFS warm-up below), so every one is counted.
+  useUpstreamRecorder(createUpstreamRecorder(metrics));
+  const service = new TransitService({ config, logger });
+  void warmGtfs({ service, logger });
+  scheduleBackups({ service, config, logger });
   const toolCalls = createToolCallCounter({ metrics, service });
   const guard = createInternalGuard({ metrics, logger: logger.child("internal") });
   metrics.start();

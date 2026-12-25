@@ -26,6 +26,9 @@ const ZIP64_EOCD_LENGTH = 56;
  */
 const MAX_INFLATED_ENTRY_BYTES = 256 * 1024 * 1024;
 
+/** How reads of the feed are counted: GTFS_URL can point anywhere, so a fixed name. */
+const GTFS_RANGE = { service: "mot-gtfs", endpoint: "GET feed zip (range)" };
+
 /**
  * Download bytes `start..endInclusive` of a remote file with an HTTP Range
  * request. If the server ignores Range (HTTP 200) the slice is cut locally.
@@ -35,6 +38,7 @@ async function fetchRange({ url, start, endInclusive }: FetchRangeProps): Promis
     url,
     headers: { Range: `bytes=${start}-${endInclusive}` },
     timeoutMs: 120_000,
+    upstream: GTFS_RANGE,
   });
   if (response.status !== 206 && response.status !== 200) {
     throw new Error(`Range request failed for ${url}: HTTP ${response.status}`);
@@ -48,7 +52,12 @@ async function fetchRange({ url, start, endInclusive }: FetchRangeProps): Promis
 
 /** HEAD the remote file for its total size and Last-Modified header. */
 async function fetchFileInfo(url: string): Promise<RemoteFileInfo> {
-  const response = await fetchWithTimeout({ url, method: "HEAD", timeoutMs: 30_000 });
+  const response = await fetchWithTimeout({
+    url,
+    method: "HEAD",
+    timeoutMs: 30_000,
+    upstream: { service: "mot-gtfs", endpoint: "HEAD feed zip" },
+  });
   const length = Number(response.headers.get("content-length"));
   if (!response.ok || !Number.isFinite(length) || length <= 0) {
     throw new Error(`Could not determine size of ${url} (HTTP ${response.status})`);
@@ -280,6 +289,7 @@ export class RemoteZip {
       url: this.url,
       headers: { Range: `bytes=${dataStart}-${dataStart + entry.compressedSize - 1}` },
       timeoutMs,
+      upstream: GTFS_RANGE,
     });
     if (response.status !== 206 || !response.body) {
       throw new Error(`Range request failed for ${this.url}: HTTP ${response.status}`);
