@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { readConfig } from "../src/config.ts";
-import { REFUSED_COOLDOWN_MS, RealtimeService } from "../src/realtime.ts";
+import { RealtimeService } from "../src/realtime.ts";
+import { ProviderRests, REFUSED_REST_MS, useProviderRests } from "../src/util/rest.ts";
 import type { RealtimeProvider } from "../src/sources/realtime.types.ts";
 import type { FakeFallback } from "./realtime.test.types.ts";
 
@@ -18,6 +19,7 @@ const relay = Bun.serve({
 });
 
 afterAll(async () => {
+  useProviderRests(new ProviderRests());
   await relay.stop(true);
 });
 
@@ -42,10 +44,10 @@ test("RealtimeService answers from the fallback when curlbus refuses, and rests 
   relayCalls = 0;
   const counter: FakeFallback = { calls: 0 };
   let now = 1_000_000;
+  useProviderRests(new ProviderRests({ now: () => now }));
   const realtime = new RealtimeService({
     config: readConfig({ CURLBUS_RELAY_URL: relay.url.href, REALTIME_CACHE_SECONDS: "0" }),
     fallback: fakeFallback(counter),
-    now: () => now,
   });
   expect(realtime.providerNames).toEqual(["curlbus", "stride"]);
   const first = await realtime.getStopVisits({ stopCode: "21472", previewMinutes: 60 });
@@ -56,12 +58,13 @@ test("RealtimeService answers from the fallback when curlbus refuses, and rests 
   expect(relayCalls).toBe(1);
   expect(counter.calls).toBe(2);
   // After it: curlbus is asked again.
-  now += REFUSED_COOLDOWN_MS + 1;
+  now += REFUSED_REST_MS + 1;
   await realtime.getStopVisits({ stopCode: "21472", previewMinutes: 60 });
   expect(relayCalls).toBe(2);
 });
 
 test("RealtimeService says when a refused provider is asked again if nothing else can answer", async () => {
+  useProviderRests(new ProviderRests());
   const realtime = new RealtimeService({
     config: readConfig({
       CURLBUS_RELAY_URL: relay.url.href,
@@ -82,7 +85,9 @@ test("RealtimeService says when a refused provider is asked again if nothing els
   } catch (error) {
     second = error;
   }
-  expect(second instanceof Error ? second.message : "").toContain("curlbus refused our requests");
+  expect(second instanceof Error ? second.message : "").toContain(
+    "curlbus-relay is resting after it refused our requests",
+  );
 });
 
 test("RealtimeService uses only Stride in stride mode", () => {

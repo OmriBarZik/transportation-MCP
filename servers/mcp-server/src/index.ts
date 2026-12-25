@@ -14,6 +14,7 @@ import {
 } from "./request-guard.ts";
 import { SERVER_NAME, SERVER_VERSION, createServer, createToolCallCounter } from "./server.ts";
 import { TransitService } from "./service.ts";
+import { ProviderRests, useProviderRests } from "./util/rest.ts";
 import { useUpstreamRecorder } from "./util/upstream.ts";
 import type {
   HandleMcpRequestProps,
@@ -148,8 +149,9 @@ function serve(): void {
     target: config.metricsTarget,
     logger: logger.child("metrics"),
   });
-  // Before the first outside call (the GTFS warm-up below), so every one is counted.
+  // Before the first outside call (the GTFS warm-up below), so every one is counted and rested.
   useUpstreamRecorder(createUpstreamRecorder(metrics));
+  useProviderRests(new ProviderRests({ logger: logger.child("rests") }));
   const service = new TransitService({ config, logger });
   void warmGtfs({ service, logger });
   scheduleBackups({ service, config, logger });

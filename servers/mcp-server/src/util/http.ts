@@ -1,5 +1,6 @@
 import { timed } from "@transit/metrics";
 import { errorMessage } from "../errors.ts";
+import { providerRests } from "./rest.ts";
 import { upstreamRecorder } from "./upstream.ts";
 import type { FetchWithTimeoutProps, HttpErrorProps, ReadTextLimitedProps } from "./http.types.ts";
 
@@ -70,8 +71,10 @@ export function redact(url: string): string {
 
 /**
  * `fetch` with a timeout and our User-Agent, counted under `upstream` (calls,
- * result, time to the answer's headers). Proxies come from the environment
- * through Node's own `--use-env-proxy` flag.
+ * result, time to the answer's headers). A service that refused us or keeps
+ * failing rests a while (`ProviderRests`): calls to it then throw
+ * `ProviderRestingError` at once, unsent, and are counted as `resting`.
+ * Proxies come from the environment through Node's own `--use-env-proxy` flag.
  */
 export async function fetchWithTimeout({
   url,
@@ -82,8 +85,16 @@ export async function fetchWithTimeout({
 }: FetchWithTimeoutProps): Promise<Response> {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("User-Agent", USER_AGENT);
+  const rests = providerRests();
   try {
-    return await timed({
+    rests.check(upstream.service);
+  } catch (resting) {
+    upstreamRecorder().record({ ...upstream, outcome: "resting", status: "none", seconds: 0 });
+    throw resting;
+  }
+  let response: Response;
+  try {
+    response = await timed({
       recorder: upstreamRecorder(),
       target: upstream,
       run: async () =>
@@ -92,9 +103,10 @@ export async function fetchWithTimeout({
           headers: requestHeaders,
           signal: AbortSignal.timeout(timeoutMs),
         }),
-      statusOf: (response) => response.status,
+      statusOf: (answer) => answer.status,
     });
   } catch (error) {
+    rests.observe({ service: upstream.service });
     if (error instanceof Error && error.name === "TimeoutError") {
       throw new Error(`Request timed out after ${timeoutMs}ms: ${redact(url)}`, { cause: error });
     }
@@ -102,6 +114,12 @@ export async function fetchWithTimeout({
       cause: error,
     });
   }
+  rests.observe({
+    service: upstream.service,
+    status: response.status,
+    retryAfter: response.headers.get("retry-after"),
+  });
+  return response;
 }
 
 /**

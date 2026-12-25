@@ -43,12 +43,27 @@ async function readUpstreamText(upstream: Response): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** A Retry-After value passed on only when it is seconds or an HTTP date (nothing else gets through). */
+export function cleanRetryAfter(value: string | null): string | undefined {
+  const trimmed = value?.trim() ?? "";
+  if (/^\d{1,7}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return /^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(trimmed)
+    ? trimmed
+    : undefined;
+}
+
 /** A JSON response with a status code. */
-function jsonResponse({ status, body }: JsonResponseProps): Response {
-  return new Response(body, {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
+function jsonResponse({ status, body, retryAfter }: JsonResponseProps): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
   });
+  if (retryAfter) {
+    headers.set("Retry-After", retryAfter);
+  }
+  return new Response(body, { status, headers });
 }
 
 /** 405 for anything but GET. */
@@ -117,7 +132,7 @@ export class CurlbusRelay {
     }
     const reply = await this.stopReply(stopCode);
     this.logger.debug("stop reply", { stopCode, status: reply.status });
-    return jsonResponse({ status: reply.status, body: reply.body });
+    return jsonResponse({ status: reply.status, body: reply.body, retryAfter: reply.retryAfter });
   }
 
   /** Cached reply for a stop, or one shared upstream call. */
@@ -172,7 +187,8 @@ export class CurlbusRelay {
           }),
         statusOf: (response) => response.status,
       });
-      return { status: upstream.status, body: await readUpstreamText(upstream) };
+      const retryAfter = cleanRetryAfter(upstream.headers.get("retry-after"));
+      return { status: upstream.status, body: await readUpstreamText(upstream), retryAfter };
     } catch (error) {
       const message = `curlbus upstream failed: ${error instanceof Error ? error.message : String(error)}`;
       this.logger.warn("curlbus upstream failed", { stopCode, error });

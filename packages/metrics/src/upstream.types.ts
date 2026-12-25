@@ -2,10 +2,11 @@ import type { Counter } from "./metrics.types.ts";
 
 /**
  * How a call to an outside service ended: `ok` (a 2xx or 3xx answer),
- * `http_error` (any other status), `timeout`, or `network_error` (no answer:
- * DNS, refused connection, TLS, reset).
+ * `http_error` (any other status), `timeout`, `network_error` (no answer:
+ * DNS, refused connection, TLS, reset), or `resting` (not sent: the service
+ * is in a quiet time after refusing us or failing).
  */
-export type UpstreamOutcome = "ok" | "http_error" | "timeout" | "network_error";
+export type UpstreamOutcome = "ok" | "http_error" | "timeout" | "network_error" | "resting";
 
 /**
  * Which outside service, and which of its endpoints, a call went to. Both are

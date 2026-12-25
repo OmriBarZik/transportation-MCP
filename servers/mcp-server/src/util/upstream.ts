@@ -63,7 +63,8 @@ export function isUpstreamTally(value: unknown): value is UpstreamTally {
         (call.outcome === "ok" ||
           call.outcome === "http_error" ||
           call.outcome === "timeout" ||
-          call.outcome === "network_error"),
+          call.outcome === "network_error" ||
+          call.outcome === "resting"),
     )
   );
 }
