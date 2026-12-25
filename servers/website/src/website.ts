@@ -1,4 +1,4 @@
-import { HEALTH_PATH } from "@transit/internal";
+import { HEALTH_PATH, secure, withHsts } from "@transit/internal";
 import { ASSETS, ICONS } from "./assets.ts";
 import { renderNotFound, renderPage } from "./page.ts";
 import { renderLlmsTxt } from "./llms.ts";
@@ -114,60 +114,69 @@ export class Website {
     this.llms = renderLlmsTxt({ siteUrl: options.siteUrl, mcpUrl: options.mcpUrl });
   }
 
-  /** Routes for `Bun.serve({ routes })`. */
+  /** Routes for `Bun.serve({ routes })`. Every answer carries HSTS (`secure`). */
   routes() {
     return {
-      "/": { GET: (request: Request) => this.page({ request, language: "he" }) },
-      "/en": { GET: (request: Request) => this.page({ request, language: "en" }) },
+      "/": { GET: secure((request: Request) => this.page({ request, language: "he" })) },
+      "/en": { GET: secure((request: Request) => this.page({ request, language: "en" })) },
       // Docker's health probe, from inside the container: not traffic, so not counted.
       [HEALTH_PATH]: {
-        GET: (request: Request) =>
+        GET: secure((request: Request) =>
           this.options.guard.blocks(request)
             ? notFound()
             : Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } }),
+        ),
       },
       // Any other internal path: the same page as a path that doesn't exist.
-      "/internal/*": (request: Request) => {
+      "/internal/*": secure((request: Request) => {
         this.options.guard.blocks(request);
         return notFound();
-      },
+      }),
       "/sitemap.xml": {
-        GET: (request: Request) =>
+        GET: secure((request: Request) =>
           this.textFile({ request, body: this.sitemap, type: "application/xml; charset=utf-8" }),
+        ),
       },
       // For language models and agents (llmstxt.org).
       "/llms.txt": {
-        GET: (request: Request) =>
+        GET: secure((request: Request) =>
           this.textFile({ request, body: this.llms, type: "text/plain; charset=utf-8" }),
+        ),
       },
       // RFC 9116: where to report a vulnerability. Rendered per request: it carries a date.
       "/.well-known/security.txt": {
-        GET: (request: Request) =>
+        GET: secure((request: Request) =>
           this.textFile({
             request,
             body: renderSecurityTxt({ siteUrl: this.options.siteUrl, now: new Date() }),
             type: "text/plain; charset=utf-8",
           }),
+        ),
       },
       // Global Privacy Control: this site honours the signal (nothing is counted).
       "/.well-known/gpc.json": {
-        GET: (request: Request) =>
+        GET: secure((request: Request) =>
           this.textFile({ request, body: this.gpc, type: "application/json" }),
+        ),
       },
       "/robots.txt": {
-        GET: (request: Request) =>
+        GET: secure((request: Request) =>
           this.textFile({ request, body: this.robots, type: "text/plain; charset=utf-8" }),
+        ),
       },
-      "/favicon.ico": { GET: (request: Request) => this.icon({ request, icon: ICONS.favicon }) },
+      "/favicon.ico": {
+        GET: secure((request: Request) => this.icon({ request, icon: ICONS.favicon })),
+      },
       "/apple-touch-icon.png": {
-        GET: (request: Request) => this.icon({ request, icon: ICONS.apple }),
+        GET: secure((request: Request) => this.icon({ request, icon: ICONS.apple })),
       },
       "/assets/:hash/:file": {
-        GET: (request: Bun.BunRequest<"/assets/:hash/:file">) => this.asset(request),
+        GET: secure((request: Bun.BunRequest<"/assets/:hash/:file">) => this.asset(request)),
       },
-      "/count/:language/:action/:item": (
-        request: Bun.BunRequest<"/count/:language/:action/:item">,
-      ) => (request.method === "POST" ? this.count(request) : methodNotAllowed()),
+      "/count/:language/:action/:item": secure(
+        (request: Bun.BunRequest<"/count/:language/:action/:item">) =>
+          request.method === "POST" ? this.count(request) : methodNotAllowed(),
+      ),
     };
   }
 
@@ -177,7 +186,7 @@ export class Website {
    */
   readonly fallback = (request: Request): Response => {
     this.options.sent.record({ request, type: "not-found", body: NOT_FOUND_HTML });
-    return notFound();
+    return withHsts(notFound());
   };
 
   /** The page in a language, rendered once at startup. */

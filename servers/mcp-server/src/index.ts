@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { HEALTH_PATH, createInternalGuard } from "@transit/internal";
+import { HEALTH_PATH, createInternalGuard, secure } from "@transit/internal";
 import { createLogShipper, createLogger } from "@transit/logger";
 import { createMetrics, createUpstreamRecorder } from "@transit/metrics";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -165,14 +165,16 @@ function serve(): void {
     // Backstop for bodies sent without (or with a false) Content-Length.
     maxRequestBodySize: MAX_MCP_BODY_BYTES,
     routes: {
-      [HEALTH_PATH]: (request) =>
+      // Every answer carries HSTS (`secure`).
+      [HEALTH_PATH]: secure((request: Request) =>
         guard.blocks(request) ? new Response(null, { status: 404 }) : Response.json({ ok: true }),
+      ),
       // Any other internal path: the same 404 as a path that doesn't exist.
-      "/internal/*": (request) => {
+      "/internal/*": secure((request: Request) => {
         guard.blocks(request);
         return new Response(null, { status: 404 });
-      },
-      "/mcp": async (request) => {
+      }),
+      "/mcp": secure(async (request: Request) => {
         const refused = guardRequest({ request, allowed: config });
         if (refused) {
           logger.warn("refused MCP request", {
@@ -192,9 +194,9 @@ function serve(): void {
         return await limit.run(
           async () => await handleMcpRequest({ service, toolCalls, logger, request }),
         );
-      },
+      }),
     },
-    fetch: () => new Response(null, { status: 404 }),
+    fetch: secure(() => new Response(null, { status: 404 })),
   });
   stopOnSignal({ server, metrics, logs, logger });
   logger.info("listening", { version: SERVER_VERSION, url: new URL("/mcp", server.url).href });
