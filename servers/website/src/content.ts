@@ -246,6 +246,7 @@ const HEBREW: Content = {
         paragraphs: [
           "כל שינוי נבדק אוטומטית לפני שהוא עולה לאוויר, בכלי axe-core: כללי WCAG 2.0, ‏2.1 ו־2.2 ברמות A ו־AA, ועוד כללים של עבודה טובה.",
           "הבדיקה עוברת על כל דף באתר, בעברית ובאנגלית: דף הבית, מדיניות הפרטיות, הצהרת הנגישות ודף 404. כל דף נבדק ברוחב של טלפון, טאבלט ומחשב, במצב בהיר ובמצב כהה.",
+          "אותה בדיקה עוברת גם על לוח התחנה ומפת הקו שהשרת יכול להציג בתוך הצ׳אט, בעברית ובאנגלית, ברוחב של טלפון ושל צ׳אט רחב, במצב בהיר ובמצב כהה.",
           "בדיקות נוספות מוודאות שהכותרות לא מדלגות על רמה, שכל מזהה בדף ייחודי ושצבעי הטקסט עומדים בניגודיות.",
         ],
       },
@@ -253,7 +254,6 @@ const HEBREW: Content = {
         title: "מה עוד פתוח",
         paragraphs: [
           "התשובות של שרת ה־MCP מוצגות בתוך אפליקציית הצ׳אט שבחרתם, והנגישות שלהן תלויה באפליקציה.",
-          "לוח התחנה ומפת הקו, שהשרת יכול להציג בתוך הצ׳אט, עוד לא עוברים את אותן בדיקות אוטומטיות.",
           "בדיקה אוטומטית לא מחליפה שימוש אמיתי בקורא מסך, ולכן נשמח לשמוע מכם.",
         ],
       },
@@ -537,6 +537,7 @@ const ENGLISH: Content = {
         paragraphs: [
           "Every change is checked automatically before it goes live, with axe-core: the WCAG 2.0, 2.1 and 2.2 rules at levels A and AA, plus its good-practice rules.",
           "The check covers every page of the site, in Hebrew and English: the home page, the privacy policy, the accessibility statement and the 404 page. Each is checked at phone, tablet and desktop widths, in light and dark mode.",
+          "The same check covers the stop board and line map the server can show inside the chat, in Hebrew and English, at phone and wide chat widths, in light and dark mode.",
           "More tests make sure headings never skip a level, every id on a page is unique and text colours meet the contrast ratio.",
         ],
       },
@@ -544,7 +545,6 @@ const ENGLISH: Content = {
         title: "What’s still open",
         paragraphs: [
           "The MCP server’s answers appear inside the chat app you chose, and their accessibility depends on that app.",
-          "The stop board and line map the server can show inside the chat don’t go through the same automatic checks yet.",
           "Automatic checks don’t replace real use with a screen reader, so we’d like to hear from you.",
         ],
       },

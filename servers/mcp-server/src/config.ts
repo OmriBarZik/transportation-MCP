@@ -1,6 +1,6 @@
 import { grafanaTarget } from "@transit/metrics";
 import { type } from "arktype";
-import type { Config } from "./config.types.ts";
+import type { Config, SiteOriginProps } from "./config.types.ts";
 
 const port = type("string.integer.parse").to("1 <= number.integer <= 65535");
 const positiveNumber = type("string.numeric.parse").to("number > 0");
@@ -20,6 +20,12 @@ const commaList = type("string").pipe((value) =>
 /** Strip one trailing slash so paths can be appended with `${base}/path`. */
 function withoutTrailingSlash(url: string): string {
   return url.replace(/\/$/, "");
+}
+
+/** The website's origin: PUBLIC_SITE_URL, else the origin of PUBLIC_MCP_URL, else none. */
+function siteOrigin({ siteUrl, mcpUrl }: SiteOriginProps): string | undefined {
+  const url = siteUrl ?? mcpUrl;
+  return url === undefined ? undefined : new URL(url).origin;
 }
 
 /**
@@ -54,6 +60,10 @@ const configSchema = type({
   "GRAFANA_OTLP_URL?": "string.url",
   "GRAFANA_INSTANCE_ID?": "string",
   "GRAFANA_TOKEN?": "string",
+  // The website's address, where the view loads its fonts from. Default: the origin of
+  // PUBLIC_MCP_URL (the two share a hostname). Neither set: the view uses the app's own font.
+  "PUBLIC_MCP_URL?": "string.url",
+  "PUBLIC_SITE_URL?": "/^https?:\\/\\/[A-Za-z0-9.-]+(:[0-9]+)?$/",
   LOG_LEVEL: "'debug' | 'info' | 'warn' | 'error' = 'info'",
   LOG_FORMAT: "'json' | 'pretty' = 'pretty'",
 }).pipe((env): Config => ({
@@ -90,6 +100,7 @@ const configSchema = type({
     instanceId: env.GRAFANA_INSTANCE_ID,
     token: env.GRAFANA_TOKEN,
   }),
+  siteOrigin: siteOrigin({ siteUrl: env.PUBLIC_SITE_URL, mcpUrl: env.PUBLIC_MCP_URL }),
   logLevel: env.LOG_LEVEL,
   logFormat: env.LOG_FORMAT,
 }));

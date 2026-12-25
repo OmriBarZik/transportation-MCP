@@ -1,0 +1,108 @@
+{
+  "stop": {
+    "stop_code": "20292",
+    "name": "רכבת סבידור מרכז/גשר מודעי",
+    "name_en": "Savidor Central Railway Station/Moda'i Bridge",
+    "city": "רמת גן",
+    "city_en": "Ramat Gan",
+    "street": "יצחק מודעי",
+    "lat": 32.085216,
+    "lon": 34.798729
+  },
+  "date": "2026-12-27",
+  "from": "08:00",
+  "to": "10:00",
+  "source": "MOT GTFS planned timetable",
+  "count": 32,
+  "departures": [
+    {
+      "time": "08:02",
+      "line_number": "802",
+      "line_ref": "37675",
+      "mode": "bus",
+      "operator": "יונייטד טורס (United Tours)",
+      "to": "חניון שפירים מערבי ג/הורדה, בית דגן",
+      "to_en": "Shapirim Parking West C/Dropoff, Bet Dagan",
+      "drop_off_only": true
+    },
+    {
+      "time": "08:03",
+      "line_number": "11",
+      "line_ref": "28855",
+      "mode": "bus",
+      "operator": "דן (Dan)",
+      "to": "מסוף אוניברסיטת ת''א/הורדה, תל אביב יפו",
+      "to_en": "TA University /Disembark, Tel Aviv Yafo"
+    },
+    {
+      "time": "08:07",
+      "line_number": "802",
+      "line_ref": "37675",
+      "mode": "bus",
+      "operator": "יונייטד טורס (United Tours)",
+      "to": "חניון שפירים מערבי ג/הורדה, בית דגן",
+      "to_en": "Shapirim Parking West C/Dropoff, Bet Dagan",
+      "drop_off_only": true
+    },
+    {
+      "time": "08:10",
+      "line_number": "11",
+      "line_ref": "28855",
+      "mode": "bus",
+      "operator": "דן (Dan)",
+      "to": "מסוף אוניברסיטת ת''א/הורדה, תל אביב יפו",
+      "to_en": "TA University /Disembark, Tel Aviv Yafo"
+    },
+    {
+      "time": "08:12",
+      "line_number": "802",
+      "line_ref": "37675",
+      "mode": "bus",
+      "operator": "יונייטד טורס (United Tours)",
+      "to": "חניון שפירים מערבי ג/הורדה, בית דגן",
+      "to_en": "Shapirim Parking West C/Dropoff, Bet Dagan",
+      "drop_off_only": true
+    },
+    {
+      "time": "08:17",
+      "line_number": "802",
+      "line_ref": "37675",
+      "mode": "bus",
+      "operator": "יונייטד טורס (United Tours)",
+      "to": "חניון שפירים מערבי ג/הורדה, בית דגן",
+      "to_en": "Shapirim Parking West C/Dropoff, Bet Dagan",
+      "drop_off_only": true
+    },
+    {
+      "time": "08:21",
+      "line_number": "11",
+      "line_ref": "28855",
+      "mode": "bus",
+      "operator": "דן (Dan)",
+      "to": "מסוף אוניברסיטת ת''א/הורדה, תל אביב יפו",
+      "to_en": "TA University /Disembark, Tel Aviv Yafo"
+    }
+  ],
+  "truncated": true,
+  "note": "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs. 22 entries are drop_off_only: passengers can get off but NOT board there.",
+  "map": {
+    "type": "FeatureCollection",
+    "bbox": [34.798729, 32.085216, 34.798729, 32.085216],
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.798729, 32.085216]
+        },
+        "properties": {
+          "stop_code": "20292",
+          "name": "רכבת סבידור מרכז/גשר מודעי",
+          "name_en": "Savidor Central Railway Station/Moda'i Bridge",
+          "focus": true,
+          "kind": "stop"
+        }
+      }
+    ]
+  }
+}

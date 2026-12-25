@@ -1,0 +1,826 @@
+{
+  "line": {
+    "line_ref": "28855",
+    "line_number": "11",
+    "mode": "bus",
+    "operator": "דן (Dan)",
+    "operator_id": "5",
+    "from": "מסוף הטייסים, תל אביב יפו",
+    "to": "מסוף אוניברסיטת ת''א/הורדה, תל אביב יפו",
+    "to_en": "TA University /Disembark, Tel Aviv Yafo",
+    "direction": "2",
+    "makat": "82011"
+  },
+  "date": "2026-12-27",
+  "stop_count": 29,
+  "stops": [
+    {
+      "seq": 1,
+      "stop_code": "21486",
+      "name": "מסוף הטייסים",
+      "name_en": "HaTayasim Terminal",
+      "city": "תל אביב יפו",
+      "lat": 32.047685,
+      "lon": 34.813778,
+      "minutes_from_start": 0
+    },
+    {
+      "seq": 2,
+      "stop_code": "21282",
+      "name": "דרך הטייסים/דרך בר לב",
+      "name_en": "HaTayasim Road/Bar Lev Road",
+      "city": "תל אביב יפו",
+      "lat": 32.046202,
+      "lon": 34.813526,
+      "minutes_from_start": 1
+    },
+    {
+      "seq": 3,
+      "stop_code": "21265",
+      "name": "דרך בר לב/דרך הטייסים",
+      "name_en": "Bar Lev Road/HaTayasim Road",
+      "city": "תל אביב יפו",
+      "lat": 32.044958,
+      "lon": 34.8114,
+      "minutes_from_start": 1
+    },
+    {
+      "seq": 4,
+      "stop_code": "21437",
+      "name": "דרך בר לב/שד' ששת הימים",
+      "name_en": "Bar Lev Road/Sheshet HaYamim Blvd",
+      "city": "תל אביב יפו",
+      "lat": 32.045205,
+      "lon": 34.808983,
+      "minutes_from_start": 2
+    },
+    {
+      "seq": 5,
+      "stop_code": "26005",
+      "name": "צביה לובטקין/צוקרמן",
+      "name_en": "Zivia Lubetkin/Zuckerman",
+      "city": "תל אביב יפו",
+      "lat": 32.046937,
+      "lon": 34.806857,
+      "minutes_from_start": 4
+    },
+    {
+      "seq": 6,
+      "stop_code": "26026",
+      "name": "ביה''ס בעש''ט/צביה לובטקין",
+      "name_en": "Bescht School/Zivia Lubetkin",
+      "city": "תל אביב יפו",
+      "lat": 32.049237,
+      "lon": 34.80667,
+      "minutes_from_start": 5
+    },
+    {
+      "seq": 7,
+      "stop_code": "20639",
+      "name": "מח''ל/ הרב אלנקווה",
+      "name_en": "Mahal/HaRav Elnekave",
+      "city": "תל אביב יפו",
+      "lat": 32.049633,
+      "lon": 34.802053,
+      "minutes_from_start": 7
+    },
+    {
+      "seq": 8,
+      "stop_code": "21277",
+      "name": "דרך משה דיין/ההגנה",
+      "name_en": "Moshe Dayan Road/HaHagana",
+      "city": "תל אביב יפו",
+      "lat": 32.051417,
+      "lon": 34.8,
+      "minutes_from_start": 8
+    },
+    {
+      "seq": 9,
+      "stop_code": "26018",
+      "name": "דרך משה דיין/צבי נשרי",
+      "name_en": "Moshe Dayan Road/Tsvi Nishri",
+      "city": "תל אביב יפו",
+      "lat": 32.054703,
+      "lon": 34.800345,
+      "minutes_from_start": 9
+    },
+    {
+      "seq": 10,
+      "stop_code": "26030",
+      "name": "דרך משה דיין/לה גווארדייה",
+      "name_en": "Moshe Dayan Road/La Guardia",
+      "city": "תל אביב יפו",
+      "lat": 32.057897,
+      "lon": 34.800537,
+      "minutes_from_start": 10
+    },
+    {
+      "seq": 11,
+      "stop_code": "26035",
+      "name": "דרך משה דיין/משה שטינשנידר",
+      "name_en": "Moshe Dayan Road/Moshe Steinschneider",
+      "city": "תל אביב יפו",
+      "lat": 32.061547,
+      "lon": 34.800182,
+      "minutes_from_start": 11
+    },
+    {
+      "seq": 12,
+      "stop_code": "25743",
+      "name": "דרך משה דיין/יצחק שדה",
+      "name_en": "Moshe Dayan Road/Yitshak Sade",
+      "city": "תל אביב יפו",
+      "lat": 32.064669,
+      "lon": 34.799124,
+      "minutes_from_start": 12
+    },
+    {
+      "seq": 13,
+      "stop_code": "25747",
+      "name": "רמת ישראל/דרך משה דיין",
+      "name_en": "Ramat Yisrael/Moshe Dayan Road",
+      "city": "תל אביב יפו",
+      "lat": 32.068599,
+      "lon": 34.799133,
+      "minutes_from_start": 13
+    },
+    {
+      "seq": 14,
+      "stop_code": "25750",
+      "name": "דרך משה דיין/דרך השלום",
+      "name_en": "Moshe Dayan Road/HaShalom Road",
+      "city": "תל אביב יפו",
+      "lat": 32.070087,
+      "lon": 34.799666,
+      "minutes_from_start": 14
+    },
+    {
+      "seq": 15,
+      "stop_code": "26100",
+      "name": "עליית הנוער/נחלת יצחק",
+      "name_en": "Aliyat HaNo'ar/Nahalat Yitshak",
+      "city": "גבעתיים",
+      "lat": 32.074097,
+      "lon": 34.801249,
+      "minutes_from_start": 16
+    },
+    {
+      "seq": 16,
+      "stop_code": "2210",
+      "name": "עליית הנוער/כצנלסון",
+      "name_en": "Aliyat HaNoar/Katznelson",
+      "city": "גבעתיים",
+      "lat": 32.075643,
+      "lon": 34.801898,
+      "minutes_from_start": 17
+    },
+    {
+      "seq": 17,
+      "stop_code": "21125",
+      "name": "ערבי נחל/בורוכוב",
+      "name_en": "Arve Nahal/Borochov",
+      "city": "גבעתיים",
+      "lat": 32.078281,
+      "lon": 34.801218,
+      "minutes_from_start": 18
+    },
+    {
+      "seq": 18,
+      "stop_code": "20292",
+      "name": "רכבת סבידור מרכז/גשר מודעי",
+      "name_en": "Savidor Central Railway Station/Moda'i Bridge",
+      "city": "רמת גן",
+      "lat": 32.085216,
+      "lon": 34.798729,
+      "minutes_from_start": 22
+    },
+    {
+      "seq": 19,
+      "stop_code": "21564",
+      "name": "דרך נמיר/ז'בוטינסקי",
+      "name_en": "Namir Road/Jabotinsky",
+      "city": "תל אביב יפו",
+      "lat": 32.086375,
+      "lon": 34.795493,
+      "minutes_from_start": 23
+    },
+    {
+      "seq": 20,
+      "stop_code": "21615",
+      "name": "דרך נמיר/פנקס",
+      "name_en": "Namir Road/Pinkas",
+      "city": "תל אביב יפו",
+      "lat": 32.092013,
+      "lon": 34.795206,
+      "minutes_from_start": 24
+    },
+    {
+      "seq": 21,
+      "stop_code": "21415",
+      "name": "דרך נמיר/יהודה המכבי",
+      "name_en": "Namir Road/Yehuda HaMaccabi",
+      "city": "תל אביב יפו",
+      "lat": 32.095157,
+      "lon": 34.794466,
+      "minutes_from_start": 25
+    },
+    {
+      "seq": 22,
+      "stop_code": "21613",
+      "name": "סמינר הקיבוצים/חיים לבנון",
+      "name_en": "Seminar HaKibbutzim/Chaim Levanon",
+      "city": "תל אביב יפו",
+      "lat": 32.102795,
+      "lon": 34.793726,
+      "minutes_from_start": 27
+    },
+    {
+      "seq": 23,
+      "stop_code": "21698",
+      "name": "רדינג/ברודצקי",
+      "name_en": "Reading/Brodetsky",
+      "city": "תל אביב יפו",
+      "lat": 32.104603,
+      "lon": 34.794623,
+      "minutes_from_start": 27
+    },
+    {
+      "seq": 24,
+      "stop_code": "25989",
+      "name": "בית ברודצקי/ברודצקי",
+      "name_en": "Beit Brodetzsky/Brodetsky",
+      "city": "תל אביב יפו",
+      "lat": 32.107905,
+      "lon": 34.79843,
+      "minutes_from_start": 29
+    },
+    {
+      "seq": 25,
+      "stop_code": "25992",
+      "name": "ברודצקי/רדינג",
+      "name_en": "Brodetsky/Reading",
+      "city": "תל אביב יפו",
+      "lat": 32.109531,
+      "lon": 34.798459,
+      "minutes_from_start": 29
+    },
+    {
+      "seq": 26,
+      "stop_code": "21199",
+      "name": "קניון רמת אביב/ברודצקי",
+      "name_en": "Ramat Aviv Mall/Brodetsky",
+      "city": "תל אביב יפו",
+      "lat": 32.112327,
+      "lon": 34.797919,
+      "minutes_from_start": 30
+    },
+    {
+      "seq": 27,
+      "stop_code": "27065",
+      "name": "האוניברסיטה/חיים לבנון",
+      "name_en": "University/Haim Levanon",
+      "city": "תל אביב יפו",
+      "lat": 32.113879,
+      "lon": 34.801548,
+      "minutes_from_start": 31
+    },
+    {
+      "seq": 28,
+      "stop_code": "21547",
+      "name": "קלצ'קין/חיים לבנון",
+      "name_en": "Klaczkin/Chaim Levanon",
+      "city": "תל אביב יפו",
+      "lat": 32.118007,
+      "lon": 34.802148,
+      "minutes_from_start": 32
+    },
+    {
+      "seq": 29,
+      "stop_code": "26683",
+      "name": "מסוף אוניברסיטת ת''א/הורדה",
+      "name_en": "TA University /Disembark",
+      "city": "תל אביב יפו",
+      "lat": 32.117233,
+      "lon": 34.804011,
+      "minutes_from_start": 33,
+      "drop_off_only": true
+    }
+  ],
+  "note": "minutes_from_start is the planned travel time from the first stop (from one sample trip; varies by time of day).",
+  "map": {
+    "type": "FeatureCollection",
+    "bbox": [34.79373, 32.04496, 34.81378, 32.11801],
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [34.81378, 32.04769],
+            [34.81353, 32.0462],
+            [34.8114, 32.04496],
+            [34.80898, 32.04521],
+            [34.80686, 32.04694],
+            [34.80667, 32.04924],
+            [34.80205, 32.04963],
+            [34.8, 32.05142],
+            [34.80035, 32.0547],
+            [34.80054, 32.0579],
+            [34.80018, 32.06155],
+            [34.79912, 32.06467],
+            [34.79913, 32.0686],
+            [34.79967, 32.07009],
+            [34.80125, 32.0741],
+            [34.8019, 32.07564],
+            [34.80122, 32.07828],
+            [34.79873, 32.08522],
+            [34.79549, 32.08637],
+            [34.79521, 32.09201],
+            [34.79447, 32.09516],
+            [34.79373, 32.1028],
+            [34.79462, 32.1046],
+            [34.79843, 32.10791],
+            [34.79846, 32.10953],
+            [34.79792, 32.11233],
+            [34.80155, 32.11388],
+            [34.80215, 32.11801],
+            [34.80401, 32.11723]
+          ]
+        },
+        "properties": {
+          "line_ref": "28855",
+          "line_number": "11",
+          "mode": "bus",
+          "operator": "דן (Dan)",
+          "to": "מסוף אוניברסיטת ת''א/הורדה, תל אביב יפו",
+          "kind": "line",
+          "path": "stop_sequence"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.81378, 32.04769]
+        },
+        "properties": {
+          "stop_code": "21486",
+          "name": "מסוף הטייסים",
+          "name_en": "HaTayasim Terminal",
+          "city": "תל אביב יפו",
+          "seq": 1,
+          "minutes_from_start": 0,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.81353, 32.0462]
+        },
+        "properties": {
+          "stop_code": "21282",
+          "name": "דרך הטייסים/דרך בר לב",
+          "name_en": "HaTayasim Road/Bar Lev Road",
+          "city": "תל אביב יפו",
+          "seq": 2,
+          "minutes_from_start": 1,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.8114, 32.04496]
+        },
+        "properties": {
+          "stop_code": "21265",
+          "name": "דרך בר לב/דרך הטייסים",
+          "name_en": "Bar Lev Road/HaTayasim Road",
+          "city": "תל אביב יפו",
+          "seq": 3,
+          "minutes_from_start": 1,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80898, 32.04521]
+        },
+        "properties": {
+          "stop_code": "21437",
+          "name": "דרך בר לב/שד' ששת הימים",
+          "name_en": "Bar Lev Road/Sheshet HaYamim Blvd",
+          "city": "תל אביב יפו",
+          "seq": 4,
+          "minutes_from_start": 2,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80686, 32.04694]
+        },
+        "properties": {
+          "stop_code": "26005",
+          "name": "צביה לובטקין/צוקרמן",
+          "name_en": "Zivia Lubetkin/Zuckerman",
+          "city": "תל אביב יפו",
+          "seq": 5,
+          "minutes_from_start": 4,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80667, 32.04924]
+        },
+        "properties": {
+          "stop_code": "26026",
+          "name": "ביה''ס בעש''ט/צביה לובטקין",
+          "name_en": "Bescht School/Zivia Lubetkin",
+          "city": "תל אביב יפו",
+          "seq": 6,
+          "minutes_from_start": 5,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80205, 32.04963]
+        },
+        "properties": {
+          "stop_code": "20639",
+          "name": "מח''ל/ הרב אלנקווה",
+          "name_en": "Mahal/HaRav Elnekave",
+          "city": "תל אביב יפו",
+          "seq": 7,
+          "minutes_from_start": 7,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.8, 32.05142]
+        },
+        "properties": {
+          "stop_code": "21277",
+          "name": "דרך משה דיין/ההגנה",
+          "name_en": "Moshe Dayan Road/HaHagana",
+          "city": "תל אביב יפו",
+          "seq": 8,
+          "minutes_from_start": 8,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80035, 32.0547]
+        },
+        "properties": {
+          "stop_code": "26018",
+          "name": "דרך משה דיין/צבי נשרי",
+          "name_en": "Moshe Dayan Road/Tsvi Nishri",
+          "city": "תל אביב יפו",
+          "seq": 9,
+          "minutes_from_start": 9,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80054, 32.0579]
+        },
+        "properties": {
+          "stop_code": "26030",
+          "name": "דרך משה דיין/לה גווארדייה",
+          "name_en": "Moshe Dayan Road/La Guardia",
+          "city": "תל אביב יפו",
+          "seq": 10,
+          "minutes_from_start": 10,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80018, 32.06155]
+        },
+        "properties": {
+          "stop_code": "26035",
+          "name": "דרך משה דיין/משה שטינשנידר",
+          "name_en": "Moshe Dayan Road/Moshe Steinschneider",
+          "city": "תל אביב יפו",
+          "seq": 11,
+          "minutes_from_start": 11,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79912, 32.06467]
+        },
+        "properties": {
+          "stop_code": "25743",
+          "name": "דרך משה דיין/יצחק שדה",
+          "name_en": "Moshe Dayan Road/Yitshak Sade",
+          "city": "תל אביב יפו",
+          "seq": 12,
+          "minutes_from_start": 12,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79913, 32.0686]
+        },
+        "properties": {
+          "stop_code": "25747",
+          "name": "רמת ישראל/דרך משה דיין",
+          "name_en": "Ramat Yisrael/Moshe Dayan Road",
+          "city": "תל אביב יפו",
+          "seq": 13,
+          "minutes_from_start": 13,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79967, 32.07009]
+        },
+        "properties": {
+          "stop_code": "25750",
+          "name": "דרך משה דיין/דרך השלום",
+          "name_en": "Moshe Dayan Road/HaShalom Road",
+          "city": "תל אביב יפו",
+          "seq": 14,
+          "minutes_from_start": 14,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80125, 32.0741]
+        },
+        "properties": {
+          "stop_code": "26100",
+          "name": "עליית הנוער/נחלת יצחק",
+          "name_en": "Aliyat HaNo'ar/Nahalat Yitshak",
+          "city": "גבעתיים",
+          "seq": 15,
+          "minutes_from_start": 16,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.8019, 32.07564]
+        },
+        "properties": {
+          "stop_code": "2210",
+          "name": "עליית הנוער/כצנלסון",
+          "name_en": "Aliyat HaNoar/Katznelson",
+          "city": "גבעתיים",
+          "seq": 16,
+          "minutes_from_start": 17,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80122, 32.07828]
+        },
+        "properties": {
+          "stop_code": "21125",
+          "name": "ערבי נחל/בורוכוב",
+          "name_en": "Arve Nahal/Borochov",
+          "city": "גבעתיים",
+          "seq": 17,
+          "minutes_from_start": 18,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79873, 32.08522]
+        },
+        "properties": {
+          "stop_code": "20292",
+          "name": "רכבת סבידור מרכז/גשר מודעי",
+          "name_en": "Savidor Central Railway Station/Moda'i Bridge",
+          "city": "רמת גן",
+          "seq": 18,
+          "minutes_from_start": 22,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79549, 32.08637]
+        },
+        "properties": {
+          "stop_code": "21564",
+          "name": "דרך נמיר/ז'בוטינסקי",
+          "name_en": "Namir Road/Jabotinsky",
+          "city": "תל אביב יפו",
+          "seq": 19,
+          "minutes_from_start": 23,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79521, 32.09201]
+        },
+        "properties": {
+          "stop_code": "21615",
+          "name": "דרך נמיר/פנקס",
+          "name_en": "Namir Road/Pinkas",
+          "city": "תל אביב יפו",
+          "seq": 20,
+          "minutes_from_start": 24,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79447, 32.09516]
+        },
+        "properties": {
+          "stop_code": "21415",
+          "name": "דרך נמיר/יהודה המכבי",
+          "name_en": "Namir Road/Yehuda HaMaccabi",
+          "city": "תל אביב יפו",
+          "seq": 21,
+          "minutes_from_start": 25,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79373, 32.1028]
+        },
+        "properties": {
+          "stop_code": "21613",
+          "name": "סמינר הקיבוצים/חיים לבנון",
+          "name_en": "Seminar HaKibbutzim/Chaim Levanon",
+          "city": "תל אביב יפו",
+          "seq": 22,
+          "minutes_from_start": 27,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79462, 32.1046]
+        },
+        "properties": {
+          "stop_code": "21698",
+          "name": "רדינג/ברודצקי",
+          "name_en": "Reading/Brodetsky",
+          "city": "תל אביב יפו",
+          "seq": 23,
+          "minutes_from_start": 27,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79843, 32.10791]
+        },
+        "properties": {
+          "stop_code": "25989",
+          "name": "בית ברודצקי/ברודצקי",
+          "name_en": "Beit Brodetzsky/Brodetsky",
+          "city": "תל אביב יפו",
+          "seq": 24,
+          "minutes_from_start": 29,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79846, 32.10953]
+        },
+        "properties": {
+          "stop_code": "25992",
+          "name": "ברודצקי/רדינג",
+          "name_en": "Brodetsky/Reading",
+          "city": "תל אביב יפו",
+          "seq": 25,
+          "minutes_from_start": 29,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.79792, 32.11233]
+        },
+        "properties": {
+          "stop_code": "21199",
+          "name": "קניון רמת אביב/ברודצקי",
+          "name_en": "Ramat Aviv Mall/Brodetsky",
+          "city": "תל אביב יפו",
+          "seq": 26,
+          "minutes_from_start": 30,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80155, 32.11388]
+        },
+        "properties": {
+          "stop_code": "27065",
+          "name": "האוניברסיטה/חיים לבנון",
+          "name_en": "University/Haim Levanon",
+          "city": "תל אביב יפו",
+          "seq": 27,
+          "minutes_from_start": 31,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80215, 32.11801]
+        },
+        "properties": {
+          "stop_code": "21547",
+          "name": "קלצ'קין/חיים לבנון",
+          "name_en": "Klaczkin/Chaim Levanon",
+          "city": "תל אביב יפו",
+          "seq": 28,
+          "minutes_from_start": 32,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.80401, 32.11723]
+        },
+        "properties": {
+          "stop_code": "26683",
+          "name": "מסוף אוניברסיטת ת''א/הורדה",
+          "name_en": "TA University /Disembark",
+          "city": "תל אביב יפו",
+          "seq": 29,
+          "minutes_from_start": 33,
+          "kind": "stop"
+        }
+      }
+    ]
+  }
+}

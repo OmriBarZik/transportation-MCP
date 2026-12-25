@@ -12,6 +12,7 @@
     "a11y": "bun scripts/a11y.ts"
   },
   "dependencies": {
+    "@transit/brand": "workspace:*",
     "@transit/internal": "workspace:*",
     "@transit/logger": "workspace:*",
     "@transit/metrics": "workspace:*",

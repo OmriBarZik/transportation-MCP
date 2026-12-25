@@ -96,6 +96,9 @@ services:
       GRAFANA_OTLP_URL: ${GRAFANA_OTLP_URL:-}
       GRAFANA_INSTANCE_ID: ${GRAFANA_INSTANCE_ID:-}
       GRAFANA_TOKEN: ${GRAFANA_TOKEN:-}
+      # The website's address, where the view loads its fonts (as the website's own).
+      PUBLIC_MCP_URL: ${PUBLIC_MCP_URL:-https://transit.omribarzik.com/mcp}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       LOG_LEVEL: ${LOG_LEVEL:-}
     # Ceiling against a runaway process; GTFS indexing streams and fits well
     # below it. Rollouts run two of these side by side for a moment.

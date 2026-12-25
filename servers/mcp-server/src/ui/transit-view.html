@@ -1,159 +1,522 @@
 <!doctype html>
-<html lang="he">
+<html lang="he" dir="rtl">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Israel transit</title>
+    <title>Israel Transit</title>
     <style>
+      /* @font-face */
+      /* @colors */
+      /* The website's look: its palette (above, from @transit/brand), ticket stubs and strips, black ink. */
       :root {
-        color-scheme: light dark;
-        --bg: var(--color-background-primary, #fff);
-        --bg2: var(--color-background-secondary, #f4f5f7);
-        --fg: var(--color-text-primary, #1d1f23);
-        --fg2: var(--color-text-secondary, #5b616b);
-        --line: var(--color-border-primary, #dcdfe4);
-        --accent: var(--color-text-info, #1a6fd1);
-        --warn: var(--color-text-warning, #a35c00);
-        --live: var(--color-text-success, #1e7d32);
-        --radius: var(--border-radius-md, 8px);
-        font-family: var(--font-sans, system-ui, -apple-system, "Segoe UI", Arial, sans-serif);
-        font-size: 14px;
+        color-scheme: light;
+        --display: Karantina, "Arial Narrow", Arial, sans-serif;
+        --body: "Miriam Libre", var(--font-sans, Arial), sans-serif;
+        --stub: 4rem;
       }
       [data-theme="dark"] {
-        --bg: var(--color-background-primary, #1c1d20);
-        --bg2: var(--color-background-secondary, #26282c);
-        --fg: var(--color-text-primary, #eceef1);
-        --fg2: var(--color-text-secondary, #a4aab3);
-        --line: var(--color-border-primary, #3a3d43);
-        --accent: var(--color-text-info, #6fb0ff);
-        --warn: var(--color-text-warning, #f0b45a);
-        --live: var(--color-text-success, #6ccf7a);
+        color-scheme: dark;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
       }
       body {
         margin: 0;
-        padding: 12px;
-        background: var(--bg);
-        color: var(--fg);
+        padding: 1rem;
+        background: var(--page);
+        color: var(--text);
+        font: 400 1rem/1.5 var(--body);
       }
-      h1 {
-        font-size: 16px;
-        margin: 0 0 2px;
-      }
-      .sub,
-      .note {
-        color: var(--fg2);
-        font-size: 12px;
-        margin: 0 0 10px;
-      }
-      .note {
-        margin: 10px 0 0;
-      }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-      }
-      th,
-      td {
-        text-align: start;
-        padding: 5px 8px;
-        border-bottom: 1px solid var(--line);
-        vertical-align: top;
-      }
-      th {
-        color: var(--fg2);
-        font-weight: 600;
-        font-size: 12px;
-      }
-      td.num {
-        font-variant-numeric: tabular-nums;
-        white-space: nowrap;
-      }
-      .badge {
-        display: inline-block;
-        min-width: 2.2em;
-        text-align: center;
-        padding: 1px 6px;
-        border-radius: 6px;
-        background: var(--bg2);
-        font-weight: 600;
-      }
-      .live {
-        color: var(--live);
-        font-weight: 600;
-      }
-      .flag {
-        color: var(--warn);
-        font-size: 12px;
-      }
-      .times {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-      .times span {
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: var(--bg2);
-        font-variant-numeric: tabular-nums;
-      }
-      .map {
-        margin-top: 12px;
-        border: 1px solid var(--line);
-        border-radius: var(--radius);
-        background: var(--bg2);
-        overflow: hidden;
-      }
-      .map svg {
-        display: block;
-        width: 100%;
-        height: 180px;
-      }
-      .map .bar {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 10px;
-        font-size: 12px;
-        color: var(--fg2);
-        border-top: 1px solid var(--line);
-      }
-      button {
-        font: inherit;
-        color: var(--accent);
-        background: none;
-        border: 0;
+      h1,
+      p,
+      ol {
+        margin: 0;
         padding: 0;
-        cursor: pointer;
       }
-      .empty {
-        color: var(--fg2);
+      a {
+        color: inherit;
+        text-underline-offset: 0.25em;
       }
-      .more {
-        margin-top: 6px;
-        font-size: 12px;
+      :focus-visible {
+        outline: 3px solid currentColor;
+        outline-offset: 3px;
+      }
+      .sr {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
       }
       [hidden] {
         display: none !important;
       }
-      .map a {
-        color: var(--accent);
-        text-decoration: none;
+      .head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.25rem 0.75rem;
+        margin-block-end: 0.75rem;
+      }
+      h1 {
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.25;
+        text-wrap: balance;
+      }
+      /* Karantina only for a headline with no digits: its 8 and 0 look the same. */
+      h1.display {
+        font: 700 2.25rem/0.95 var(--display);
+      }
+      .head p,
+      .note,
+      .empty {
+        color: var(--muted);
+        font-size: 0.8125rem;
+        line-height: 1.4;
+      }
+      .note {
+        margin-block-start: 0.75rem;
+      }
+      /* The board: one table, a row for each line (live) or each departure (planned). */
+      table {
+        inline-size: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+      }
+      th {
+        padding: 0 0.75rem 0.375rem;
+        color: var(--muted);
+        font-size: 0.8125rem;
+        font-weight: 400;
+        text-align: start;
+      }
+      th:first-child {
+        padding-inline: 0;
+        inline-size: var(--stub);
+        text-align: center;
+      }
+      th:last-child {
+        text-align: end;
+        padding-inline-end: 0;
+      }
+      td {
+        padding: 0;
+        vertical-align: middle;
+      }
+      .bus {
+        --stock: var(--stock-bus);
+      }
+      .rail {
+        --stock: var(--stock-rail);
+      }
+      .light_rail {
+        --stock: var(--stock-light-rail);
+      }
+      /* A gap between rows, drawn as a clear border so the stub's colour stops at it. */
+      tbody + tbody tr:first-child td,
+      .plain + .plain td {
+        border-block-start: 0.75rem solid transparent;
+      }
+      .stub {
+        inline-size: var(--stub);
+        block-size: 3.25rem;
+        border-radius: 3px;
+        background: var(--stock) padding-box;
+        color: var(--ink);
+        font-size: 1.625rem;
+        font-weight: 700;
+        line-height: 1;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .stub.long {
+        font-size: 1.25rem;
+      }
+      .with-strip .stub {
+        border-end-end-radius: 0;
+      }
+      .to {
+        padding: 0.25rem 0.75rem;
+      }
+      .to strong,
+      .to span {
+        display: block;
+      }
+      .to strong {
+        line-height: 1.25;
+        text-wrap: pretty;
+      }
+      .to span {
+        color: var(--muted);
+        font-size: 0.8125rem;
+        line-height: 1.35;
+      }
+      .to .aging,
+      .to .old {
+        font-weight: 700;
+      }
+      .time {
+        padding-block: 0.25rem;
+        font-size: 0.8125rem;
+        line-height: 1.35;
+        text-align: end;
+        white-space: nowrap;
+      }
+      .time b {
+        font-size: 1.75rem;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .time .clock {
+        display: block;
+        font-variant-numeric: tabular-nums;
+      }
+      .time time {
+        font-weight: 700;
+      }
+      .time s,
+      .to s {
+        color: var(--muted);
+        text-decoration-thickness: 2px;
+      }
+      .time .state {
+        display: block;
+      }
+      /* Colour is the age of the data, never how late the vehicle is; black is the timetable alone. */
+      .live,
+      .to .live {
+        color: var(--time-live);
+      }
+      .aging,
+      .to .aging {
+        color: var(--time-aging);
+      }
+      .old,
+      .to .old {
+        color: var(--time-old);
+      }
+      .cancelled .to strong,
+      .cancelled .time {
+        color: var(--muted);
+      }
+      .cancelled .time b {
+        text-decoration: line-through;
+        text-decoration-thickness: 3px;
+      }
+      /* The strip: printed marks are the timetable, holes are real vehicles, over the next hour. */
+      .strip {
+        position: relative;
+        block-size: 22px;
+        border-start-end-radius: 3px;
+        border-end-end-radius: 3px;
+        border-inline-start: 2px dotted var(--ink);
+        background: var(--stock);
+        color: var(--ink);
+      }
+      .strip i,
+      .scale span {
+        position: absolute;
+        inset-inline-start: calc(12px + (100% - 24px) * var(--m) / 60);
+      }
+      .strip i {
+        inset-block: 0;
+      }
+      .quarter {
+        border-inline-start: 1px dotted var(--ink);
+        opacity: 0.45;
+      }
+      .printed {
+        inline-size: 3px;
+        margin-inline-start: -1.5px;
+        background: var(--ink);
+      }
+      .hole {
+        inline-size: 14px;
+        block-size: 14px;
+        margin-block: auto;
+        margin-inline-start: -7px;
+        border: 2px solid var(--ink);
+        border-radius: 50%;
+        background: var(--page);
+      }
+      .scale {
+        position: relative;
+        block-size: 1.125rem;
+        color: var(--muted);
+        font-size: 0.8125rem;
+        line-height: 1.125rem;
+      }
+      .scale span {
+        inline-size: 60px;
+        margin-inline-start: -30px;
+        text-align: center;
+      }
+      .scale span:first-child {
+        inset-inline-start: 0;
+        margin: 0;
+        text-align: start;
+      }
+      .scale span:last-child {
+        inset-inline: auto 0;
+        margin: 0;
+        text-align: end;
+      }
+      .scale-cell {
+        padding-block-end: 0.375rem;
+      }
+      .more {
+        display: inline-grid;
+        place-items: center;
+        min-block-size: 2.75rem;
+        margin-block-start: 0.75rem;
+        padding: 0.375rem 1rem;
+        border: 2px solid var(--text);
+        border-radius: 3px;
+        background: none;
+        color: var(--text);
+        font: 700 1rem/1.25 var(--body);
+        cursor: pointer;
+      }
+      .more:hover {
+        background: var(--text);
+        color: var(--page);
+      }
+      /* A line's stops: the pink line of the website, a hole for each stop. */
+      .line {
+        list-style: none;
+        margin-block-start: 0.75rem;
+      }
+      .line li {
+        position: relative;
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        column-gap: 0.875rem;
+        min-block-size: 2.75rem;
+      }
+      .line li::before {
+        content: "";
+        background: var(--stock);
+      }
+      .line li:first-child::before {
+        border-start-start-radius: 3px;
+        border-start-end-radius: 3px;
+      }
+      .line li:last-child::before {
+        border-end-start-radius: 3px;
+        border-end-end-radius: 3px;
+      }
+      .line li::after {
+        content: "";
+        position: absolute;
+        inset-block-start: calc(0.5rem + 0.75em - 7px);
+        inset-inline-start: 7px;
+        inline-size: 14px;
+        block-size: 14px;
+        border: 2px solid var(--ink);
+        border-radius: 50%;
+        background: var(--page);
+      }
+      .line li > * {
+        padding-block: 0.5rem;
+      }
+      .line .code,
+      .line .min {
+        color: var(--muted);
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .line .min {
+        white-space: nowrap;
+      }
+      .line .end {
+        font-weight: 700;
+      }
+      .title h1 {
+        display: block;
+      }
+      .map {
+        margin-block-start: 1rem;
+        border: 2px solid var(--text);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .map svg {
+        display: block;
+        inline-size: 100%;
+        block-size: auto;
+        background: var(--page);
+      }
+      .map .bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0 1rem;
+        padding: 0 0.75rem;
+        border-block-start: 2px solid var(--text);
+        color: var(--muted);
+        font-size: 0.8125rem;
+      }
+      .map .bar a {
+        display: inline-grid;
+        align-items: center;
+        min-block-size: 2.75rem;
+        color: var(--text);
+      }
+      @media (max-width: 30rem) {
+        body {
+          padding: 0.75rem;
+        }
+        :root {
+          --stub: 3.25rem;
+        }
+        .stub {
+          font-size: 1.375rem;
+        }
+        .stub.long {
+          font-size: 1.0625rem;
+        }
+        .to {
+          padding-inline: 0.625rem 0.5rem;
+        }
+        .time b {
+          font-size: 1.5rem;
+        }
+      }
+      /* The stock means something by its colour, so keep it; the rest follows the system. */
+      @media (forced-colors: active) {
+        .stub,
+        .strip,
+        .line li::before,
+        .line li::after,
+        .hole {
+          forced-color-adjust: none;
+        }
+        .hole,
+        .line li::after {
+          background: #ffffff;
+        }
       }
     </style>
   </head>
   <body>
-    <div id="app"><p class="empty">Loading…</p></div>
+    <main id="app"><p class="empty">…</p></main>
     <script>
       "use strict";
       const app = document.getElementById("app");
+      const root = document.documentElement;
       const pending = new Map();
       let nextId = 1;
       let lastSize = "";
-      /** Rows of a table (and times of a line) shown before "Show all". */
-      const ROW_LIMIT = 5;
-      const TIME_LIMIT = 12;
+      let lastResult;
+      let hostTheme;
+      /** Rows shown before "Show all". */
+      const ROW_LIMIT = 6;
+      const STOP_LIMIT = 8;
       const TILE_URL = "https://tile.openstreetmap.org";
+
+      /** Every word the view shows, in Hebrew and English. */
+      const WORDS = {
+        he: {
+          line: "קו",
+          to: "יעד",
+          arrives: "מגיע בעוד",
+          departs: "יוצא",
+          live: "הגעות בזמן אמת",
+          planned: "לוח זמנים מתוכנן",
+          inMinutes: "דק׳",
+          minutes: "דקות",
+          now: "עכשיו",
+          liveData: "בזמן אמת",
+          timetableOnly: "לפי לוח הזמנים",
+          updated: (minutes) => `עודכן לפני ${minutes} דק׳`,
+          updatedAt: (time) => `עודכן ב־${time}`,
+          cancelled: "בוטל",
+          scheduledFor: "מתוכנן ל־",
+          expectedAt: "צפוי ב־",
+          then: "אחר כך",
+          platform: "רציף",
+          nextDay: "למחרת",
+          dropOff: "הורדה בלבד",
+          boarding: "עלייה בלבד",
+          stops: (count) => `${count} תחנות`,
+          showAll: (count) => `הצג הכל (${count})`,
+          showFewer: "הצג פחות",
+          noArrivals: (minutes) => `אין הגעות ב־${minutes} הדקות הקרובות.`,
+          noDepartures: "אין יציאות מתוכננות בשעות האלה.",
+          estimated: "הזמנים מוערכים לפי המיקום האחרון שכל רכב שידר.",
+          plannedNote: "זמנים מתוכננים, לא בזמן אמת.",
+          shown: (shown, total) => `מוצגות ${shown} מתוך ${total}.`,
+          source: "מקור",
+          map: (count) => `מפת הקו עם ${count} תחנות`,
+          openMap: "לפתוח ב־OpenStreetMap",
+          scaleNow: "עכשיו",
+          scaleHour: "שעה",
+          noData: "אין נתונים.",
+          cancelledView: "בוטל.",
+          needsHost: "התצוגה הזו מוצגת ליד תשובה של כלי, באפליקציות שתומכות ב־MCP Apps.",
+          modes: {
+            bus: "אוטובוס",
+            rail: "רכבת",
+            light_rail: "רכבת קלה",
+            subway: "רכבת תחתית",
+            share_taxi: "מונית שירות",
+          },
+        },
+        en: {
+          line: "Line",
+          to: "To",
+          arrives: "Arrives in",
+          departs: "Leaves",
+          live: "Live arrivals",
+          planned: "Planned timetable",
+          inMinutes: "min",
+          minutes: "minutes",
+          now: "Now",
+          liveData: "Live",
+          timetableOnly: "Timetable only",
+          updated: (minutes) => `Updated ${minutes} min ago`,
+          updatedAt: (time) => `Updated at ${time}`,
+          cancelled: "Cancelled",
+          scheduledFor: "scheduled for",
+          expectedAt: "expected at",
+          then: "Then",
+          platform: "Platform",
+          nextDay: "next day",
+          dropOff: "Drop-off only",
+          boarding: "Boarding only",
+          stops: (count) => `${count} stops`,
+          showAll: (count) => `Show all (${count})`,
+          showFewer: "Show fewer",
+          noArrivals: (minutes) => `No arrivals in the next ${minutes} minutes.`,
+          noDepartures: "No planned departures in these hours.",
+          estimated: "Times are estimated from where each vehicle last reported.",
+          plannedNote: "Planned times, not live.",
+          shown: (shown, total) => `Showing ${shown} of ${total}.`,
+          source: "Source",
+          map: (count) => `Map of the line with ${count} stops`,
+          openMap: "Open in OpenStreetMap",
+          scaleNow: "now",
+          scaleHour: "1 hour",
+          noData: "No data.",
+          cancelledView: "Cancelled.",
+          needsHost: "This view is shown next to a tool result, in apps that support MCP Apps.",
+          modes: {
+            bus: "Bus",
+            rail: "Train",
+            light_rail: "Light rail",
+            subway: "Subway",
+            share_taxi: "Share taxi",
+          },
+        },
+      };
+      let lang = "he";
+      let words = WORDS.he;
 
       /** Send a JSON-RPC message to the host. */
       function post(message) {
@@ -179,31 +542,114 @@
         return node;
       }
 
-      /** A table with a header row and one row of cells per item. */
-      function table(headers, rows) {
-        const node = el("table");
-        const head = node.createTHead().insertRow();
-        for (const header of headers) {
-          head.append(el("th", "", header));
+      /** Text only screen readers read. */
+      function sr(text) {
+        return el("span", "sr", text);
+      }
+
+      /** Hebrew (and right to left) for a Hebrew locale, English otherwise. */
+      function setLanguage(locale) {
+        lang = String(locale || "")
+          .toLowerCase()
+          .startsWith("he")
+          ? "he"
+          : "en";
+        words = WORDS[lang];
+        root.lang = lang;
+        root.dir = lang === "he" ? "rtl" : "ltr";
+      }
+
+      /** The host's theme, else the system's. */
+      function setTheme() {
+        const dark = hostTheme
+          ? hostTheme === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches;
+        root.dataset.theme = dark ? "dark" : "light";
+      }
+
+      /** The text in the view's language: English when there is one and the view is in English. */
+      function local(hebrew, english) {
+        return lang === "en" && english ? english : (hebrew ?? "");
+      }
+
+      /** "דן (Dan)" → "דן" in Hebrew, "Dan" in English. */
+      function operatorName(operator) {
+        const match = /^(.*?)\s*\((.+)\)$/.exec(operator ?? "");
+        return match ? local(match[1], match[2]) : (operator ?? "");
+      }
+
+      /** The ticket stock of a mode. */
+      function stock(mode) {
+        if (mode === "rail") {
+          return "rail";
         }
-        const body = node.createTBody();
-        for (const cells of rows) {
-          const row = body.insertRow();
-          row.className = "item";
-          for (const cell of cells) {
-            const td = row.insertCell();
-            td.dir = "auto";
-            if (cell instanceof Node) {
-              td.append(cell);
-            } else {
-              td.textContent = cell === undefined || cell === null ? "" : String(cell);
-            }
-            if (typeof cell === "string" && /^\d{1,2}:\d{2}$/.test(cell)) {
-              td.className = "num";
-            }
-          }
+        return mode === "light_rail" || mode === "subway" ? "light_rail" : "bus";
+      }
+
+      /** Text kept left to right inside a right-to-left line (times, ranges, English names). */
+      function ltr(text) {
+        return text ? `\u2066${text}\u2069` : "";
+      }
+
+      /** A stop's display name in the view's language. */
+      function stopName(stop) {
+        return stop ? local(stop.name, stop.name_en) : "";
+      }
+
+      /** Minutes since midnight of "HH:MM". */
+      function minutesOf(clock) {
+        const match = /^(\d{1,2}):(\d{2})/.exec(clock ?? "");
+        return match ? Number(match[1]) * 60 + Number(match[2]) : undefined;
+      }
+
+      /** Minutes from `from` to `to` ("HH:MM"), across midnight. */
+      function minutesBetween(from, to) {
+        const start = minutesOf(from);
+        const end = minutesOf(to);
+        return start === undefined || end === undefined ? undefined : (end - start + 1440) % 1440;
+      }
+
+      /** The local clock time of an ISO time with an offset (the server sends Israel time). */
+      function clockOf(iso) {
+        return /T(\d{2}:\d{2})/.exec(iso ?? "")?.[1];
+      }
+
+      /** A date (YYYY-MM-DD) as the view's language writes it. */
+      function dateText(date) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+        if (!match) {
+          return "";
         }
-        return collapsible(node, "tr.item", ROW_LIMIT);
+        const day = new Date(
+          Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12),
+        );
+        return new Intl.DateTimeFormat(lang, {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          timeZone: "UTC",
+        }).format(day);
+      }
+
+      /** The header: the title, and a line under it. */
+      function header(title, sub) {
+        const head = el("div", "head");
+        const heading = el("h1", /\d/.test(title) ? "" : "display", title);
+        heading.dir = "auto";
+        head.append(heading);
+        if (sub) {
+          head.append(el("p", "", sub));
+        }
+        return head;
+      }
+
+      /** The line-number stub, with its mode and "line" for screen readers. */
+      function stub(item) {
+        const number = String(item.line_number ?? "");
+        const cell = el("td", `stub${number.length > 3 ? " long" : ""}`);
+        const mode = words.modes[item.mode] ?? words.modes.bus;
+        cell.append(sr(`${mode}, ${words.line} `), number);
+        return cell;
       }
 
       /**
@@ -212,17 +658,19 @@
        */
       function collapsible(node, selector, limit) {
         const items = [...node.querySelectorAll(selector)];
-        if (items.length <= limit) {
+        // Hiding one or two rows behind a button saves nothing.
+        if (items.length <= limit + 2) {
           return node;
         }
         const wrapper = el("div");
         const toggle = el("button", "more");
+        toggle.type = "button";
         let expanded = false;
         const update = () => {
           items.forEach((item, index) => {
             item.hidden = !expanded && index >= limit;
           });
-          toggle.textContent = expanded ? "Show fewer" : `Show all (${items.length})`;
+          toggle.textContent = expanded ? words.showFewer : words.showAll(items.length);
           toggle.setAttribute("aria-expanded", String(expanded));
           reportSize();
         };
@@ -235,165 +683,304 @@
         return wrapper;
       }
 
-      /** A stop's display name, with its code. */
-      function stopName(stop) {
-        if (!stop) {
-          return "";
+      /** A table with the board's column headers and, for live data, the hour scale. */
+      function board(caption, headers, withScale) {
+        const table = el("table");
+        table.createCaption().append(sr(caption));
+        const head = table.createTHead();
+        const row = head.insertRow();
+        for (const text of headers) {
+          const cell = el("th", "", text);
+          cell.scope = "col";
+          row.append(cell);
         }
-        const name =
-          stop.name_en && document.documentElement.lang !== "he" ? stop.name_en : stop.name;
-        return stop.stop_code ? `${name} (${stop.stop_code})` : name;
+        if (withScale) {
+          const scaleRow = head.insertRow();
+          scaleRow.setAttribute("aria-hidden", "true");
+          scaleRow.append(el("td"));
+          const cell = el("td", "scale-cell");
+          cell.colSpan = 2;
+          const scale = el("div", "scale");
+          for (const [label, minute] of [
+            [words.scaleNow, 0],
+            ["15", 15],
+            ["30", 30],
+            ["45", 45],
+            [words.scaleHour, 60],
+          ]) {
+            const tick = el("span", "", label);
+            tick.style.setProperty("--m", String(minute));
+            scale.append(tick);
+          }
+          cell.append(scale);
+          scaleRow.append(cell);
+        }
+        return table;
       }
 
-      /** Notes such as drop-off only, as a small flag. */
-      function flags(item) {
-        const notes = [];
-        if (item.drop_off_only) {
-          notes.push("drop-off only");
+      /** How fresh a live arrival's data is: live, aging, old, or planned (no vehicle seen). */
+      function freshness(arrival, data) {
+        if (!arrival.vehicle && !arrival.recorded_at) {
+          return { kind: "planned" };
         }
-        if (item.boarding_only) {
-          notes.push("boarding only");
+        const seen = arrival.recorded_at ?? clockOf(data.source_timestamp);
+        const age = minutesBetween(seen, clockOf(data.now)) ?? 0;
+        // A clock a minute ahead of "now" is the same minute, not a day old.
+        const minutes = age > 720 ? 0 : age;
+        if (minutes < 1) {
+          return { kind: "live", minutes };
         }
-        return notes.length ? el("span", "flag", notes.join(", ")) : "";
+        return { kind: minutes <= 4 ? "aging" : "old", minutes };
+      }
+
+      /** A time mark on the strip, at a minute of the coming hour. */
+      function mark(className, minute) {
+        const node = el("i", className);
+        node.style.setProperty("--m", String(minute));
+        return node;
+      }
+
+      /** The marks of a line's strip: quarters, planned times and real vehicles. */
+      function strip(group, data) {
+        const node = el("div", "strip");
+        const now = clockOf(data.now);
+        node.append(mark("quarter", 15), mark("quarter", 30), mark("quarter", 45));
+        for (const arrival of group.arrivals) {
+          const planned = minutesBetween(now, arrival.planned);
+          if (planned !== undefined && planned <= 60) {
+            node.append(mark("printed", planned));
+          }
+          if (!arrival.cancelled && arrival.vehicle && arrival.minutes <= 60) {
+            node.append(mark("hole", Math.max(0, arrival.minutes)));
+          }
+        }
+        return node;
+      }
+
+      /** The time cell of a line's next arrival: minutes, clock, and how fresh it is. */
+      function arrivalTime(arrival, group, age) {
+        const time = el("td", `time ${arrival.cancelled ? "" : age.kind}`);
+        if (arrival.cancelled) {
+          time.append(el("b", "", arrival.eta), el("span", "state", words.cancelled));
+          return time;
+        }
+        if (arrival.minutes <= 0) {
+          time.append(el("b", "", words.now));
+        } else {
+          const unit = el("span", "", ` ${words.inMinutes}`);
+          unit.setAttribute("aria-hidden", "true");
+          time.append(el("b", "", arrival.minutes), unit, sr(` ${words.minutes}.`));
+        }
+        const clock = el("span", "clock");
+        const moved = arrival.planned && arrival.planned !== arrival.eta;
+        // A train shows its planned time whenever it moved; a bus only when over 2 minutes off.
+        if (moved && (group.mode === "rail" || Math.abs(arrival.delay_minutes ?? 0) > 2)) {
+          clock.append(
+            sr(`${words.scheduledFor} `),
+            el("s", "", arrival.planned),
+            " ",
+            sr(`${words.expectedAt} `),
+          );
+        }
+        clock.append(el("time", "", arrival.eta));
+        time.append(clock);
+        if (age.kind === "live") {
+          time.append(el("span", "state", words.liveData));
+        } else if (age.kind === "planned") {
+          time.append(el("span", "state", words.timetableOnly));
+        }
+        return time;
+      }
+
+      /** One line on the live board: its next arrival, the ones after it, and the strip. */
+      function liveRow(group, data) {
+        const [first, ...rest] = group.arrivals;
+        const age = freshness(first, data);
+        const body = el(
+          "tbody",
+          `${stock(group.mode)} with-strip${first.cancelled ? " cancelled" : ""}`,
+        );
+        const row = body.insertRow();
+        const lineStub = stub(group);
+        lineStub.rowSpan = 2;
+        row.append(lineStub);
+        const to = el("td", "to");
+        const destination = el("strong", "", local(group.destination, group.destination_en));
+        destination.dir = "auto";
+        to.append(destination, el("span", "", operatorName(group.operator)));
+        if (rest.length) {
+          const then = el("span");
+          then.append(`${words.then}: `);
+          rest.forEach((arrival, index) => {
+            then.append(index > 0 ? ", " : "");
+            if (arrival.cancelled) {
+              then.append(el("s", "", arrival.eta), sr(` ${words.cancelled}`));
+            } else {
+              then.append(arrival.eta);
+            }
+          });
+          to.append(then);
+        }
+        if (age.kind === "aging" || age.kind === "old") {
+          to.append(el("span", age.kind, words.updated(age.minutes)));
+        }
+        row.append(to, arrivalTime(first, group, age));
+        const stripRow = body.insertRow();
+        stripRow.setAttribute("aria-hidden", "true");
+        const cell = el("td");
+        cell.colSpan = 2;
+        cell.append(strip(group, data));
+        stripRow.append(cell);
+        return body;
+      }
+
+      /** The live board of a stop. */
+      function liveBoard(data) {
+        const parts = [];
+        const updated = clockOf(data.source_timestamp ?? data.now);
+        parts.push(
+          header(
+            stopName(data.stop),
+            [words.live, data.stop?.stop_code, updated ? words.updatedAt(updated) : ""]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        );
+        const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
+        if (!groups.length) {
+          parts.push(el("p", "empty", words.noArrivals(data.window_minutes ?? 60)));
+          if (lang === "en" && data.note) {
+            parts.push(el("p", "note", data.note));
+          }
+          return parts;
+        }
+        groups.sort((first, second) => first.arrivals[0].minutes - second.arrivals[0].minutes);
+        const table = board(words.live, [words.line, words.to, words.arrives], true);
+        table.append(...groups.map((group) => liveRow(group, data)));
+        parts.push(collapsible(table, "tbody", ROW_LIMIT));
+        const source = String(data.source ?? "").split(" (")[0];
+        const note = [
+          data.estimated ? words.estimated : "",
+          source ? `${words.source}: ${ltr(source)}.` : "",
+        ];
+        parts.push(el("p", "note", note.filter(Boolean).join(" ")));
+        return parts;
+      }
+
+      /** One planned departure: line, destination, time and platform. */
+      function plannedRow(departure) {
+        const row = el("tr", `plain ${stock(departure.mode)}`);
+        row.append(stub(departure));
+        const to = el("td", "to");
+        const destination = el("strong", "", local(departure.to, departure.to_en));
+        destination.dir = "auto";
+        to.append(destination, el("span", "", operatorName(departure.operator)));
+        const notes = [
+          departure.drop_off_only ? words.dropOff : "",
+          departure.boarding_only ? words.boarding : "",
+        ].filter(Boolean);
+        if (notes.length) {
+          to.append(el("span", "", notes.join(" · ")));
+        }
+        row.append(to);
+        const time = el("td", "time");
+        time.append(el("b", "", departure.time));
+        if (departure.next_day) {
+          time.append(el("span", "state", words.nextDay));
+        }
+        if (departure.platform) {
+          time.append(el("span", "state", `${words.platform} ${departure.platform}`));
+        }
+        row.append(time);
+        return row;
+      }
+
+      /** The planned timetable of a stop. */
+      function plannedBoard(data) {
+        const parts = [];
+        const hours = data.from && data.to ? ltr(`${data.from}–${data.to}`) : "";
+        parts.push(
+          header(
+            stopName(data.stop),
+            [words.planned, data.stop?.stop_code, dateText(data.date), hours]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        );
+        if (!data.departures.length) {
+          parts.push(el("p", "empty", words.noDepartures));
+          if (lang === "en" && data.note) {
+            parts.push(el("p", "note", data.note));
+          }
+          return parts;
+        }
+        const table = board(words.planned, [words.line, words.to, words.departs], false);
+        table.createTBody().append(...data.departures.map(plannedRow));
+        parts.push(collapsible(table, "tr.plain", ROW_LIMIT));
+        const total = data.count ?? data.departures.length;
+        const shown =
+          total > data.departures.length ? words.shown(data.departures.length, total) : "";
+        parts.push(el("p", "note", [words.plannedNote, shown].filter(Boolean).join(" ")));
+        return parts;
+      }
+
+      /** A line: its stub and destination, the map, and its stops on the pink line. */
+      function lineView(data) {
+        const line = data.line;
+        const parts = [];
+        const title = el("table", "title");
+        title.setAttribute("role", "presentation");
+        const row = title.insertRow();
+        row.className = stock(line.mode);
+        row.append(stub(line));
+        const to = el("td", "to");
+        const heading = el("h1", "", local(line.to, line.to_en));
+        heading.dir = "auto";
+        const details = [
+          operatorName(line.operator),
+          words.stops(data.stop_count ?? data.stops.length),
+          dateText(data.date),
+        ];
+        to.append(heading, el("span", "", details.filter(Boolean).join(" · ")));
+        row.append(to);
+        parts.push(title);
+        if (data.map && Array.isArray(data.map.features) && data.map.features.length > 1) {
+          parts.push(renderMap(data.map, words.map(data.stops.length), line.mode));
+        }
+        const list = el("ol", `line ${stock(line.mode)}`);
+        data.stops.forEach((stop, index) => {
+          const item = el("li");
+          const name = el("span");
+          const end = index === 0 || index === data.stops.length - 1;
+          const label = el("span", end ? "end" : "", stopName(stop));
+          label.dir = "auto";
+          name.append(label, " ", el("span", "code", stop.stop_code));
+          if (stop.drop_off_only || stop.boarding_only) {
+            const note = stop.drop_off_only ? words.dropOff : words.boarding;
+            name.append(el("span", "code", ` · ${note}`));
+          }
+          item.append(name);
+          if (stop.minutes_from_start !== undefined) {
+            item.append(el("span", "min", `${stop.minutes_from_start} ${words.inMinutes}`));
+          }
+          list.append(item);
+        });
+        parts.push(collapsible(list, "li", STOP_LIMIT));
+        return parts;
       }
 
       /** The body of the view for one tool result's data. */
       function renderData(data) {
-        const parts = [];
-        const title = (text, sub) => {
-          parts.push(el("h1", "", text));
-          if (sub) {
-            parts.push(el("p", "sub", sub));
-          }
-        };
-        const line = data.line;
-        const lineTitle = line
-          ? `Line ${line.line_number ?? line.line_ref}${line.to ? ` → ${line.to}` : ""}`
-          : "";
         if (Array.isArray(data.departures)) {
-          title(
-            stopName(data.stop),
-            ["Planned departures", data.date, data.from && data.to ? `${data.from}–${data.to}` : ""]
-              .filter(Boolean)
-              .join(" · "),
-          );
-          const withPlatform = data.departures.some((departure) => departure.platform);
-          const headers = ["Time", "Line", "To", ...(withPlatform ? ["Platform"] : []), ""];
-          parts.push(
-            table(
-              headers,
-              data.departures.map((departure) => [
-                departure.time,
-                el("span", "badge", departure.line_number ?? ""),
-                departure.to_en && document.documentElement.lang !== "he"
-                  ? departure.to_en
-                  : departure.to,
-                ...(withPlatform ? [departure.platform ?? ""] : []),
-                flags(departure),
-              ]),
-            ),
-          );
-        } else if (
-          Array.isArray(data.lines) &&
-          data.lines.some((group) => Array.isArray(group.arrivals))
-        ) {
-          title(stopName(data.stop), `Live arrivals · ${data.source ?? ""}`);
-          const rows = [];
-          for (const group of data.lines) {
-            for (const arrival of group.arrivals ?? []) {
-              rows.push([
-                el("span", "badge", group.line_number ?? ""),
-                group.destination,
-                el("span", "live", arrival.minutes <= 0 ? "now" : `${arrival.minutes} min`),
-                arrival.eta,
-              ]);
-            }
-          }
-          rows.sort((first, second) => String(first[3]).localeCompare(String(second[3])));
-          parts.push(table(["Line", "To", "In", "ETA"], rows));
-        } else if (Array.isArray(data.lines)) {
-          title(stopName(data.stop), `Lines on ${data.date ?? ""}`);
-          parts.push(
-            table(
-              ["Line", "To", "Trips", "First", "Last"],
-              data.lines.map((item) => [
-                el("span", "badge", item.line_number ?? ""),
-                item.to,
-                item.trips_today,
-                item.first,
-                item.last,
-              ]),
-            ),
-          );
-        } else if (Array.isArray(data.times)) {
-          title(lineTitle, `${data.date ?? ""} · at ${stopName(data.at_stop)}`);
-          const times = el("div", "times");
-          for (const time of data.times) {
-            times.append(el("span", "", time));
-          }
-          parts.push(
-            data.times.length
-              ? collapsible(times, "span", TIME_LIMIT)
-              : el("p", "empty", "No departures."),
-          );
-        } else if (Array.isArray(data.vehicles)) {
-          title(lineTitle, `Vehicle positions · ${data.source ?? ""}`);
-          parts.push(
-            table(
-              ["Vehicle", "Recorded", "Age", "km from start"],
-              data.vehicles.map((vehicle) => [
-                vehicle.vehicle,
-                vehicle.recorded_at,
-                `${vehicle.age_minutes ?? "?"} min`,
-                vehicle.km_from_trip_start,
-              ]),
-            ),
-          );
-        } else if (Array.isArray(data.stops) && line) {
-          title(lineTitle, `${data.stop_count ?? data.stops.length} stops · ${data.date ?? ""}`);
-          parts.push(
-            table(
-              ["#", "Stop", "Min", ""],
-              data.stops.map((stop) => [
-                stop.seq,
-                stopName(stop),
-                stop.minutes_from_start,
-                flags(stop),
-              ]),
-            ),
-          );
-        } else if (Array.isArray(data.stops)) {
-          title(`${data.count ?? data.stops.length} stops`, "");
-          parts.push(
-            table(
-              ["Code", "Stop", "City", ""],
-              data.stops.map((stop) => [
-                stop.stop_code,
-                stop.name,
-                stop.city,
-                stop.is_station ? el("span", "badge", "station") : "",
-              ]),
-            ),
-          );
-        } else if (data.stop) {
-          title(stopName(data.stop), [data.stop.street, data.stop.city].filter(Boolean).join(", "));
-          if (Array.isArray(data.lines)) {
-            parts.push(
-              table(
-                ["Line", "To"],
-                data.lines.map((item) => [el("span", "badge", item.line_number ?? ""), item.to]),
-              ),
-            );
-          }
+          return plannedBoard(data);
         }
-        if (data.note) {
-          parts.push(el("p", "note", data.note));
+        if (Array.isArray(data.lines) && data.stop) {
+          return liveBoard(data);
         }
-        // A map of one stop adds nothing to its name and address: draw it from two places up.
-        if (data.map && Array.isArray(data.map.features) && data.map.features.length > 1) {
-          parts.push(renderMap(data.map));
+        if (data.line && Array.isArray(data.stops)) {
+          return lineView(data);
         }
-        return parts;
+        return [el("p", "empty", words.noData)];
       }
 
       /** Web Mercator pixel position of a [lon, lat] at a zoom level (256 px tiles). */
@@ -409,14 +996,20 @@
       /**
        * A map of the result's GeoJSON (line paths, stops, vehicles) over
        * OpenStreetMap tiles. Without tiles (blocked or offline) the shapes are
-       * still drawn on a plain background.
+       * still drawn on a plain background. The stop list says what it shows.
        */
-      function renderMap(map) {
+      function renderMap(map, label, mode) {
         const ns = "http://www.w3.org/2000/svg";
         const [west, south, east, north] = map.bbox;
         const width = 600;
-        const height = 180;
         const pad = 28;
+        // As tall as the line needs (a line running north-south), between 220 and 420.
+        const [spanLeft, spanBottom] = mercator([west, south], 10);
+        const [spanRight, spanTop] = mercator([east, north], 10);
+        const aspect = (spanBottom - spanTop) / Math.max(1, spanRight - spanLeft);
+        const height = Math.round(
+          Math.min(420, Math.max(220, (width - pad * 2) * aspect + pad * 2)),
+        );
         // The closest zoom at which the whole bbox fits; at most 16 (a single stop).
         let zoom = 16;
         while (zoom > 3) {
@@ -438,12 +1031,15 @@
         const svg = document.createElementNS(ns, "svg");
         svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
         svg.setAttribute("role", "img");
-        svg.setAttribute("aria-label", "Map");
+        svg.setAttribute("aria-label", label);
+        // Names start beside their stop in either language.
+        svg.setAttribute("direction", "ltr");
         const tiles = document.createElementNS(ns, "g");
         svg.append(tiles);
         const attribution = el("span");
         const copyright = el("a", "", "© OpenStreetMap contributors");
         copyright.href = "https://www.openstreetmap.org/copyright";
+        copyright.lang = "en";
         attribution.append(copyright);
         let tilesFailed = false;
         const lastTile = 2 ** zoom - 1;
@@ -469,110 +1065,68 @@
             tiles.append(image);
           }
         }
-        const shape = (tag, attributes, label) => {
+        const shape = (tag, attributes) => {
           const node = document.createElementNS(ns, tag);
           for (const [key, value] of Object.entries(attributes)) {
             node.setAttribute(key, String(value));
           }
-          if (label) {
-            const tooltip = document.createElementNS(ns, "title");
-            tooltip.textContent = label;
-            node.append(tooltip);
-          }
           svg.append(node);
           return node;
         };
-        const style = getComputedStyle(document.documentElement);
-        const accent = style.getPropertyValue("--accent").trim() || "#1a6fd1";
-        const live = style.getPropertyValue("--live").trim() || "#1e7d32";
-        const fg = style.getPropertyValue("--fg").trim() || "#1d1f23";
-        const halo = style.getPropertyValue("--bg").trim() || "#fff";
+        const style = getComputedStyle(root);
+        const color = (name) => style.getPropertyValue(name).trim();
+        const line = color(`--stock-${stock(mode).replace("_", "-")}`);
+        const round = { fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" };
         const stops = map.features.filter((feature) => feature.properties.kind === "stop");
         for (const feature of map.features) {
-          const props = feature.properties;
           if (feature.geometry.type === "LineString") {
             const points = feature.geometry.coordinates
               .map((position) => project(position).join(","))
               .join(" ");
-            shape(
-              "polyline",
-              {
-                points,
-                fill: "none",
-                stroke: accent,
-                "stroke-width": 3,
-                "stroke-linejoin": "round",
-                opacity: 0.7,
-              },
-              `Line ${props.line_number ?? ""}`,
-            );
-            continue;
+            // The line in its stock, edged in ink, like the strips on the website.
+            shape("polyline", { points, ...round, stroke: "#000", "stroke-width": 8 });
+            shape("polyline", { points, ...round, stroke: line, "stroke-width": 5 });
           }
+        }
+        stops.forEach((feature, index) => {
           const [x, y] = project(feature.geometry.coordinates);
-          if (props.kind === "vehicle") {
-            const label = [
-              props.line_number && `Line ${props.line_number}`,
-              props.vehicle && `vehicle ${props.vehicle}`,
-              props.eta && `ETA ${props.eta}`,
-              props.recorded_at && `seen ${props.recorded_at}`,
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            shape(
-              "rect",
-              {
-                x: x - 6,
-                y: y - 6,
-                width: 12,
-                height: 12,
-                rx: 3,
-                fill: live,
-                stroke: "#fff",
-                "stroke-width": 1.5,
-              },
-              label,
-            );
-          } else {
-            const focus = props.focus === true;
-            shape(
-              "circle",
-              {
-                cx: x,
-                cy: y,
-                r: focus ? 7 : 4.5,
-                fill: focus ? accent : "#fff",
-                stroke: accent,
-                "stroke-width": 2,
-              },
-              [props.name, props.stop_code].filter(Boolean).join(" · "),
-            );
-            if (focus || stops.length <= 8) {
-              const text = shape("text", {
-                x: x + 9,
-                y: y + 4,
-                "font-size": 11,
-                fill: fg,
-                // A halo keeps the name readable over the map tiles.
-                stroke: halo,
-                "stroke-width": 3,
-                "paint-order": "stroke",
-              });
-              text.textContent = props.name ?? "";
-            }
+          const end =
+            feature.properties.focus === true || index === 0 || index === stops.length - 1;
+          const dot = { cx: x, cy: y, r: end ? 6 : 3.5, stroke: "#000", "stroke-width": 2 };
+          shape("circle", { ...dot, fill: end ? "#000" : "#fff", stroke: end ? "#fff" : "#000" });
+          if (end) {
+            const name = shape("text", {
+              x: x + 10,
+              y: y + 4,
+              "font-size": 13,
+              "font-weight": 700,
+              fill: color("--text"),
+              // A halo keeps the name readable over the map tiles.
+              stroke: color("--page"),
+              "stroke-width": 4,
+              "paint-order": "stroke",
+            });
+            name.textContent = local(feature.properties.name, feature.properties.name_en);
+          }
+        });
+        for (const feature of map.features) {
+          if (feature.properties.kind === "vehicle") {
+            const [x, y] = project(feature.geometry.coordinates);
+            const box = { x: x - 6, y: y - 6, width: 12, height: 12, rx: 2 };
+            shape("rect", { ...box, fill: "#000", stroke: "#fff", "stroke-width": 1.5 });
           }
         }
         const container = el("div", "map");
         container.append(svg);
         const bar = el("div", "bar");
-        const legend = el("span", "", "● stop  ■ vehicle  — line");
         const centerLat = ((south + north) / 2).toFixed(5);
         const centerLon = ((west + east) / 2).toFixed(5);
         const url = `https://www.openstreetmap.org/?mlat=${centerLat}&mlon=${centerLon}#map=${zoom}/${centerLat}/${centerLon}`;
-        const open = el("a", "", "Open in OpenStreetMap ↗");
+        const open = el("a", "", words.openMap);
         open.href = url;
         open.target = "_blank";
         open.rel = "noopener";
-        bar.append(legend, attribution, open);
+        bar.append(attribution, open);
         container.append(bar);
         return container;
       }
@@ -616,46 +1170,51 @@
         }
       }
 
-      /** Show a tool result. */
+      /** Show a tool result (again, after the language or theme changed). */
       function render(result) {
+        lastResult = result;
         const data = resultData(result);
         app.replaceChildren();
         if (result?.isError || !data || data.error) {
           const text =
             (result?.content ?? []).map((block) => block.text ?? "").join("\n") ||
             data?.error ||
-            "No data.";
+            words.noData;
           app.append(el("p", "empty", text));
         } else {
           app.append(...renderData(data));
+          document.title = app.querySelector("h1")?.textContent || document.title;
         }
         reportSize();
       }
 
-      /** Apply the host's theme and style variables. */
+      /** Apply the host's theme, language and font. */
       function applyContext(context) {
         if (!context) {
           return;
         }
         if (context.theme) {
-          document.documentElement.dataset.theme = context.theme;
+          hostTheme = context.theme;
+          setTheme();
         }
-        const variables = context.styles?.variables ?? {};
-        for (const [name, value] of Object.entries(variables)) {
-          if (value) {
-            document.documentElement.style.setProperty(name, value);
-          }
+        // Only the host's font, as a fallback: the colours are the website's, and keep their meaning.
+        const font = context.styles?.variables?.["--font-sans"];
+        if (font) {
+          root.style.setProperty("--font-sans", font);
         }
         if (context.locale) {
-          document.documentElement.lang = String(context.locale).slice(0, 2);
+          setLanguage(context.locale);
+        }
+        if (lastResult) {
+          render(lastResult);
         }
       }
 
       /** Tell the host the content size, so it can size the frame (only when it changed). */
       function reportSize() {
         requestAnimationFrame(() => {
-          const width = Math.ceil(document.documentElement.scrollWidth);
-          const height = Math.ceil(document.documentElement.scrollHeight);
+          const width = Math.ceil(root.scrollWidth);
+          const height = Math.ceil(root.scrollHeight);
           const size = `${width}x${height}`;
           if (size !== lastSize) {
             lastSize = size;
@@ -690,7 +1249,7 @@
           applyContext(message.params);
           reportSize();
         } else if (message.method === "ui/notifications/tool-cancelled") {
-          app.replaceChildren(el("p", "empty", "Cancelled."));
+          app.replaceChildren(el("p", "empty", words.cancelledView));
         } else if (
           message.id !== undefined &&
           (message.method === "ui/resource-teardown" || message.method === "ping")
@@ -699,10 +1258,14 @@
         }
       });
 
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setTheme);
       new ResizeObserver(reportSize).observe(document.body);
+      // Apps SDK hosts that predate MCP Apps put the result, theme and locale on window.openai.
+      setLanguage(window.openai?.locale ?? navigator.language);
+      hostTheme = window.openai?.theme;
+      setTheme();
 
       if (window.openai && window.openai.toolOutput) {
-        // Apps SDK hosts that predate MCP Apps put the result on window.openai.
         render({ structuredContent: window.openai.toolOutput });
       } else if (window.parent !== window) {
         request("ui/initialize", {
@@ -715,12 +1278,10 @@
             post({ method: "ui/notifications/initialized", params: {} });
           })
           .catch(() => {
-            app.replaceChildren(el("p", "empty", "This view needs an MCP Apps host."));
+            app.replaceChildren(el("p", "empty", words.needsHost));
           });
       } else {
-        app.replaceChildren(
-          el("p", "empty", "This view is shown by MCP Apps hosts next to a tool result."),
-        );
+        app.replaceChildren(el("p", "empty", words.needsHost));
       }
     </script>
   </body>
