@@ -667,9 +667,9 @@ test("website home page has no privacy or accessibility section", async () => {
   expect(page).not.toContain('id="accessibility"');
 });
 
-// 320 px wide, the narrowest screen axe checks, fits about 30 characters of links (measured:
-// "Setup", "What to ask" and "Data sources" fit; below 320 px the English row wraps).
-const ONE_LINE_CHARACTERS = 30;
+// 320 px wide, the narrowest screen axe checks, fits about 32 characters of links (measured:
+// "איך מוסיפים", "מה לשאול" and "מאיפה הנתונים" fit; below 320 px the row wraps).
+const ONE_LINE_CHARACTERS = 32;
 
 test.each(["he", "en"] as const)(
   "website home page header links fit on one line on a phone in %s, and lead to the sections",
