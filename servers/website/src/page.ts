@@ -173,12 +173,12 @@ function otherLanguage(language: Language): Language {
  * sections there; every other page has just the language.
  */
 function renderTop({ content, otherPath, sections }: RenderTopProps): string {
-  const { add, ask, data, other } = content;
+  const { jump, other } = content;
   const nav = sections
     ? `<nav aria-label="${content.navigation}"><ul role="list">
-<li><a href="#add">${add.title}</a></li>
-<li><a href="#ask">${ask.title}</a></li>
-<li><a href="#data">${data.title}</a></li>
+<li><a href="#add">${jump.add}</a></li>
+<li><a href="#ask">${jump.ask}</a></li>
+<li><a href="#data">${jump.data}</a></li>
 </ul></nav>
 `
     : "";

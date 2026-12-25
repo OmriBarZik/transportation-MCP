@@ -62,6 +62,8 @@ export type Content = {
   description: string;
   skip: string;
   navigation: string;
+  /** Short names for the header links to the home page's sections, so they fit on one line on a phone. */
+  jump: { add: string; ask: string; data: string };
   headline: string;
   lead: string;
   start: string;

@@ -645,6 +645,22 @@ test("website home page header lists its sections, not privacy or accessibility"
   expect(page).not.toContain('id="accessibility"');
 });
 
+// 320 px wide, the narrowest screen axe checks, fits about 24 characters of links.
+const ONE_LINE_CHARACTERS = 24;
+
+test("website home page header links fit on one line on a phone, and lead to the sections", async () => {
+  for (const language of ["he", "en"] as const) {
+    const { jump } = CONTENT[language];
+    const page = await html(language === "he" ? "/" : "/en");
+    const top = pageHeader(page);
+    for (const [id, label] of Object.entries(jump)) {
+      expect(top).toContain(`<a href="#${id}">${label}</a>`);
+      expect(page).toContain(`id="${id}"`);
+    }
+    expect(Object.values(jump).join("").length).toBeLessThanOrEqual(ONE_LINE_CHARACTERS);
+  }
+});
+
 test("website links privacy and accessibility from every page's footer, in its language", async () => {
   for (const path of A11Y_PATHS) {
     const english = path.startsWith("/en");
