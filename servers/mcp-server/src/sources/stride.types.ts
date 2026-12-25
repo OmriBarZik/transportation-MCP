@@ -15,6 +15,9 @@ export type StrideVehicleLocation = {
   siri_ride__vehicle_ref: string;
 };
 
+/** One row of `/siri_routes/list`: Stride's own id for a SIRI line (LineRef == GTFS route_id). */
+export type StrideSiriRoute = { id: number; line_ref: number; operator_ref: number };
+
 export type StrideQueryParams = Record<string, string | number | undefined>;
 
 export type VehicleLocationsProps = {
@@ -27,3 +30,11 @@ export type VehicleLocationsProps = {
 export type StrideClientProps = { baseUrl: string; logger?: Logger };
 
 export type ListProps = { path: string; params: StrideQueryParams; timeoutMs?: number };
+
+export type RecentLocationsProps = {
+  /** Stride's ids of the lines (`siriRouteIds`), not line refs. */
+  siriRouteIds: number[];
+  sinceUtc: Date;
+  untilUtc: Date;
+  limit?: number;
+};

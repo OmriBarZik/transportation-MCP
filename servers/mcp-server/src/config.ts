@@ -7,7 +7,7 @@ const positiveNumber = type("string.numeric.parse").to("number > 0");
 const nonNegativeNumber = type("string.numeric.parse").to("number >= 0");
 const realtimeProvider = type("string")
   .pipe((value) => value.toLowerCase())
-  .to("'auto' | 'siri' | 'curlbus'");
+  .to("'auto' | 'siri' | 'curlbus' | 'stride'");
 
 /** Comma-separated list, trimmed and lowercased, empty entries dropped. */
 const commaList = type("string").pipe((value) =>

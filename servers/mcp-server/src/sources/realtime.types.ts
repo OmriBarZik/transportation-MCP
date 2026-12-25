@@ -32,6 +32,8 @@ export type StopMonitoringResult = {
   visits: StopVisit[];
   responseTime: Date;
   provider: string;
+  /** How to read these visits, when it differs from live SIRI predictions (estimates). */
+  note?: string;
 };
 
 export type GetStopVisitsProps = { stopCode: string; previewMinutes: number; lineRef?: string };

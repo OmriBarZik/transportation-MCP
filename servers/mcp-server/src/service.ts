@@ -10,6 +10,7 @@ import { PlatformStore } from "./sources/platform-store.ts";
 import { ServiceAlertsClient } from "./sources/service-alerts.ts";
 import { AlertFormatter } from "./alerts.ts";
 import { StopNotFoundError } from "./sources/realtime-errors.ts";
+import { StrideArrivalsProvider } from "./sources/stride-arrivals.ts";
 import { StrideClient } from "./sources/stride.ts";
 import { Cache, jsonSize } from "./util/cache.ts";
 import { delayMinutes, isCancelled, matchPlanned, plannedWindow } from "./live-delay.ts";
@@ -149,8 +150,6 @@ export class TransitService {
         maxAgeHours: config.gtfsMaxAgeHours,
         logger: logger.child("gtfs"),
       });
-    this.realtime =
-      dependencies.realtime ?? new RealtimeService({ config, logger: logger.child("realtime") });
     this.stride =
       dependencies.stride ??
       new StrideClient({ baseUrl: config.strideUrl, logger: logger.child("stride") });
@@ -164,6 +163,18 @@ export class TransitService {
           logLevel: config.logLevel,
           logFormat: config.logFormat,
         }),
+      });
+    this.realtime =
+      dependencies.realtime ??
+      new RealtimeService({
+        config,
+        // When curlbus (and SIRI) can't answer: estimates from Stride's recorded positions.
+        fallback: new StrideArrivalsProvider({
+          stride: this.stride,
+          gtfs: this.gtfs,
+          timetable: this.timetable,
+        }),
+        logger: logger.child("realtime"),
       });
     // Platforms are learned only from MOT SIRI (curlbus does not report them):
     // without its key, only a database learned earlier is opened.
@@ -437,6 +448,8 @@ export class TransitService {
         (arrivalTime(first)?.getTime() ?? 0) - (arrivalTime(second)?.getTime() ?? 0),
     );
     const plannedTrains = await this.plannedTrainTimes({ stop, visits: ordered });
+    // Stride estimates carry their own note; their age is part of the answer.
+    const estimated = result.note !== undefined;
     this.learnPlatforms(ordered);
 
     const groups = new Map<string, ArrivalGroup>();
@@ -450,7 +463,13 @@ export class TransitService {
       }
       if (group.arrivals.length < limitPerLine) {
         group.arrivals.push(
-          this.formatVisit({ visit, now, stop, plannedTime: plannedTrains.get(visit) }),
+          this.formatVisit({
+            visit,
+            now,
+            stop,
+            plannedTime: plannedTrains.get(visit),
+            showRecordedAt: estimated,
+          }),
         );
       }
     }
@@ -461,12 +480,14 @@ export class TransitService {
       now: toIsraelIso(now),
       source: result.provider,
       source_timestamp: toIsraelIso(result.responseTime),
+      estimated: estimated || undefined,
       window_minutes: maxMinutes,
       filter: filtered ? compact({ line: args.line, line_ref: args.line_ref }) : undefined,
       total_arrivals: visits.length,
       lines: [...groups.values()].map((group) => ({ ...group.info, arrivals: group.arrivals })),
       note: visits.length
-        ? "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now; 'planned' and 'delay_minutes' compare with the timetable when known. cancelled: true marks a run the operator cancelled, shown at its planned time. Vehicles with no live tracking may be missing; compare with get_stop_schedule."
+        ? (result.note ??
+          "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now; 'planned' and 'delay_minutes' compare with the timetable when known. cancelled: true marks a run the operator cancelled, shown at its planned time. Vehicles with no live tracking may be missing; compare with get_stop_schedule.")
         : `No live arrivals${filtered ? " for this line" : ""} in the next ${maxMinutes} minutes. The line may not serve this stop, may not be running now, or the vehicle may not be transmitting. Check get_stop_schedule for planned times.`,
     });
   }
@@ -556,7 +577,13 @@ export class TransitService {
   }
 
   /** One arrival: minutes from now, ETA, vehicle and its distance from the stop. */
-  private formatVisit({ visit, now, stop, plannedTime }: FormatVisitProps): JsonObject {
+  private formatVisit({
+    visit,
+    now,
+    stop,
+    plannedTime,
+    showRecordedAt = false,
+  }: FormatVisitProps): JsonObject {
     const expected = arrivalTime(visit) ?? now;
     const planned = visit.aimedArrival ?? plannedTime;
     const cancelled = isCancelled(visit.status);
@@ -585,6 +612,7 @@ export class TransitService {
       straight_line_distance_m: hasRouteDistance ? undefined : straightLine,
       trip_ref: visit.tripRef,
       status: visit.status,
+      recorded_at: showRecordedAt && visit.recordedAt ? toIsraelHHMM(visit.recordedAt) : undefined,
     });
   }
 

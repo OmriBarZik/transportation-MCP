@@ -159,6 +159,29 @@ test("TransitService.getStopArrivals filters by line number", async () => {
   expect(rows(result.lines)[0]?.line_ref).toBe("10933");
 });
 
+test("TransitService.getStopArrivals marks Stride estimates and shows when each position was recorded", async () => {
+  const estimating: RealtimeSource = {
+    providerNames: ["stride"],
+    getStopVisits: async (props) => {
+      const result = await fakeRealtime.getStopVisits(props);
+      for (const visit of result.visits) {
+        visit.recordedAt = new Date(Date.now() - 180_000);
+      }
+      return { ...result, provider: "stride", note: "estimated from positions" };
+    },
+  };
+  const estimated = new TransitService({ config, gtfs: makeGtfs(), realtime: estimating });
+  const result = await estimated.getStopArrivals({ stop_code: "21472" });
+  expect(result.estimated).toBe(true);
+  expect(result.note).toBe("estimated from positions");
+  const [firstArrival] = rows(rows(result.lines)[0]?.arrivals);
+  expect(firstArrival?.recorded_at).toMatch(/^\d{2}:\d{2}$/);
+  // Live SIRI answers carry neither.
+  const live = await service.getStopArrivals({ stop_code: "21472" });
+  expect(live.estimated).toBeUndefined();
+  expect(rows(rows(live.lines)[0]?.arrivals)[0]?.recorded_at).toBeUndefined();
+});
+
 test("TransitService.getStopArrivals rejects unknown stops in tools that need GTFS", async () => {
   const error = await rejectionOf(service.getStopSchedule({ stop_code: "99999" }));
   expect(errorMessage(error)).toMatch(/not found/);
