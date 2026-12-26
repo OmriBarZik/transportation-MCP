@@ -503,6 +503,8 @@
           allLines: "כל הקווים",
           later: "מאוחר יותר",
           loadFailed: "לא הצלחתי לטעון את זה. אפשר לנסות שוב.",
+          toward: (name) => `אל ${name}`,
+          there: (time) => `מגיע לשם ב־${time}`,
           updated: (minutes) => `עודכן לפני ${minutes} דק׳`,
           updatedAt: (time) => `עודכן ב־${time}`,
           cancelled: "בוטל",
@@ -562,6 +564,8 @@
           allLines: "All lines",
           later: "Later",
           loadFailed: "Couldn't load that. You can try again.",
+          toward: (name) => `to ${name}`,
+          there: (time) => `Gets there at ${time}`,
           updated: (minutes) => `updated ${minutes} min ago`,
           updatedAt: (time) => `Updated at ${time}`,
           cancelled: "Cancelled",
@@ -937,6 +941,9 @@
         const destination = el("strong", "", local(group.destination, group.destination_en));
         destination.dir = "auto";
         to.append(destination, el("span", "", operatorName(group.operator)));
+        if (first.arrives_at_to_stop) {
+          to.append(el("span", "", words.there(first.arrives_at_to_stop)));
+        }
         if (rest.length) {
           const then = el("span");
           then.append(`${words.then}: `);
@@ -967,7 +974,12 @@
         parts.push(
           header(
             stopName(data.stop),
-            [words.live, data.stop?.stop_code, updated ? words.updatedAt(updated) : ""]
+            [
+              words.live,
+              data.stop?.stop_code,
+              data.to_stop ? words.toward(stopName(data.to_stop)) : "",
+              updated ? words.updatedAt(updated) : "",
+            ]
               .filter(Boolean)
               .join(" · "),
           ),
@@ -1005,6 +1017,7 @@
         destination.dir = "auto";
         to.append(destination, el("span", "", operatorName(departure.operator)));
         const notes = [
+          departure.arrives_at_to_stop ? words.there(departure.arrives_at_to_stop) : "",
           departure.drop_off_only ? words.dropOff : "",
           departure.boarding_only ? words.boarding : "",
         ].filter(Boolean);
@@ -1031,7 +1044,13 @@
         parts.push(
           header(
             stopName(data.stop),
-            [words.planned, data.stop?.stop_code, dateText(data.date), hours]
+            [
+              words.planned,
+              data.stop?.stop_code,
+              data.to_stop ? words.toward(stopName(data.to_stop)) : "",
+              dateText(data.date),
+              hours,
+            ]
               .filter(Boolean)
               .join(" · "),
           ),
@@ -1111,6 +1130,7 @@
           stop_code: data.stop.stop_code,
           line: data.filter?.line,
           line_ref: data.filter?.line_ref,
+          to_stop: data.filter?.to_stop,
           language: data.view_language,
         };
         return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
@@ -1139,6 +1159,7 @@
             from_time: data.from,
             line: data.filter?.line,
             line_ref: data.filter?.line_ref,
+            to_stop: data.filter?.to_stop,
             language: data.view_language,
           });
         }
@@ -1223,7 +1244,7 @@
         }
         const args = controls.args;
         const planned = args.planned === true;
-        const base = { stop_code: args.stop_code, language: args.language };
+        const base = { stop_code: args.stop_code, to_stop: args.to_stop, language: args.language };
         // No live/planned switch: a live board already shows the real time, and the timetable where there is none.
         const parts = [];
         const lines = controls.allLines.length ? controls.allLines : linesOf(data);

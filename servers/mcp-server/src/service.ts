@@ -16,6 +16,13 @@ import { Cache, jsonSize } from "./util/cache.ts";
 import { delayMinutes, isCancelled, matchPlanned, plannedWindow } from "./live-delay.ts";
 import { haversine } from "./util/geo.ts";
 import { TRUST_NOTE, arrivalTrust, dataAgeSeconds } from "./trust.ts";
+
+/** How to read to_stop in live arrivals. */
+const TO_STOP_LIVE_NOTE =
+  "to_stop: only lines planned to continue from this stop to to_stop are listed; arrives_at_to_stop is the ETA plus the line's planned ride (ride_minutes), not a live prediction there. This narrows one stop's list; it is not a route plan.";
+/** How to read to_stop in the planned timetable. */
+const TO_STOP_PLANNED_NOTE =
+  "to_stop: only departures planned to continue to to_stop are listed, with arrives_at_to_stop and ride_minutes from the timetable. This narrows one stop's list; it is not a route plan.";
 import {
   israelDate,
   israelLocalToUtc,
@@ -66,6 +73,11 @@ import type {
   ComputeStopLinesProps,
   LineStopsProps,
   ComputeLineStopsProps,
+  ContinuingToProps,
+  ToStopFilter,
+  ToStopForArrivalsProps,
+  ArrivesThereProps,
+  RequireTargetProps,
 } from "./service.types.ts";
 
 /** Remove undefined/null/empty-string fields so tool output stays compact. */
@@ -89,6 +101,12 @@ function withCity({ name, city }: WithCityProps): string | undefined {
     return undefined;
   }
   return city ? `${name}, ${city}` : name;
+}
+
+/** The middle value of a non-empty list. */
+function median(values: number[]): number {
+  const sorted = values.toSorted((first, second) => first - second);
+  return sorted[Math.floor(sorted.length / 2)];
 }
 
 /** Parse a comma separated line_ref list into a set. */
@@ -427,6 +445,14 @@ export class TransitService {
     const stop = this.gtfs.getStop(args.stop_code);
     const maxMinutes = args.max_minutes ?? 60;
     const limitPerLine = args.limit_per_line ?? 4;
+    const toStop =
+      args.to_stop === undefined
+        ? undefined
+        : await this.toStopForArrivals({
+            stop: this.requireStop(args.stop_code),
+            target: this.requireTarget({ stopCode: args.stop_code, toStop: args.to_stop }),
+            maxMinutes,
+          });
     const result = await this.fetchStopVisits({ stopCode: args.stop_code, maxMinutes });
     const now = new Date();
     const filter = parseLineFilter({ line: args.line, lineRef: args.line_ref });
@@ -435,6 +461,9 @@ export class TransitService {
         return false;
       }
       if (filter.lineRefs && !(visit.lineRef && filter.lineRefs.has(visit.lineRef))) {
+        return false;
+      }
+      if (toStop && !(visit.lineRef && toStop.rideMinutes.has(visit.lineRef))) {
         return false;
       }
       const time = arrivalTime(visit);
@@ -459,26 +488,36 @@ export class TransitService {
         visit.lineRef ?? `${visit.operatorRef}:${visit.lineNumber}:${visit.destinationStopCode}`;
       let group = groups.get(key);
       if (!group) {
-        group = { info: this.describeVisitLine(visit), arrivals: [] };
+        group = {
+          info: compact({
+            ...this.describeVisitLine(visit),
+            ride_minutes: visit.lineRef ? toStop?.rideMinutes.get(visit.lineRef) : undefined,
+          }),
+          arrivals: [],
+        };
         groups.set(key, group);
       }
       if (group.arrivals.length < limitPerLine) {
         group.arrivals.push(
-          this.formatVisit({
-            visit,
-            now,
-            stop,
-            plannedTime: plannedTrains.get(visit),
-            estimated,
-            responseTime: result.responseTime,
+          compact({
+            ...this.formatVisit({
+              visit,
+              now,
+              stop,
+              plannedTime: plannedTrains.get(visit),
+              estimated,
+              responseTime: result.responseTime,
+            }),
+            arrives_at_to_stop: this.arrivesThere({ visit, toStop }),
           }),
         );
       }
     }
 
-    const filtered = Boolean(args.line || args.line_ref);
+    const filtered = Boolean(args.line || args.line_ref || args.to_stop);
     return compact({
       stop: stop ? this.formatStop(stop) : { stop_code: args.stop_code },
+      to_stop: toStop ? this.formatStop(toStop.target) : undefined,
       now: toIsraelIso(now),
       source: result.provider,
       source_timestamp: toIsraelIso(result.responseTime),
@@ -488,16 +527,96 @@ export class TransitService {
       ),
       estimated: estimated || undefined,
       window_minutes: maxMinutes,
-      filter: filtered ? compact({ line: args.line, line_ref: args.line_ref }) : undefined,
+      filter: filtered
+        ? compact({ line: args.line, line_ref: args.line_ref, to_stop: args.to_stop })
+        : undefined,
       total_arrivals: visits.length,
       lines: [...groups.values()].map((group) => ({ ...group.info, arrivals: group.arrivals })),
       note: visits.length
         ? `${
             result.note ??
             "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now; 'planned' and 'delay_minutes' compare with the timetable when known. cancelled: true marks a run the operator cancelled, shown at its planned time. Vehicles with no live tracking may be missing; compare with get_stop_schedule."
-          } ${TRUST_NOTE}`
-        : `No live arrivals${filtered ? " for this line" : ""} in the next ${maxMinutes} minutes. The line may not serve this stop, may not be running now, or the vehicle may not be transmitting. Check get_stop_schedule for planned times.`,
+          } ${TRUST_NOTE}${toStop ? ` ${TO_STOP_LIVE_NOTE}` : ""}`
+        : `No live arrivals${filtered ? " for this filter" : ""} in the next ${maxMinutes} minutes. ${toStop ? "No line that serves this stop now is planned to continue to to_stop. " : ""}The line may not serve this stop, may not be running now, or the vehicle may not be transmitting. Check get_stop_schedule for planned times.`,
     });
+  }
+
+  /** The stop a rider wants to reach; it must exist and differ from where they board. */
+  private requireTarget({ stopCode, toStop }: RequireTargetProps): Stop {
+    if (toStop === stopCode) {
+      throw new UserError("to_stop must be a different stop from stop_code.");
+    }
+    return this.requireStop(toStop);
+  }
+
+  /**
+   * For each planned call at a stop, the same trip's later call at the
+   * target, where riders may get off. Calls that board no one, and trips that
+   * never reach the target after this stop, are left out.
+   */
+  private async continuingTo({
+    calls,
+    target,
+  }: ContinuingToProps): Promise<Map<StopCall, StopCall>> {
+    const serviceDates = [...new Set(calls.map((call) => call.serviceDate))];
+    const targetCalls = await this.stopCalls({
+      stop: target,
+      query: async (stopId) => await this.timetable.callsOnServiceDates({ stopId, serviceDates }),
+    });
+    const byTrip = new Map<string, StopCall>();
+    for (const call of targetCalls) {
+      if (call.dropOffType !== 1) {
+        byTrip.set(`${call.trip}|${call.serviceDate}`, call);
+      }
+    }
+    const continuing = new Map<StopCall, StopCall>();
+    for (const call of calls) {
+      const there = byTrip.get(`${call.trip}|${call.serviceDate}`);
+      if (call.pickupType !== 1 && there && there.stopSequence > call.stopSequence) {
+        continuing.set(call, there);
+      }
+    }
+    return continuing;
+  }
+
+  /**
+   * The lines at a stop whose planned trips around now continue to the
+   * target, each with its typical (median) planned ride there in minutes.
+   */
+  private async toStopForArrivals({
+    stop,
+    target,
+    maxMinutes,
+  }: ToStopForArrivalsProps): Promise<ToStopFilter> {
+    const now = Date.now();
+    const from = new Date(now - 2 * 3_600_000);
+    const to = new Date(now + (maxMinutes + 60) * 60_000);
+    const continuing = await this.fromTimetable(async () => {
+      const calls = await this.stopCalls({
+        stop,
+        query: async (stopId) => await this.timetable.callsBetween({ stopId, from, to }),
+      });
+      return await this.continuingTo({ calls, target });
+    });
+    const rides = new Map<string, number[]>();
+    for (const [call, there] of continuing) {
+      const minutes = Math.round(minutesBetween({ from: call.time, to: there.time }));
+      rides.set(call.routeId, [...(rides.get(call.routeId) ?? []), minutes]);
+    }
+    return {
+      target,
+      rideMinutes: new Map([...rides].map(([routeId, minutes]) => [routeId, median(minutes)])),
+    };
+  }
+
+  /** When a live arrival should reach to_stop: its ETA plus the line's planned ride. */
+  private arrivesThere({ visit, toStop }: ArrivesThereProps): string | undefined {
+    const ride = visit.lineRef ? toStop?.rideMinutes.get(visit.lineRef) : undefined;
+    const time = arrivalTime(visit);
+    if (ride === undefined || !time || isCancelled(visit.status)) {
+      return undefined;
+    }
+    return toIsraelHHMM(new Date(time.getTime() + ride * 60_000));
   }
 
   /** Line-level info (number, operator, destination) for a group of arrivals. */
@@ -737,11 +856,28 @@ export class TransitService {
             await this.timetable.callsBetween({ stopId, from: window.from, to: window.to }),
         }),
     );
-    const matching = calls.filter((call) => this.matchesLine({ call, filter }));
-    const departures = matching.map((call) => this.formatCall({ call, date: window.date }));
+    const target =
+      args.to_stop === undefined
+        ? undefined
+        : this.requireTarget({ stopCode: args.stop_code, toStop: args.to_stop });
+    const lineCalls = calls.filter((call) => this.matchesLine({ call, filter }));
+    const continuing = target
+      ? await this.fromTimetable(async () => await this.continuingTo({ calls: lineCalls, target }))
+      : undefined;
+    const matching = continuing ? lineCalls.filter((call) => continuing.has(call)) : lineCalls;
+    const departures = matching.map((call) => {
+      const there = continuing?.get(call);
+      return compact({
+        ...this.formatCall({ call, date: window.date }),
+        arrives_at_to_stop: there ? toIsraelHHMM(there.time) : undefined,
+        ride_minutes: there
+          ? Math.round(minutesBetween({ from: call.time, to: there.time }))
+          : undefined,
+      });
+    });
     const dropOffOnly = matching.filter((call) => call.pickupType === 1).length;
     const alternative =
-      departures.length || filter.lineNumber || filter.lineRefs
+      departures.length || filter.lineNumber || filter.lineRefs || target
         ? undefined
         : await this.openStationNearby({ stop, window });
     const empty = departures.length
@@ -749,14 +885,15 @@ export class TransitService {
       : await this.noServiceNote({ date: window.date, span: "in this window" });
     return compact({
       stop: this.formatStop(stop),
+      to_stop: target ? this.formatStop(target) : undefined,
       date: window.date,
       from: toIsraelHHMM(window.from),
       to: toIsraelHHMM(window.to),
       source: "MOT GTFS planned timetable",
       trust: "planned",
       filter:
-        args.line || args.line_ref
-          ? compact({ line: args.line, line_ref: args.line_ref })
+        args.line || args.line_ref || args.to_stop
+          ? compact({ line: args.line, line_ref: args.line_ref, to_stop: args.to_stop })
           : undefined,
       count: departures.length,
       departures: departures.slice(0, limit),
@@ -765,8 +902,11 @@ export class TransitService {
       note:
         (alternative
           ? `No trains stop here in this window: the station is closed then. The nearest open station, ${String(alternative.name)} (stop_code ${String(alternative.stop_code)}), has trains; see alternative.`
-          : (empty ??
-            "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs.")) +
+          : target && !departures.length
+            ? "No planned departure from this stop in this window continues to to_stop. It may need a transfer, or run at other hours."
+            : (empty ??
+              "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs.")) +
+        (target && departures.length ? ` ${TO_STOP_PLANNED_NOTE}` : "") +
         (dropOffOnly
           ? ` ${dropOffOnly} entries are drop_off_only: passengers can get off but NOT board there.`
           : ""),

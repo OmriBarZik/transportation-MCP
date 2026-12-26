@@ -21,6 +21,14 @@ export const lineRef = documented({
   expected: "a numeric line_ref, e.g. 10933",
 });
 
+/** The stop a rider wants to reach from the one asked about: narrows that stop's list, plans no route. */
+export const toStop = documented({
+  schema: type(/^\d{1,6}$/),
+  description:
+    "Only trips that continue from stop_code to this stop (its stop code, from search_stops), with the planned arrival there (arrives_at_to_stop, ride_minutes). Answers 'does this go to X, and when do I get there' in one call. It only narrows this stop's list: no transfers, no route planning.",
+  expected: "the numeric code of the stop to reach, e.g. 28627",
+});
+
 /** A wall-clock time HH:MM (Israel time). */
 export function clockTime(description: string): typeof stopCode {
   return documented({

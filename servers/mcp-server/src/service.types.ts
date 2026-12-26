@@ -47,6 +47,7 @@ export type GetStopArrivalsProps = {
   stop_code: string;
   line?: string;
   line_ref?: string;
+  to_stop?: string;
   max_minutes?: number;
   limit_per_line?: number;
 };
@@ -55,6 +56,7 @@ export type GetStopScheduleProps = {
   stop_code: string;
   line?: string;
   line_ref?: string;
+  to_stop?: string;
   date?: string;
   from_time?: string;
   hours?: number;
@@ -141,6 +143,18 @@ export type ComputeStopScheduleProps = {
   stop: Stop;
   window: TimeWindow;
 };
+
+/** Planned calls at a stop, and the stop a rider wants to reach from it. */
+export type ContinuingToProps = { calls: StopCall[]; target: Stop };
+
+/** Live arrivals that continue to a stop, and how long the ride there is planned to take. */
+export type ToStopFilter = { target: Stop; rideMinutes: Map<string, number> };
+
+export type RequireTargetProps = { stopCode: string; toStop: string };
+
+export type ToStopForArrivalsProps = { stop: Stop; target: Stop; maxMinutes: number };
+
+export type ArrivesThereProps = { visit: StopVisit; toStop: ToStopFilter | undefined };
 
 export type OpenStationNearbyProps = { stop: Stop; window: TimeWindow };
 

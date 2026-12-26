@@ -25,6 +25,7 @@ import { refreshStopBoard } from "../src/tools/refresh-stop-board.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import { buildZip } from "./fixtures/zip.ts";
 import type { RealtimeSource } from "../src/service.types.ts";
+import type { ToStopCase } from "./timetable.test.types.ts";
 import type { StopVisit } from "../src/sources/realtime.types.ts";
 import type { Server } from "bun";
 
@@ -646,4 +647,74 @@ test("get_stop_schedule names its line filter, so the board can draw the same ta
     from_time: "09:00",
   });
   expect([filtered.filter, all.filter]).toEqual([{ line: "406" }, undefined]);
+});
+
+test.each<ToStopCase>([
+  { from: "21472", to: "28627", times: [["08:30", "08:50", 20]] },
+  { from: "39907", to: "21472", times: [["08:00", "08:30", 30]] },
+  { from: "39907", to: "28627", times: [["08:00", "08:50", 50]] },
+  { from: "28627", to: "21472", times: [] },
+  { from: "17038", to: "21472", times: [] },
+])(
+  "get_stop_schedule from $from to_stop $to lists only trips that go on there",
+  async ({ from, to, times }) => {
+    const result = await service.getStopSchedule({
+      stop_code: from,
+      to_stop: to,
+      date: "2026-12-20",
+      from_time: "07:00",
+      hours: 4,
+    });
+    expect(
+      rows(result.departures).map((departure) => [
+        departure.time,
+        departure.arrives_at_to_stop,
+        departure.ride_minutes,
+      ]),
+    ).toEqual(times);
+    expect(result).toMatchObject({ to_stop: { stop_code: to }, filter: { to_stop: to } });
+  },
+);
+
+test("get_stop_arrivals with to_stop keeps the lines that go on there and adds the planned ride", async () => {
+  // Wednesday 16 Dec 2026, 08:20: bus 347 (trip t2) is planned at Azrieli at 08:30 and at the central station at 08:50.
+  setSystemTime(new Date("2026-12-16T08:20:00+02:00"));
+  liveVisits = [
+    {
+      stopCode: "21472",
+      lineNumber: "347",
+      lineRef: "10933",
+      vehicleRef: "1",
+      expectedArrival: new Date("2026-12-16T08:35:00+02:00"),
+    },
+    {
+      stopCode: "21472",
+      lineNumber: "406",
+      lineRef: "30103",
+      vehicleRef: "2",
+      expectedArrival: new Date("2026-12-16T08:40:00+02:00"),
+    },
+  ];
+  try {
+    const result = await service.getStopArrivals({ stop_code: "21472", to_stop: "28627" });
+    expect(
+      rows(result.lines).map((line) => [
+        line.line_number,
+        line.ride_minutes,
+        rows(line.arrivals).map((arrival) => arrival.arrives_at_to_stop),
+      ]),
+    ).toEqual([["347", 20, ["08:55"]]]);
+    expect(result).toMatchObject({ to_stop: { stop_code: "28627" } });
+    expect(String(result.note)).toContain("not a route plan");
+  } finally {
+    liveVisits = undefined;
+    setSystemTime();
+  }
+});
+
+test("get_stop_schedule refuses a to_stop that is the stop itself", async () => {
+  const error = await rejectionOf(
+    service.getStopSchedule({ stop_code: "21472", to_stop: "21472" }),
+  );
+  expect(errorMessage(error)).toMatch(/different stop/);
 });

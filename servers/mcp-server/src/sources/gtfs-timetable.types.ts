@@ -69,6 +69,8 @@ export type StopCall = {
   /** GTFS stop_id: one of the platforms when a stop_code covers several. */
   stopId: string;
   routeId: string;
+  /** The trip, as its index in this build of the timetable: the same trip at two stops has the same number. */
+  trip: number;
   /** Service date (YYYY-MM-DD); times after midnight still belong to it. */
   serviceDate: string;
   time: Date;

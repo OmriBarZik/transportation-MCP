@@ -11,8 +11,14 @@ export const LLMS_TOOLS: readonly (readonly [string, string])[] = [
     "find a stop by name (Hebrew or English), city or coordinates; gives its stop_code",
   ],
   ["get_stop", "details of one stop: name, city, location, platforms"],
-  ["get_stop_arrivals", "live arrival times at a stop, all lines or one line"],
-  ["get_stop_schedule", "the planned timetable at a stop, for any date"],
+  [
+    "get_stop_arrivals",
+    "live arrival times at a stop, all lines or one line, or only those going on to another stop (to_stop)",
+  ],
+  [
+    "get_stop_schedule",
+    "the planned timetable at a stop, for any date, optionally only trips going on to another stop (to_stop)",
+  ],
   ["get_stop_lines", "the lines that call at a stop"],
   ["search_lines", "find a line by its number, operator or route"],
   ["get_line_stops", "the ordered stops of one line and direction"],
@@ -24,7 +30,10 @@ export const LLMS_TOOLS: readonly (readonly [string, string])[] = [
   ],
   ["list_operators", "the bus, train, light rail and share-taxi operators"],
   ["get_data_sources_status", "whether each data source is up and how fresh its data is"],
-  ["show_stop_view", "a visual board of a stop's arrivals, for apps that show MCP views"],
+  [
+    "show_stop_view",
+    "a visual board of a stop's arrivals that keeps itself up to date, for apps that show MCP views",
+  ],
   ["show_line_map", "a map of a line and its vehicles, for apps that show MCP views"],
 ];
 
