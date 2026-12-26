@@ -297,14 +297,50 @@
         background: var(--text);
         color: var(--page);
       }
-      /* The board's controls: live or planned, and a chip for each line. */
+      /* Line chips: one row that scrolls, as on the website; an edge fades while chips hide past it. */
       .chips {
+        --before: 0px;
+        --after: 0px;
         display: flex;
-        flex-wrap: wrap;
         gap: 0.5rem;
-        margin-block-end: 0.75rem;
+        margin-block-end: 0.375rem;
+        padding-block: 0.375rem;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        mask-image: linear-gradient(
+          90deg,
+          #0000,
+          #000 var(--before),
+          #000 calc(100% - var(--after)),
+          #0000
+        );
+      }
+      [dir="rtl"] .chips {
+        mask-image: linear-gradient(
+          270deg,
+          #0000,
+          #000 var(--before),
+          #000 calc(100% - var(--after)),
+          #0000
+        );
+      }
+      .chips.more-before {
+        --before: 3.5rem;
+      }
+      .chips.more-after {
+        --after: 3.5rem;
+      }
+      .chips:focus-within {
+        mask-image: none;
+      }
+      @media (pointer: fine) {
+        .chips {
+          scrollbar-width: thin;
+        }
       }
       .chip {
+        flex: none;
         min-inline-size: 2.75rem;
         min-block-size: 2.75rem;
         padding: 0.25rem 0.75rem;
@@ -323,6 +359,36 @@
       }
       [aria-busy="true"] button {
         cursor: progress;
+      }
+      /* A pressed button while its board loads. */
+      button.loading {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      button.loading::before {
+        content: "";
+        flex: none;
+        display: inline-block;
+        inline-size: 0.875em;
+        block-size: 0.875em;
+        margin-inline-end: 0.5em;
+        border: 2px solid currentColor;
+        border-inline-end-color: transparent;
+        border-radius: 50%;
+        animation: turn 0.8s linear infinite;
+      }
+      @keyframes turn {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button.loading::before {
+          animation: none;
+          border-inline-end-color: currentColor;
+          opacity: 0.6;
+        }
       }
       /* A line's stops: the pink line of the website, a hole for each stop. */
       .line {
@@ -444,9 +510,12 @@
   </head>
   <body>
     <main id="app"><p class="empty">…</p></main>
+    <p id="status" class="sr" role="status"></p>
     <script>
       "use strict";
       const app = document.getElementById("app");
+      /** Says "loading" to screen readers; outside the board, so a redraw keeps it. */
+      const status = document.getElementById("status");
       const root = document.documentElement;
       const pending = new Map();
       let nextId = 1;
@@ -502,6 +571,7 @@
           lines: "קווים",
           allLines: "כל הקווים",
           later: "מאוחר יותר",
+          loading: "טוען…",
           loadFailed: "לא הצלחתי לטעון את זה. אפשר לנסות שוב.",
           toward: (name) => `אל ${name}`,
           there: (time) => `מגיע לשם ב־${time}`,
@@ -563,6 +633,7 @@
           lines: "Lines",
           allLines: "All lines",
           later: "Later",
+          loading: "Loading…",
           loadFailed: "Couldn't load that. You can try again.",
           toward: (name) => `to ${name}`,
           there: (time) => `Gets there at ${time}`,
@@ -1071,7 +1142,14 @@
           total > data.departures.length ? words.shown(data.departures.length, total) : "";
         parts.push(el("p", "note", [words.plannedNote, shown].filter(Boolean).join(" ")));
         if (controls.args) {
-          parts.push(controlButton({ label: words.later, className: "more", onClick: later }));
+          parts.push(
+            controlButton({
+              label: words.later,
+              className: "more",
+              onClick: later,
+              loadingLabel: words.loading,
+            }),
+          );
         }
         return parts;
       }
@@ -1191,6 +1269,7 @@
         }
         controls.busy = true;
         app.setAttribute("aria-busy", "true");
+        status.textContent = words.loading;
         try {
           const result = await callTool("refresh_stop_board", defined(args));
           if (!result || result.isError || !argsOf(resultData(result))) {
@@ -1204,17 +1283,34 @@
           render(lastResult, true);
         } finally {
           app.removeAttribute("aria-busy");
+          status.textContent = "";
         }
       }
 
-      /** A button of the controls; `pressed` makes it a toggle. */
-      function controlButton({ label, className, pressed, onClick }) {
+      /** A control button; `pressed` makes it a toggle. It shows loading until the board redraws. */
+      function controlButton({ label, className, pressed, onClick, loadingLabel }) {
         const button = el("button", className, label);
         button.type = "button";
+        button.dataset.label = label;
         if (pressed !== undefined) {
           button.setAttribute("aria-pressed", String(pressed));
         }
-        button.addEventListener("click", () => void onClick());
+        button.addEventListener("click", () => {
+          if (controls.busy) {
+            return;
+          }
+          button.classList.add("loading");
+          if (loadingLabel) {
+            button.textContent = loadingLabel;
+          }
+          // Nothing redrew the board: the button goes back as it was.
+          void Promise.resolve(onClick()).finally(() => {
+            if (button.isConnected) {
+              button.classList.remove("loading");
+              button.textContent = label;
+            }
+          });
+        });
         return button;
       }
 
@@ -1235,6 +1331,36 @@
         const next = (end + 1) % 1440;
         const time = `${String(Math.floor(next / 60)).padStart(2, "0")}:${String(next % 60).padStart(2, "0")}`;
         await showBoard({ ...controls.args, planned: true, date, from_time: time });
+      }
+
+      /** Fade an edge of the chip row only while a chip is hidden past it. */
+      function fadeChips(row) {
+        const box = row.getBoundingClientRect();
+        const first = row.firstElementChild.getBoundingClientRect();
+        const last = row.lastElementChild.getBoundingClientRect();
+        const rtl = root.dir === "rtl";
+        const before = rtl ? first.right - box.right : box.left - first.left;
+        const after = rtl ? box.left - last.left : last.right - box.right;
+        row.classList.toggle("more-before", before > 1);
+        row.classList.toggle("more-after", after > 1);
+      }
+
+      /** A new chip row: scrolled where it was, else to the picked line; edges faded. */
+      function showChips({ row, scrollLeft }) {
+        if (scrollLeft !== undefined) {
+          row.scrollLeft = scrollLeft;
+        } else {
+          const picked = row.querySelector('[aria-pressed="true"]');
+          const box = row.getBoundingClientRect();
+          const item = picked?.getBoundingClientRect();
+          if (item && (item.left < box.left || item.right > box.right)) {
+            row.scrollLeft +=
+              root.dir === "rtl" ? item.right - box.right + 44 : item.left - box.left - 44;
+          }
+        }
+        fadeChips(row);
+        row.addEventListener("scroll", () => fadeChips(row), { passive: true });
+        new ResizeObserver(() => fadeChips(row)).observe(row);
       }
 
       /** The controls over a board: a chip for each line. */
@@ -1561,11 +1687,15 @@
         lastResult = result;
         const data = resultData(result);
         const focused = document.activeElement?.closest?.("button");
-        const focusedLabel = focused?.textContent;
+        // A loading button's own label and class, not "Loading…".
+        const focusedLabel = focused?.dataset.label ?? focused?.textContent;
+        const focusedClass = focused?.className.replace(/\s*\bloading\b/, "");
         if (!again) {
           updateControls(data, fromControls);
           startLive(data);
         }
+        // A redraw (every 30 s on a live board) keeps the chips where the reader scrolled them.
+        const chipsScroll = app.querySelector(".chips")?.scrollLeft;
         app.replaceChildren();
         // The model passes the user's language; it wins over the app's setting.
         if (data?.view_language) {
@@ -1580,14 +1710,20 @@
         } else {
           app.append(...renderData(data));
           document.title = app.querySelector("h1")?.textContent || document.title;
+          const chips = app.querySelector(".chips");
+          if (chips) {
+            showChips({ row: chips, scrollLeft: fromControls ? undefined : chipsScroll });
+          }
         }
         // An update must not take the keyboard away from the button the reader was on.
         if (focused) {
           const same = [...app.querySelectorAll("button")].find(
-            (button) =>
-              button.className === focused.className && button.textContent === focusedLabel,
+            (button) => button.className === focusedClass && button.textContent === focusedLabel,
           );
-          (same ?? app.querySelector(`button.${focused.className.split(" ").join(".")}`))?.focus();
+          const similar = focusedClass
+            ? app.querySelector(`button.${focusedClass.trim().split(/\s+/).join(".")}`)
+            : null;
+          (same ?? similar)?.focus();
         }
         reportSize();
       }
