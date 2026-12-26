@@ -2,7 +2,7 @@
 #   docker build -f servers/mcp-server/Dockerfile -t mcp-server .
 #
 # Stage 1 installs the workspace with `bun install` and compiles the server to
-# machine code with `bun compile --trim` (see `build` in its package.json): one
+# machine code with Bun's ahead-of-time compiler and `trim` (see scripts/build.ts): one
 # self-contained executable without the bun CLI, the JIT or the Bun APIs the
 # server never calls. Bun 1.5.0 (same version as .bun-version), pinned by digest.
 # `bun compile` builds for the platform it runs on, so the image is built per arch.

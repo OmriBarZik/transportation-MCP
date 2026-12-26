@@ -90,7 +90,8 @@ libraries (`packages/`):
 
 Both servers run on **[Bun](https://bun.sh)**. For deployment each one is compiled to machine code with
 `bun compile --trim` (Bun 1.5's ahead-of-time compiler, still marked experimental) into a single self-contained
-executable, and the Docker image contains only that file:
+executable, and the Docker image contains only that file. The MCP server's build options are a config in
+`servers/mcp-server/scripts/build.ts` (Bun's JS build API), which first minifies its view page:
 
 - **No source, no `node_modules`, no package manager** in the image: the dependency tree is frozen into the binary at
   build time, so nothing can be swapped or patched at runtime.
@@ -261,7 +262,7 @@ bun run verify    # bun check + bun lint + bun fmt --check + bun test (what CI r
 bun check         # type check (same errors as tsc)
 bun lint --fix    # lint (type-aware; rules in bunfig.toml [lint])
 bun fmt           # format everything (TS, JSON, YAML, Markdown)
-bun run build     # bun compile --trim for every server (dist/)
+bun run build     # one executable per server in dist/ (the MCP server's options: servers/mcp-server/scripts/build.ts)
 bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
 bun run evals     # by hand only: asks a model 38 rider questions through the tools and scores the runs (see below)
