@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import type { BunMinifyProps } from "./build-view.types.ts";
 
 /**
- * Build step (before `start`, `build`, the tests and the checks): the view page
+ * Build step (before `start`, `build`, smoke, a11y and the tests): the view page
  * with its script and styles through Bun's minifier, and the HTML without
  * indentation, written to dist/transit-view.html for src/ui/view.ts to embed.
  * It runs here, never in the server, so the server neither carries the bundler
@@ -57,10 +57,18 @@ async function minifyPage(html: string): Promise<string> {
   ].join("");
 }
 
-const source = await Bun.file(SOURCE).text();
-const page = await minifyPage(source);
-await mkdir(new URL(".", OUTPUT), { recursive: true });
-await Bun.write(OUTPUT, page);
-process.stdout.write(
-  `view page: ${source.length} → ${page.length} bytes (dist/transit-view.html)\n`,
-);
+/** Write dist/transit-view.html from the readable source, and say how much smaller it is. */
+export async function buildViewPage(): Promise<void> {
+  const source = await Bun.file(SOURCE).text();
+  const page = await minifyPage(source);
+  await mkdir(new URL(".", OUTPUT), { recursive: true });
+  await Bun.write(OUTPUT, page);
+  process.stdout.write(
+    `view page: ${source.length} → ${page.length} bytes (dist/transit-view.html)\n`,
+  );
+}
+
+// Run as its own step (`bun scripts/build-view.ts`) as well as from scripts/build.ts.
+if (import.meta.main) {
+  await buildViewPage();
+}
