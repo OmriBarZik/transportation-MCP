@@ -15,6 +15,21 @@ const TIMETABLE_WAIT_MS = 15 * 60 * 1000;
 const PACKAGE_DIR = new URL("..", import.meta.url).pathname;
 const RELAY_DIR = new URL("../../curlbus-relay/", import.meta.url).pathname;
 
+/**
+ * The next Sunday to Thursday in Israel (today if it is one), as YYYY-MM-DD:
+ * line 347 doesn't run on Shabbat, so the line calls ask for a weekday.
+ */
+function nextWeekday(): string {
+  const day = new Date(
+    `${new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" })}T12:00:00Z`,
+  );
+  while (day.getUTCDay() === 5 || day.getUTCDay() === 6) {
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return day.toISOString().slice(0, 10);
+}
+const WEEKDAY = nextWeekday();
+
 const CALLS: ToolCall[] = [
   { name: "get_data_sources_status", args: {} },
   { name: "search_stops", args: { query: "עזריאלי", city: "תל אביב", limit: 5 } },
@@ -25,8 +40,8 @@ const CALLS: ToolCall[] = [
   { name: "get_stop_schedule", args: { stop_code: "21472", line: "347", hours: 3 } },
   { name: "get_stop_lines", args: { stop_code: "21472" } },
   { name: "search_lines", args: { line_number: "347", text: "רעננה" } },
-  { name: "get_line_stops", args: { line_ref: "10933" } },
-  { name: "get_line_schedule", args: { line_ref: "10933" } },
+  { name: "get_line_stops", args: { line_ref: "10933", date: WEEKDAY } },
+  { name: "get_line_schedule", args: { line_ref: "10933", date: WEEKDAY } },
   { name: "get_line_vehicles", args: { line_ref: "10933" } },
   { name: "get_stop", args: { stop_code: "21472", include_lines: false } },
   { name: "list_operators", args: {} },
