@@ -1,0 +1,66 @@
+import { mkdir } from "node:fs/promises";
+import type { BunMinifyProps } from "./build-view.types.ts";
+
+/**
+ * Build step (before `start`, `build`, the tests and the checks): the view page
+ * with its script and styles through Bun's minifier, and the HTML without
+ * indentation, written to dist/transit-view.html for src/ui/view.ts to embed.
+ * It runs here, never in the server, so the server neither carries the bundler
+ * nor starts a process. The source in src/ui/transit-view.html stays readable.
+ */
+
+const SOURCE = new URL("../src/ui/transit-view.html", import.meta.url);
+const OUTPUT = new URL("../dist/transit-view.html", import.meta.url);
+/** Where view.ts puts the website's fonts and colours: kept, the styles are minified around them. */
+const MARKS = /(\/\* @font-face \*\/|\/\* @colors \*\/)/;
+
+/** HTML without its indentation. */
+function outdent(text: string): string {
+  return text.replace(/\n\s+/g, "\n");
+}
+
+/** Bun's own minifier, on text in memory. */
+async function bunMinify({ name, text }: BunMinifyProps): Promise<string> {
+  const result = await Bun.build({ entrypoints: [name], files: { [name]: text }, minify: true });
+  const [output] = result.outputs;
+  if (!result.success || !output) {
+    throw new Error(
+      `could not minify the view's ${name}: ${result.logs.map((log) => log.message).join("; ")}`,
+    );
+  }
+  return (await output.text()).trim();
+}
+
+/** The page as sent: its styles (around the marks) and its script minified. */
+async function minifyPage(html: string): Promise<string> {
+  const styleStart = html.indexOf("<style>") + "<style>".length;
+  const styleEnd = html.indexOf("</style>");
+  const scriptStart = html.indexOf("<script>") + "<script>".length;
+  const scriptEnd = html.indexOf("</script>");
+  const style = await Promise.all(
+    html
+      .slice(styleStart, styleEnd)
+      .split(MARKS)
+      .map((piece) =>
+        MARKS.test(piece) || !piece.trim()
+          ? Promise.resolve(piece.trim())
+          : bunMinify({ name: "/view.css", text: piece }),
+      ),
+  );
+  const script = await bunMinify({ name: "/view.js", text: html.slice(scriptStart, scriptEnd) });
+  return [
+    outdent(html.slice(0, styleStart)),
+    style.join(""),
+    outdent(html.slice(styleEnd, scriptStart)),
+    script,
+    outdent(html.slice(scriptEnd)),
+  ].join("");
+}
+
+const source = await Bun.file(SOURCE).text();
+const page = await minifyPage(source);
+await mkdir(new URL(".", OUTPUT), { recursive: true });
+await Bun.write(OUTPUT, page);
+process.stdout.write(
+  `view page: ${source.length} → ${page.length} bytes (dist/transit-view.html)\n`,
+);

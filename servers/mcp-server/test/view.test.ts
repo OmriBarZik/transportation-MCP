@@ -5,6 +5,7 @@ import { TOOLS } from "../src/tools/index.ts";
 import { readTransitView, transitViewHtml, transitViewResource } from "../src/ui/view.ts";
 import { ASSETS } from "../../website/src/assets.ts";
 import type { SiteOriginCase } from "./view.test.types.ts";
+import VIEW_SOURCE from "../src/ui/transit-view.html" with { type: "text" };
 
 const SITE = "https://transit.example.org";
 
@@ -72,8 +73,8 @@ test("view and website take their colours from the same palette, light and dark"
 test("view speaks Hebrew right to left and English left to right", () => {
   const html = transitViewHtml(undefined);
   expect(html).toContain('<html lang="he" dir="rtl">');
-  // The page is sent minified.
-  expect(html).toContain('root.dir=lang==="he"?"rtl":"ltr"');
+  // The code is read in the source: the page is sent minified, with short names.
+  expect(VIEW_SOURCE).toContain('root.dir = lang === "he" ? "rtl" : "ltr";');
   expect(html).toContain('live:"הגעות בזמן אמת"');
   expect(html).toContain('live:"Live arrivals"');
 });
@@ -85,7 +86,7 @@ test.each(["show_stop_view", "show_line_map"])(
     expect(tool?.listing.inputSchema.properties).toMatchObject({
       language: { enum: ["en", "he"] },
     });
-    expect(transitViewHtml(undefined)).toContain("setLanguage(data.view_language)");
+    expect(VIEW_SOURCE).toContain("setLanguage(data.view_language)");
   },
 );
 

@@ -16,11 +16,12 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "start": "bun src/index.ts",
-    "build": "bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts src/sources/timetable-worker.ts --outfile dist/mcp-server",
-    "test": "bun test",
-    "smoke": "bun scripts/smoke.ts",
-    "a11y": "bun scripts/a11y.ts",
+    "view": "bun scripts/build-view.ts",
+    "start": "bun scripts/build-view.ts && bun src/index.ts",
+    "build": "bun scripts/build-view.ts && bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts src/sources/timetable-worker.ts --outfile dist/mcp-server",
+    "test": "bun scripts/build-view.ts && bun test",
+    "smoke": "bun scripts/build-view.ts && bun scripts/smoke.ts",
+    "a11y": "bun scripts/build-view.ts && bun scripts/a11y.ts",
     "evals": "bun scripts/evals.ts"
   },
   "dependencies": {
