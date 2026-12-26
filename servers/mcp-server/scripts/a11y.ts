@@ -52,7 +52,7 @@ async function checkVisit({
   await view.evaluate(`(() => { ${axeSource} })()`);
   const found = problemList.assert(
     await view.evaluate(`(async () => {
-      document.querySelector("button.more")?.click();
+      document.querySelector("button.more[aria-expanded]")?.click();
       const result = await axe.run(document, { runOnly: ${JSON.stringify(RULES)} });
       const problems = result.violations.flatMap((violation) =>
         violation.nodes.map((node) => ({ rule: violation.id, element: node.html.slice(0, 200) })));
@@ -88,7 +88,7 @@ async function checkResize({ origin, fixture }: CheckResizeProps): Promise<numbe
         }
       });
       const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
-      const button = document.querySelector("button.more");
+      const button = document.querySelector("button.more[aria-expanded]");
       if (!button) {
         return [];
       }

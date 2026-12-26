@@ -632,3 +632,18 @@ test("show_stop_view and show_line_map return the view's data; data tools return
   });
   expect(plain.structuredContent).toBeUndefined();
 });
+
+test("get_stop_schedule names its line filter, so the board can draw the same table again", async () => {
+  const filtered = await service.getStopSchedule({
+    stop_code: "17038",
+    line: "406",
+    date: "2026-12-20",
+    from_time: "09:00",
+  });
+  const all = await service.getStopSchedule({
+    stop_code: "17038",
+    date: "2026-12-20",
+    from_time: "09:00",
+  });
+  expect([filtered.filter, all.filter]).toEqual([{ line: "406" }, undefined]);
+});
