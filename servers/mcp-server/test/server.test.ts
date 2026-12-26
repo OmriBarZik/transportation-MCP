@@ -43,7 +43,7 @@ afterAll(async () => {
 
 test("server lists every tool with an arktype-generated JSON Schema", async () => {
   const { tools } = await client.listTools();
-  expect(tools).toHaveLength(13);
+  expect(tools).toHaveLength(14);
   const arrivals = tools.find((tool) => tool.name === "get_stop_arrivals");
   expect(arrivals?.inputSchema).toMatchObject({
     type: "object",
@@ -112,7 +112,9 @@ test("server serves the data-sources resource", async () => {
 test("server shows the view only through the show_* tools, never from a data tool", async () => {
   const { tools } = await client.listTools();
   const withView = tools.filter(
-    ({ _meta: meta }) => meta?.ui !== undefined || meta?.["openai/outputTemplate"] !== undefined,
+    ({ _meta: meta }) =>
+      (typeof meta?.ui === "object" && meta.ui !== null && "resourceUri" in meta.ui) ||
+      meta?.["openai/outputTemplate"] !== undefined,
   );
   // No tool that answers a question carries the view (MCP Apps or Codex/ChatGPT).
   expect(withView.map((tool) => tool.name).toSorted()).toEqual(["show_line_map", "show_stop_view"]);
@@ -132,6 +134,17 @@ test("server shows the view only through the show_* tools, never from a data too
       "openai/outputTemplate": "ui://israel-transit/transit-view.html",
     },
   });
+});
+
+test("server offers the board's refresh to the view only, never to the model", async () => {
+  const { tools } = await client.listTools();
+  const appOnly = tools.filter(({ _meta: meta }) =>
+    JSON.stringify({ ui: meta?.ui }).includes('"app"'),
+  );
+  expect(appOnly.map(({ name, _meta: meta }) => ({ name, meta }))).toEqual([
+    { name: "refresh_stop_board", meta: { ui: { visibility: ["app"] } } },
+  ]);
+  expect(appOnly[0]?.description).toContain("Do not call it");
 });
 
 test.each(["get_stop_arrivals", "get_stop_schedule"])(
@@ -165,8 +178,8 @@ test("server serves the view as a self-contained MCP Apps resource that declares
   expect(html).toContain('"https://tile.openstreetmap.org"');
   expect(html).toContain("© OpenStreetMap contributors");
   expect(html).toContain("Show all (");
-  // Small enough to send with every view: two languages, no images.
-  expect(html.length).toBeLessThan(48 * 1024);
+  // Small enough to send with every view: two languages and the live updates, no images.
+  expect(html.length).toBeLessThan(64 * 1024);
 });
 
 test("defineTool keeps the text result of a view tool and adds structured data with a GeoJSON map", async () => {

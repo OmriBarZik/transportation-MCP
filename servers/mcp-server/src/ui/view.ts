@@ -76,3 +76,10 @@ export const VIEW_TOOL_META = {
   ui: { resourceUri: TRANSIT_VIEW_URI },
   "openai/outputTemplate": TRANSIT_VIEW_URI,
 };
+
+/**
+ * Tool `_meta` of a tool only the view calls (MCP Apps visibility "app"): hosts
+ * keep it out of the model's tool list and draw no view for it, since the
+ * view that called it gets the result itself.
+ */
+export const APP_ONLY_TOOL_META = { ui: { visibility: ["app"] } };

@@ -8,6 +8,7 @@ import { getStopArrivals } from "./get-stop-arrivals.ts";
 import { getStopLines } from "./get-stop-lines.ts";
 import { getStopSchedule } from "./get-stop-schedule.ts";
 import { listOperators } from "./list-operators.ts";
+import { refreshStopBoard } from "./refresh-stop-board.ts";
 import { searchLines } from "./search-lines.ts";
 import { searchStops } from "./search-stops.ts";
 import { showLineMap } from "./show-line-map.ts";
@@ -30,4 +31,5 @@ export const TOOLS: readonly TransitTool[] = [
   getDataSourcesStatus,
   showStopView,
   showLineMap,
+  refreshStopBoard,
 ];

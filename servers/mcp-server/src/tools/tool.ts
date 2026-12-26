@@ -1,7 +1,7 @@
 import { type } from "arktype";
 import { UserError, errorMessage } from "../errors.ts";
 import { mapData } from "../ui/map.ts";
-import { VIEW_TOOL_META } from "../ui/view.ts";
+import { APP_ONLY_TOOL_META, VIEW_TOOL_META } from "../ui/view.ts";
 import type { Type } from "arktype";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import type {
@@ -82,8 +82,13 @@ export function defineTool<Input extends object>(definition: ToolDefinition<Inpu
       description: definition.description,
       inputSchema: jsonSchemaOf(definition.input),
       annotations: READ_ONLY,
-      ...(definition.view ? { _meta: VIEW_TOOL_META } : {}),
+      ...(definition.appOnly
+        ? { _meta: APP_ONLY_TOOL_META }
+        : definition.view
+          ? { _meta: VIEW_TOOL_META }
+          : {}),
     },
+    appOnly: definition.appOnly === true,
     enabled: definition.enabled ?? ((): boolean => true),
     call: async ({ service, args }) => {
       const parsed = definition.input(args ?? {});
