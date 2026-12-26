@@ -1,6 +1,6 @@
 import { type } from "arktype";
 import { documented } from "./tool.ts";
-import { clockTime, lineRef, serviceDate, stopCode, viewLanguage } from "./shared.ts";
+import { clockTime, lineRef, serviceDate, stopCode, toStop, viewLanguage } from "./shared.ts";
 import type { JsonObject } from "../service.types.ts";
 import type { StopBoardProps } from "./stop-board.types.ts";
 
@@ -16,6 +16,7 @@ export const stopBoardInput = type({
     description: "Only this public line number.",
   }),
   "line_ref?": lineRef,
+  "to_stop?": toStop,
   "date?": serviceDate,
   "from_time?": clockTime("Start time HH:MM Israel time, for the planned timetable."),
   "language?": viewLanguage,
@@ -32,6 +33,7 @@ export async function stopBoard({ service, args }: StopBoardProps): Promise<Json
         stop_code: args.stop_code,
         line: args.line,
         line_ref: args.line_ref,
+        to_stop: args.to_stop,
         date: args.date,
         from_time: args.from_time,
       })
@@ -39,6 +41,7 @@ export async function stopBoard({ service, args }: StopBoardProps): Promise<Json
         stop_code: args.stop_code,
         line: args.line,
         line_ref: args.line_ref,
+        to_stop: args.to_stop,
       });
   return { ...data, view_language: args.language };
 }

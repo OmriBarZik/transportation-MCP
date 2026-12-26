@@ -6,6 +6,7 @@ export type StopBoardArgs = {
   planned?: boolean;
   line?: string;
   line_ref?: string;
+  to_stop?: string;
   date?: string;
   from_time?: string;
   language?: "he" | "en";

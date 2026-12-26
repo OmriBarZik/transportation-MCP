@@ -790,6 +790,7 @@ export class GtfsTimetable {
         calls.push({
           stopId,
           routeId: data.keys.routes[data.trips[record.trip * 2]],
+          trip: record.trip,
           serviceDate,
           time: new Date(dayStart + record.seconds * 1000),
           stopSequence: record.sequence,

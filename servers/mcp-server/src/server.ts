@@ -25,7 +25,7 @@ Typical flow:
 1. search_stops — find a stop_code by name (Hebrew or English), city, or coordinates. The stop_code is the 5-digit number shown on the physical stop sign.
 2. get_stop_arrivals — LIVE ETAs at that stop (all lines, or filter with line="347"). This is what "when does the bus come" means.
 3. get_stop_schedule / get_line_schedule — PLANNED timetable (any date), useful for future trips or when no live data.
-4. search_lines → get_line_stops — the ordered stops of a line (to know where to get off, or whether a line passes from A to B).
+4. search_lines → get_line_stops — the ordered stops of a line (to know where to get off). To ask whether anything goes from stop A to stop B, and when it gets there, call get_stop_arrivals or get_stop_schedule at A with to_stop=B: one call, no route planning.
 5. get_line_vehicles — recent positions of all vehicles on a line.
 
 Views: when the user asks for a stop's timetable or when a bus or train comes there (live or planned), answer in text first (get_stop_arrivals / get_stop_schedule), then call show_stop_view ONCE, as the last step, for the main stop of the answer, with the same stop_code, line, date and from_time, and the user's language. Never call it twice in one answer, never instead of the text, and not for other questions. Call show_line_map only when the user asks to see a line's route or map.

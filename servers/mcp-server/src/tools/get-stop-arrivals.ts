@@ -1,6 +1,6 @@
 import { type } from "arktype";
 import { defineTool, documented } from "./tool.ts";
-import { lineRef, stopCode } from "./shared.ts";
+import { lineRef, stopCode, toStop } from "./shared.ts";
 
 /** `get_stop_arrivals`: live SIRI ETAs at a stop. */
 export const getStopArrivals = defineTool({
@@ -15,6 +15,7 @@ export const getStopArrivals = defineTool({
       description: "Only this public line number (e.g. '5', '480', or a train number).",
     }),
     "line_ref?": lineRef,
+    "to_stop?": toStop,
     "max_minutes?": documented({
       schema: type("1 <= number.integer <= 180"),
       description: "Look-ahead window in minutes (default 60).",

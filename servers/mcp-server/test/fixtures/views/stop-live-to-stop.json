@@ -1,0 +1,103 @@
+{
+  "stop": {
+    "stop_code": "20292",
+    "name": "רכבת סבידור מרכז/גשר מודעי",
+    "name_en": "Savidor Central Railway Station/Moda'i Bridge",
+    "city": "רמת גן",
+    "city_en": "Ramat Gan",
+    "street": "יצחק מודעי",
+    "lat": 32.085216,
+    "lon": 34.798729
+  },
+  "to_stop": {
+    "stop_code": "21472",
+    "name": "קניון עזריאלי/דרך מנחם בגין",
+    "name_en": "Azrieli Mall/Derech Menachem Begin",
+    "city": "תל אביב יפו",
+    "city_en": "Tel Aviv Yafo"
+  },
+  "now": "2026-12-27T08:00:30+02:00",
+  "source": "Open Bus Stride (ETAs estimated from recorded vehicle positions)",
+  "source_timestamp": "2026-12-27T08:00:30+02:00",
+  "data_age_seconds": 0,
+  "estimated": true,
+  "window_minutes": 60,
+  "filter": {
+    "to_stop": "21472"
+  },
+  "total_arrivals": 3,
+  "lines": [
+    {
+      "line_number": "11",
+      "line_ref": "28855",
+      "mode": "bus",
+      "operator": "דן (Dan)",
+      "destination": "מסוף אוניברסיטת ת''א/הורדה, תל אביב יפו",
+      "destination_en": "TA University /Disembark, Tel Aviv Yafo",
+      "arrivals": [
+        {
+          "minutes": 0,
+          "eta": "08:00",
+          "planned": "08:00",
+          "delay_minutes": 0,
+          "trust": "estimated",
+          "data_age_seconds": 30,
+          "vehicle": "7612345",
+          "recorded_at": "08:00",
+          "arrives_at_to_stop": "08:09"
+        },
+        {
+          "minutes": 14,
+          "eta": "08:14",
+          "planned": "08:10",
+          "delay_minutes": 4,
+          "trust": "estimated",
+          "data_age_seconds": 150,
+          "vehicle": "7612399",
+          "recorded_at": "07:58",
+          "arrives_at_to_stop": "08:23"
+        }
+      ],
+      "ride_minutes": 9
+    },
+    {
+      "line_number": "16",
+      "line_ref": "28800",
+      "mode": "bus",
+      "operator": "דן (Dan)",
+      "destination": "רידינג, תל אביב יפו",
+      "destination_en": "Reading, Tel Aviv Yafo",
+      "arrivals": [
+        {
+          "minutes": 9,
+          "eta": "08:09",
+          "planned": "08:09",
+          "trust": "planned",
+          "arrives_at_to_stop": "08:16"
+        }
+      ],
+      "ride_minutes": 7
+    }
+  ],
+  "note": "Only lines planned to continue to to_stop are listed.",
+  "map": {
+    "type": "FeatureCollection",
+    "bbox": [34.798729, 32.085216, 34.798729, 32.085216],
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.798729, 32.085216]
+        },
+        "properties": {
+          "stop_code": "20292",
+          "name": "רכבת סבידור מרכז/גשר מודעי",
+          "name_en": "Savidor Central Railway Station/Moda'i Bridge",
+          "focus": true,
+          "kind": "stop"
+        }
+      }
+    ]
+  }
+}

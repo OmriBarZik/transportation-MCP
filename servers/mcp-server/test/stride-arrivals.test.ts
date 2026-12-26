@@ -40,6 +40,7 @@ const calls: StopCall[] = [8 * 60 + 50, 9 * 60].flatMap((minutes) =>
   ].map(({ stopId, stopSequence, offset }) => ({
     stopId,
     routeId: "100",
+    trip: Math.floor(minutes / 10),
     serviceDate: "2026-12-25",
     time: new Date(Date.UTC(2026, 11, 25, 0, minutes + offset)),
     stopSequence,

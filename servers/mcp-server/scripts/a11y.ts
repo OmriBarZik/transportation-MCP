@@ -7,7 +7,13 @@ import type { CheckResizeProps, CheckVisitProps, ViewPageProps, Visit } from "./
 /** WCAG 2.2 up to AA, and axe's own good practices: the same rules as the website. */
 const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];
 /** Tool results the view draws: live and planned boards and a line (test/fixtures/views). */
-const FIXTURES = ["stop-live", "stop-planned-rail", "stop-planned-bus", "line-stops"];
+const FIXTURES = [
+  "stop-live",
+  "stop-live-to-stop",
+  "stop-planned-rail",
+  "stop-planned-bus",
+  "line-stops",
+];
 /** 320 is a phone, and a chat column; 768 a wide chat. */
 const WIDTHS = [320, 768];
 const LANGUAGES = ["he", "en"] as const;

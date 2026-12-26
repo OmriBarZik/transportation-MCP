@@ -1,6 +1,6 @@
 import { type } from "arktype";
 import { defineTool, documented } from "./tool.ts";
-import { clockTime, lineRef, serviceDate, stopCode } from "./shared.ts";
+import { clockTime, lineRef, serviceDate, stopCode, toStop } from "./shared.ts";
 
 /** `get_stop_schedule`: planned departures at a stop. */
 export const getStopSchedule = defineTool({
@@ -15,6 +15,7 @@ export const getStopSchedule = defineTool({
       description: "Only this public line number.",
     }),
     "line_ref?": lineRef,
+    "to_stop?": toStop,
     "date?": serviceDate,
     "from_time?": clockTime(
       "Start time HH:MM Israel time (default: now for today, 00:00 otherwise).",
