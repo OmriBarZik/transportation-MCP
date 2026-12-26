@@ -156,10 +156,6 @@
         font-size: 0.8125rem;
         line-height: 1.35;
       }
-      .to .aging,
-      .to .old {
-        font-weight: 700;
-      }
       .time {
         padding-block: 0.25rem;
         font-size: 0.8125rem;
@@ -199,6 +195,21 @@
       .old,
       .to .old {
         color: var(--time-old);
+      }
+      .legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.875rem;
+        margin-block: 0.5rem 0;
+        font-size: 0.75rem;
+      }
+      .legend .dot {
+        display: inline-block;
+        inline-size: 0.625rem;
+        block-size: 0.625rem;
+        margin-inline-end: 0.3125rem;
+        border-radius: 50%;
+        background: currentColor;
       }
       .cancelled .to strong,
       .cancelled .time {
@@ -432,9 +443,13 @@
           inMinutes: "דק׳",
           minutes: "דקות",
           now: "עכשיו",
-          liveData: "בזמן אמת",
           estimatedData: "משוער",
-          timetableOnly: "לפי לוח הזמנים",
+          trust: {
+            live: "מעודכן",
+            aging: "לפני כמה דקות",
+            old: "ישן, לא לסמוך",
+            planned: "לפי לוח הזמנים",
+          },
           updated: (minutes) => `עודכן לפני ${minutes} דק׳`,
           updatedAt: (time) => `עודכן ב־${time}`,
           cancelled: "בוטל",
@@ -479,10 +494,14 @@
           inMinutes: "min",
           minutes: "minutes",
           now: "Now",
-          liveData: "Live",
-          estimatedData: "Estimated",
-          timetableOnly: "Timetable only",
-          updated: (minutes) => `Updated ${minutes} min ago`,
+          estimatedData: "estimated",
+          trust: {
+            live: "Up to date",
+            aging: "A few minutes old",
+            old: "Old, don't rely on it",
+            planned: "Timetable only",
+          },
+          updated: (minutes) => `updated ${minutes} min ago`,
           updatedAt: (time) => `Updated at ${time}`,
           cancelled: "Cancelled",
           scheduledFor: "scheduled for",
@@ -742,10 +761,14 @@
           // A clock a minute ahead of "now" is the same minute, not a day old.
           minutes = age > 720 ? 0 : age;
         }
-        if (minutes < 1) {
+        // An estimate from where a vehicle last reported is never as sure as a live prediction.
+        if (minutes < 1 && !estimated) {
           return { kind: "live", minutes, estimated };
         }
-        return { kind: minutes <= 4 ? "aging" : "old", minutes, estimated };
+        if (minutes <= 4) {
+          return { kind: "aging", minutes, estimated };
+        }
+        return { kind: "old", minutes, estimated };
       }
 
       /** A time mark on the strip, at a minute of the coming hour. */
@@ -768,6 +791,32 @@
           if (!arrival.cancelled && arrival.vehicle && arrival.minutes <= 60) {
             node.append(mark("hole", Math.max(0, arrival.minutes)));
           }
+        }
+        return node;
+      }
+
+      /** How sure a time is, in words: what its colour means. */
+      function trustWords(age) {
+        if (age.kind === "planned") {
+          return words.trust.planned;
+        }
+        return [
+          words.trust[age.kind],
+          age.estimated ? words.estimatedData : "",
+          age.minutes >= 1 ? words.updated(age.minutes) : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
+      }
+
+      /** The key to the colours, under the live board. */
+      function legend() {
+        const node = el("p", "legend");
+        node.setAttribute("aria-hidden", "true");
+        for (const kind of ["live", "aging", "old", "planned"]) {
+          const key = el("span", `key ${kind}`);
+          key.append(el("i", "dot"), words.trust[kind]);
+          node.append(key);
         }
         return node;
       }
@@ -799,11 +848,10 @@
         }
         clock.append(el("time", "", arrival.eta));
         time.append(clock);
-        if (age.kind === "live") {
-          time.append(el("span", "state", age.estimated ? words.estimatedData : words.liveData));
-        } else if (age.kind === "planned") {
-          time.append(el("span", "state", words.timetableOnly));
-        }
+        // The colour says how sure the time is; the words are for screen readers and on hover.
+        const sure = trustWords(age);
+        time.title = sure;
+        time.append(sr(` ${sure}.`));
         return time;
       }
 
@@ -835,9 +883,6 @@
             }
           });
           to.append(then);
-        }
-        if (age.kind === "aging" || age.kind === "old") {
-          to.append(el("span", age.kind, words.updated(age.minutes)));
         }
         row.append(to, arrivalTime(first, group, age));
         const stripRow = body.insertRow();
@@ -872,7 +917,7 @@
         groups.sort((first, second) => first.arrivals[0].minutes - second.arrivals[0].minutes);
         const table = board(words.live, [words.line, words.to, words.arrives], true);
         table.append(...groups.map((group) => liveRow(group, data)));
-        parts.push(collapsible(table, "tbody", ROW_LIMIT));
+        parts.push(collapsible(table, "tbody", ROW_LIMIT), legend());
         const source = String(data.source ?? "").split(" (")[0];
         const note = [
           data.estimated ? words.estimated : "",
