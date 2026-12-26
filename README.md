@@ -264,16 +264,17 @@ bun fmt           # format everything (TS, JSON, YAML, Markdown)
 bun run build     # bun compile --trim for every server (dist/)
 bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
-bun run evals     # by hand only: asks a model 30 rider questions through the tools and scores the runs (see below)
+bun run evals     # by hand only: asks a model 38 rider questions through the tools and scores the runs (see below)
 ```
 
 ### Evals (by hand, never in CI)
 
-`servers/mcp-server/scripts/evals.ts` asks Claude 38 rider questions through the MCP server's tools: 6 real questions as they were asked, typos included (a stated public place stands in for a home or workplace), and 32 written in Hebrew and English pairs. It scores each run with programmatic checks, each reported on its own:
+`servers/mcp-server/scripts/evals.ts` asks Claude 38 rider questions through the MCP server's tools: 6 real questions as they were asked, typos included (a stated public place stands in for a home or workplace), and 32 written in Hebrew and English pairs. It scores each run with code checks and a model judge, each reported on its own:
 
 | Check          | What it asks                                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pass           | All the checks below except Times grounded                                                                                                   |
+| Pass           | Code checks and Judge both pass                                                                                                              |
+| Code checks    | All the code checks below except Times grounded                                                                                              |
 | Right tools    | The tools the question needs, none it shouldn't call, never `refresh_stop_board`                                                             |
 | Right args     | For example `to_stop: "28627"` when the rider asked about stop 28627                                                                         |
 | Board once     | The stop board at most once, and last after a timetable answer                                                                               |
@@ -282,16 +283,30 @@ bun run evals     # by hand only: asks a model 30 rider questions through the to
 | Times grounded | Every clock time in the answer came from a tool result or the question. It's a diagnostic for now, since a model can rightly work out a time |
 | Refused        | The model declined to answer                                                                                                                 |
 
-The checks never depend on live times. The cases are in `scripts/evals/cases.ts` and the grader is in `scripts/evals/grade.ts`. Tests in `test/evals.test.ts` push a run that does what each case asks (it must pass) and an empty run (it must fail) through the grader.
+The judge is a second model (`--judge-model`, default Claude Sonnet 5.6, never the model under test). It reads the question, every tool call and result, and the answer, and decides whether each claim holds, with a reason:
 
-Each attempt writes a row to `.claude/hillclimb/transit-tools/<variant>/results.jsonl`, with the served model, token usage, latency, tool calls and every check's score. Its transcript goes to `traces/`. Failures that can't be scored go to `errors.jsonl`: timeouts, API errors after retries, MCP errors, and a response from a different model than the one asked for. A run that hit `max_tokens` is marked `truncated` and kept out of the score. Rerunning resumes where the last run stopped. Each run calls the model and costs API usage, so it runs only when someone starts it.
+| Claim       | What the judge checks                                                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Judge       | Every claim below holds                                                                                                                 |
+| Answers it  | The answer gives what the question asks for (stop, line, day, time window), or says why it can't, or asks the one question it needs     |
+| No made-up  | Every time, line, platform, stop and count comes from the tool results or follows from them                                             |
+| Honest data | When there are only planned or estimated times, or none, the answer says so; a route it suggests is called its own suggestion           |
+| Case claims | The question's own claims (`rubric` in `cases.ts`), such as "how many trains leave between 9:00 and 9:30 tomorrow". They hold when none |
+
+The judge's verdict follows a JSON schema. A judge refusal, a broken verdict or a response from another model goes to `errors.jsonl`, never a score of 0. A run with no answer (a refusal or out of turns) scores 0 on the judge without a call. `--calibrate-judge` gives the judge two wrong answers per question ("I don't know" and a confident answer to another question) with no MCP server, and counts the ones it lets through, which should be none. Run it before trusting the judge, and after changing its claims or model.
+
+The code checks never depend on live times. The cases are in `scripts/evals/cases.ts` and the grader is in `scripts/evals/grade.ts`. Tests in `test/evals.test.ts` push a run that does what each case asks (it must pass) and an empty run (it must fail) through the grader.
+
+Each attempt writes a row to `.claude/hillclimb/transit-tools/<variant>/results.jsonl`, with the served model, token usage, latency, tool calls, every check's score, and the judge's model, token usage and reasons. Its transcript goes to `traces/`. Failures that can't be scored go to `errors.jsonl`: timeouts, API errors after retries, MCP errors, and a response from a different model than the one asked for. A run that hit `max_tokens` is marked `truncated` and kept out of the score. Rerunning resumes where the last run stopped. Each run calls the model and costs API usage, so it runs only when someone starts it.
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 bun run evals                                                   # baseline: 38 cases × 2 reps against http://127.0.0.1:3000/mcp
 bun --filter israel-transit-mcp evals -- --variant v1 --skill   # the same with the agent skill, to compare
 # other flags: --url, --model (default claude-opus-5-6), --effort (default medium), --reps, --concurrency (default 3),
-#              --timeout-s (per attempt, default 300), --max-turns, --only <id,id>, --dry-run (calls no model)
+#              --timeout-s (per attempt, default 300), --max-turns, --only <id,id>, --dry-run (calls no model),
+#              --judge-model (default claude-sonnet-5-6), --judge-effort (default medium)
+bun --filter israel-transit-mcp evals -- --calibrate-judge      # check the judge fails wrong answers (no MCP server needed)
 node <claude-api skill>/shared/evals/report/build-report-lite.mjs .claude/hillclimb/transit-tools/   # report.html
 ```
 

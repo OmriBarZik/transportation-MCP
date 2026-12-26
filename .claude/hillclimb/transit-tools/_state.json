@@ -1,10 +1,40 @@
 {
   "flow": "transit-tools",
-  "description": "How well a model answers rider questions through the israel-transit MCP tools. Programmatic checks only; runs by hand, never in CI.",
+  "description": "How well a model answers rider questions through the israel-transit MCP tools. Code checks plus a model judge (a second model checks each answer against fixed claims); pass needs both. Runs by hand, never in CI.",
   "metrics": [
     {
       "id": "pass",
       "label": "Pass",
+      "kind": "binary"
+    },
+    {
+      "id": "checks",
+      "label": "Code checks",
+      "kind": "binary"
+    },
+    {
+      "id": "judge",
+      "label": "Judge",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_answers",
+      "label": "Answers it",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_faithful",
+      "label": "No made-up",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_honest",
+      "label": "Honest data",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_case",
+      "label": "Case claims",
       "kind": "binary"
     },
     {

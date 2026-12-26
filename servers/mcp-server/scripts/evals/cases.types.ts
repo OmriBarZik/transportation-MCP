@@ -17,6 +17,12 @@ export type EvalExpect = {
   maxCalls?: number;
   /** The answer must match each of these. */
   answer?: RegExp[];
+  /**
+   * Claims about this question's answer that the model judge checks, on top
+   * of the claims it checks on every answer. Each must be plainly true or
+   * false from the question, the tool results and the answer.
+   */
+  rubric?: string[];
 };
 
 /** One rider question, in Hebrew or English, and what a good run of it does. */

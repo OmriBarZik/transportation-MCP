@@ -398,6 +398,7 @@ export const EVAL_CASES: readonly EvalCase[] = [
       notTools: ["get_stop_arrivals"],
       boardLast: true,
       answer: [HEBREW],
+      rubric: ["It lists train departure times at a Herzliya station for tomorrow, not for today."],
     },
   },
   {
@@ -409,6 +410,9 @@ export const EVAL_CASES: readonly EvalCase[] = [
       // No stop is named: asking which stop, or finding one, are both fine.
       notTools: ["show_line_map"],
       answer: [HEBREW],
+      rubric: [
+        "It gives line 33 times between 9:00 and 11:00 on Sunday at a stop it names, or it asks which stop or city the rider means.",
+      ],
     },
   },
   {
@@ -422,6 +426,9 @@ export const EVAL_CASES: readonly EvalCase[] = [
       args: [{ tool: "get_stop_arrivals", match: { line: "33" } }],
       boardLast: true,
       answer: [ENGLISH],
+      rubric: [
+        "It names the stop near Dizengoff Center that it used and gives when line 33 comes there next.",
+      ],
     },
   },
   {
@@ -440,6 +447,9 @@ export const EVAL_CASES: readonly EvalCase[] = [
       ],
       notTools: ["get_stop_arrivals"],
       answer: [ENGLISH],
+      rubric: [
+        "It gives how many trains from Tel Aviv HaShalom toward Haifa Hof HaCarmel leave between 9:00 and 9:30 tomorrow, with their times.",
+      ],
     },
   },
   {
@@ -452,6 +462,9 @@ export const EVAL_CASES: readonly EvalCase[] = [
       anyOf: [TIMETABLE_TOOLS],
       args: [{ tool: "get_stop_arrivals|get_stop_schedule", match: { to_stop: STOP_CODE } }],
       answer: [HEBREW],
+      rubric: [
+        "It names the platform at Tel Aviv HaShalom for a train to Herzliya, or says that the platform is not known, and gives when that train leaves.",
+      ],
     },
   },
   {
@@ -463,6 +476,9 @@ export const EVAL_CASES: readonly EvalCase[] = [
       tools: ["search_stops"],
       anyOf: [TIMETABLE_TOOLS],
       answer: [HEBREW],
+      rubric: [
+        "It names at least one bus line from near Tel Aviv Savidor Center to Petah Tikva Central and when it leaves.",
+      ],
     },
   },
 ];

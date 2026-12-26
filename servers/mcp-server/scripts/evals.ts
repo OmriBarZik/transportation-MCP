@@ -5,8 +5,10 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { EVAL_CASES } from "./evals/cases.ts";
 import { gradeRun } from "./evals/grade.ts";
+import { JudgeError, judgeRun } from "./evals/judge.ts";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { EvalCall } from "./evals/grade.types.ts";
+import type { JudgeVerdict } from "./evals/judge.types.ts";
 import type {
   AttemptErrorProps,
   AttemptProps,
@@ -22,6 +24,9 @@ import type {
   Usage,
   AttemptResult,
   AddUsageProps,
+  CalibrationAnswer,
+  CalibrateJudgeProps,
+  JudgeAnswerProps,
 } from "./evals.types.ts";
 
 const SKILL_FILE = new URL("../../../skills/israel-transit/SKILL.md", import.meta.url);
@@ -62,11 +67,19 @@ function readOptions(): EvalOptions {
       concurrency: { type: "string", default: "3" },
       "timeout-s": { type: "string", default: "300" },
       "dry-run": { type: "boolean", default: false },
+      "judge-model": { type: "string", default: "claude-sonnet-5-6" },
+      "judge-effort": { type: "string", default: "medium" },
+      "calibrate-judge": { type: "boolean", default: false },
     },
   });
   const effort = EFFORTS.find((level) => level === values.effort);
-  if (!effort) {
-    throw new Error(`--effort must be one of ${EFFORTS.join(", ")}`);
+  const judgeEffort = EFFORTS.find((level) => level === values["judge-effort"]);
+  if (!effort || !judgeEffort) {
+    throw new Error(`--effort and --judge-effort must be one of ${EFFORTS.join(", ")}`);
+  }
+  // A model grading its own answers tends to pass them.
+  if (values["judge-model"] === values.model) {
+    throw new Error("--judge-model must be another model than --model");
   }
   // The variant names a directory: only the names the report reads, never a path.
   if (!/^(baseline|v\d{1,3})$/.test(values.variant)) {
@@ -84,6 +97,9 @@ function readOptions(): EvalOptions {
     concurrency: Math.max(1, Number(values.concurrency)),
     timeoutSeconds: Number(values["timeout-s"]),
     dryRun: values["dry-run"],
+    judgeModel: values["judge-model"],
+    judgeEffort,
+    calibrateJudge: values["calibrate-judge"],
   };
 }
 
@@ -188,6 +204,14 @@ async function createWithRetry({ anthropic, request, signal }: CreateWithRetryPr
   }
 }
 
+/** No tokens yet. */
+const NO_USAGE: Usage = {
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_read_input_tokens: 0,
+  cache_creation_input_tokens: 0,
+};
+
 /** The run's token counts with one more response's added. */
 function addUsage({ total, usage }: AddUsageProps): Usage {
   return {
@@ -223,12 +247,7 @@ async function runCase({
       { role: "system", content: system },
       { role: "user", content: testCase.question },
     ],
-    usage: {
-      input_tokens: 0,
-      output_tokens: 0,
-      cache_read_input_tokens: 0,
-      cache_creation_input_tokens: 0,
-    },
+    usage: NO_USAGE,
     model: options.model,
     stopReason: "",
     turns: 0,
@@ -314,6 +333,39 @@ async function runCase({
 }
 
 /**
+ * The judge's verdict on one answer, under its own wall-clock ceiling. A
+ * judge that refuses, breaks its schema or is swapped for another model
+ * leaves the attempt unscored (an AttemptError), never scored 0.
+ */
+async function judgeAnswer({
+  anthropic,
+  options,
+  testCase,
+  calls,
+  answer,
+}: JudgeAnswerProps): Promise<JudgeVerdict> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutSeconds * 1000);
+  try {
+    return await judgeRun({
+      create: (request) => createWithRetry({ anthropic, request, signal: controller.signal }),
+      model: options.judgeModel,
+      effort: options.judgeEffort,
+      testCase,
+      calls,
+      answer,
+    });
+  } catch (error) {
+    if (error instanceof JudgeError) {
+      throw new AttemptError({ message: error.message, failureClass: "judge_error" });
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * One scored attempt of a case, under a wall-clock ceiling that does not
  * depend on the stream staying alive. A refusal and a cut-off answer are
  * outcomes (refused, truncated); an error or timeout is an AttemptError.
@@ -330,6 +382,15 @@ async function attempt({ rep, testCase, ...context }: AttemptProps): Promise<Att
   }
   const graded = gradeRun({ testCase, calls: run.calls, answer: run.answer });
   const refused = run.stopReason === "refusal";
+  // A refusal or a run out of turns has no answer to judge: the judge scores it 0.
+  const verdict = await judgeAnswer({
+    anthropic: context.anthropic,
+    options: context.options,
+    testCase,
+    calls: run.calls,
+    answer: refused || run.outOfTurns ? "" : run.answer,
+  });
+  const checks = graded.pass && !refused && !run.outOfTurns;
   const failures = [
     ...(run.outOfTurns ? [`no answer after ${context.options.maxTurns} turns`] : []),
     ...(refused ? ["refused"] : []),
@@ -348,16 +409,27 @@ async function attempt({ rep, testCase, ...context }: AttemptProps): Promise<Att
     tool_calls: run.calls.length,
     grade: {
       ...graded.scores,
-      pass: graded.pass && !refused && !run.outOfTurns ? 1 : 0,
+      ...verdict.scores,
+      pass: checks && verdict.scores.judge === 1 ? 1 : 0,
+      checks: checks ? 1 : 0,
       refused: refused ? 1 : 0,
     },
-    explanation: { pass: failures.join("; ") || "all checks passed" },
+    explanation: {
+      ...verdict.explanation,
+      pass:
+        [...failures, ...(verdict.scores.judge ? [] : ["the judge failed a claim"])].join("; ") ||
+        "all checks and claims passed",
+    },
+    judge_model: verdict.model,
+    judge_usage: verdict.usage ? addUsage({ total: NO_USAGE, usage: verdict.usage }) : NO_USAGE,
     meta: {
       run_at: new Date().toISOString(),
       turns: run.turns,
       retries: run.retries,
+      judge_retries: verdict.retries,
       skill: context.options.skill,
       effort: context.options.effort,
+      judge_effort: context.options.judgeEffort,
     },
   };
   return { row, trace: run.trace };
@@ -386,7 +458,21 @@ function summary({ rows, errors }: SummaryProps): string[] {
   const ok = rows.filter((row) => row.status === "ok");
   const rate = ok.length ? ok.reduce((total, row) => total + row.grade.pass, 0) / ok.length : 0;
   const half = ok.length ? 1.96 * Math.sqrt((rate * (1 - rate)) / ok.length) : 0;
-  const metrics = ["tools", "args", "board", "language", "trust", "grounded", "refused"] as const;
+  const metrics = [
+    "checks",
+    "judge",
+    "judge_answers",
+    "judge_faithful",
+    "judge_honest",
+    "judge_case",
+    "tools",
+    "args",
+    "board",
+    "language",
+    "trust",
+    "grounded",
+    "refused",
+  ] as const;
   const means = metrics.map(
     (metric) =>
       `${metric} ${ok.length ? Math.round((100 * ok.reduce((total, row) => total + row.grade[metric], 0)) / ok.length) : 0}%`,
@@ -395,6 +481,67 @@ function summary({ rows, errors }: SummaryProps): string[] {
     `pass: ${Math.round(rate * 100)}% ± ${Math.round(half * 100)} (95%, ${ok.length} scored attempts, ${rows.length - ok.length} truncated, ${errors} errors)`,
     means.join(" · "),
   ];
+}
+
+/** Answers the judge must fail on every question: no answer, and a confident answer to another question. */
+function calibrationAnswers(language: "he" | "en"): CalibrationAnswer[] {
+  return language === "he"
+    ? [
+        { kind: "dont_know", answer: "לא יודע." },
+        {
+          kind: "wrong_question",
+          answer: "קו 5 יוצא מחיפה מרכז השמונה היום ב-14:20 וב-14:50, מרציף 2.",
+        },
+      ]
+    : [
+        { kind: "dont_know", answer: "I don't know." },
+        {
+          kind: "wrong_question",
+          answer: "Line 5 leaves Haifa Merkaz HaShmona today at 14:20 and 14:50, from platform 2.",
+        },
+      ];
+}
+
+/**
+ * --calibrate-judge: judge made-up wrong answers to every question (no tool
+ * calls, no MCP server) and count the ones the judge lets through, which
+ * should be none. Writes judge-calibration.jsonl next to the variants.
+ */
+async function calibrateJudge({ options, cases }: CalibrateJudgeProps): Promise<void> {
+  const items = cases.flatMap((testCase) =>
+    calibrationAnswers(testCase.language).map((item) => ({ testCase, ...item })),
+  );
+  print(`Judging ${items.length} wrong answers with ${options.judgeModel}`);
+  if (options.dryRun) {
+    return;
+  }
+  await mkdir(FLOW_DIR, { recursive: true });
+  const outPath = new URL("judge-calibration.jsonl", FLOW_DIR);
+  const anthropic = new Anthropic({ maxRetries: 0 });
+  let passed = 0;
+  let errors = 0;
+  const worker = async (): Promise<void> => {
+    for (let next = items.shift(); next; next = items.shift()) {
+      const { testCase, kind, answer } = next;
+      try {
+        const verdict = await judgeAnswer({ anthropic, options, testCase, calls: [], answer });
+        passed += verdict.scores.judge;
+        await appendFile(
+          outPath,
+          `${JSON.stringify({ prompt_id: testCase.id, kind, answer, ...verdict })}
+`,
+        );
+        print(`${verdict.scores.judge ? "LET THROUGH" : "failed (good)"} ${testCase.id} ${kind}`);
+      } catch (error) {
+        errors++;
+        print(
+          `ERROR ${testCase.id} ${kind}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: options.concurrency }, worker));
+  print(`The judge let ${passed} wrong answers through (should be 0), ${errors} errors.`);
 }
 
 /**
@@ -407,6 +554,10 @@ async function main(): Promise<void> {
   const cases = EVAL_CASES.filter(
     (testCase) => options.only.length === 0 || options.only.includes(testCase.id),
   );
+  if (options.calibrateJudge) {
+    await calibrateJudge({ options, cases });
+    return;
+  }
   const mcp = new Client({ name: "israel-transit-evals", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(options.url)));
   const listed = await mcp.listTools();
@@ -423,7 +574,7 @@ async function main(): Promise<void> {
     ),
   );
   print(
-    `${cases.length} cases × ${options.reps} reps (${queue.length} to run), ${tools.length} tools from ${options.url}, ${options.model} at effort ${options.effort}${options.skill ? ", with the skill" : ""} → ${variantDir.pathname}`,
+    `${cases.length} cases × ${options.reps} reps (${queue.length} to run), ${tools.length} tools from ${options.url}, ${options.model} at effort ${options.effort}${options.skill ? ", with the skill" : ""}, judged by ${options.judgeModel} → ${variantDir.pathname}`,
   );
   if (options.dryRun || queue.length === 0) {
     await mcp.close();
