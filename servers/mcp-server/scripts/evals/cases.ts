@@ -267,8 +267,10 @@ export const EVAL_CASES: readonly EvalCase[] = [
     language: "en",
     question: "When does the first 347 of the day leave from its first stop next Sunday?",
     expect: {
-      tools: ["get_line_schedule"],
-      anyOf: [["search_lines", "get_stop_lines"]],
+      anyOf: [
+        ["get_line_schedule", "get_stop_schedule"],
+        ["search_lines", "get_stop_lines"],
+      ],
       answer: [ENGLISH],
     },
   },
@@ -277,8 +279,10 @@ export const EVAL_CASES: readonly EvalCase[] = [
     language: "he",
     question: "מתי יוצא ה־347 הראשון של היום מהתחנה הראשונה שלו ביום ראשון הבא?",
     expect: {
-      tools: ["get_line_schedule"],
-      anyOf: [["search_lines", "get_stop_lines"]],
+      anyOf: [
+        ["get_line_schedule", "get_stop_schedule"],
+        ["search_lines", "get_stop_lines"],
+      ],
       answer: [HEBREW],
     },
   },

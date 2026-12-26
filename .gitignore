@@ -3,3 +3,10 @@ node_modules/
 *.log
 .env
 dist/
+
+# Eval runs (scripts/evals.ts): results are kept, transcripts and built reports are not.
+.claude/hillclimb/**/traces/
+.claude/hillclimb/**/report.html
+.claude/hillclimb/**/state.json
+.claude/hillclimb/**/trajectory/
+.claude/hillclimb/**/progress.txt

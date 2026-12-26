@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import { EVAL_CASES } from "../scripts/evals/cases.ts";
-import { gradeRun } from "../scripts/evals/grade.ts";
+import { gradeRun, inventedTimes } from "../scripts/evals/grade.ts";
 import { TOOLS } from "../src/tools/index.ts";
 import type { EvalCall } from "../scripts/evals/grade.types.ts";
-import type { GradeCase } from "./evals.test.types.ts";
+import type { GradeCase, InventedCase, ScoreCase } from "./evals.test.types.ts";
 
 const ARRIVALS: EvalCall = {
   name: "get_stop_arrivals",
@@ -114,11 +114,55 @@ test.each<GradeCase>([
   },
 ])("gradeRun: $name", ({ expect: expected, calls, answer, failures }) => {
   const testCase = { id: "case", language: "en" as const, question: "?", expect: expected };
-  expect(gradeRun({ testCase, calls, answer })).toEqual({
+  const grade = gradeRun({ testCase, calls, answer });
+  expect([grade.pass, grade.failures]).toEqual([failures.length === 0, failures]);
+});
+
+test.each<ScoreCase>([
+  { name: "a missing tool", calls: [], answer: "ok", zero: ["pass", "tools"] },
+  {
+    name: "the board twice",
+    calls: [ARRIVALS, BOARD, BOARD],
+    answer: "ok",
+    zero: ["pass", "board"],
+  },
+  {
+    name: "estimated times passed off as live",
+    calls: [ESTIMATED],
+    answer: "In 4 minutes.",
+    zero: ["pass", "trust"],
+  },
+  {
+    name: "a time no tool returned, which counts only as a diagnostic",
+    calls: [ARRIVALS],
+    answer: "It comes at 08:14.",
+    zero: ["grounded"],
+  },
+])("gradeRun scores each check on its own: $name", ({ calls, answer, zero }) => {
+  const testCase = {
     id: "case",
-    pass: failures.length === 0,
-    failures,
-  });
+    language: "en" as const,
+    question: "?",
+    expect: { tools: ["get_stop_arrivals"] },
+  };
+  const { scores } = gradeRun({ testCase, calls, answer });
+  expect(
+    Object.entries(scores)
+      .filter(([, score]) => score === 0)
+      .map(([key]) => key),
+  ).toEqual(zero);
+});
+
+test.each<InventedCase>([
+  { name: "times from a tool result", answer: "At 8:05 and 08:20.", invented: [] },
+  { name: "a time from the question", answer: "From 07:30 on.", invented: [] },
+  { name: "a time from nowhere", answer: "At 08:05, then 09:41.", invented: ["09:41"] },
+  { name: "no times at all", answer: "In about 4 minutes.", invented: [] },
+])("inventedTimes finds $name", ({ answer, invented }) => {
+  const calls = [
+    { name: "get_stop_schedule", args: {}, text: '{"time":"08:05"},{"time":"08:20"}' },
+  ];
+  expect(inventedTimes({ calls, answer, question: "Anything after 7:30?" })).toEqual(invented);
 });
 
 const TOOL_NAMES = new Set(TOOLS.filter((tool) => !tool.appOnly).map((tool) => tool.listing.name));
@@ -148,3 +192,41 @@ test("eval cases have unique ids and come in Hebrew and English pairs", () => {
   expect(hebrew.map((testCase) => testCase.language)).toEqual(hebrew.map(() => "he"));
   expect(hebrew.length * 2).toBe(EVAL_CASES.length);
 });
+
+/**
+ * A run that does exactly what a case asks: its tools, its first choice of
+ * each group, a call with its arguments, the board last when wanted, and an
+ * answer in its language. Every case must be passable this way.
+ */
+function oracleRun(index: number): { calls: EvalCall[]; answer: string } {
+  const { expect: expected, language } = EVAL_CASES[index];
+  const calls: EvalCall[] = [
+    ...(expected.tools ?? []).filter((name) => name !== "show_stop_view"),
+    ...(expected.anyOf ?? []).map((group) => group[0]),
+  ].map((name) => ({ name, args: {} }));
+  for (const { tool, match } of expected.args ?? []) {
+    const args = Object.fromEntries(
+      Object.entries(match).map(([key, value]) => [key, value instanceof RegExp ? "08:00" : value]),
+    );
+    calls.push({ name: tool.split("|")[0], args });
+  }
+  if (expected.boardLast || expected.tools?.includes("show_stop_view")) {
+    calls.push({ name: "show_stop_view", args: {} });
+  }
+  return { calls, answer: language === "he" ? "התשובה בעברית" : "The answer in English" };
+}
+
+test.each(EVAL_CASES.map((testCase, index) => [testCase.id, index] as const))(
+  "eval case %s passes a run that does what it asks (oracle)",
+  (_id, index) => {
+    const { calls, answer } = oracleRun(index);
+    expect(gradeRun({ testCase: EVAL_CASES[index], calls, answer }).failures).toEqual([]);
+  },
+);
+
+test.each(EVAL_CASES.map((testCase, index) => [testCase.id, index] as const))(
+  "eval case %s fails a run with no tools and no answer (null)",
+  (_id, index) => {
+    expect(gradeRun({ testCase: EVAL_CASES[index], calls: [], answer: "" }).pass).toBe(false);
+  },
+);

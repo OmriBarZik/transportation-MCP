@@ -269,71 +269,33 @@ bun run evals     # by hand only: asks a model 30 rider questions through the to
 
 ### Evals (by hand, never in CI)
 
-`servers/mcp-server/scripts/evals.ts` asks Claude 30 rider questions, 15 in Hebrew and 15 in English, through the MCP server's tools. It scores how the model used them: which tools and arguments, the stop board shown once at the end, no route map unless asked, the answer in the rider's language, and saying so when the times are estimated. The checks never depend on live times. The cases are in `scripts/evals/cases.ts` and the grader is in `scripts/evals/grade.ts`, with tests in `test/evals.test.ts`. Each run calls the model and costs API usage, so it runs only when someone starts it.
+`servers/mcp-server/scripts/evals.ts` asks Claude 30 rider questions, 15 in Hebrew and 15 in English, through the MCP server's tools. It scores each run with programmatic checks, each reported on its own:
+
+| Check          | What it asks                                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pass           | All the checks below except Times grounded                                                                                                   |
+| Right tools    | The tools the question needs, none it shouldn't call, never `refresh_stop_board`                                                             |
+| Right args     | For example `to_stop: "28627"` when the rider asked about stop 28627                                                                         |
+| Board once     | The stop board at most once, and last after a timetable answer                                                                               |
+| Language       | The answer is in the rider's language                                                                                                        |
+| Says estimate  | When every arrival was estimated or planned, the answer says so                                                                              |
+| Times grounded | Every clock time in the answer came from a tool result or the question. It's a diagnostic for now, since a model can rightly work out a time |
+| Refused        | The model declined to answer                                                                                                                 |
+
+The checks never depend on live times. The cases are in `scripts/evals/cases.ts` and the grader is in `scripts/evals/grade.ts`. Tests in `test/evals.test.ts` push a run that does what each case asks (it must pass) and an empty run (it must fail) through the grader.
+
+Each attempt writes a row to `.claude/hillclimb/transit-tools/<variant>/results.jsonl`, with the served model, token usage, latency, tool calls and every check's score. Its transcript goes to `traces/`. Failures that can't be scored go to `errors.jsonl`: timeouts, API errors after retries, MCP errors, and a response from a different model than the one asked for. A run that hit `max_tokens` is marked `truncated` and kept out of the score. Rerunning resumes where the last run stopped. Each run calls the model and costs API usage, so it runs only when someone starts it.
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-bun run evals                                   # against http://127.0.0.1:3000/mcp, claude-opus-5-6 at effort medium
-bun --filter israel-transit-mcp evals -- --url https://transit.omribarzik.com/mcp --skill   # with the agent skill
-# other flags: --model, --effort, --only <id,id>, --max-turns, --json, --dry-run (lists cases and tools, calls no model)
+bun run evals                                                   # baseline: 30 cases × 2 reps against http://127.0.0.1:3000/mcp
+bun --filter israel-transit-mcp evals -- --variant v1 --skill   # the same with the agent skill, to compare
+# other flags: --url, --model (default claude-opus-5-6), --effort (default medium), --reps, --concurrency (default 3),
+#              --timeout-s (per attempt, default 300), --max-turns, --only <id,id>, --dry-run (calls no model)
+node <claude-api skill>/shared/evals/report/build-report-lite.mjs .claude/hillclimb/transit-tools/   # report.html
 ```
 
-Comparing a run with `--skill` and one without shows what the skill adds. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
-
-CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
-
-| Workflow           | When                                                  | What                                                                                                                        |
-| ------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`           | PRs, and as part of CD                                | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`, `a11y`; compiles every server and image |
-| `cd.yml`           | push to main, `v*` tags                               | runs CI, publishes the images of changed servers to GHCR with provenance + SBOM, and deploys them ([DEPLOY.md](DEPLOY.md))  |
-| `deploy-tests.yml` | PRs that touch deployment, startup or metrics; manual | with real Docker: an update without downtime, and metrics arriving                                                          |
-| `smoke.yml`        | every 6 hours, manual                                 | live end-to-end test against the real feeds                                                                                 |
-
-Type checking, linting and formatting are all built into Bun (`bun check`, `bun lint`, `bun fmt`), configured in
-`tsconfig.json` and `bunfig.toml`, so there is no `typescript`, ESLint, Prettier or oxc package. Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md) and `.claude/rules/`.
-
-Layout:
-
-```
-packages/
-  brand/src/            @transit/brand: the look the website and the view share (fonts, colours)
-  logger/src/           @transit/logger: levels, json/pretty console output, child scopes
-  metrics/src/          @transit/metrics: counters + container CPU/memory/traffic → Grafana Cloud (OTLP)
-servers/
-  curlbus-relay/src/
-    index.ts            entry: Bun.serve HTTP server
-    config.ts           readConfig(): all env vars, validated (arktype)
-    relay.ts            Bun routes: GET /stops/:code → curlbus, with cache + de-duplication
-  website/src/
-    index.ts            entry: Bun.serve HTTP server
-    config.ts           readConfig(): all env vars, validated (arktype)
-    website.ts          Bun routes: the page, its files, POST /count
-    interactions.ts     the fixed list of what is counted
-    content.ts          every word on the page, in Hebrew and English
-    page.ts             content → HTML
-    assets/             stylesheet, script and icons (embedded in the executable)
-  mcp-server/src/
-    index.ts            entry: Bun.serve, Streamable HTTP at /mcp
-    config.ts           readConfig(): all env vars, validated (arktype)
-    paths.ts            the fixed GTFS cache directory
-    server.ts           builds the MCP server
-    tools/              one file per tool (defineTool: arktype input → JSON Schema)
-    prompts/            one file per prompt (definePrompt)
-    resources/          data-sources resource
-    service.ts          high-level operations (what each tool returns)
-    realtime.ts         real-time provider selection + caching + fallback
-    sources/
-      gtfs-static.ts    MOT GTFS download (range requests), parsing, search indexes
-      gtfs-timetable.ts MOT GTFS timetable: streams stop_times into an on-disk index
-      gtfs-cache.ts     the allowlist of cache file names
-      zip-range.ts      reads single entries from a remote ZIP via HTTP Range
-      siri.ts           MOT SIRI-SM client + parser
-      curlbus.ts        client of the curlbus-relay + parser
-      stride.ts         Open Bus Stride API client (vehicle positions)
-      stride-arrivals.ts  live-arrival fallback: ETAs estimated from Stride positions
-```
-
-Every `*.ts` with types has a matching `*.types.ts`.
+With 30 cases × 2 reps, the pass rate is accurate to about ±13 points (95%). A smaller difference between two variants isn't a real difference. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
 
 ## Scope / non-goals
 
