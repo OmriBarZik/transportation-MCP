@@ -754,6 +754,10 @@ export class TransitService {
       to: toIsraelHHMM(window.to),
       source: "MOT GTFS planned timetable",
       trust: "planned",
+      filter:
+        args.line || args.line_ref
+          ? compact({ line: args.line, line_ref: args.line_ref })
+          : undefined,
       count: departures.length,
       departures: departures.slice(0, limit),
       truncated: departures.length > limit ? true : undefined,

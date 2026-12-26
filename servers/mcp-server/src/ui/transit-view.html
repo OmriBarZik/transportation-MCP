@@ -297,6 +297,33 @@
         background: var(--text);
         color: var(--page);
       }
+      /* The board's controls: live or planned, and a chip for each line. */
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-block-end: 0.75rem;
+      }
+      .chip {
+        min-inline-size: 2.75rem;
+        min-block-size: 2.75rem;
+        padding: 0.25rem 0.75rem;
+        border: 2px solid var(--text);
+        border-radius: 3px;
+        background: none;
+        color: var(--text);
+        font: 700 0.9375rem/1.25 var(--body);
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
+      }
+      .chip[aria-pressed="true"],
+      .chip:hover {
+        background: var(--text);
+        color: var(--page);
+      }
+      [aria-busy="true"] button {
+        cursor: progress;
+      }
       /* A line's stops: the pink line of the website, a hole for each stop. */
       .line {
         list-style: none;
@@ -444,6 +471,8 @@
         paused: false,
         waiting: false,
       };
+      /** The board on screen: the arguments that drew it, every line seen at the stop, and a failed change. */
+      const controls = { args: undefined, allLines: [], failed: false, busy: false };
       /** Lists the reader opened with "Show all", kept open when the board updates. */
       const expandedLists = new Set();
 
@@ -470,6 +499,13 @@
           livePaused: "הלוח הפסיק להתעדכן אחרי 15 דקות.",
           refreshFailed: "העדכון האחרון נכשל, מנסה שוב.",
           refresh: "לרענן את הלוח",
+          boardKind: "סוג הלוח",
+          liveChip: "בזמן אמת",
+          plannedChip: "מתוכנן",
+          lines: "קווים",
+          allLines: "כל הקווים",
+          later: "מאוחר יותר",
+          loadFailed: "לא הצלחתי לטעון את זה. אפשר לנסות שוב.",
           updated: (minutes) => `עודכן לפני ${minutes} דק׳`,
           updatedAt: (time) => `עודכן ב־${time}`,
           cancelled: "בוטל",
@@ -525,6 +561,13 @@
           livePaused: "The board stopped updating after 15 minutes.",
           refreshFailed: "The last update failed; trying again.",
           refresh: "Refresh the board",
+          boardKind: "Board",
+          liveChip: "Live",
+          plannedChip: "Planned",
+          lines: "Lines",
+          allLines: "All lines",
+          later: "Later",
+          loadFailed: "Couldn't load that. You can try again.",
           updated: (minutes) => `updated ${minutes} min ago`,
           updatedAt: (time) => `Updated at ${time}`,
           cancelled: "Cancelled",
@@ -935,6 +978,7 @@
               .join(" · "),
           ),
         );
+        parts.push(...boardControls(data));
         const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
         if (!groups.length) {
           parts.push(el("p", "empty", words.noArrivals(data.window_minutes ?? 60)));
@@ -998,6 +1042,7 @@
               .join(" · "),
           ),
         );
+        parts.push(...boardControls(data));
         if (!data.departures.length) {
           parts.push(el("p", "empty", words.noDepartures));
           if (lang === "en" && data.note) {
@@ -1012,6 +1057,9 @@
         const shown =
           total > data.departures.length ? words.shown(data.departures.length, total) : "";
         parts.push(el("p", "note", [words.plannedNote, shown].filter(Boolean).join(" ")));
+        if (controls.args) {
+          parts.push(controlButton({ label: words.later, className: "more", onClick: later }));
+        }
         return parts;
       }
 
@@ -1080,6 +1128,156 @@
           return await window.openai.callTool(name, args);
         }
         return await request("tools/call", { name, arguments: args });
+      }
+
+      /** Drop the arguments that are not set. */
+      function defined(args) {
+        return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
+      }
+
+      /** The arguments that draw a board (live or planned) again from its data. */
+      function argsOf(data) {
+        if (Array.isArray(data?.departures) && data.stop?.stop_code) {
+          return defined({
+            stop_code: data.stop.stop_code,
+            planned: true,
+            date: data.date,
+            from_time: data.from,
+            line: data.filter?.line,
+            line_ref: data.filter?.line_ref,
+            language: data.view_language,
+          });
+        }
+        return boardArgs(data);
+      }
+
+      /** The public line numbers on a board, in the order they come. */
+      function linesOf(data) {
+        const rows = Array.isArray(data?.departures) ? data.departures : (data?.lines ?? []);
+        return [...new Set(rows.map((row) => String(row.line_number ?? "")).filter(Boolean))];
+      }
+
+      /** Keep the controls in step with a board just drawn; a new board from the model starts them over. */
+      function updateControls(data, keep) {
+        controls.args = canCallTools ? argsOf(data) : undefined;
+        controls.failed = false;
+        const lines = linesOf(data);
+        if (!keep) {
+          controls.allLines = lines;
+        } else if (!controls.args?.line && !controls.args?.line_ref) {
+          controls.allLines = [...new Set([...controls.allLines, ...lines])];
+        }
+      }
+
+      /** Draw the board for other arguments, from inside the view (no new chat message). */
+      async function showBoard(args) {
+        if (controls.busy) {
+          return;
+        }
+        controls.busy = true;
+        app.setAttribute("aria-busy", "true");
+        try {
+          const result = await callTool("refresh_stop_board", defined(args));
+          if (!result || result.isError || !argsOf(resultData(result))) {
+            throw new Error("load failed");
+          }
+          controls.busy = false;
+          render(result, false, true);
+        } catch {
+          controls.busy = false;
+          controls.failed = true;
+          render(lastResult, true);
+        } finally {
+          app.removeAttribute("aria-busy");
+        }
+      }
+
+      /** A button of the controls; `pressed` makes it a toggle. */
+      function controlButton({ label, className, pressed, onClick }) {
+        const button = el("button", className, label);
+        button.type = "button";
+        if (pressed !== undefined) {
+          button.setAttribute("aria-pressed", String(pressed));
+        }
+        button.addEventListener("click", () => void onClick());
+        return button;
+      }
+
+      /** The planned timetable from where this page of it ends. */
+      async function later() {
+        const data = resultData(lastResult);
+        const last = data?.departures?.at(-1);
+        const end = minutesOf(last?.time ?? data?.to);
+        if (end === undefined) {
+          return;
+        }
+        let date = data.date;
+        if (last?.next_day || (!last && minutesOf(data.to) < minutesOf(data.from))) {
+          const day = new Date(`${data.date}T12:00:00Z`);
+          day.setUTCDate(day.getUTCDate() + 1);
+          date = day.toISOString().slice(0, 10);
+        }
+        const next = (end + 1) % 1440;
+        const time = `${String(Math.floor(next / 60)).padStart(2, "0")}:${String(next % 60).padStart(2, "0")}`;
+        await showBoard({ ...controls.args, planned: true, date, from_time: time });
+      }
+
+      /** The controls over a board: live or planned, and a chip for each line. */
+      function boardControls(data) {
+        if (!controls.args) {
+          return [];
+        }
+        const args = controls.args;
+        const planned = args.planned === true;
+        const base = { stop_code: args.stop_code, language: args.language };
+        const kind = el("div", "chips");
+        kind.setAttribute("role", "group");
+        kind.setAttribute("aria-label", words.boardKind);
+        kind.append(
+          controlButton({
+            label: words.liveChip,
+            className: "chip",
+            pressed: !planned,
+            onClick: () => showBoard({ ...base, line: args.line, line_ref: args.line_ref }),
+          }),
+          controlButton({
+            label: words.plannedChip,
+            className: "chip",
+            pressed: planned,
+            onClick: () =>
+              showBoard({ ...base, planned: true, line: args.line, line_ref: args.line_ref }),
+          }),
+        );
+        const parts = [kind];
+        const lines = controls.allLines.length ? controls.allLines : linesOf(data);
+        if (lines.length > 1 || args.line || args.line_ref) {
+          const keep = planned ? { planned: true, date: args.date, from_time: args.from_time } : {};
+          const chips = el("div", "chips");
+          chips.setAttribute("role", "group");
+          chips.setAttribute("aria-label", words.lines);
+          const all = !args.line && !args.line_ref;
+          chips.append(
+            controlButton({
+              label: words.allLines,
+              className: "chip",
+              pressed: all,
+              onClick: () => showBoard({ ...base, ...keep }),
+            }),
+            ...lines.map((line) =>
+              controlButton({
+                label: line,
+                className: "chip",
+                pressed: args.line === line,
+                onClick: () => showBoard({ ...base, ...keep, line }),
+              }),
+            ),
+          );
+          parts.push(chips);
+        }
+        if (controls.failed) {
+          parts.push(el("p", "note", words.loadFailed));
+        }
+        return parts;
       }
 
       /** Start keeping a newly shown live board up to date (nothing for other results). */
@@ -1361,11 +1559,13 @@
        * Show a tool result. A new result from the model starts the live
        * updates again; `again` redraws (an update, a new language or theme).
        */
-      function render(result, again = false) {
+      function render(result, again = false, fromControls = false) {
         lastResult = result;
         const data = resultData(result);
-        const focused = document.activeElement?.closest?.("button")?.className;
+        const focused = document.activeElement?.closest?.("button");
+        const focusedLabel = focused?.textContent;
         if (!again) {
+          updateControls(data, fromControls);
           startLive(data);
         }
         app.replaceChildren();
@@ -1385,7 +1585,11 @@
         }
         // An update must not take the keyboard away from the button the reader was on.
         if (focused) {
-          app.querySelector(`button.${focused.split(" ").join(".")}`)?.focus();
+          const same = [...app.querySelectorAll("button")].find(
+            (button) =>
+              button.className === focused.className && button.textContent === focusedLabel,
+          );
+          (same ?? app.querySelector(`button.${focused.className.split(" ").join(".")}`))?.focus();
         }
         reportSize();
       }
