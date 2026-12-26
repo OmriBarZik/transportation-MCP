@@ -122,8 +122,10 @@ export type FormatVisitProps = {
   now: Date;
   stop?: Stop;
   plannedTime?: Date;
-  /** Show when the vehicle's position was recorded (estimated ETAs, whose age matters). */
-  showRecordedAt?: boolean;
+  /** The answer is an estimate: trust says so, and recorded_at shows each position's time. */
+  estimated?: boolean;
+  /** When the source answered: the data age of a visit with no report time of its own. */
+  responseTime: Date;
 };
 
 export type TimeWindowProps = { date?: string; fromTime?: string; hours?: number };

@@ -15,6 +15,7 @@ import { StrideClient } from "./sources/stride.ts";
 import { Cache, jsonSize } from "./util/cache.ts";
 import { delayMinutes, isCancelled, matchPlanned, plannedWindow } from "./live-delay.ts";
 import { haversine } from "./util/geo.ts";
+import { TRUST_NOTE, arrivalTrust, dataAgeSeconds } from "./trust.ts";
 import {
   israelDate,
   israelLocalToUtc,
@@ -468,7 +469,8 @@ export class TransitService {
             now,
             stop,
             plannedTime: plannedTrains.get(visit),
-            showRecordedAt: estimated,
+            estimated,
+            responseTime: result.responseTime,
           }),
         );
       }
@@ -480,14 +482,20 @@ export class TransitService {
       now: toIsraelIso(now),
       source: result.provider,
       source_timestamp: toIsraelIso(result.responseTime),
+      data_age_seconds: Math.max(
+        0,
+        Math.round((now.getTime() - result.responseTime.getTime()) / 1000),
+      ),
       estimated: estimated || undefined,
       window_minutes: maxMinutes,
       filter: filtered ? compact({ line: args.line, line_ref: args.line_ref }) : undefined,
       total_arrivals: visits.length,
       lines: [...groups.values()].map((group) => ({ ...group.info, arrivals: group.arrivals })),
       note: visits.length
-        ? (result.note ??
-          "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now; 'planned' and 'delay_minutes' compare with the timetable when known. cancelled: true marks a run the operator cancelled, shown at its planned time. Vehicles with no live tracking may be missing; compare with get_stop_schedule.")
+        ? `${
+            result.note ??
+            "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now; 'planned' and 'delay_minutes' compare with the timetable when known. cancelled: true marks a run the operator cancelled, shown at its planned time. Vehicles with no live tracking may be missing; compare with get_stop_schedule."
+          } ${TRUST_NOTE}`
         : `No live arrivals${filtered ? " for this line" : ""} in the next ${maxMinutes} minutes. The line may not serve this stop, may not be running now, or the vehicle may not be transmitting. Check get_stop_schedule for planned times.`,
     });
   }
@@ -582,7 +590,8 @@ export class TransitService {
     now,
     stop,
     plannedTime,
-    showRecordedAt = false,
+    estimated = false,
+    responseTime,
   }: FormatVisitProps): JsonObject {
     const expected = arrivalTime(visit) ?? now;
     const planned = visit.aimedArrival ?? plannedTime;
@@ -592,6 +601,7 @@ export class TransitService {
         ? Math.round(haversine({ from: visit.vehicleLocation, to: stop }))
         : undefined;
     const hasRouteDistance = visit.distanceFromStopMeters !== undefined;
+    const trust = arrivalTrust({ visit, estimated });
     return compact({
       minutes: Math.max(0, Math.round(minutesBetween({ from: now, to: expected }))),
       eta: toIsraelHHMM(expected),
@@ -602,6 +612,9 @@ export class TransitService {
           ? delayMinutes({ expected: visit.expectedArrival, planned })
           : undefined,
       cancelled: cancelled || undefined,
+      trust,
+      data_age_seconds:
+        trust === "planned" ? undefined : dataAgeSeconds({ visit, responseTime, now }),
       platform: visit.platform,
       trip_departed_origin_at: visit.originAimedDeparture
         ? toIsraelHHMM(visit.originAimedDeparture)
@@ -612,7 +625,7 @@ export class TransitService {
       straight_line_distance_m: hasRouteDistance ? undefined : straightLine,
       trip_ref: visit.tripRef,
       status: visit.status,
-      recorded_at: showRecordedAt && visit.recordedAt ? toIsraelHHMM(visit.recordedAt) : undefined,
+      recorded_at: estimated && visit.recordedAt ? toIsraelHHMM(visit.recordedAt) : undefined,
     });
   }
 
@@ -740,6 +753,7 @@ export class TransitService {
       from: toIsraelHHMM(window.from),
       to: toIsraelHHMM(window.to),
       source: "MOT GTFS planned timetable",
+      trust: "planned",
       count: departures.length,
       departures: departures.slice(0, limit),
       truncated: departures.length > limit ? true : undefined,

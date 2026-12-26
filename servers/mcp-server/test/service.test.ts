@@ -176,13 +176,24 @@ test("TransitService.getStopArrivals marks Stride estimates and shows when each 
   const estimated = new TransitService({ config, gtfs: makeGtfs(), realtime: estimating });
   const result = await estimated.getStopArrivals({ stop_code: "21472" });
   expect(result.estimated).toBe(true);
-  expect(result.note).toBe("estimated from positions");
+  expect(String(result.note)).toStartWith("estimated from positions ");
   const [firstArrival] = rows(rows(result.lines)[0]?.arrivals);
   expect(firstArrival?.recorded_at).toMatch(/^\d{2}:\d{2}$/);
+  expect(firstArrival).toMatchObject({ trust: "estimated" });
+  expect(Number(firstArrival?.data_age_seconds)).toBeGreaterThanOrEqual(175);
   // Live SIRI answers carry neither.
   const live = await service.getStopArrivals({ stop_code: "21472" });
   expect(live.estimated).toBeUndefined();
   expect(rows(rows(live.lines)[0]?.arrivals)[0]?.recorded_at).toBeUndefined();
+});
+
+test("TransitService.getStopArrivals says how far to trust each live arrival and the whole answer", async () => {
+  const result = await service.getStopArrivals({ stop_code: "21472" });
+  const arrivals = rows(result.lines).flatMap((line) => rows(line.arrivals));
+  expect(arrivals.map((arrival) => arrival.trust)).toEqual(arrivals.map(() => "live"));
+  expect(arrivals.filter((arrival) => typeof arrival.data_age_seconds !== "number")).toEqual([]);
+  expect(typeof result.data_age_seconds).toBe("number");
+  expect(String(result.note)).toContain("trust");
 });
 
 test("TransitService.getStopArrivals rejects unknown stops in tools that need GTFS", async () => {
