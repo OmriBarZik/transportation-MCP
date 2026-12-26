@@ -499,9 +499,6 @@
           livePaused: "הלוח הפסיק להתעדכן אחרי 15 דקות.",
           refreshFailed: "העדכון האחרון נכשל, מנסה שוב.",
           refresh: "לרענן את הלוח",
-          boardKind: "סוג הלוח",
-          liveChip: "בזמן אמת",
-          plannedChip: "מתוכנן",
           lines: "קווים",
           allLines: "כל הקווים",
           later: "מאוחר יותר",
@@ -561,9 +558,6 @@
           livePaused: "The board stopped updating after 15 minutes.",
           refreshFailed: "The last update failed; trying again.",
           refresh: "Refresh the board",
-          boardKind: "Board",
-          liveChip: "Live",
-          plannedChip: "Planned",
           lines: "Lines",
           allLines: "All lines",
           later: "Later",
@@ -1222,7 +1216,7 @@
         await showBoard({ ...controls.args, planned: true, date, from_time: time });
       }
 
-      /** The controls over a board: live or planned, and a chip for each line. */
+      /** The controls over a board: a chip for each line. */
       function boardControls(data) {
         if (!controls.args) {
           return [];
@@ -1230,25 +1224,8 @@
         const args = controls.args;
         const planned = args.planned === true;
         const base = { stop_code: args.stop_code, language: args.language };
-        const kind = el("div", "chips");
-        kind.setAttribute("role", "group");
-        kind.setAttribute("aria-label", words.boardKind);
-        kind.append(
-          controlButton({
-            label: words.liveChip,
-            className: "chip",
-            pressed: !planned,
-            onClick: () => showBoard({ ...base, line: args.line, line_ref: args.line_ref }),
-          }),
-          controlButton({
-            label: words.plannedChip,
-            className: "chip",
-            pressed: planned,
-            onClick: () =>
-              showBoard({ ...base, planned: true, line: args.line, line_ref: args.line_ref }),
-          }),
-        );
-        const parts = [kind];
+        // No live/planned switch: a live board already shows the real time, and the timetable where there is none.
+        const parts = [];
         const lines = controls.allLines.length ? controls.allLines : linesOf(data);
         if (lines.length > 1 || args.line || args.line_ref) {
           const keep = planned ? { planned: true, date: args.date, from_time: args.from_time } : {};
