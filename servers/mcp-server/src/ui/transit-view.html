@@ -280,6 +280,10 @@
       .scale-cell {
         padding-block-end: 0.375rem;
       }
+      .pager {
+        display: flex;
+        gap: 0.5rem;
+      }
       .more {
         display: inline-grid;
         place-items: center;
@@ -571,6 +575,7 @@
           lines: "קווים",
           allLines: "כל הקווים",
           later: "מאוחר יותר",
+          earlier: "מוקדם יותר",
           loading: "טוען…",
           loadFailed: "לא הצלחתי לטעון את זה. אפשר לנסות שוב.",
           toward: (name) => `אל ${name}`,
@@ -633,6 +638,7 @@
           lines: "Lines",
           allLines: "All lines",
           later: "Later",
+          earlier: "Earlier",
           loading: "Loading…",
           loadFailed: "Couldn't load that. You can try again.",
           toward: (name) => `to ${name}`,
@@ -1142,7 +1148,14 @@
           total > data.departures.length ? words.shown(data.departures.length, total) : "";
         parts.push(el("p", "note", [words.plannedNote, shown].filter(Boolean).join(" ")));
         if (controls.args) {
-          parts.push(
+          const pager = el("div", "pager");
+          pager.append(
+            controlButton({
+              label: words.earlier,
+              className: "more",
+              onClick: earlier,
+              loadingLabel: words.loading,
+            }),
             controlButton({
               label: words.later,
               className: "more",
@@ -1150,6 +1163,7 @@
               loadingLabel: words.loading,
             }),
           );
+          parts.push(pager);
         }
         return parts;
       }
@@ -1322,15 +1336,41 @@
         if (end === undefined) {
           return;
         }
-        let date = data.date;
-        if (last?.next_day || (!last && minutesOf(data.to) < minutesOf(data.from))) {
-          const day = new Date(`${data.date}T12:00:00Z`);
-          day.setUTCDate(day.getUTCDate() + 1);
-          date = day.toISOString().slice(0, 10);
+        const nextDay = last?.next_day || (!last && minutesOf(data.to) < minutesOf(data.from));
+        await showBoard({
+          ...controls.args,
+          planned: true,
+          date: nextDay ? dayAfter(data.date, 1) : data.date,
+          from_time: clockText((end + 1) % 1440),
+        });
+      }
+
+      /** The two hours of the planned timetable before this page, back into yesterday if needed. */
+      async function earlier() {
+        const data = resultData(lastResult);
+        const start = minutesOf(data?.from);
+        if (start === undefined) {
+          return;
         }
-        const next = (end + 1) % 1440;
-        const time = `${String(Math.floor(next / 60)).padStart(2, "0")}:${String(next % 60).padStart(2, "0")}`;
-        await showBoard({ ...controls.args, planned: true, date, from_time: time });
+        const from = start - 120;
+        await showBoard({
+          ...controls.args,
+          planned: true,
+          date: from < 0 ? dayAfter(data.date, -1) : data.date,
+          from_time: clockText((from + 1440) % 1440),
+        });
+      }
+
+      /** "HH:MM" of minutes since midnight. */
+      function clockText(minutes) {
+        return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+      }
+
+      /** The date (YYYY-MM-DD) some days after another. */
+      function dayAfter(date, days) {
+        const day = new Date(`${date}T12:00:00Z`);
+        day.setUTCDate(day.getUTCDate() + days);
+        return day.toISOString().slice(0, 10);
       }
 
       /** Fade an edge of the chip row only while a chip is hidden past it. */

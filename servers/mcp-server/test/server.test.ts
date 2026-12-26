@@ -178,7 +178,8 @@ test("server serves the view as a self-contained MCP Apps resource that declares
   expect(html).toContain('"https://tile.openstreetmap.org"');
   expect(html).toContain("© OpenStreetMap contributors");
   expect(html).toContain("Show all (");
-  // Small enough to send with every view: two languages and the live updates, no images.
+  // A guard against the page growing by accident, not a host limit: hosts read it once per
+  // conversation. Two languages, the live updates and the board controls; no images.
   expect(html.length).toBeLessThan(64 * 1024);
 });
 

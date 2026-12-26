@@ -1,4 +1,4 @@
-import TRANSIT_VIEW_HTML from "./transit-view.html" with { type: "text" };
+import TRANSIT_VIEW_HTML from "../../dist/transit-view.html" with { type: "text" };
 import { colorCss, fontFaceCss, loadFonts } from "@transit/brand";
 import type { ReadResourceResult, Resource } from "@modelcontextprotocol/sdk/types.js";
 
@@ -11,6 +11,13 @@ const FONTS_MARK = "/* @font-face */";
 /** Where the page keeps the website's colours, light and dark (by the host's theme). */
 const COLORS_MARK = "/* @colors */";
 const fonts = await loadFonts();
+
+/**
+ * The page as sent: src/ui/transit-view.html minified by Bun's minifier in a
+ * build step (scripts/build-view.ts, run before start, build and the tests).
+ * The server only embeds the result.
+ */
+const PAGE = TRANSIT_VIEW_HTML;
 
 export const TRANSIT_VIEW_URI = "ui://israel-transit/transit-view.html";
 
@@ -47,10 +54,7 @@ export function transitViewResource(siteOrigin: string | undefined): Resource {
  */
 export function transitViewHtml(siteOrigin: string | undefined): string {
   const faces = siteOrigin === undefined ? "" : fontFaceCss({ origin: siteOrigin, fonts });
-  return TRANSIT_VIEW_HTML.replace(FONTS_MARK, faces).replace(
-    COLORS_MARK,
-    colorCss({ dark: "attribute" }),
-  );
+  return PAGE.replace(FONTS_MARK, faces).replace(COLORS_MARK, colorCss({ dark: "attribute" }));
 }
 
 /** `resources/read` for the view. */
