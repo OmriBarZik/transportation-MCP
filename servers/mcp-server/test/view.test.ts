@@ -72,9 +72,10 @@ test("view and website take their colours from the same palette, light and dark"
 test("view speaks Hebrew right to left and English left to right", () => {
   const html = transitViewHtml(undefined);
   expect(html).toContain('<html lang="he" dir="rtl">');
-  expect(html).toContain('root.dir = lang === "he" ? "rtl" : "ltr";');
-  expect(html).toContain('live: "הגעות בזמן אמת"');
-  expect(html).toContain('live: "Live arrivals"');
+  // The page is sent minified.
+  expect(html).toContain('root.dir=lang==="he"?"rtl":"ltr"');
+  expect(html).toContain('live:"הגעות בזמן אמת"');
+  expect(html).toContain('live:"Live arrivals"');
 });
 
 test.each(["show_stop_view", "show_line_map"])(
@@ -87,3 +88,11 @@ test.each(["show_stop_view", "show_line_map"])(
     expect(transitViewHtml(undefined)).toContain("setLanguage(data.view_language)");
   },
 );
+
+test("view page is sent minified, and its script still parses", () => {
+  const html = transitViewHtml(undefined);
+  const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));
+  expect(html).not.toContain("/**");
+  expect(script.split("\n").length).toBeLessThan(5);
+  expect(() => new Bun.Transpiler({ loader: "js" }).scan(script)).not.toThrow();
+});

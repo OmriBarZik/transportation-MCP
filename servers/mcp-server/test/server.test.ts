@@ -180,7 +180,7 @@ test("server serves the view as a self-contained MCP Apps resource that declares
   expect(html).toContain("Show all (");
   // A guard against the page growing by accident, not a host limit: hosts read it once per
   // conversation. Two languages, the live updates and the board controls; no images.
-  expect(html.length).toBeLessThan(72 * 1024);
+  expect(html.length).toBeLessThan(64 * 1024);
 });
 
 test("defineTool keeps the text result of a view tool and adds structured data with a GeoJSON map", async () => {

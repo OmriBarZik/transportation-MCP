@@ -12,6 +12,45 @@ const FONTS_MARK = "/* @font-face */";
 const COLORS_MARK = "/* @colors */";
 const fonts = await loadFonts();
 
+/** A CSS comment, except the two marks the page fills in. */
+const CSS_COMMENT = /\/\*(?! @font-face \*\/| @colors \*\/)[\s\S]*?\*\//g;
+
+/** HTML without its indentation. */
+function outdent(text: string): string {
+  return text.replace(/\n\s+/g, "\n");
+}
+
+/**
+ * The page as sent: its script and styles minified in this process (no build
+ * step, no child process), with comments and indentation gone. About two
+ * thirds of the source size; the source stays readable.
+ */
+function minifyPage(html: string): string {
+  const scriptStart = html.indexOf("<script>") + "<script>".length;
+  const scriptEnd = html.indexOf("</script>");
+  const script = new Bun.Transpiler({ loader: "js", minifyWhitespace: true }).transformSync(
+    html.slice(scriptStart, scriptEnd),
+  );
+  const styleStart = html.indexOf("<style>") + "<style>".length;
+  const styleEnd = html.indexOf("</style>");
+  const style = html
+    .slice(styleStart, styleEnd)
+    .replace(CSS_COMMENT, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s*([{};,])\s*/g, "$1")
+    .replace(/:\s+/g, ":")
+    .trim();
+  return [
+    outdent(html.slice(0, styleStart)),
+    style,
+    outdent(html.slice(styleEnd, scriptStart)),
+    script,
+    outdent(html.slice(scriptEnd)),
+  ].join("");
+}
+
+const PAGE = minifyPage(TRANSIT_VIEW_HTML);
+
 export const TRANSIT_VIEW_URI = "ui://israel-transit/transit-view.html";
 
 /**
@@ -47,10 +86,7 @@ export function transitViewResource(siteOrigin: string | undefined): Resource {
  */
 export function transitViewHtml(siteOrigin: string | undefined): string {
   const faces = siteOrigin === undefined ? "" : fontFaceCss({ origin: siteOrigin, fonts });
-  return TRANSIT_VIEW_HTML.replace(FONTS_MARK, faces).replace(
-    COLORS_MARK,
-    colorCss({ dark: "attribute" }),
-  );
+  return PAGE.replace(FONTS_MARK, faces).replace(COLORS_MARK, colorCss({ dark: "attribute" }));
 }
 
 /** `resources/read` for the view. */
