@@ -14,24 +14,26 @@ Examples of what an agent can now answer:
 
 ## Tools
 
-| Tool                      | What it returns                                                                                                            | Source                              |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                                        | MOT GTFS (local index)              |
-| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                                             | GTFS                                |
-| `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, live GPS position, optional line filter                | **SIRI-SM** (MOT direct or curlbus) |
-| `get_stop_schedule`       | Planned departures at a stop for any date/time window                                                                      | GTFS                                |
-| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                                         | GTFS                                |
-| `search_lines`            | Lines by number / operator / origin-destination text / mode                                                                | GTFS (local index)                  |
-| `get_line_stops`          | Ordered stops of a line with planned minutes from start                                                                    | GTFS                                |
-| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                                   | GTFS                                |
-| `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                                 | SIRI archive (Stride)               |
-| `get_service_alerts`      | Current disruptions (detours, closed stops, works). Listed only when the alerts feed is configured                         | MOT service alerts (GTFS-RT)        |
-| `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                                             | GTFS                                |
-| `get_data_sources_status` | Feed freshness and active real-time provider                                                                               | –                                   |
-| `show_stop_view`          | Shows a stop's live or planned timetable as a view (MCP Apps / Codex), once, after the text answer to a timetable question | Same as arrivals / schedule         |
-| `show_line_map`           | Shows a line's stops on a map. Only when the user asks to see it                                                           | GTFS                                |
+| Tool                      | What it returns                                                                                                                                                                                                                       | Source                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                                                                                                                                                   | MOT GTFS (local index)              |
+| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                                                                                                                                                        | GTFS                                |
+| `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, GPS position, how far to trust each one (`trust`, `data_age_seconds`); filter by line or by `to_stop` (only what goes on there, with the time it gets there)      | **SIRI-SM** (MOT direct or curlbus) |
+| `get_stop_schedule`       | Planned departures at a stop for any date/time window; `to_stop` keeps the trips that go on there                                                                                                                                     | GTFS                                |
+| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                                                                                                                                                    | GTFS                                |
+| `search_lines`            | Lines by number / operator / origin-destination text / mode                                                                                                                                                                           | GTFS (local index)                  |
+| `get_line_stops`          | Ordered stops of a line with planned minutes from start                                                                                                                                                                               | GTFS                                |
+| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                                                                                                                                              | GTFS                                |
+| `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                                                                                                                                            | SIRI archive (Stride)               |
+| `get_service_alerts`      | Current disruptions (detours, closed stops, works). Listed only when the alerts feed is configured                                                                                                                                    | MOT service alerts (GTFS-RT)        |
+| `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                                                                                                                                                        | GTFS                                |
+| `get_data_sources_status` | Feed freshness and active real-time provider                                                                                                                                                                                          | –                                   |
+| `show_stop_view`          | Shows a stop's live or planned timetable as a view (MCP Apps / Codex), once, after the text answer to a timetable question. A live board updates itself every 30 s for 15 min; its controls switch live/planned, line and later times | Same as arrivals / schedule         |
+| `show_line_map`           | Shows a line's stops on a map. Only when the user asks to see it                                                                                                                                                                      | GTFS                                |
 
-Also provided: resource `israel-transit://data-sources` (what the data is and where it comes from) and prompts `when-is-my-bus` and `plan-trip`.
+The view refreshes and redraws itself through `refresh_stop_board`, a tool only the view may call (MCP Apps visibility `app`), so hosts don't offer it to the model.
+
+Also provided: resource `israel-transit://data-sources` (what the data is and where it comes from), prompts `when-is-my-bus` and `plan-trip`, and an agent skill, [`skills/israel-transit/SKILL.md`](skills/israel-transit/SKILL.md), that teaches assistants to use the tools.
 
 All times are Israel local time (`Asia/Jerusalem`), returned both as `HH:MM` and ISO 8601 with offset.
 
@@ -262,7 +264,21 @@ bun fmt           # format everything (TS, JSON, YAML, Markdown)
 bun run build     # bun compile --trim for every server (dist/)
 bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
+bun run evals     # by hand only: asks a model 30 rider questions through the tools and scores the runs (see below)
 ```
+
+### Evals (by hand, never in CI)
+
+`servers/mcp-server/scripts/evals.ts` asks Claude 30 rider questions, 15 in Hebrew and 15 in English, through the MCP server's tools. It scores how the model used them: which tools and arguments, the stop board shown once at the end, no route map unless asked, the answer in the rider's language, and saying so when the times are estimated. The checks never depend on live times. The cases are in `scripts/evals/cases.ts` and the grader is in `scripts/evals/grade.ts`, with tests in `test/evals.test.ts`. Each run calls the model and costs API usage, so it runs only when someone starts it.
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+bun run evals                                   # against http://127.0.0.1:3000/mcp, claude-opus-5-6 at effort medium
+bun --filter israel-transit-mcp evals -- --url https://transit.omribarzik.com/mcp --skill   # with the agent skill
+# other flags: --model, --effort, --only <id,id>, --max-turns, --json, --dry-run (lists cases and tools, calls no model)
+```
+
+Comparing a run with `--skill` and one without shows what the skill adds. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
 
 CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
 
