@@ -16,6 +16,11 @@ export type ToolDefinition<Input extends object> = {
    * after the text answer to a timetable question, or when the user asks to see it.
    */
   view?: boolean;
+  /**
+   * Only the view may call it (MCP Apps visibility "app"): hosts leave it out
+   * of the model's tools. Used for the view's own refreshes.
+   */
+  appOnly?: boolean;
   /** Whether the tool is offered on this server (e.g. only once its data source is configured). Default: always. */
   enabled?: (service: TransitService) => boolean;
   run: (call: RunProps<Input>) => Promise<unknown>;
@@ -24,6 +29,8 @@ export type ToolDefinition<Input extends object> = {
 /** A registered tool, with its input type erased so tools of any shape fit in one list. */
 export type TransitTool = {
   listing: Tool;
+  /** Only the view calls it; hosts hide it from the model, and lists for assistants leave it out. */
+  appOnly: boolean;
   enabled: (service: TransitService) => boolean;
   call: (call: CallProps) => Promise<CallToolResult>;
 };

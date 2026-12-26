@@ -620,8 +620,10 @@ test("website llms.txt describes the server for agents, from the configured addr
   expect(headings.filter((heading) => !text.includes(`\n${heading}\n`))).toEqual([]);
 });
 
-test("llms.txt lists exactly the MCP server's tools", () => {
-  expect(LLMS_TOOLS.map(([name]) => name)).toEqual(TOOLS.map((tool) => tool.listing.name));
+test("llms.txt lists exactly the MCP server's tools that assistants may call", () => {
+  expect(LLMS_TOOLS.map(([name]) => name)).toEqual(
+    TOOLS.filter((tool) => !tool.appOnly).map((tool) => tool.listing.name),
+  );
 });
 
 test("website security.txt follows RFC 9116, with no personal address", async () => {

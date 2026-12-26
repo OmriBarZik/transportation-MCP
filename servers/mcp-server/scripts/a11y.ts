@@ -33,7 +33,8 @@ async function viewPage({ fixture, language, scheme }: ViewPageProps): Promise<R
   );
   const html = transitViewHtml(undefined).replace(
     "<script>",
-    `<script>window.openai = ${host};</script>\n<script>`,
+    // callTool lets a live board draw its "updates every 30 seconds" line, which axe checks too.
+    `<script>window.openai = ${host}; window.openai.callTool = async () => ({ structuredContent: window.openai.toolOutput });</script>\n<script>`,
   );
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }

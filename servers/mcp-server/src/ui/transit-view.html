@@ -430,6 +430,22 @@
       const ROW_LIMIT = 6;
       const STOP_LIMIT = 8;
       const TILE_URL = "https://tile.openstreetmap.org";
+      /** A live board asks for fresh times every 30 s, waits longer after failures, and stops after 15 min. */
+      const REFRESH_MS = 30_000;
+      const LIVE_FOR_MS = 15 * 60_000;
+      const MAX_WAIT_MS = 5 * 60_000;
+      /** Whether the host lets the view call the server's tools (MCP Apps serverTools, or the Apps SDK). */
+      let canCallTools = false;
+      const live = {
+        args: undefined,
+        since: 0,
+        failures: 0,
+        timer: 0,
+        paused: false,
+        waiting: false,
+      };
+      /** Lists the reader opened with "Show all", kept open when the board updates. */
+      const expandedLists = new Set();
 
       /** Every word the view shows, in Hebrew and English. */
       const WORDS = {
@@ -450,6 +466,10 @@
             old: "ישן, לא לסמוך",
             planned: "לפי לוח הזמנים",
           },
+          liveEvery: "הלוח מתעדכן כל 30 שניות.",
+          livePaused: "הלוח הפסיק להתעדכן אחרי 15 דקות.",
+          refreshFailed: "העדכון האחרון נכשל, מנסה שוב.",
+          refresh: "לרענן את הלוח",
           updated: (minutes) => `עודכן לפני ${minutes} דק׳`,
           updatedAt: (time) => `עודכן ב־${time}`,
           cancelled: "בוטל",
@@ -501,6 +521,10 @@
             old: "Old, don't rely on it",
             planned: "Timetable only",
           },
+          liveEvery: "The board updates every 30 seconds.",
+          livePaused: "The board stopped updating after 15 minutes.",
+          refreshFailed: "The last update failed; trying again.",
+          refresh: "Refresh the board",
           updated: (minutes) => `updated ${minutes} min ago`,
           updatedAt: (time) => `Updated at ${time}`,
           cancelled: "Cancelled",
@@ -686,7 +710,7 @@
         const wrapper = el("div");
         const toggle = el("button", "more");
         toggle.type = "button";
-        let expanded = false;
+        let expanded = expandedLists.has(selector);
         const update = () => {
           items.forEach((item, index) => {
             item.hidden = !expanded && index >= limit;
@@ -697,6 +721,11 @@
         };
         toggle.addEventListener("click", () => {
           expanded = !expanded;
+          if (expanded) {
+            expandedLists.add(selector);
+          } else {
+            expandedLists.delete(selector);
+          }
           update();
         });
         wrapper.append(node, toggle);
@@ -912,6 +941,7 @@
           if (lang === "en" && data.note) {
             parts.push(el("p", "note", data.note));
           }
+          parts.push(...liveStatus());
           return parts;
         }
         groups.sort((first, second) => first.arrivals[0].minutes - second.arrivals[0].minutes);
@@ -924,6 +954,7 @@
           source ? `${words.source}: ${ltr(source)}.` : "",
         ];
         parts.push(el("p", "note", note.filter(Boolean).join(" ")));
+        parts.push(...liveStatus());
         return parts;
       }
 
@@ -1028,6 +1059,102 @@
         parts.push(collapsible(list, "li", STOP_LIMIT));
         return parts;
       }
+
+      /** The arguments that redraw a live board from its data; undefined for anything else. */
+      function boardArgs(data) {
+        if (!data || !Array.isArray(data.lines) || !data.stop?.stop_code) {
+          return undefined;
+        }
+        const args = {
+          stop_code: data.stop.stop_code,
+          line: data.filter?.line,
+          line_ref: data.filter?.line_ref,
+          language: data.view_language,
+        };
+        return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
+      }
+
+      /** Call one of the server's tools: through the Apps SDK, else through the host (MCP Apps). */
+      async function callTool(name, args) {
+        if (typeof window.openai?.callTool === "function") {
+          return await window.openai.callTool(name, args);
+        }
+        return await request("tools/call", { name, arguments: args });
+      }
+
+      /** Start keeping a newly shown live board up to date (nothing for other results). */
+      function startLive(data) {
+        clearTimeout(live.timer);
+        live.args = boardArgs(data);
+        live.since = Date.now();
+        live.failures = 0;
+        live.paused = false;
+        scheduleRefresh();
+      }
+
+      /**
+       * Plan the board's next update: 30 s, doubled after each failure up to 5
+       * minutes. After 15 minutes it stops and says so, with a button to go on.
+       */
+      function scheduleRefresh() {
+        clearTimeout(live.timer);
+        if (!canCallTools || !live.args || live.paused) {
+          return;
+        }
+        if (Date.now() - live.since >= LIVE_FOR_MS) {
+          live.paused = true;
+          render(lastResult, true);
+          return;
+        }
+        const wait = Math.min(REFRESH_MS * 2 ** live.failures, MAX_WAIT_MS);
+        live.timer = setTimeout(() => void refresh(), wait);
+      }
+
+      /** Ask the server for fresh times. A board out of sight waits until it is seen again. */
+      async function refresh() {
+        if (document.hidden) {
+          live.waiting = true;
+          return;
+        }
+        live.waiting = false;
+        try {
+          const result = await callTool("refresh_stop_board", live.args);
+          if (!result || result.isError || !boardArgs(resultData(result))) {
+            throw new Error("refresh failed");
+          }
+          live.failures = 0;
+          render(result, true);
+        } catch {
+          live.failures += 1;
+          render(lastResult, true);
+        }
+        scheduleRefresh();
+      }
+
+      /** The line under a live board that says it updates itself, or that it stopped. */
+      function liveStatus() {
+        if (!canCallTools || !live.args) {
+          return [];
+        }
+        if (live.paused) {
+          const button = el("button", "more refresh", words.refresh);
+          button.type = "button";
+          button.addEventListener("click", () => {
+            live.since = Date.now();
+            live.failures = 0;
+            live.paused = false;
+            void refresh();
+          });
+          return [el("p", "note", words.livePaused), button];
+        }
+        return [el("p", "note", live.failures ? words.refreshFailed : words.liveEvery)];
+      }
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && live.waiting) {
+          void refresh();
+        }
+      });
 
       /** The body of the view for one tool result's data. */
       function renderData(data) {
@@ -1230,10 +1357,17 @@
         }
       }
 
-      /** Show a tool result (again, after the language or theme changed). */
-      function render(result) {
+      /**
+       * Show a tool result. A new result from the model starts the live
+       * updates again; `again` redraws (an update, a new language or theme).
+       */
+      function render(result, again = false) {
         lastResult = result;
         const data = resultData(result);
+        const focused = document.activeElement?.closest?.("button")?.className;
+        if (!again) {
+          startLive(data);
+        }
         app.replaceChildren();
         // The model passes the user's language; it wins over the app's setting.
         if (data?.view_language) {
@@ -1248,6 +1382,10 @@
         } else {
           app.append(...renderData(data));
           document.title = app.querySelector("h1")?.textContent || document.title;
+        }
+        // An update must not take the keyboard away from the button the reader was on.
+        if (focused) {
+          app.querySelector(`button.${focused.split(" ").join(".")}`)?.focus();
         }
         reportSize();
       }
@@ -1270,7 +1408,7 @@
           setLanguage(context.locale);
         }
         if (lastResult) {
-          render(lastResult);
+          render(lastResult, true);
         }
       }
 
@@ -1323,6 +1461,10 @@
           message.id !== undefined &&
           (message.method === "ui/resource-teardown" || message.method === "ping")
         ) {
+          if (message.method === "ui/resource-teardown") {
+            clearTimeout(live.timer);
+            live.args = undefined;
+          }
           post({ id: message.id, result: {} });
         }
       });
@@ -1335,6 +1477,7 @@
       setTheme();
 
       if (window.openai && window.openai.toolOutput) {
+        canCallTools = typeof window.openai.callTool === "function";
         render({ structuredContent: window.openai.toolOutput });
       } else if (window.parent !== window) {
         request("ui/initialize", {
@@ -1343,6 +1486,7 @@
           protocolVersion: "2026-01-26",
         })
           .then((result) => {
+            canCallTools = Boolean(result?.hostCapabilities?.serverTools);
             applyContext(result?.hostContext);
             post({ method: "ui/notifications/initialized", params: {} });
           })
