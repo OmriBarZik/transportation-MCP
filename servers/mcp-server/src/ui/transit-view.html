@@ -297,10 +297,7 @@
         background: var(--text);
         color: var(--page);
       }
-      /*
-       * The board's line chips: one row that scrolls sideways, as on the
-       * website, with an edge that fades only while a chip is hidden past it.
-       */
+      /* Line chips: one row that scrolls, as on the website; an edge fades while chips hide past it. */
       .chips {
         --before: 0px;
         --after: 0px;
@@ -334,11 +331,9 @@
       .chips.more-after {
         --after: 3.5rem;
       }
-      /* A keyboard reader sees every chip whole, and the focus ring. */
       .chips:focus-within {
         mask-image: none;
       }
-      /* A mouse can't swipe: it needs the bar. */
       @media (pointer: fine) {
         .chips {
           scrollbar-width: thin;
@@ -365,7 +360,7 @@
       [aria-busy="true"] button {
         cursor: progress;
       }
-      /* The button that was pressed, while its board loads: a turning ring before its label. */
+      /* A pressed button while its board loads. */
       button.loading {
         display: inline-flex;
         align-items: center;
@@ -519,7 +514,7 @@
     <script>
       "use strict";
       const app = document.getElementById("app");
-      /** Tells screen readers that the board is loading; outside the board, so a redraw keeps it. */
+      /** Says "loading" to screen readers; outside the board, so a redraw keeps it. */
       const status = document.getElementById("status");
       const root = document.documentElement;
       const pending = new Map();
@@ -1292,10 +1287,7 @@
         }
       }
 
-      /**
-       * A button of the controls; `pressed` makes it a toggle. Pressed, it shows
-       * that the board is loading (Later also says so), until the board redraws.
-       */
+      /** A control button; `pressed` makes it a toggle. It shows loading until the board redraws. */
       function controlButton({ label, className, pressed, onClick, loadingLabel }) {
         const button = el("button", className, label);
         button.type = "button";
@@ -1311,7 +1303,7 @@
           if (loadingLabel) {
             button.textContent = loadingLabel;
           }
-          // When nothing redraws the board (nothing to load), the button goes back as it was.
+          // Nothing redrew the board: the button goes back as it was.
           void Promise.resolve(onClick()).finally(() => {
             if (button.isConnected) {
               button.classList.remove("loading");
@@ -1353,10 +1345,7 @@
         row.classList.toggle("more-after", after > 1);
       }
 
-      /**
-       * Set up a freshly drawn chip row: back to where the reader had scrolled
-       * it, or else with the picked line in view, and its edges faded.
-       */
+      /** A new chip row: scrolled where it was, else to the picked line; edges faded. */
       function showChips({ row, scrollLeft }) {
         if (scrollLeft !== undefined) {
           row.scrollLeft = scrollLeft;
@@ -1365,7 +1354,6 @@
           const box = row.getBoundingClientRect();
           const item = picked?.getBoundingClientRect();
           if (item && (item.left < box.left || item.right > box.right)) {
-            // Leave a chip's width of room before it, so the reader sees there is more.
             row.scrollLeft +=
               root.dir === "rtl" ? item.right - box.right + 44 : item.left - box.left - 44;
           }
