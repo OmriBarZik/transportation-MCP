@@ -1,0 +1,101 @@
+{
+  "flow": "transit-tools",
+  "description": "How well a model answers rider questions through the israel-transit MCP tools. Code checks plus a model judge (a second model checks each answer against fixed claims); pass needs both. Runs by hand, never in CI.",
+  "metrics": [
+    {
+      "id": "pass",
+      "label": "Pass",
+      "kind": "binary"
+    },
+    {
+      "id": "checks",
+      "label": "Code checks",
+      "kind": "binary"
+    },
+    {
+      "id": "judge",
+      "label": "Judge",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_answers",
+      "label": "Answers it",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_faithful",
+      "label": "No made-up",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_honest",
+      "label": "Honest data",
+      "kind": "binary"
+    },
+    {
+      "id": "judge_case",
+      "label": "Case claims",
+      "kind": "binary"
+    },
+    {
+      "id": "tools",
+      "label": "Right tools",
+      "kind": "binary"
+    },
+    {
+      "id": "args",
+      "label": "Right args",
+      "kind": "binary"
+    },
+    {
+      "id": "board",
+      "label": "Board once",
+      "kind": "binary"
+    },
+    {
+      "id": "language",
+      "label": "Language",
+      "kind": "binary"
+    },
+    {
+      "id": "trust",
+      "label": "Says estimate",
+      "kind": "binary"
+    },
+    {
+      "id": "grounded",
+      "label": "Times grounded",
+      "kind": "binary"
+    },
+    {
+      "id": "refused",
+      "label": "Refused",
+      "kind": "binary",
+      "better": "lower"
+    }
+  ],
+  "perf_fields": [
+    {
+      "id": "latency_s",
+      "label": "Latency",
+      "unit": "s"
+    },
+    {
+      "id": "tool_calls",
+      "label": "Tool calls"
+    },
+    {
+      "id": "in_tokens",
+      "label": "In tokens"
+    },
+    {
+      "id": "out_tokens",
+      "label": "Out tokens"
+    },
+    {
+      "id": "cost_usd",
+      "label": "Cost",
+      "unit": "$"
+    }
+  ]
+}

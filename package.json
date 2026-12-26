@@ -18,7 +18,8 @@
     "build": "bun --filter './servers/*' build",
     "verify": "bun check && bun lint --max-warnings=0 && bun fmt --check && bun test",
     "a11y": "bun --filter website a11y && bun --filter israel-transit-mcp a11y",
-    "smoke": "bun --filter israel-transit-mcp smoke"
+    "smoke": "bun --filter israel-transit-mcp smoke",
+    "evals": "bun --filter israel-transit-mcp evals"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5"

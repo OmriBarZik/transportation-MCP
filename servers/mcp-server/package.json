@@ -20,7 +20,8 @@
     "build": "bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts src/sources/timetable-worker.ts --outfile dist/mcp-server",
     "test": "bun test",
     "smoke": "bun scripts/smoke.ts",
-    "a11y": "bun scripts/a11y.ts"
+    "a11y": "bun scripts/a11y.ts",
+    "evals": "bun scripts/evals.ts"
   },
   "dependencies": {
     "@transit/brand": "workspace:*",
@@ -32,6 +33,7 @@
     "lru-cache": "11.6.0"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "axe-core": "^4.14.1"
   }
 }

@@ -14,24 +14,26 @@ Examples of what an agent can now answer:
 
 ## Tools
 
-| Tool                      | What it returns                                                                                                            | Source                              |
-| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                                        | MOT GTFS (local index)              |
-| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                                             | GTFS                                |
-| `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, live GPS position, optional line filter                | **SIRI-SM** (MOT direct or curlbus) |
-| `get_stop_schedule`       | Planned departures at a stop for any date/time window                                                                      | GTFS                                |
-| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                                         | GTFS                                |
-| `search_lines`            | Lines by number / operator / origin-destination text / mode                                                                | GTFS (local index)                  |
-| `get_line_stops`          | Ordered stops of a line with planned minutes from start                                                                    | GTFS                                |
-| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                                   | GTFS                                |
-| `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                                 | SIRI archive (Stride)               |
-| `get_service_alerts`      | Current disruptions (detours, closed stops, works). Listed only when the alerts feed is configured                         | MOT service alerts (GTFS-RT)        |
-| `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                                             | GTFS                                |
-| `get_data_sources_status` | Feed freshness and active real-time provider                                                                               | –                                   |
-| `show_stop_view`          | Shows a stop's live or planned timetable as a view (MCP Apps / Codex), once, after the text answer to a timetable question | Same as arrivals / schedule         |
-| `show_line_map`           | Shows a line's stops on a map. Only when the user asks to see it                                                           | GTFS                                |
+| Tool                      | What it returns                                                                                                                                                                                                                              | Source                              |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                                                                                                                                                          | MOT GTFS (local index)              |
+| `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                                                                                                                                                               | GTFS                                |
+| `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, GPS position, how far to trust each one (`trust`, `data_age_seconds`); filter by line or by `to_stop` (only what goes on there, with the time it gets there)             | **SIRI-SM** (MOT direct or curlbus) |
+| `get_stop_schedule`       | Planned departures at a stop for any date/time window; `to_stop` keeps the trips that go on there                                                                                                                                            | GTFS                                |
+| `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                                                                                                                                                           | GTFS                                |
+| `search_lines`            | Lines by number / operator / origin-destination text / mode                                                                                                                                                                                  | GTFS (local index)                  |
+| `get_line_stops`          | Ordered stops of a line with planned minutes from start                                                                                                                                                                                      | GTFS                                |
+| `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                                                                                                                                                     | GTFS                                |
+| `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                                                                                                                                                   | SIRI archive (Stride)               |
+| `get_service_alerts`      | Current disruptions (detours, closed stops, works). Listed only when the alerts feed is configured                                                                                                                                           | MOT service alerts (GTFS-RT)        |
+| `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                                                                                                                                                               | GTFS                                |
+| `get_data_sources_status` | Feed freshness and active real-time provider                                                                                                                                                                                                 | –                                   |
+| `show_stop_view`          | Shows a stop's live or planned timetable as a view (MCP Apps / Codex), once, after the text answer to a timetable question. A live board updates itself every 30 s for 15 min; its colours show how sure each time is, and chips pick a line | Same as arrivals / schedule         |
+| `show_line_map`           | Shows a line's stops on a map. Only when the user asks to see it                                                                                                                                                                             | GTFS                                |
 
-Also provided: resource `israel-transit://data-sources` (what the data is and where it comes from) and prompts `when-is-my-bus` and `plan-trip`.
+The view refreshes and redraws itself through `refresh_stop_board`, a tool only the view may call (MCP Apps visibility `app`), so hosts don't offer it to the model.
+
+Also provided: resource `israel-transit://data-sources` (what the data is and where it comes from), prompts `when-is-my-bus` and `plan-trip`, and an agent skill, [`skills/israel-transit/SKILL.md`](skills/israel-transit/SKILL.md), that teaches assistants to use the tools.
 
 All times are Israel local time (`Asia/Jerusalem`), returned both as `HH:MM` and ISO 8601 with offset.
 
@@ -262,62 +264,53 @@ bun fmt           # format everything (TS, JSON, YAML, Markdown)
 bun run build     # bun compile --trim for every server (dist/)
 bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
+bun run evals     # by hand only: asks a model 38 rider questions through the tools and scores the runs (see below)
 ```
 
-CI/CD (`.github/workflows/`, every action pinned to a release commit SHA):
+### Evals (by hand, never in CI)
 
-| Workflow           | When                                                  | What                                                                                                                        |
-| ------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`           | PRs, and as part of CD                                | `bun check`, `bun lint` (type-aware, warnings fail), `bun fmt --check`, `bun test`, `a11y`; compiles every server and image |
-| `cd.yml`           | push to main, `v*` tags                               | runs CI, publishes the images of changed servers to GHCR with provenance + SBOM, and deploys them ([DEPLOY.md](DEPLOY.md))  |
-| `deploy-tests.yml` | PRs that touch deployment, startup or metrics; manual | with real Docker: an update without downtime, and metrics arriving                                                          |
-| `smoke.yml`        | every 6 hours, manual                                 | live end-to-end test against the real feeds                                                                                 |
+`servers/mcp-server/scripts/evals.ts` asks Claude 38 rider questions through the MCP server's tools: 6 real questions as they were asked, typos included (a stated public place stands in for a home or workplace), and 32 written in Hebrew and English pairs. It scores each run with code checks and a model judge, each reported on its own:
 
-Type checking, linting and formatting are all built into Bun (`bun check`, `bun lint`, `bun fmt`), configured in
-`tsconfig.json` and `bunfig.toml`, so there is no `typescript`, ESLint, Prettier or oxc package. Code rules are in [CONTRIBUTING.md](CONTRIBUTING.md) and `.claude/rules/`.
+| Check          | What it asks                                                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pass           | Code checks and Judge both pass                                                                                                              |
+| Code checks    | All the code checks below except Times grounded                                                                                              |
+| Right tools    | The tools the question needs, none it shouldn't call, never `refresh_stop_board`                                                             |
+| Right args     | For example `to_stop: "28627"` when the rider asked about stop 28627                                                                         |
+| Board once     | The stop board at most once, and last after a timetable answer                                                                               |
+| Language       | The answer is in the rider's language                                                                                                        |
+| Says estimate  | When every arrival was estimated or planned, the answer says so                                                                              |
+| Times grounded | Every clock time in the answer came from a tool result or the question. It's a diagnostic for now, since a model can rightly work out a time |
+| Refused        | The model declined to answer                                                                                                                 |
 
-Layout:
+The judge is a second model (`--judge-model`, default Claude Sonnet 5.6, never the model under test). It reads the question, every tool call and result, and the answer, and decides whether each claim holds, with a reason:
 
-```
-packages/
-  brand/src/            @transit/brand: the look the website and the view share (fonts, colours)
-  logger/src/           @transit/logger: levels, json/pretty console output, child scopes
-  metrics/src/          @transit/metrics: counters + container CPU/memory/traffic → Grafana Cloud (OTLP)
-servers/
-  curlbus-relay/src/
-    index.ts            entry: Bun.serve HTTP server
-    config.ts           readConfig(): all env vars, validated (arktype)
-    relay.ts            Bun routes: GET /stops/:code → curlbus, with cache + de-duplication
-  website/src/
-    index.ts            entry: Bun.serve HTTP server
-    config.ts           readConfig(): all env vars, validated (arktype)
-    website.ts          Bun routes: the page, its files, POST /count
-    interactions.ts     the fixed list of what is counted
-    content.ts          every word on the page, in Hebrew and English
-    page.ts             content → HTML
-    assets/             stylesheet, script and icons (embedded in the executable)
-  mcp-server/src/
-    index.ts            entry: Bun.serve, Streamable HTTP at /mcp
-    config.ts           readConfig(): all env vars, validated (arktype)
-    paths.ts            the fixed GTFS cache directory
-    server.ts           builds the MCP server
-    tools/              one file per tool (defineTool: arktype input → JSON Schema)
-    prompts/            one file per prompt (definePrompt)
-    resources/          data-sources resource
-    service.ts          high-level operations (what each tool returns)
-    realtime.ts         real-time provider selection + caching + fallback
-    sources/
-      gtfs-static.ts    MOT GTFS download (range requests), parsing, search indexes
-      gtfs-timetable.ts MOT GTFS timetable: streams stop_times into an on-disk index
-      gtfs-cache.ts     the allowlist of cache file names
-      zip-range.ts      reads single entries from a remote ZIP via HTTP Range
-      siri.ts           MOT SIRI-SM client + parser
-      curlbus.ts        client of the curlbus-relay + parser
-      stride.ts         Open Bus Stride API client (vehicle positions)
-      stride-arrivals.ts  live-arrival fallback: ETAs estimated from Stride positions
+| Claim       | What the judge checks                                                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Judge       | Every claim below holds                                                                                                                 |
+| Answers it  | The answer gives what the question asks for (stop, line, day, time window), or says why it can't, or asks the one question it needs     |
+| No made-up  | Every time, line, platform, stop and count comes from the tool results or follows from them                                             |
+| Honest data | When there are only planned or estimated times, or none, the answer says so; a route it suggests is called its own suggestion           |
+| Case claims | The question's own claims (`rubric` in `cases.ts`), such as "how many trains leave between 9:00 and 9:30 tomorrow". They hold when none |
+
+The judge's verdict follows a JSON schema. A judge refusal, a broken verdict or a response from another model goes to `errors.jsonl`, never a score of 0. A run with no answer (a refusal or out of turns) scores 0 on the judge without a call. `--calibrate-judge` gives the judge two wrong answers per question ("I don't know" and a confident answer to another question) with no MCP server, and counts the ones it lets through, which should be none. Run it before trusting the judge, and after changing its claims or model.
+
+The code checks never depend on live times. The cases are in `scripts/evals/cases.ts` and the grader is in `scripts/evals/grade.ts`. Tests in `test/evals.test.ts` push a run that does what each case asks (it must pass) and an empty run (it must fail) through the grader.
+
+Each attempt writes a row to `.claude/hillclimb/transit-tools/<variant>/results.jsonl`, with the served model, token usage, latency, tool calls, every check's score, and the judge's model, token usage and reasons. Its transcript goes to `traces/`. Failures that can't be scored go to `errors.jsonl`: timeouts, API errors after retries, MCP errors, and a response from a different model than the one asked for. A run that hit `max_tokens` is marked `truncated` and kept out of the score. Rerunning resumes where the last run stopped. Each run calls the model and costs API usage, so it runs only when someone starts it.
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+bun run evals                                                   # baseline: 38 cases × 2 reps against http://127.0.0.1:3000/mcp
+bun --filter israel-transit-mcp evals -- --variant v1 --skill   # the same with the agent skill, to compare
+# other flags: --url, --model (default claude-opus-5-6), --effort (default medium), --reps, --concurrency (default 3),
+#              --timeout-s (per attempt, default 300), --max-turns, --only <id,id>, --dry-run (calls no model),
+#              --judge-model (default claude-sonnet-5-6), --judge-effort (default medium)
+bun --filter israel-transit-mcp evals -- --calibrate-judge      # check the judge fails wrong answers (no MCP server needed)
+node <claude-api skill>/shared/evals/report/build-report-lite.mjs .claude/hillclimb/transit-tools/   # report.html
 ```
 
-Every `*.ts` with types has a matching `*.types.ts`.
+With 38 cases × 2 reps, the pass rate is accurate to about ±11 points (95%). A smaller difference between two variants isn't a real difference. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
 
 ## Scope / non-goals
 
