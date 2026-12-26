@@ -113,7 +113,13 @@ test.each<GradeCase>([
     failures: [],
   },
 ])("gradeRun: $name", ({ expect: expected, calls, answer, failures }) => {
-  const testCase = { id: "case", language: "en" as const, question: "?", expect: expected };
+  const testCase = {
+    id: "case",
+    language: "en" as const,
+    source: "synthetic" as const,
+    question: "?",
+    expect: expected,
+  };
   const grade = gradeRun({ testCase, calls, answer });
   expect([grade.pass, grade.failures]).toEqual([failures.length === 0, failures]);
 });
@@ -142,6 +148,7 @@ test.each<ScoreCase>([
   const testCase = {
     id: "case",
     language: "en" as const,
+    source: "synthetic" as const,
     question: "?",
     expect: { tools: ["get_stop_arrivals"] },
   };
@@ -185,13 +192,19 @@ test.each(EVAL_CASES.map((testCase, index) => [testCase.id, index] as const))(
   },
 );
 
-test("eval cases have unique ids and come in Hebrew and English pairs", () => {
+test("eval cases have unique ids, say their language, and the synthetic ones come in pairs", () => {
   const ids = EVAL_CASES.map((testCase) => testCase.id);
   const hebrew = EVAL_CASES.filter((testCase) => /[\u0590-\u05FF]/.test(testCase.question));
+  const synthetic = EVAL_CASES.filter((testCase) => testCase.source === "synthetic");
   expect(new Set(ids).size).toBe(ids.length);
   expect(hebrew.map((testCase) => testCase.language)).toEqual(hebrew.map(() => "he"));
-  expect(hebrew.length * 2).toBe(EVAL_CASES.length);
+  expect(synthetic.filter((testCase) => testCase.language === "he").length * 2).toBe(
+    synthetic.length,
+  );
 });
+
+/** Argument values an oracle run picks from, for cases that match an argument by pattern. */
+const SAMPLES = ["08:00", "09:00", "2026-12-27", "28627"];
 
 /**
  * A run that does exactly what a case asks: its tools, its first choice of
@@ -206,7 +219,10 @@ function oracleRun(index: number): { calls: EvalCall[]; answer: string } {
   ].map((name) => ({ name, args: {} }));
   for (const { tool, match } of expected.args ?? []) {
     const args = Object.fromEntries(
-      Object.entries(match).map(([key, value]) => [key, value instanceof RegExp ? "08:00" : value]),
+      Object.entries(match).map(([key, value]) => [
+        key,
+        value instanceof RegExp ? SAMPLES.find((sample) => value.test(sample)) : value,
+      ]),
     );
     calls.push({ name: tool.split("|")[0], args });
   }

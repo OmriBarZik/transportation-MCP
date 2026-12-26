@@ -23,6 +23,13 @@ export type EvalExpect = {
 export type EvalCase = {
   id: string;
   language: "he" | "en";
+  /**
+   * real: a question Omri asked an assistant, kept as he wrote it (typos
+   * included), with a stated place in place of anything personal.
+   * synthetic: written from the rules and tool descriptions, in Hebrew and
+   * English pairs.
+   */
+  source: "real" | "synthetic";
   question: string;
   expect: EvalExpect;
 };

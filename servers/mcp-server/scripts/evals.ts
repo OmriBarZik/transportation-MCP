@@ -339,7 +339,7 @@ async function attempt({ rep, testCase, ...context }: AttemptProps): Promise<Att
     prompt_id: testCase.id,
     rep,
     prompt: testCase.question,
-    tags: [testCase.id.replace(/-(he|en)$/, ""), testCase.language],
+    tags: [testCase.id.replace(/-(he|en)$/, ""), testCase.language, testCase.source],
     model: run.model,
     usage: run.usage,
     stop_reason: run.stopReason,
