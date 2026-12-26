@@ -11,6 +11,7 @@ const FIXTURES = [
   "stop-live",
   "stop-live-to-stop",
   "stop-planned-rail",
+  "stop-planned-many-lines",
   "stop-planned-bus",
   "line-stops",
 ];

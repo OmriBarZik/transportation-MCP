@@ -1,0 +1,329 @@
+{
+  "stop": {
+    "stop_code": "17046",
+    "name": "השלום",
+    "name_en": "Hashalom",
+    "also_known_as": ["תל אביב השלום", "עזריאלי", "Tel Aviv HaShalom", "HaShalom", "Azrieli"],
+    "lat": 32.073346,
+    "lon": 34.793256,
+    "is_station": true
+  },
+  "to_stop": {
+    "stop_code": "17034",
+    "name": "הרצליה",
+    "name_en": "Hertsliya",
+    "also_known_as": ["Herzliya"],
+    "lat": 32.163558,
+    "lon": 34.817406,
+    "is_station": true
+  },
+  "date": "2026-12-27",
+  "from": "08:00",
+  "to": "10:00",
+  "source": "MOT GTFS planned timetable",
+  "trust": "planned",
+  "filter": {
+    "to_stop": "17034"
+  },
+  "count": 27,
+  "departures": [
+    {
+      "time": "08:02",
+      "line_number": "718",
+      "line_ref": "44777",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "נתניה, נתניה",
+      "to_en": "Netanya, Netanya",
+      "arrives_at_to_stop": "08:19",
+      "ride_minutes": 17
+    },
+    {
+      "time": "08:05",
+      "line_number": "310",
+      "line_ref": "30865",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "08:56",
+      "ride_minutes": 51
+    },
+    {
+      "time": "08:08",
+      "line_number": "24",
+      "line_ref": "30042",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "נהריה, נהריה",
+      "to_en": "Nahariya, Nahariya",
+      "arrives_at_to_stop": "08:26",
+      "ride_minutes": 18
+    },
+    {
+      "time": "08:12",
+      "line_number": "504",
+      "line_ref": "44742",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "08:31",
+      "ride_minutes": 19
+    },
+    {
+      "time": "08:17",
+      "line_number": "794",
+      "line_ref": "45649",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "חדרה מערב, חדרה",
+      "to_en": "Hadera West, Hadera",
+      "arrives_at_to_stop": "08:33",
+      "ride_minutes": 16
+    },
+    {
+      "time": "08:20",
+      "line_number": "624",
+      "line_ref": "30229",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "09:11",
+      "ride_minutes": 51
+    },
+    {
+      "time": "08:27",
+      "line_number": "232",
+      "line_ref": "37367",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "בנימינה, בנימינה גבעת עדה",
+      "to_en": "Binyamina, Binyamina Giv'at Ada",
+      "arrives_at_to_stop": "08:43",
+      "ride_minutes": 16
+    },
+    {
+      "time": "08:32",
+      "line_number": "720",
+      "line_ref": "45500",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "נתניה, נתניה",
+      "to_en": "Netanya, Netanya",
+      "arrives_at_to_stop": "08:49",
+      "ride_minutes": 17
+    },
+    {
+      "time": "08:35",
+      "line_number": "312",
+      "line_ref": "30867",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "09:26",
+      "ride_minutes": 51
+    },
+    {
+      "time": "08:36",
+      "line_number": "6",
+      "line_ref": "45689",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "08:55",
+      "ride_minutes": 19
+    },
+    {
+      "time": "08:42",
+      "line_number": "404",
+      "line_ref": "30102",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "כרמיאל, כרמיאל",
+      "to_en": "Karmiel, Karmiel",
+      "arrives_at_to_stop": "09:00",
+      "ride_minutes": 18
+    },
+    {
+      "time": "08:48",
+      "line_number": "956",
+      "line_ref": "44842",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "09:04",
+      "ride_minutes": 16
+    },
+    {
+      "time": "08:50",
+      "line_number": "626",
+      "line_ref": "43484",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "09:41",
+      "ride_minutes": 51
+    },
+    {
+      "time": "08:57",
+      "line_number": "234",
+      "line_ref": "42920",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "בנימינה, בנימינה גבעת עדה",
+      "to_en": "Binyamina, Binyamina Giv'at Ada",
+      "arrives_at_to_stop": "09:13",
+      "ride_minutes": 16
+    },
+    {
+      "time": "09:02",
+      "line_number": "722",
+      "line_ref": "44781",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "נתניה, נתניה",
+      "to_en": "Netanya, Netanya",
+      "arrives_at_to_stop": "09:19",
+      "ride_minutes": 17
+    },
+    {
+      "time": "09:05",
+      "line_number": "314",
+      "line_ref": "30869",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "09:56",
+      "ride_minutes": 51
+    },
+    {
+      "time": "09:08",
+      "line_number": "26",
+      "line_ref": "30064",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "נהריה, נהריה",
+      "to_en": "Nahariya, Nahariya",
+      "arrives_at_to_stop": "09:26",
+      "ride_minutes": 18
+    },
+    {
+      "time": "09:12",
+      "line_number": "506",
+      "line_ref": "44744",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "09:31",
+      "ride_minutes": 19
+    },
+    {
+      "time": "09:17",
+      "line_number": "798",
+      "line_ref": "45513",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "חדרה מערב, חדרה",
+      "to_en": "Hadera West, Hadera",
+      "arrives_at_to_stop": "09:33",
+      "ride_minutes": 16
+    },
+    {
+      "time": "09:20",
+      "line_number": "628",
+      "line_ref": "30233",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "10:11",
+      "ride_minutes": 51
+    },
+    {
+      "time": "09:27",
+      "line_number": "236",
+      "line_ref": "30038",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "בנימינה, בנימינה גבעת עדה",
+      "to_en": "Binyamina, Binyamina Giv'at Ada",
+      "arrives_at_to_stop": "09:43",
+      "ride_minutes": 16
+    },
+    {
+      "time": "09:32",
+      "line_number": "724",
+      "line_ref": "44783",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "חדרה מערב, חדרה",
+      "to_en": "Hadera West, Hadera",
+      "arrives_at_to_stop": "09:49",
+      "ride_minutes": 17
+    },
+    {
+      "time": "09:35",
+      "line_number": "316",
+      "line_ref": "42847",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "10:26",
+      "ride_minutes": 51
+    },
+    {
+      "time": "09:42",
+      "line_number": "406",
+      "line_ref": "30103",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "כרמיאל, כרמיאל",
+      "to_en": "Karmiel, Karmiel",
+      "arrives_at_to_stop": "10:00",
+      "ride_minutes": 18
+    },
+    {
+      "time": "09:48",
+      "line_number": "958",
+      "line_ref": "44844",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "10:04",
+      "ride_minutes": 16
+    },
+    {
+      "time": "09:50",
+      "line_number": "630",
+      "line_ref": "43486",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "הרצליה, הרצליה",
+      "to_en": "Hertsliya, Hertsliya",
+      "arrives_at_to_stop": "10:41",
+      "ride_minutes": 51
+    },
+    {
+      "time": "09:57",
+      "line_number": "238",
+      "line_ref": "32356",
+      "mode": "rail",
+      "operator": "רכבת ישראל (Israel Railways)",
+      "to": "בנימינה, בנימינה גבעת עדה",
+      "to_en": "Binyamina, Binyamina Giv'at Ada",
+      "arrives_at_to_stop": "10:13",
+      "ride_minutes": 16
+    }
+  ],
+  "note": "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs. to_stop: only departures planned to continue to to_stop are listed, with arrives_at_to_stop and ride_minutes from the timetable. This narrows one stop's list; it is not a route plan."
+}
