@@ -50,5 +50,5 @@
       "arrivals": [{ "minutes": 9, "eta": "16:51", "trust": "planned" }]
     }
   ],
-  "note": "Live data is behind: the newest bus position Open Bus Stride has for these lines is from 16:26, 16 minutes ago, too old to estimate from. These are the planned timetable times (trust: planned), not live; buses may run late or early, or not at all. Say so when answering. Each arrival has trust: live (a fresh prediction from the vehicle), estimated (from a position a few minutes old), planned (listed, but no vehicle has reported yet, so it is the timetable time) or cancelled; and data_age_seconds: how old the data behind it is. Say so when answering."
+  "note": "Live data is behind: the newest vehicle position Open Bus Stride has for these lines is from 16:26, 16 minutes ago, too old to estimate from. These are the planned timetable times (trust: planned), not live; buses and trains may run late or early, or not at all. Say so when answering. Each arrival has trust: live (a fresh prediction from the vehicle), estimated (from a position a few minutes old), planned (listed, but no vehicle has reported yet, so it is the timetable time) or cancelled; and data_age_seconds: how old the data behind it is. Say so when answering."
 }

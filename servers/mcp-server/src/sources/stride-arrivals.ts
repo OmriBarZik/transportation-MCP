@@ -48,7 +48,7 @@ export const STRIDE_PROVIDER_LABEL =
   "Open Bus Stride (ETAs estimated from recorded vehicle positions)";
 
 export const STRIDE_NOTE =
-  "Estimated ETAs: the live feed is unavailable, so each ETA is the bus's last recorded GPS position (Open Bus Stride, usually 2-5 minutes old and up to 10 when Stride is slow, see recorded_at and data_age_seconds) plus the planned travel time from there. A line with no bus position in the last 10 minutes is listed at its planned times (trust: planned); other buses that have not started their trip are not listed, so compare with get_stop_schedule.";
+  "Estimated ETAs: the live feed is unavailable, so each ETA is the vehicle's last recorded GPS position (Open Bus Stride, usually 2-5 minutes old and up to 10 when Stride is slow, see recorded_at and data_age_seconds) plus the planned travel time from there. A line with no vehicle position in the last 10 minutes is listed at its planned times (trust: planned); other buses and trains that have not started their trip are not listed, so compare with get_stop_schedule.";
 
 /**
  * The answer's note when no bus on the stop's lines has a position recent
@@ -60,12 +60,12 @@ export function strideBehindNote({
   unavailable = false,
 }: StrideBehindNoteProps): string {
   if (unavailable) {
-    return "Live data is unavailable: Open Bus Stride did not answer in time. These are the planned timetable times (trust: planned), not live; buses may run late or early, or not at all. Say so when answering.";
+    return "Live data is unavailable: Open Bus Stride did not answer in time. These are the planned timetable times (trust: planned), not live; buses and trains may run late or early, or not at all. Say so when answering.";
   }
   const why = newestPosition
-    ? `Live data is behind: the newest bus position Open Bus Stride has for these lines is from ${toIsraelHHMM(newestPosition)}, ${Math.round((now.getTime() - newestPosition.getTime()) / 60_000)} minutes ago, too old to estimate from.`
-    : "Live data is missing: no bus on these lines has reported a position to Open Bus Stride in the last 30 minutes.";
-  return `${why} These are the planned timetable times (trust: planned), not live; buses may run late or early, or not at all. Say so when answering.`;
+    ? `Live data is behind: the newest vehicle position Open Bus Stride has for these lines is from ${toIsraelHHMM(newestPosition)}, ${Math.round((now.getTime() - newestPosition.getTime()) / 60_000)} minutes ago, too old to estimate from.`
+    : "Live data is missing: no bus or train on these lines has reported a position to Open Bus Stride in the last 30 minutes.";
+  return `${why} These are the planned timetable times (trust: planned), not live; buses and trains may run late or early, or not at all. Say so when answering.`;
 }
 
 /** Newest position of each vehicle trip (rows come newest first). */
@@ -252,6 +252,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
         lineNumber: this.options.gtfs.getRoute(call.routeId)?.shortName,
         lineRef: call.routeId,
         expectedArrival: call.time,
+        fromTimetable: true,
       }));
   }
 

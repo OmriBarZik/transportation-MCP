@@ -230,6 +230,37 @@ test("TransitService.getStopArrivals lists planned times, not estimates, when St
   });
 });
 
+test("TransitService.getStopArrivals gives a planned arrival no delay, so it never reads as on time", async () => {
+  const plannedOnly: RealtimeSource = {
+    providerNames: ["stride"],
+    getStopVisits: async (props) => {
+      const result = await fakeRealtime.getStopVisits(props);
+      return {
+        ...result,
+        // A planned call that also carries its timetable time (as trains get one).
+        visits: result.visits.map((visit) => ({
+          stopCode: visit.stopCode,
+          lineRef: visit.lineRef,
+          lineNumber: visit.lineNumber,
+          expectedArrival: visit.expectedArrival,
+          aimedArrival: visit.expectedArrival,
+          fromTimetable: true,
+        })),
+        provider: "stride",
+        note: "Live data is behind.",
+        liveBehind: {},
+      };
+    },
+  };
+  const result = await new TransitService({
+    config,
+    gtfs: makeGtfs(),
+    realtime: plannedOnly,
+  }).getStopArrivals({ stop_code: "21472" });
+  const arrivals = rows(result.lines).flatMap((line) => rows(line.arrivals));
+  expect(arrivals.filter((arrival) => "delay_minutes" in arrival)).toEqual([]);
+});
+
 test("TransitService.getStopArrivals says how far to trust each live arrival and the whole answer", async () => {
   const result = await service.getStopArrivals({ stop_code: "21472" });
   const arrivals = rows(result.lines).flatMap((line) => rows(line.arrivals));

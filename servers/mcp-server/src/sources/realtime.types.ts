@@ -25,6 +25,8 @@ export type StopVisit = {
   status?: string;
   /** Live platform (SIRI ArrivalPlatformName), mainly for trains. */
   platform?: string;
+  /** The time is the timetable's, listed because no live data could estimate it. */
+  fromTimetable?: boolean;
 };
 
 /** Why live arrivals gave way to planned times. */
