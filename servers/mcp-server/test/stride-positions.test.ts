@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { StridePositions } from "../src/sources/stride-positions.ts";
+import { StridePositions, StrideSlowError } from "../src/sources/stride-positions.ts";
 import type { StrideLine } from "../src/sources/stride-positions.types.ts";
 import type { StrideVehicleLocation } from "../src/sources/stride.types.ts";
 import type { FakeStride, RowProps } from "./stride-positions.test.types.ts";
@@ -202,4 +202,63 @@ test("StridePositions forgets a line nobody asked about for 15 minutes", async (
   now = new Date(NOW.getTime() + 16 * MINUTE);
   await positions.poll();
   expect([positions.size, calls.length]).toEqual([0, 1]);
+});
+
+test("StridePositions says when the newest position it holds was recorded, even one too old to use", async () => {
+  const recordedAt = new Date(NOW.getTime() - 15 * MINUTE);
+  const old = row({ vehicle: "a", recordedAt });
+  const { stride } = fakeStride(async () => await Promise.resolve([old]));
+  const positions = new StridePositions({ stride, now: () => NOW, pollIntervalMs: 0 });
+  expect(await positions.recent([LINE])).toEqual([]);
+  expect(positions.newest([LINE])).toEqual(recordedAt);
+});
+
+test("StridePositions has no newest position for a line nobody on it reported", () => {
+  const { stride } = fakeStride(noRows);
+  const positions = new StridePositions({ stride, now: () => NOW, pollIntervalMs: 0 });
+  expect(positions.newest([LINE])).toBeUndefined();
+});
+
+test("StridePositions reads half an hour of positions", async () => {
+  const windows: number[] = [];
+  const positions = new StridePositions({
+    stride: {
+      recentLocations: async ({ sinceUtc, untilUtc }) => {
+        windows.push((untilUtc.getTime() - sinceUtc.getTime()) / MINUTE);
+        return await noRows();
+      },
+    },
+    now: () => NOW,
+    pollIntervalMs: 0,
+  });
+  await positions.recent([LINE]);
+  expect(windows).toEqual([30]);
+});
+
+test("StridePositions stops waiting for a line it has never read after the cold wait, and keeps the late answer", async () => {
+  let deliver: (rows: StrideVehicleLocation[]) => void = ignore;
+  const late = new Promise<StrideVehicleLocation[]>((resolve) => {
+    deliver = resolve;
+  });
+  const { stride, calls } = fakeStride(async () => await late);
+  const positions = new StridePositions({
+    stride,
+    now: () => NOW,
+    pollIntervalMs: 0,
+    coldWaitMs: 5,
+  });
+  let error: unknown;
+  try {
+    await positions.recent([LINE]);
+  } catch (caught) {
+    error = caught;
+  }
+  const fresh = row({ vehicle: "a", recordedAt: new Date(NOW.getTime() - MINUTE) });
+  deliver([fresh]);
+  await Bun.sleep(0);
+  expect([error instanceof StrideSlowError, await positions.recent([LINE]), calls.length]).toEqual([
+    true,
+    [fresh],
+    1,
+  ]);
 });
