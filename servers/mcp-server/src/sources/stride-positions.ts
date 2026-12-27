@@ -24,6 +24,8 @@ export const MAX_POSITION_AGE_MS = 10 * 60_000;
 const LOOKBACK_MS = 30 * 60_000;
 /** Longest a request waits for newer positions when older ones can answer it. */
 const WAIT_MS = 2500;
+/** Longest a request waits for a line it has never read; the read goes on and fills the store. */
+const COLD_WAIT_MS = 5000;
 /** Lines read in one Stride call, so the newest positions of all of them fit in its row limit. */
 const LINES_PER_CALL = 20;
 /** Rows asked for per call, newest first: at least ten minutes of every vehicle on twenty lines. */
@@ -31,13 +33,20 @@ const ROWS_PER_CALL = 2000;
 /** Most lines held; the one asked about longest ago goes first. */
 const MAX_LINES = 2000;
 
+/** Stride did not answer within the wait for a line never read (the read goes on). */
+export class StrideSlowError extends Error {
+  constructor(ms: number) {
+    super(`Open Bus Stride did not answer within ${ms} ms`);
+  }
+}
+
 /** The key of one vehicle trip. */
 function tripKey(row: StrideVehicleLocation): string {
   return `${row.siri_ride__journey_ref}|${row.siri_ride__vehicle_ref}`;
 }
 
 /** True when the promise settled (either way) within `ms`; it is never rejected from here. */
-async function settleWithin({ promise, ms }: SettleWithinProps): Promise<boolean> {
+export async function settleWithin({ promise, ms }: SettleWithinProps): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<boolean>((resolve) => {
     timer = setTimeout(() => resolve(false), ms);
@@ -68,7 +77,8 @@ async function settleWithin({ promise, ms }: SettleWithinProps): Promise<boolean
  *  - else after at most 2.5 seconds, with whatever is newest by then: newer
  *    positions when Stride answers in time, the ones it already has when not
  *    (Stride's answer still updates the store when it comes);
- *  - for a line it has never read, only once Stride answers (or fails).
+ *  - for a line it has never read, once Stride answers, or fails, or after
+ *    5 seconds with `StrideSlowError` (the read goes on and fills the store).
  *
  * It holds positions, never finished arrivals: the caller works out every
  * estimate again against the current time, and each position keeps its own
@@ -79,6 +89,7 @@ export class StridePositions {
   private readonly now: () => Date;
   private readonly pollIntervalMs: number;
   private readonly waitMs: number;
+  private readonly coldWaitMs: number;
   private readonly lines = new Map<string, LineState>();
   /** Reads in progress, by line ref. */
   private readonly inFlight = new Map<string, Promise<void>>();
@@ -89,6 +100,7 @@ export class StridePositions {
     this.now = options.now ?? (() => new Date());
     this.pollIntervalMs = options.pollIntervalMs ?? POLL_INTERVAL_MS;
     this.waitMs = options.waitMs ?? WAIT_MS;
+    this.coldWaitMs = options.coldWaitMs ?? COLD_WAIT_MS;
   }
 
   /** Lines held now (status, tests). */
@@ -98,7 +110,8 @@ export class StridePositions {
 
   /**
    * The newest position of each trip on these lines, no older than ten
-   * minutes. Throws only when a line was never read and Stride fails.
+   * minutes. Throws only when a line was never read and Stride fails or is
+   * slower than the cold wait.
    */
   async recent(lines: StrideLine[]): Promise<StrideVehicleLocation[]> {
     const asked = lines.filter((line) => line.siriRouteIds.length > 0);
@@ -113,6 +126,10 @@ export class StridePositions {
       const neverRead = stale.some((line) => this.lines.get(line.lineRef)?.fetchedAt === 0);
       const reading = this.read({ lines: stale, now });
       if (neverRead) {
+        if (!(await settleWithin({ promise: reading, ms: this.coldWaitMs }))) {
+          throw new StrideSlowError(this.coldWaitMs);
+        }
+        // Settled: rethrows when the read failed.
         await reading;
       } else {
         await settleWithin({ promise: reading, ms: this.waitMs });

@@ -74,7 +74,14 @@ function location({ vehicle, lat, lon, recordedAt, start }: LocationProps): Stri
 }
 
 /** A provider over fakes for the GTFS, the timetable and Stride, counting the Stride calls. */
-function makeProvider({ rows, now, clock, siriRoutes }: MakeProviderProps): {
+function makeProvider({
+  rows,
+  now,
+  clock,
+  siriRoutes,
+  extraCalls = [],
+  coldWaitMs,
+}: MakeProviderProps): {
   provider: StrideArrivalsProvider;
   strideCalls: StrideCalls;
 } {
@@ -93,6 +100,7 @@ function makeProvider({ rows, now, clock, siriRoutes }: MakeProviderProps): {
   const provider = new StrideArrivalsProvider({
     now: clockOrNow,
     siriRouteTtlMs: 5 * MINUTE,
+    coldWaitMs,
     gtfs: {
       stopIds: (code: string) => (stops.has(code) ? [code] : []),
       stopsById: stops,
@@ -101,7 +109,9 @@ function makeProvider({ rows, now, clock, siriRoutes }: MakeProviderProps): {
     timetable: {
       callsBetween: async ({ stopId, from, to }) =>
         await Promise.resolve(
-          calls.filter((call) => call.stopId === stopId && call.time >= from && call.time <= to),
+          [...calls, ...extraCalls].filter(
+            (call) => call.stopId === stopId && call.time >= from && call.time <= to,
+          ),
         ),
       routePattern: async () => await Promise.resolve(pattern),
     },
@@ -337,4 +347,65 @@ test("strideBehindNote says how far behind the newest position is", () => {
   expect(
     strideBehindNote({ newestPosition: new Date(NOW.getTime() - 15 * MINUTE), now: NOW }),
   ).toContain("from 10:45, 15 minutes ago");
+});
+
+test("StrideArrivalsProvider lists a line with no recent position at its planned times, next to the estimates", async () => {
+  const rows = [
+    location({
+      vehicle: "late",
+      lat: 32.0101,
+      lon: 34.8,
+      recordedAt: new Date(NOW.getTime() - 2 * MINUTE),
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  // Line 200 (a train, say) has no position Stride could give.
+  const train: StopCall = {
+    stopId: "C",
+    routeId: "200",
+    trip: 99,
+    serviceDate: "2026-12-25",
+    time: new Date("2026-12-25T09:20:00Z"),
+    stopSequence: 4,
+    pickupType: 0,
+    dropOffType: 0,
+  };
+  const { provider } = makeProvider({ rows, now: NOW, extraCalls: [train] });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(
+    result.visits.map((visit) => [
+      visit.lineRef,
+      visit.vehicleRef,
+      visit.expectedArrival?.toISOString(),
+    ]),
+  ).toEqual([
+    ["100", "late", "2026-12-25T09:03:00.000Z"],
+    ["200", undefined, "2026-12-25T09:20:00.000Z"],
+  ]);
+  expect([result.note, result.liveBehind]).toEqual([STRIDE_NOTE, undefined]);
+});
+
+test("StrideArrivalsProvider lists the planned times and says live data is unavailable when Stride fails", async () => {
+  const { provider } = makeProvider({
+    rows: [],
+    now: NOW,
+    siriRoutes: () => Promise.reject(new Error("Stride timed out after 15000 ms")),
+  });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect([result.visits.length, result.liveBehind, result.note]).toEqual([
+    2,
+    { unavailable: true },
+    strideBehindNote({ now: NOW, unavailable: true }),
+  ]);
+});
+
+test("StrideArrivalsProvider stops waiting for Stride's line ids after the cold wait and lists the planned times", async () => {
+  const { provider } = makeProvider({
+    rows: [],
+    now: NOW,
+    siriRoutes: () => new Promise<StrideSiriRoute[]>(() => undefined),
+    coldWaitMs: 5,
+  });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect([result.visits.length, result.liveBehind]).toEqual([2, { unavailable: true }]);
 });

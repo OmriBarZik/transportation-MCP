@@ -1,7 +1,7 @@
 import { haversine } from "../util/geo.ts";
 import { parseTimestamp, toIsraelHHMM } from "../util/time.ts";
 import { StopNotFoundError } from "./realtime-errors.ts";
-import { StridePositions } from "./stride-positions.ts";
+import { StridePositions, StrideSlowError, settleWithin } from "./stride-positions.ts";
 import type { PatternStop, StopCall } from "./gtfs-timetable.types.ts";
 import type {
   GetStopVisitsProps,
@@ -28,6 +28,8 @@ const SIRI_ROUTE_TTL_MS = 6 * 3_600_000;
 const MAX_SIRI_ROUTES = 20_000;
 /** After a failed background refresh, the old ids are kept this long before it is tried again. */
 const SIRI_ROUTE_RETRY_MS = 5 * 60_000;
+/** Longest a request waits for the ids of lines never looked up. */
+const COLD_WAIT_MS = 5000;
 /** A bus this late at the stop is still matched to its planned call. */
 const LATE_LOOKBACK_MS = 30 * 60_000;
 /** Farthest a planned call can be from where the trip's start puts it, to match. */
@@ -41,13 +43,20 @@ export const STRIDE_PROVIDER_LABEL =
   "Open Bus Stride (ETAs estimated from recorded vehicle positions)";
 
 export const STRIDE_NOTE =
-  "Estimated ETAs: the live feed is unavailable, so each ETA is the bus's last recorded GPS position (Open Bus Stride, usually 2-5 minutes old and up to 10 when Stride is slow, see recorded_at and data_age_seconds) plus the planned travel time from there. Buses that have not started their trip are not listed; compare with get_stop_schedule.";
+  "Estimated ETAs: the live feed is unavailable, so each ETA is the bus's last recorded GPS position (Open Bus Stride, usually 2-5 minutes old and up to 10 when Stride is slow, see recorded_at and data_age_seconds) plus the planned travel time from there. A line with no bus position in the last 10 minutes is listed at its planned times (trust: planned); other buses that have not started their trip are not listed, so compare with get_stop_schedule.";
 
 /**
  * The answer's note when no bus on the stop's lines has a position recent
  * enough to estimate from, so planned times are listed in their place.
  */
-export function strideBehindNote({ newestPosition, now }: StrideBehindNoteProps): string {
+export function strideBehindNote({
+  newestPosition,
+  now,
+  unavailable = false,
+}: StrideBehindNoteProps): string {
+  if (unavailable) {
+    return "Live data is unavailable: Open Bus Stride did not answer in time. These are the planned timetable times (trust: planned), not live; buses may run late or early, or not at all. Say so when answering.";
+  }
   const why = newestPosition
     ? `Live data is behind: the newest bus position Open Bus Stride has for these lines is from ${toIsraelHHMM(newestPosition)}, ${Math.round((now.getTime() - newestPosition.getTime()) / 60_000)} minutes ago, too old to estimate from.`
     : "Live data is missing: no bus on these lines has reported a position to Open Bus Stride in the last 30 minutes.";
@@ -106,6 +115,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
   private readonly options: StrideArrivalsProps;
   private readonly now: () => Date;
   private readonly siriRouteTtlMs: number;
+  private readonly coldWaitMs: number;
   private readonly positions: Pick<StridePositions, "recent" | "newest">;
   private readonly siriRouteIds = new Map<string, CachedSiriRoute>();
   /** Line refs whose ids are being looked up again in the background. */
@@ -115,6 +125,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     this.options = options;
     this.now = options.now ?? (() => new Date());
     this.siriRouteTtlMs = options.siriRouteTtlMs ?? SIRI_ROUTE_TTL_MS;
+    this.coldWaitMs = options.coldWaitMs ?? COLD_WAIT_MS;
     this.positions =
       options.positions ?? new StridePositions({ stride: options.stride, now: this.now });
   }
@@ -147,24 +158,38 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       callsByRoute.set(call.routeId, list);
     }
     const empty = { stopCode, visits: [], responseTime: now, provider: STRIDE_PROVIDER_LABEL };
-    const lines = await this.lookUpSiriRoutes([...callsByRoute.keys()]);
-    if (lines.every((line) => line.siriRouteIds.length === 0)) {
-      return { ...empty, note: STRIDE_NOTE };
-    }
-    const rows = await this.positions.recent(lines);
-    if (rows.length === 0) {
+    let lines: StrideLine[];
+    let rows: StrideVehicleLocation[];
+    try {
+      lines = await this.lookUpSiriRoutes([...callsByRoute.keys()]);
+      rows = await this.positions.recent(lines);
+    } catch {
+      // Stride is slow or failing for lines we have never read: the timetable, marked as such.
       const planned = this.plannedVisits({ stopCode, calls, now, previewMinutes });
-      if (planned.length > 0) {
-        // Stride is too far behind (or silent) to estimate from: the timetable, marked as such.
-        const newestPosition = this.positions.newest(lines);
-        return {
-          ...empty,
-          visits: planned,
-          responseTime: newestPosition ?? now,
-          note: strideBehindNote({ newestPosition, now }),
-          liveBehind: { newestPosition },
-        };
-      }
+      return {
+        ...empty,
+        visits: planned,
+        note: strideBehindNote({ now, unavailable: true }),
+        liveBehind: { unavailable: true },
+      };
+    }
+    const tracked = new Set(rows.map((row) => String(row.siri_route__line_ref)));
+    // Lines with no recent position at all (Stride far behind, or nothing tracked) show their timetable.
+    const planned = this.plannedVisits({
+      stopCode,
+      calls: calls.filter((call) => !tracked.has(call.routeId)),
+      now,
+      previewMinutes,
+    });
+    if (rows.length === 0) {
+      const newestPosition = this.positions.newest(lines);
+      return {
+        ...empty,
+        visits: planned,
+        responseTime: newestPosition ?? now,
+        note: planned.length > 0 ? strideBehindNote({ newestPosition, now }) : STRIDE_NOTE,
+        liveBehind: planned.length > 0 ? { newestPosition } : undefined,
+      };
     }
     const patterns = new Map<string, PatternStop[]>();
     const visits: StopVisit[] = [];
@@ -195,6 +220,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
         }
       }
     }
+    visits.push(...planned);
     visits.sort(
       (first, second) =>
         (first.expectedArrival?.getTime() ?? 0) - (second.expectedArrival?.getTime() ?? 0),
@@ -323,7 +349,12 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       void this.refreshSiriRoutes(expired);
     }
     if (unknown.length > 0) {
-      await this.loadSiriRoutes(unknown);
+      // A slow Stride doesn't hold the request past the cold wait; the lookup goes on and fills the cache.
+      const loading = this.loadSiriRoutes(unknown);
+      if (!(await settleWithin({ promise: loading, ms: this.coldWaitMs }))) {
+        throw new StrideSlowError(this.coldWaitMs);
+      }
+      await loading;
     }
     return lineRefs.map((ref) => ({
       lineRef: ref,

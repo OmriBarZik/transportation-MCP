@@ -12,6 +12,8 @@ export type StridePositionsProps = {
   pollIntervalMs?: number;
   /** Longest a request waits for newer positions when it has older ones to answer with. */
   waitMs?: number;
+  /** Longest a request waits for a line never read before it gives up (the read goes on). */
+  coldWaitMs?: number;
 };
 
 /** What the store holds for one line. */

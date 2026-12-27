@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { StridePositions } from "../src/sources/stride-positions.ts";
+import { StridePositions, StrideSlowError } from "../src/sources/stride-positions.ts";
 import type { StrideLine } from "../src/sources/stride-positions.types.ts";
 import type { StrideVehicleLocation } from "../src/sources/stride.types.ts";
 import type { FakeStride, RowProps } from "./stride-positions.test.types.ts";
@@ -233,4 +233,32 @@ test("StridePositions reads half an hour of positions", async () => {
   });
   await positions.recent([LINE]);
   expect(windows).toEqual([30]);
+});
+
+test("StridePositions stops waiting for a line it has never read after the cold wait, and keeps the late answer", async () => {
+  let deliver: (rows: StrideVehicleLocation[]) => void = ignore;
+  const late = new Promise<StrideVehicleLocation[]>((resolve) => {
+    deliver = resolve;
+  });
+  const { stride, calls } = fakeStride(async () => await late);
+  const positions = new StridePositions({
+    stride,
+    now: () => NOW,
+    pollIntervalMs: 0,
+    coldWaitMs: 5,
+  });
+  let error: unknown;
+  try {
+    await positions.recent([LINE]);
+  } catch (caught) {
+    error = caught;
+  }
+  const fresh = row({ vehicle: "a", recordedAt: new Date(NOW.getTime() - MINUTE) });
+  deliver([fresh]);
+  await Bun.sleep(0);
+  expect([error instanceof StrideSlowError, await positions.recent([LINE]), calls.length]).toEqual([
+    true,
+    [fresh],
+    1,
+  ]);
 });

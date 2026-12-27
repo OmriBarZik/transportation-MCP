@@ -27,6 +27,14 @@ export type StopVisit = {
   platform?: string;
 };
 
+/** Why live arrivals gave way to planned times. */
+export type LiveBehind = {
+  /** When the newest position on the stop's lines was recorded; undefined when none came. */
+  newestPosition?: Date;
+  /** The live source did not answer (in time). */
+  unavailable?: boolean;
+};
+
 export type StopMonitoringResult = {
   stopCode: string;
   visits: StopVisit[];
@@ -38,7 +46,7 @@ export type StopMonitoringResult = {
    * Set when the live data was too old (or missing) to estimate from, so the
    * visits are planned timetable times: when the newest position was recorded.
    */
-  liveBehind?: { newestPosition?: Date };
+  liveBehind?: LiveBehind;
 };
 
 export type GetStopVisitsProps = { stopCode: string; previewMinutes: number; lineRef?: string };

@@ -530,6 +530,7 @@ export class TransitService {
       estimated: estimated || undefined,
       planned_fallback: behind ? true : undefined,
       newest_position_at: behind?.newestPosition ? toIsraelHHMM(behind.newestPosition) : undefined,
+      live_data_unavailable: behind?.unavailable || undefined,
       live_data_behind_minutes: behind?.newestPosition
         ? Math.round(minutesBetween({ from: behind.newestPosition, to: now }))
         : undefined,
@@ -544,7 +545,7 @@ export class TransitService {
             result.note ??
             "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now; 'planned' and 'delay_minutes' compare with the timetable when known. cancelled: true marks a run the operator cancelled, shown at its planned time. Vehicles with no live tracking may be missing; compare with get_stop_schedule."
           } ${TRUST_NOTE}${toStop ? ` ${TO_STOP_LIVE_NOTE}` : ""}`
-        : `No live arrivals${filtered ? " for this filter" : ""} in the next ${maxMinutes} minutes. ${toStop ? "No line that serves this stop now is planned to continue to to_stop. " : ""}The line may not serve this stop, may not be running now, or the vehicle may not be transmitting. Check get_stop_schedule for planned times.`,
+        : `No live arrivals${filtered ? " for this filter" : ""} in the next ${maxMinutes} minutes. ${toStop && toStop.rideMinutes.size === 0 ? "No line that serves this stop now is planned to continue to to_stop. " : ""}The line may not serve this stop, may not be running now, or the vehicle may not be transmitting. Check get_stop_schedule for planned times.`,
     });
   }
 

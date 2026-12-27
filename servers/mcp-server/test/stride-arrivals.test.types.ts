@@ -1,3 +1,4 @@
+import type { StopCall } from "../src/sources/gtfs-timetable.types.ts";
 import type { StrideSiriRoute, StrideVehicleLocation } from "../src/sources/stride.types.ts";
 
 export type LocationProps = {
@@ -17,6 +18,10 @@ export type MakeProviderProps = {
   clock?: () => Date;
   /** Stride's line list for this call; undefined answers line 100's id at once. */
   siriRoutes?: () => Promise<StrideSiriRoute[]> | undefined;
+  /** More planned calls, of other lines. */
+  extraCalls?: StopCall[];
+  /** The provider's cold wait for line ids (5 seconds by default). */
+  coldWaitMs?: number;
 };
 
 export type StopProps = { id: string; lat: number };
