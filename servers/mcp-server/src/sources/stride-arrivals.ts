@@ -1,7 +1,7 @@
-import { Cache } from "../util/cache.ts";
 import { haversine } from "../util/geo.ts";
 import { parseTimestamp } from "../util/time.ts";
 import { StopNotFoundError } from "./realtime-errors.ts";
+import { StridePositions } from "./stride-positions.ts";
 import type { PatternStop, StopCall } from "./gtfs-timetable.types.ts";
 import type {
   GetStopVisitsProps,
@@ -18,20 +18,14 @@ import type {
   NearestPatternStopProps,
   StrideArrivalsProps,
 } from "./stride-arrivals.types.ts";
+import type { StrideLine } from "./stride-positions.types.ts";
 import type { StrideVehicleLocation } from "./stride.types.ts";
 
-/**
- * How long an answer for a stop is kept. Stride records one position per
- * vehicle per minute, so asking again sooner brings nothing new.
- */
-const RESULT_TTL_MS = 60_000;
 /** Line ref → Stride line id hardly ever changes. */
 const SIRI_ROUTE_TTL_MS = 6 * 3_600_000;
 const MAX_SIRI_ROUTES = 20_000;
 /** After a failed background refresh, the old ids are kept this long before it is tried again. */
 const SIRI_ROUTE_RETRY_MS = 5 * 60_000;
-/** Oldest position used. Stride is usually 2–5 minutes behind, sometimes more. */
-const MAX_POSITION_AGE_MS = 10 * 60_000;
 /** A bus this late at the stop is still matched to its planned call. */
 const LATE_LOOKBACK_MS = 30 * 60_000;
 /** Farthest a planned call can be from where the trip's start puts it, to match. */
@@ -40,14 +34,12 @@ const MATCH_TOLERANCE_MS = 20 * 60_000;
 const MAX_OFF_ROUTE_METERS = 3000;
 /** An estimate this far in the past still shows (as due now); an older one has passed. */
 const PASSED_GRACE_MS = 60_000;
-/** Positions read per stop: a few minutes of every vehicle on its lines. */
-const LOCATIONS_LIMIT = 2000;
 
 export const STRIDE_PROVIDER_LABEL =
   "Open Bus Stride (ETAs estimated from recorded vehicle positions)";
 
 export const STRIDE_NOTE =
-  "Estimated ETAs: the live feed is unavailable, so each ETA is the bus's last recorded GPS position (Open Bus Stride, usually 2-5 minutes old, see recorded_at) plus the planned travel time from there. Buses that have not started their trip are not listed; compare with get_stop_schedule.";
+  "Estimated ETAs: the live feed is unavailable, so each ETA is the bus's last recorded GPS position (Open Bus Stride, usually 2-5 minutes old and up to 10 when Stride is slow, see recorded_at and data_age_seconds) plus the planned travel time from there. Buses that have not started their trip are not listed; compare with get_stop_schedule.";
 
 /** Newest position of each vehicle trip (rows come newest first). */
 function latestPerTrip(rows: StrideVehicleLocation[]): StrideVehicleLocation[] {
@@ -91,15 +83,17 @@ export function matchCall({ calls, pattern, start }: MatchCallProps): MatchedCal
  * find where it is on the line (its nearest stop), and add the planned time
  * from there to the stop, scaled to its own trip's timetable.
  *
- * Two Stride calls per stop (the lines' Stride ids, kept for hours and then
- * refreshed in the background, and their newest positions), cached for a minute.
+ * The lines' Stride ids are kept for hours and refreshed in the background;
+ * their positions come from `StridePositions`, which keeps them on our server
+ * and reads them again in the background, so a request waits on Stride only
+ * for a line it has never seen (or for at most a few seconds).
  */
 export class StrideArrivalsProvider implements RealtimeProvider {
   readonly name = "stride";
   private readonly options: StrideArrivalsProps;
   private readonly now: () => Date;
   private readonly siriRouteTtlMs: number;
-  private readonly results = new Cache<StopMonitoringResult>({ ttlMs: RESULT_TTL_MS, max: 2000 });
+  private readonly positions: Pick<StridePositions, "recent">;
   private readonly siriRouteIds = new Map<string, CachedSiriRoute>();
   /** Line refs whose ids are being looked up again in the background. */
   private readonly refreshingSiriRoutes = new Set<string>();
@@ -108,25 +102,19 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     this.options = options;
     this.now = options.now ?? (() => new Date());
     this.siriRouteTtlMs = options.siriRouteTtlMs ?? SIRI_ROUTE_TTL_MS;
+    this.positions =
+      options.positions ?? new StridePositions({ stride: options.stride, now: this.now });
   }
 
-  /** Estimated arrivals at a stop in the next `previewMinutes`. */
+  /**
+   * Estimated arrivals at a stop in the next `previewMinutes`, worked out
+   * against the current time from the positions the store holds.
+   */
   async getStopVisits({
     stopCode,
     previewMinutes,
   }: GetStopVisitsProps): Promise<StopMonitoringResult> {
-    return await this.results.get({
-      key: `${stopCode}|${previewMinutes}`,
-      loader: async () => await this.estimate({ stopCode, previewMinutes }),
-    });
-  }
-
-  /** Compute the estimate (uncached). */
-  private async estimate({
-    stopCode,
-    previewMinutes,
-  }: GetStopVisitsProps): Promise<StopMonitoringResult> {
-    const { gtfs, timetable, stride } = this.options;
+    const { gtfs, timetable } = this.options;
     const stopIds = gtfs.stopIds(stopCode);
     if (stopIds.length === 0) {
       throw new StopNotFoundError(`Unknown stop code ${stopCode}`);
@@ -146,16 +134,11 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       callsByRoute.set(call.routeId, list);
     }
     const empty = { stopCode, visits: [], responseTime: now, provider: STRIDE_PROVIDER_LABEL };
-    const routeIds = await this.lookUpSiriRoutes([...callsByRoute.keys()]);
-    if (routeIds.length === 0) {
+    const lines = await this.lookUpSiriRoutes([...callsByRoute.keys()]);
+    if (lines.every((line) => line.siriRouteIds.length === 0)) {
       return { ...empty, note: STRIDE_NOTE };
     }
-    const rows = await stride.recentLocations({
-      siriRouteIds: routeIds,
-      sinceUtc: new Date(now.getTime() - MAX_POSITION_AGE_MS),
-      untilUtc: now,
-      limit: LOCATIONS_LIMIT,
-    });
+    const rows = await this.positions.recent(lines);
     const patterns = new Map<string, PatternStop[]>();
     const visits: StopVisit[] = [];
     let newest: Date | undefined;
@@ -279,7 +262,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
    * they expire: an expired id is refreshed in the background, so only a line
    * we have never looked up waits for Stride.
    */
-  private async lookUpSiriRoutes(lineRefs: string[]): Promise<number[]> {
+  private async lookUpSiriRoutes(lineRefs: string[]): Promise<StrideLine[]> {
     const now = this.now().getTime();
     const unknown = lineRefs.filter((ref) => !this.siriRouteIds.has(ref));
     const expired = lineRefs.filter(
@@ -293,7 +276,10 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     if (unknown.length > 0) {
       await this.loadSiriRoutes(unknown);
     }
-    return lineRefs.flatMap((ref) => this.siriRouteIds.get(ref)?.ids ?? []);
+    return lineRefs.map((ref) => ({
+      lineRef: ref,
+      siriRouteIds: this.siriRouteIds.get(ref)?.ids ?? [],
+    }));
   }
 
   /** Look the ids of known lines up again; on failure keep the old ones and try again later. */
