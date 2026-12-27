@@ -1,6 +1,11 @@
 import { expect, test } from "bun:test";
 import { StopNotFoundError } from "../src/sources/realtime-errors.ts";
-import { STRIDE_NOTE, StrideArrivalsProvider, matchCall } from "../src/sources/stride-arrivals.ts";
+import {
+  STRIDE_NOTE,
+  StrideArrivalsProvider,
+  matchCall,
+  strideBehindNote,
+} from "../src/sources/stride-arrivals.ts";
 import { StridePositions } from "../src/sources/stride-positions.ts";
 import type { Stop } from "../src/sources/gtfs-static.types.ts";
 import type { PatternStop, StopCall } from "../src/sources/gtfs-timetable.types.ts";
@@ -267,7 +272,7 @@ test("StrideArrivalsProvider answers with known line ids after they expire, refr
   stalled = true;
   now = new Date(NOW.getTime() + 6 * MINUTE);
   const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 60 });
-  expect(result.visits).toEqual([]);
+  expect(result.stopCode).toBe("C");
   expect(strideCalls.routes).toBe(2);
 });
 
@@ -288,4 +293,48 @@ test("StrideArrivalsProvider keeps the old line ids for a while when their backg
   now = new Date(now.getTime() + 2 * MINUTE);
   await provider.getStopVisits({ stopCode: "C", previewMinutes: 30 });
   expect(strideCalls.routes).toBe(2);
+});
+
+test("StrideArrivalsProvider lists the planned times when every position is too old to estimate from", async () => {
+  const newestPosition = new Date(NOW.getTime() - 15 * MINUTE);
+  const rows = [
+    location({
+      vehicle: "behind",
+      lat: 32.0101,
+      lon: 34.8,
+      recordedAt: newestPosition,
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect({
+    times: result.visits.map((visit) => visit.expectedArrival?.toISOString()),
+    vehicles: result.visits.map((visit) => visit.vehicleRef),
+    note: result.note,
+    liveBehind: result.liveBehind,
+    responseTime: result.responseTime,
+  }).toEqual({
+    times: ["2026-12-25T09:00:00.000Z", "2026-12-25T09:10:00.000Z"],
+    vehicles: [undefined, undefined],
+    note: strideBehindNote({ newestPosition, now: NOW }),
+    liveBehind: { newestPosition },
+    responseTime: newestPosition,
+  });
+});
+
+test("StrideArrivalsProvider lists the planned times and says live data is missing when no bus reported", async () => {
+  const { provider } = makeProvider({ rows: [], now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect([result.visits.length, result.liveBehind, result.note]).toEqual([
+    2,
+    { newestPosition: undefined },
+    strideBehindNote({ now: NOW }),
+  ]);
+});
+
+test("strideBehindNote says how far behind the newest position is", () => {
+  expect(
+    strideBehindNote({ newestPosition: new Date(NOW.getTime() - 15 * MINUTE), now: NOW }),
+  ).toContain("from 10:45, 15 minutes ago");
 });

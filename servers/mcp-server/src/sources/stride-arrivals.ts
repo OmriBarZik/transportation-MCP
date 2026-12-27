@@ -1,5 +1,5 @@
 import { haversine } from "../util/geo.ts";
-import { parseTimestamp } from "../util/time.ts";
+import { parseTimestamp, toIsraelHHMM } from "../util/time.ts";
 import { StopNotFoundError } from "./realtime-errors.ts";
 import { StridePositions } from "./stride-positions.ts";
 import type { PatternStop, StopCall } from "./gtfs-timetable.types.ts";
@@ -16,6 +16,8 @@ import type {
   MatchedCall,
   NearestPatternStop,
   NearestPatternStopProps,
+  PlannedVisitsProps,
+  StrideBehindNoteProps,
   StrideArrivalsProps,
 } from "./stride-arrivals.types.ts";
 import type { StrideLine } from "./stride-positions.types.ts";
@@ -40,6 +42,17 @@ export const STRIDE_PROVIDER_LABEL =
 
 export const STRIDE_NOTE =
   "Estimated ETAs: the live feed is unavailable, so each ETA is the bus's last recorded GPS position (Open Bus Stride, usually 2-5 minutes old and up to 10 when Stride is slow, see recorded_at and data_age_seconds) plus the planned travel time from there. Buses that have not started their trip are not listed; compare with get_stop_schedule.";
+
+/**
+ * The answer's note when no bus on the stop's lines has a position recent
+ * enough to estimate from, so planned times are listed in their place.
+ */
+export function strideBehindNote({ newestPosition, now }: StrideBehindNoteProps): string {
+  const why = newestPosition
+    ? `Live data is behind: the newest bus position Open Bus Stride has for these lines is from ${toIsraelHHMM(newestPosition)}, ${Math.round((now.getTime() - newestPosition.getTime()) / 60_000)} minutes ago, too old to estimate from.`
+    : "Live data is missing: no bus on these lines has reported a position to Open Bus Stride in the last 30 minutes.";
+  return `${why} These are the planned timetable times (trust: planned), not live; buses may run late or early, or not at all. Say so when answering.`;
+}
 
 /** Newest position of each vehicle trip (rows come newest first). */
 function latestPerTrip(rows: StrideVehicleLocation[]): StrideVehicleLocation[] {
@@ -93,7 +106,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
   private readonly options: StrideArrivalsProps;
   private readonly now: () => Date;
   private readonly siriRouteTtlMs: number;
-  private readonly positions: Pick<StridePositions, "recent">;
+  private readonly positions: Pick<StridePositions, "recent" | "newest">;
   private readonly siriRouteIds = new Map<string, CachedSiriRoute>();
   /** Line refs whose ids are being looked up again in the background. */
   private readonly refreshingSiriRoutes = new Set<string>();
@@ -139,6 +152,20 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       return { ...empty, note: STRIDE_NOTE };
     }
     const rows = await this.positions.recent(lines);
+    if (rows.length === 0) {
+      const planned = this.plannedVisits({ stopCode, calls, now, previewMinutes });
+      if (planned.length > 0) {
+        // Stride is too far behind (or silent) to estimate from: the timetable, marked as such.
+        const newestPosition = this.positions.newest(lines);
+        return {
+          ...empty,
+          visits: planned,
+          responseTime: newestPosition ?? now,
+          note: strideBehindNote({ newestPosition, now }),
+          liveBehind: { newestPosition },
+        };
+      }
+    }
     const patterns = new Map<string, PatternStop[]>();
     const visits: StopVisit[] = [];
     let newest: Date | undefined;
@@ -173,6 +200,28 @@ export class StrideArrivalsProvider implements RealtimeProvider {
         (first.expectedArrival?.getTime() ?? 0) - (second.expectedArrival?.getTime() ?? 0),
     );
     return { ...empty, visits, responseTime: newest ?? now, note: STRIDE_NOTE };
+  }
+
+  /**
+   * The planned calls at the stop from now to the end of the window that
+   * riders can board, as visits with no vehicle (so their trust is planned).
+   */
+  private plannedVisits({ stopCode, calls, now, previewMinutes }: PlannedVisitsProps): StopVisit[] {
+    const until = now.getTime() + previewMinutes * 60_000;
+    return calls
+      .filter(
+        (call) =>
+          call.pickupType !== 1 &&
+          call.time.getTime() >= now.getTime() &&
+          call.time.getTime() <= until,
+      )
+      .toSorted((first, second) => first.time.getTime() - second.time.getTime())
+      .map((call) => ({
+        stopCode,
+        lineNumber: this.options.gtfs.getRoute(call.routeId)?.shortName,
+        lineRef: call.routeId,
+        expectedArrival: call.time,
+      }));
   }
 
   /** One vehicle's estimated arrival, or undefined when it passed the stop or can't be placed. */

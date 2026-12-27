@@ -187,6 +187,49 @@ test("TransitService.getStopArrivals marks Stride estimates and shows when each 
   expect(rows(rows(live.lines)[0]?.arrivals)[0]?.recorded_at).toBeUndefined();
 });
 
+test("TransitService.getStopArrivals lists planned times, not estimates, when Stride is too far behind", async () => {
+  const newestPosition = new Date(Date.now() - 16 * 60_000);
+  const behind: RealtimeSource = {
+    providerNames: ["stride"],
+    getStopVisits: async (props) => {
+      const result = await fakeRealtime.getStopVisits(props);
+      return {
+        ...result,
+        // Planned calls: a line and a time, no vehicle.
+        visits: result.visits.map((visit) => ({
+          stopCode: visit.stopCode,
+          lineRef: visit.lineRef,
+          lineNumber: visit.lineNumber,
+          expectedArrival: visit.expectedArrival,
+        })),
+        responseTime: newestPosition,
+        provider: "stride",
+        note: "Live data is behind.",
+        liveBehind: { newestPosition },
+      };
+    },
+  };
+  const result = await new TransitService({
+    config,
+    gtfs: makeGtfs(),
+    realtime: behind,
+  }).getStopArrivals({ stop_code: "21472" });
+  const arrivals = rows(result.lines).flatMap((line) => rows(line.arrivals));
+  expect({
+    estimated: result.estimated,
+    plannedFallback: result.planned_fallback,
+    behindMinutes: result.live_data_behind_minutes,
+    trust: [...new Set(arrivals.map((arrival) => arrival.trust))],
+    note: String(result.note).startsWith("Live data is behind. "),
+  }).toEqual({
+    estimated: undefined,
+    plannedFallback: true,
+    behindMinutes: 16,
+    trust: ["planned"],
+    note: true,
+  });
+});
+
 test("TransitService.getStopArrivals says how far to trust each live arrival and the whole answer", async () => {
   const result = await service.getStopArrivals({ stop_code: "21472" });
   const arrivals = rows(result.lines).flatMap((line) => rows(line.arrivals));

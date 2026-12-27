@@ -203,3 +203,34 @@ test("StridePositions forgets a line nobody asked about for 15 minutes", async (
   await positions.poll();
   expect([positions.size, calls.length]).toEqual([0, 1]);
 });
+
+test("StridePositions says when the newest position it holds was recorded, even one too old to use", async () => {
+  const recordedAt = new Date(NOW.getTime() - 15 * MINUTE);
+  const old = row({ vehicle: "a", recordedAt });
+  const { stride } = fakeStride(async () => await Promise.resolve([old]));
+  const positions = new StridePositions({ stride, now: () => NOW, pollIntervalMs: 0 });
+  expect(await positions.recent([LINE])).toEqual([]);
+  expect(positions.newest([LINE])).toEqual(recordedAt);
+});
+
+test("StridePositions has no newest position for a line nobody on it reported", () => {
+  const { stride } = fakeStride(noRows);
+  const positions = new StridePositions({ stride, now: () => NOW, pollIntervalMs: 0 });
+  expect(positions.newest([LINE])).toBeUndefined();
+});
+
+test("StridePositions reads half an hour of positions", async () => {
+  const windows: number[] = [];
+  const positions = new StridePositions({
+    stride: {
+      recentLocations: async ({ sinceUtc, untilUtc }) => {
+        windows.push((untilUtc.getTime() - sinceUtc.getTime()) / MINUTE);
+        return await noRows();
+      },
+    },
+    now: () => NOW,
+    pollIntervalMs: 0,
+  });
+  await positions.recent([LINE]);
+  expect(windows).toEqual([30]);
+});

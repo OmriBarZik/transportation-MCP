@@ -12,7 +12,7 @@ export type StrideArrivalsProps = {
   /** The clock (tests). */
   now?: () => Date;
   /** Where the vehicle positions come from (tests; a `StridePositions` over `stride` by default). */
-  positions?: Pick<StridePositions, "recent">;
+  positions?: Pick<StridePositions, "recent" | "newest">;
   /** How long a line's Stride ids are used before they are looked up again (tests; 6 hours). */
   siriRouteTtlMs?: number;
 };
@@ -39,3 +39,12 @@ export type NearestPatternStopProps = {
 };
 
 export type NearestPatternStop = { index: number; meters: number };
+
+export type PlannedVisitsProps = {
+  stopCode: string;
+  calls: StopCall[];
+  now: Date;
+  previewMinutes: number;
+};
+
+export type StrideBehindNoteProps = { newestPosition?: Date; now: Date };

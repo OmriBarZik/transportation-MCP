@@ -10,6 +10,7 @@ const RULES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-pra
 const FIXTURES = [
   "stop-live",
   "stop-live-to-stop",
+  "stop-live-behind",
   "stop-planned-rail",
   "stop-planned-many-lines",
   "stop-planned-bus",

@@ -34,6 +34,11 @@ export type StopMonitoringResult = {
   provider: string;
   /** How to read these visits, when it differs from live SIRI predictions (estimates). */
   note?: string;
+  /**
+   * Set when the live data was too old (or missing) to estimate from, so the
+   * visits are planned timetable times: when the newest position was recorded.
+   */
+  liveBehind?: { newestPosition?: Date };
 };
 
 export type GetStopVisitsProps = { stopCode: string; previewMinutes: number; lineRef?: string };

@@ -479,7 +479,9 @@ export class TransitService {
     );
     const plannedTrains = await this.plannedTrainTimes({ stop, visits: ordered });
     // Stride estimates carry their own note; their age is part of the answer.
-    const estimated = result.note !== undefined;
+    // When Stride is too far behind, its note says the visits are planned times instead.
+    const behind = result.liveBehind;
+    const estimated = result.note !== undefined && !behind;
     this.learnPlatforms(ordered);
 
     const groups = new Map<string, ArrivalGroup>();
@@ -526,6 +528,11 @@ export class TransitService {
         Math.round((now.getTime() - result.responseTime.getTime()) / 1000),
       ),
       estimated: estimated || undefined,
+      planned_fallback: behind ? true : undefined,
+      newest_position_at: behind?.newestPosition ? toIsraelHHMM(behind.newestPosition) : undefined,
+      live_data_behind_minutes: behind?.newestPosition
+        ? Math.round(minutesBetween({ from: behind.newestPosition, to: now }))
+        : undefined,
       window_minutes: maxMinutes,
       filter: filtered
         ? compact({ line: args.line, line_ref: args.line_ref, to_stop: args.to_stop })

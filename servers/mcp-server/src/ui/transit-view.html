@@ -596,6 +596,10 @@
           noArrivals: (minutes) => `אין הגעות ב־${minutes} הדקות הקרובות.`,
           noDepartures: "אין יציאות מתוכננות בשעות האלה.",
           estimated: "הזמנים מוערכים לפי המיקום האחרון שכל רכב שידר.",
+          behind: (minutes) =>
+            minutes === undefined
+              ? "אין נתונים עדכניים בזמן אמת, לכן מוצגים זמנים מתוכננים."
+              : `הנתונים בזמן אמת מאחרים ב־${minutes} דקות, לכן מוצגים זמנים מתוכננים.`,
           plannedNote: "זמנים מתוכננים, לא בזמן אמת.",
           shown: (shown, total) => `מוצגות ${shown} מתוך ${total}.`,
           source: "מקור",
@@ -659,6 +663,10 @@
           noArrivals: (minutes) => `No arrivals in the next ${minutes} minutes.`,
           noDepartures: "No planned departures in these hours.",
           estimated: "Times are estimated from where each vehicle last reported.",
+          behind: (minutes) =>
+            minutes === undefined
+              ? "No recent live data, so these are planned times."
+              : `Live data is ${minutes} minutes behind, so these are planned times.`,
           plannedNote: "Planned times, not live.",
           shown: (shown, total) => `Showing ${shown} of ${total}.`,
           source: "Source",
@@ -1078,6 +1086,7 @@
         const source = String(data.source ?? "").split(" (")[0];
         const note = [
           data.estimated ? words.estimated : "",
+          data.planned_fallback ? words.behind(data.live_data_behind_minutes) : "",
           source ? `${words.source}: ${ltr(source)}.` : "",
         ];
         parts.push(el("p", "note", note.filter(Boolean).join(" ")));
