@@ -1,7 +1,8 @@
-import { haversine } from "../util/geo.ts";
+import { distanceToSegment, haversine } from "../util/geo.ts";
 import { parseTimestamp, toIsraelHHMM } from "../util/time.ts";
 import { StopNotFoundError } from "./realtime-errors.ts";
 import { StridePositions, StrideSlowError, settleWithin } from "./stride-positions.ts";
+import type { LatLon } from "../util/geo.types.ts";
 import type { PatternStop, StopCall } from "./gtfs-timetable.types.ts";
 import type {
   GetStopVisitsProps,
@@ -34,7 +35,11 @@ const COLD_WAIT_MS = 5000;
 const LATE_LOOKBACK_MS = 30 * 60_000;
 /** Farthest a planned call can be from where the trip's start puts it, to match. */
 const MATCH_TOLERANCE_MS = 20 * 60_000;
-/** A vehicle farther than this from every stop of its line is off its route (depot, bad GPS). */
+/**
+ * A vehicle farther than this from its line (the straight lines between its
+ * stops, so a train between two far-apart stations is still on it) is off its
+ * route: a depot, or bad GPS.
+ */
 const MAX_OFF_ROUTE_METERS = 3000;
 /** An estimate this far in the past still shows (as due now); an older one has passed. */
 const PASSED_GRACE_MS = 60_000;
@@ -276,7 +281,11 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     }
     const position = { lat: location.lat, lon: location.lon };
     const nearest = this.nearestPatternStop({ pattern, position });
-    if (!nearest || nearest.meters > MAX_OFF_ROUTE_METERS || nearest.index > matched.patternIndex) {
+    if (
+      !nearest ||
+      nearest.routeMeters > MAX_OFF_ROUTE_METERS ||
+      nearest.index > matched.patternIndex
+    ) {
       return undefined;
     }
     const sampleToStop = pattern[matched.patternIndex].secondsFromStart * 1000;
@@ -313,12 +322,14 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     };
   }
 
-  /** The line's stop nearest to a position. */
+  /** The line's stop nearest to a position, and how far the position is from the line itself. */
   private nearestPatternStop({
     pattern,
     position,
   }: NearestPatternStopProps): NearestPatternStop | undefined {
     let best: NearestPatternStop | undefined;
+    let routeMeters = Number.POSITIVE_INFINITY;
+    let previous: LatLon | undefined;
     for (const [index, patternStop] of pattern.entries()) {
       const stop = this.options.gtfs.stopsById.get(patternStop.stopId);
       if (!stop) {
@@ -326,10 +337,15 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       }
       const meters = haversine({ from: position, to: stop });
       if (!best || meters < best.meters) {
-        best = { index, meters };
+        best = { index, meters, routeMeters: 0 };
       }
+      routeMeters = Math.min(
+        routeMeters,
+        previous ? distanceToSegment({ point: position, from: previous, to: stop }) : meters,
+      );
+      previous = stop;
     }
-    return best;
+    return best ? { ...best, routeMeters } : undefined;
   }
 
   /**
