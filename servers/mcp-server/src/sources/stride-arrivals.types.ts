@@ -1,6 +1,7 @@
 import type { GtfsStatic } from "./gtfs-static.ts";
 import type { GtfsTimetable } from "./gtfs-timetable.ts";
 import type { StopCall, PatternStop } from "./gtfs-timetable.types.ts";
+import type { StridePositions } from "./stride-positions.ts";
 import type { StrideClient } from "./stride.ts";
 import type { StrideVehicleLocation } from "./stride.types.ts";
 
@@ -10,6 +11,8 @@ export type StrideArrivalsProps = {
   timetable: Pick<GtfsTimetable, "callsBetween" | "routePattern">;
   /** The clock (tests). */
   now?: () => Date;
+  /** Where the vehicle positions come from (tests; a `StridePositions` over `stride` by default). */
+  positions?: Pick<StridePositions, "recent">;
   /** How long a line's Stride ids are used before they are looked up again (tests; 6 hours). */
   siriRouteTtlMs?: number;
 };
