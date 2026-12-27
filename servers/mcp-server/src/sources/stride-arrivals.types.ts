@@ -10,6 +10,8 @@ export type StrideArrivalsProps = {
   timetable: Pick<GtfsTimetable, "callsBetween" | "routePattern">;
   /** The clock (tests). */
   now?: () => Date;
+  /** How long a line's Stride ids are used before they are looked up again (tests; 6 hours). */
+  siriRouteTtlMs?: number;
 };
 
 /** Stride's ids for one line ref (usually one; none when Stride has no such line). */

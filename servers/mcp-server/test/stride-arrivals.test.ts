@@ -3,7 +3,7 @@ import { StopNotFoundError } from "../src/sources/realtime-errors.ts";
 import { STRIDE_NOTE, StrideArrivalsProvider, matchCall } from "../src/sources/stride-arrivals.ts";
 import type { Stop } from "../src/sources/gtfs-static.types.ts";
 import type { PatternStop, StopCall } from "../src/sources/gtfs-timetable.types.ts";
-import type { StrideVehicleLocation } from "../src/sources/stride.types.ts";
+import type { StrideSiriRoute, StrideVehicleLocation } from "../src/sources/stride.types.ts";
 import type {
   LocationProps,
   MakeProviderProps,
@@ -68,13 +68,14 @@ function location({ vehicle, lat, lon, recordedAt, start }: LocationProps): Stri
 }
 
 /** A provider over fakes for the GTFS, the timetable and Stride, counting the Stride calls. */
-function makeProvider({ rows, now }: MakeProviderProps): {
+function makeProvider({ rows, now, clock, siriRoutes }: MakeProviderProps): {
   provider: StrideArrivalsProvider;
   strideCalls: StrideCalls;
 } {
   const strideCalls: StrideCalls = { routes: 0, locations: 0 };
   const provider = new StrideArrivalsProvider({
-    now: () => now,
+    now: clock ?? (() => now),
+    siriRouteTtlMs: 5 * MINUTE,
     gtfs: {
       stopIds: (code: string) => (stops.has(code) ? [code] : []),
       stopsById: stops,
@@ -90,7 +91,8 @@ function makeProvider({ rows, now }: MakeProviderProps): {
     stride: {
       siriRoutes: async () => {
         strideCalls.routes++;
-        return await Promise.resolve([{ id: 7, line_ref: 100, operator_ref: 5 }]);
+        return await (siriRoutes?.() ??
+          Promise.resolve([{ id: 7, line_ref: 100, operator_ref: 5 }]));
       },
       recentLocations: async () => {
         strideCalls.locations++;
@@ -213,7 +215,7 @@ test("StrideArrivalsProvider leaves out a bus whose nearest stop comes after the
   expect(result.visits).toEqual([]);
 });
 
-test("StrideArrivalsProvider caches answers for a minute and Stride's line ids for hours", async () => {
+test("StrideArrivalsProvider caches answers for a minute and reuses Stride's line ids", async () => {
   const { provider, strideCalls } = makeProvider({ rows: [], now: NOW });
   await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
   await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
@@ -247,4 +249,41 @@ test("StrideArrivalsProvider says an unknown stop code is unknown", async () => 
     error = caught;
   }
   expect(error).toBeInstanceOf(StopNotFoundError);
+});
+
+test("StrideArrivalsProvider answers with known line ids after they expire, refreshing them in the background", async () => {
+  let now = NOW;
+  let stalled = false;
+  const { provider, strideCalls } = makeProvider({
+    rows: [],
+    now: NOW,
+    clock: () => now,
+    // Once the ids are known, Stride's line list stops answering.
+    siriRoutes: () => (stalled ? new Promise<StrideSiriRoute[]>(() => undefined) : undefined),
+  });
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  stalled = true;
+  now = new Date(NOW.getTime() + 6 * MINUTE);
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 60 });
+  expect(result.visits).toEqual([]);
+  expect(strideCalls).toEqual({ routes: 2, locations: 2 });
+});
+
+test("StrideArrivalsProvider keeps the old line ids for a while when their background refresh fails", async () => {
+  let now = NOW;
+  let failing = false;
+  const { provider, strideCalls } = makeProvider({
+    rows: [],
+    now: NOW,
+    clock: () => now,
+    siriRoutes: () => (failing ? Promise.reject(new Error("Stride timed out")) : undefined),
+  });
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  failing = true;
+  now = new Date(NOW.getTime() + 6 * MINUTE);
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 60 });
+  await Bun.sleep(0);
+  now = new Date(now.getTime() + 2 * MINUTE);
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 30 });
+  expect(strideCalls.routes).toBe(2);
 });

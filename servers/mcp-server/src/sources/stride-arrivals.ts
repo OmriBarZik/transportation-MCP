@@ -28,6 +28,8 @@ const RESULT_TTL_MS = 60_000;
 /** Line ref → Stride line id hardly ever changes. */
 const SIRI_ROUTE_TTL_MS = 6 * 3_600_000;
 const MAX_SIRI_ROUTES = 20_000;
+/** After a failed background refresh, the old ids are kept this long before it is tried again. */
+const SIRI_ROUTE_RETRY_MS = 5 * 60_000;
 /** Oldest position used. Stride is usually 2–5 minutes behind, sometimes more. */
 const MAX_POSITION_AGE_MS = 10 * 60_000;
 /** A bus this late at the stop is still matched to its planned call. */
@@ -89,19 +91,23 @@ export function matchCall({ calls, pattern, start }: MatchCallProps): MatchedCal
  * find where it is on the line (its nearest stop), and add the planned time
  * from there to the stop, scaled to its own trip's timetable.
  *
- * Two Stride calls per stop (the lines' Stride ids, cached for hours, then
- * their newest positions), cached for a minute.
+ * Two Stride calls per stop (the lines' Stride ids, kept for hours and then
+ * refreshed in the background, and their newest positions), cached for a minute.
  */
 export class StrideArrivalsProvider implements RealtimeProvider {
   readonly name = "stride";
   private readonly options: StrideArrivalsProps;
   private readonly now: () => Date;
+  private readonly siriRouteTtlMs: number;
   private readonly results = new Cache<StopMonitoringResult>({ ttlMs: RESULT_TTL_MS, max: 2000 });
   private readonly siriRouteIds = new Map<string, CachedSiriRoute>();
+  /** Line refs whose ids are being looked up again in the background. */
+  private readonly refreshingSiriRoutes = new Set<string>();
 
   constructor(options: StrideArrivalsProps) {
     this.options = options;
     this.now = options.now ?? (() => new Date());
+    this.siriRouteTtlMs = options.siriRouteTtlMs ?? SIRI_ROUTE_TTL_MS;
   }
 
   /** Estimated arrivals at a stop in the next `previewMinutes`. */
@@ -268,20 +274,61 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     return best;
   }
 
-  /** Stride's ids for these line refs, from the cache or one call for the missing ones. */
+  /**
+   * Stride's ids for these line refs. Ids we know are used at once, even after
+   * they expire: an expired id is refreshed in the background, so only a line
+   * we have never looked up waits for Stride.
+   */
   private async lookUpSiriRoutes(lineRefs: string[]): Promise<number[]> {
-    const now = Date.now();
-    const missing = lineRefs.filter((ref) => (this.siriRouteIds.get(ref)?.expires ?? 0) <= now);
-    if (missing.length > 0) {
-      const rows = await this.options.stride.siriRoutes(missing);
-      if (this.siriRouteIds.size + missing.length > MAX_SIRI_ROUTES) {
-        this.siriRouteIds.clear();
-      }
-      for (const ref of missing) {
-        const ids = rows.filter((row) => String(row.line_ref) === ref).map((row) => row.id);
-        this.siriRouteIds.set(ref, { ids, expires: now + SIRI_ROUTE_TTL_MS });
-      }
+    const now = this.now().getTime();
+    const unknown = lineRefs.filter((ref) => !this.siriRouteIds.has(ref));
+    const expired = lineRefs.filter(
+      (ref) =>
+        (this.siriRouteIds.get(ref)?.expires ?? Number.POSITIVE_INFINITY) <= now &&
+        !this.refreshingSiriRoutes.has(ref),
+    );
+    if (expired.length > 0) {
+      void this.refreshSiriRoutes(expired);
+    }
+    if (unknown.length > 0) {
+      await this.loadSiriRoutes(unknown);
     }
     return lineRefs.flatMap((ref) => this.siriRouteIds.get(ref)?.ids ?? []);
+  }
+
+  /** Look the ids of known lines up again; on failure keep the old ones and try again later. */
+  private async refreshSiriRoutes(lineRefs: string[]): Promise<void> {
+    for (const ref of lineRefs) {
+      this.refreshingSiriRoutes.add(ref);
+    }
+    try {
+      await this.loadSiriRoutes(lineRefs);
+    } catch {
+      // Stride is slow or down: the ids we have are still right, so keep them a while longer.
+      const retry = this.now().getTime() + SIRI_ROUTE_RETRY_MS;
+      for (const ref of lineRefs) {
+        const known = this.siriRouteIds.get(ref);
+        if (known) {
+          this.siriRouteIds.set(ref, { ids: known.ids, expires: retry });
+        }
+      }
+    } finally {
+      for (const ref of lineRefs) {
+        this.refreshingSiriRoutes.delete(ref);
+      }
+    }
+  }
+
+  /** One Stride call for these line refs' ids, stored with their expiry. */
+  private async loadSiriRoutes(lineRefs: string[]): Promise<void> {
+    const rows = await this.options.stride.siriRoutes(lineRefs);
+    const now = this.now().getTime();
+    if (this.siriRouteIds.size + lineRefs.length > MAX_SIRI_ROUTES) {
+      this.siriRouteIds.clear();
+    }
+    for (const ref of lineRefs) {
+      const ids = rows.filter((row) => String(row.line_ref) === ref).map((row) => row.id);
+      this.siriRouteIds.set(ref, { ids, expires: now + this.siriRouteTtlMs });
+    }
   }
 }
