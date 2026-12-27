@@ -158,7 +158,7 @@ test("a live board without trips asks for no planned trips", async () => {
   expect(data).not.toHaveProperty("upcoming");
 });
 
-test("an empty live board says when the next departure is after its hour", async () => {
+test("an empty live board says when the next planned departure is, from now", async () => {
   const service = fakeBoard({
     schedule: (args) => (args.limit === 1 ? [train({ time: "18:40" })] : []),
   });
@@ -170,7 +170,7 @@ test("an empty live board says when the next departure is after its hour", async
   expect(service.asked[0]).toMatchObject({
     to_stop: "17034",
     date: "2026-12-27",
-    from_time: "18:00",
+    from_time: "17:00",
     limit: 1,
   });
   expect(data).toMatchObject({
