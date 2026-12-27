@@ -734,8 +734,9 @@ export class TransitService {
       eta: toIsraelHHMM(expected),
       eta_iso: toIsraelIso(expected),
       planned: planned ? toIsraelHHMM(planned) : undefined,
+      // A time taken from the timetable has no delay to show: 0 would read as "on time".
       delay_minutes:
-        planned && visit.expectedArrival && !cancelled
+        planned && visit.expectedArrival && !cancelled && !visit.fromTimetable
           ? delayMinutes({ expected: visit.expectedArrival, planned })
           : undefined,
       cancelled: cancelled || undefined,

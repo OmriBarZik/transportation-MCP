@@ -409,3 +409,13 @@ test("StrideArrivalsProvider stops waiting for Stride's line ids after the cold 
   const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
   expect([result.visits.length, result.liveBehind]).toEqual([2, { unavailable: true }]);
 });
+
+test("strideBehindNote speaks of vehicles, not only buses, since trains are listed too", () => {
+  const notes = [
+    strideBehindNote({ newestPosition: new Date(NOW.getTime() - 15 * MINUTE), now: NOW }),
+    strideBehindNote({ now: NOW }),
+    strideBehindNote({ now: NOW, unavailable: true }),
+    STRIDE_NOTE,
+  ];
+  expect(notes.filter((note) => /\bbus position|buses may|bus's/.test(note))).toEqual([]);
+});
