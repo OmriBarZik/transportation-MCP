@@ -1,0 +1,48 @@
+{
+  "stop": {
+    "stop_code": "17038",
+    "name": "תל אביב מרכז",
+    "name_en": "Tel Aviv Center",
+    "lat": 32.083715,
+    "lon": 34.798247,
+    "is_station": true
+  },
+  "date": "2026-12-27",
+  "from": "01:00",
+  "to": "03:00",
+  "source": "MOT GTFS planned timetable",
+  "count": 0,
+  "departures": [],
+  "note": "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs.",
+  "map": {
+    "type": "FeatureCollection",
+    "bbox": [34.798247, 32.083715, 34.798247, 32.083715],
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.798247, 32.083715]
+        },
+        "properties": {
+          "stop_code": "17038",
+          "name": "תל אביב מרכז",
+          "name_en": "Tel Aviv Center",
+          "focus": true,
+          "kind": "stop"
+        }
+      }
+    ]
+  },
+  "filter": {
+    "line": "230"
+  },
+  "next_departure": {
+    "date": "2026-12-27",
+    "time": "05:12",
+    "line_number": "230",
+    "mode": "rail",
+    "to": "בנימינה, בנימינה גבעת עדה",
+    "to_en": "Binyamina, Binyamina Giv'at Ada"
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "stop": {
+    "stop_code": "21472",
+    "name": "קניון עזריאלי/דרך מנחם בגין",
+    "name_en": "Azrieli Mall/Menahem Begin Road",
+    "city": "תל אביב יפו",
+    "city_en": "Tel Aviv Yafo",
+    "street": "דרך מנחם בגין",
+    "lat": 32.074584,
+    "lon": 34.790607
+  },
+  "now": "2026-12-27T16:42:00+02:00",
+  "source": "Open Bus Stride (ETAs estimated from recorded vehicle positions)",
+  "source_timestamp": "2026-12-27T16:42:00+02:00",
+  "data_age_seconds": 0,
+  "planned_fallback": true,
+  "window_minutes": 60,
+  "total_arrivals": 4,
+  "lines": [
+    {
+      "line_number": "60",
+      "line_ref": "2509",
+      "mode": "bus",
+      "operator": "דן (Dan)",
+      "destination": "ת.מרכזית תל אביב קומה 7/הורדה, תל אביב יפו",
+      "destination_en": "Tel Aviv Central Bus Station 7th Floor/Alight, Tel Aviv Yafo",
+      "arrivals": [
+        {
+          "minutes": 3,
+          "eta": "16:45",
+          "trust": "planned"
+        },
+        {
+          "minutes": 15,
+          "eta": "16:57",
+          "trust": "planned"
+        }
+      ]
+    },
+    {
+      "line_number": "1",
+      "line_ref": "13428",
+      "mode": "bus",
+      "operator": "דן (Dan)",
+      "destination": "ת.רק''ל הקוממיות/דרך בגין, בת ים",
+      "destination_en": "Light Rail HaKomemiyut/Begin Road, Bat Yam",
+      "arrivals": [
+        {
+          "minutes": 6,
+          "eta": "16:48",
+          "trust": "planned"
+        }
+      ]
+    },
+    {
+      "line_number": "40",
+      "line_ref": "2444",
+      "mode": "bus",
+      "operator": "דן (Dan)",
+      "destination": "ת.רק''ל הקוממיות/דרך בגין, בת ים",
+      "destination_en": "Light Rail HaKomemiyut/Begin Road, Bat Yam",
+      "arrivals": [
+        {
+          "minutes": 9,
+          "eta": "16:51",
+          "trust": "planned"
+        }
+      ]
+    }
+  ],
+  "note": "Live data is behind: the newest vehicle position Open Bus Stride has for these lines is from 16:26, 16 minutes ago, too old to estimate from. These are the planned timetable times (trust: planned), not live; buses and trains may run late or early, or not at all. Say so when answering. Each arrival has trust: live (a fresh prediction from the vehicle), estimated (from a position a few minutes old), planned (listed, but no vehicle has reported yet, so it is the timetable time) or cancelled; and data_age_seconds: how old the data behind it is. Say so when answering.",
+  "live_data_unavailable": true
+}

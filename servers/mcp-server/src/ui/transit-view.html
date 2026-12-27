@@ -280,9 +280,128 @@
       .scale-cell {
         padding-block-end: 0.375rem;
       }
-      .pager {
+      /* The hours (or trips) a board shows, with steps to earlier and later ones. */
+      .frame {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr) max-content;
+        align-items: center;
+        gap: 0.25rem;
+        margin-block-start: 0.75rem;
+        padding: 0.25rem;
+        border: 2px solid var(--text);
+        border-radius: 3px;
+      }
+      .frame .shown {
+        display: grid;
+        grid-column: 2;
+        text-align: center;
+      }
+      .frame .range {
+        font: 700 1.375rem/1.2 var(--body);
+        font-variant-numeric: tabular-nums;
+      }
+      .frame .day,
+      .step .caption {
+        color: var(--muted);
+        font-size: 0.8125rem;
+        line-height: 1.3;
+      }
+      .step {
+        grid-column: 1;
         display: flex;
+        align-items: center;
+        gap: 0.125rem;
+        justify-self: start;
+        min-block-size: 2.75rem;
+        padding: 0.25rem 0.125rem;
+        border: none;
+        border-radius: 3px;
+        background: none;
+        color: var(--text);
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
+      .step.later {
+        grid-column: 3;
+        justify-self: end;
+        text-align: end;
+      }
+      .step .words {
+        display: grid;
+        white-space: nowrap;
+      }
+      .step .time {
+        font-weight: 700;
+        font-size: 0.8125rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .step svg {
+        flex: none;
+        inline-size: 1rem;
+        block-size: 1rem;
+      }
+      [dir="rtl"] .step svg {
+        transform: scaleX(-1);
+      }
+      .step:hover {
+        background: var(--text);
+        color: var(--page);
+      }
+      .step:hover .caption {
+        color: inherit;
+      }
+      /* What the board is showing, and why, over its rows. */
+      .status {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 0.75rem;
+        margin-block-start: 0.75rem;
+        padding: 0.5rem 0.75rem;
+        border: 2px solid var(--rule, currentColor);
+        border-radius: 3px;
+        font-size: 0.8125rem;
+        line-height: 1.45;
+      }
+      .status p {
+        flex: 1 1 12rem;
+      }
+      .status .more {
+        margin: 0;
+      }
+      .status b.planned {
+        color: var(--text);
+      }
+      /* While a new board loads, the old one stays, dimmed. */
+      #app[aria-busy="true"] table,
+      #app[aria-busy="true"] .nothing {
+        opacity: 0.45;
+      }
+      /* A board with nothing in its hours: why, and what to do. */
+      .nothing {
+        display: grid;
         gap: 0.5rem;
+        margin-block-start: 0.75rem;
+        padding: 0.75rem;
+        border: 2px dashed var(--rule, currentColor);
+        border-radius: 3px;
+      }
+      .nothing .why {
+        font-weight: 700;
+      }
+      .nothing .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .nothing .more {
+        margin: 0;
+      }
+      .later-title {
+        margin-block-start: 1rem;
+        font-size: 0.8125rem;
+        color: var(--muted);
       }
       .more {
         display: inline-grid;
@@ -528,6 +647,8 @@
       let hostTheme;
       /** Rows shown before "Show all". */
       const ROW_LIMIT = 6;
+      /** How many trips a board with a picked line shows. */
+      const LINE_TRIPS = 5;
       const STOP_LIMIT = 8;
       const TILE_URL = "https://tile.openstreetmap.org";
       /** A live board asks for fresh times every 30 s, waits longer after failures, and stops after 15 min. */
@@ -536,6 +657,10 @@
       const MAX_WAIT_MS = 5 * 60_000;
       /** Whether the host lets the view call the server's tools (MCP Apps serverTools, or the Apps SDK). */
       let canCallTools = false;
+      /** What the host offers the view (MCP Apps), from its answer to ui/initialize. */
+      let hostCapabilities = {};
+      /** The last account of the board given to the model, so the same one is not sent twice. */
+      let toldModel = "";
       const live = {
         args: undefined,
         since: 0,
@@ -568,7 +693,6 @@
             old: "ישן, לא לסמוך",
             planned: "לפי לוח הזמנים",
           },
-          liveEvery: "הלוח מתעדכן כל 30 שניות.",
           livePaused: "הלוח הפסיק להתעדכן אחרי 15 דקות.",
           refreshFailed: "העדכון האחרון נכשל, מנסה שוב.",
           refresh: "לרענן את הלוח",
@@ -576,12 +700,53 @@
           allLines: "כל הקווים",
           later: "מאוחר יותר",
           earlier: "מוקדם יותר",
+          nextHour: "השעה הקרובה",
+          nextTrips: (count) => `${count} הנסיעות הבאות`,
+          lineName: (line) => `קו ${line}`,
+          fromTime: (time) => `מ־${time}`,
+          liveWord: "זמן אמת",
+          timetable: "לפי הלוח",
+          status: {
+            live: ["זמן אמת", (time) => `עודכן ב־${time}, מתעדכן כל 30 שניות.`],
+            estimated: [
+              "זמן אמת משוער",
+              (time) => `לפי המיקום האחרון של כל רכב, עודכן ב־${time}. מתעדכן כל 30 שניות.`,
+            ],
+            partly: [
+              (live, planned) => `${live} בזמן אמת, ${planned} לפי הלוח`,
+              () => "לרכבים של השאר אין מיקום ב־10 הדקות האחרונות.",
+            ],
+            behind: [
+              (minutes) =>
+                minutes === undefined
+                  ? "אין נתונים עדכניים בזמן אמת."
+                  : `הנתונים בזמן אמת מאחרים ב־${minutes} דק׳.`,
+              () => "מוצגים זמנים לפי הלוח עד שיתעדכנו.",
+            ],
+            unavailable: [
+              "אין כרגע נתונים בזמן אמת.",
+              () => "המקור לא ענה. מוצגים זמנים לפי הלוח, ונסה שוב בעוד 30 שניות.",
+            ],
+            planned: ["לפי הלוח", () => "זמנים מתוכננים. זמן אמת יש רק בעכשיו."],
+          },
+          tryNow: "לנסות עכשיו",
+          toNow: "לעכשיו",
+          when: {
+            hour: "בשעה הקרובה",
+            day: "ביממה הקרובה",
+            range: (from, to) => `בין ${from} ל־${to}`,
+          },
+          noTrips: ({ line, toStop, when }) =>
+            `אין ${line ? `נסיעות בקו ${line}` : "נסיעות"}${toStop ? ` שמגיעות ל${toStop}` : ""} ${when}.`,
+          nextTrip: (time, day) => `הנסיעה הבאה לפי הלוח: ${time}${day ? `, ${day}` : ""}.`,
+          noneInDay: "גם ביממה הקרובה אין נסיעות כאלה.",
+          showFrom: (time) => `להציג מ־${time}`,
+          laterByTimetable: "אחר כך, לפי הלוח",
           loading: "טוען…",
           loadFailed: "לא הצלחתי לטעון את זה. אפשר לנסות שוב.",
           toward: (name) => `אל ${name}`,
           there: (time) => `מגיע לשם ב־${time}`,
           updated: (minutes) => `עודכן לפני ${minutes} דק׳`,
-          updatedAt: (time) => `עודכן ב־${time}`,
           cancelled: "בוטל",
           scheduledFor: "מתוכנן ל־",
           expectedAt: "צפוי ב־",
@@ -593,14 +758,6 @@
           stops: (count) => `${count} תחנות`,
           showAll: (count) => `הצג הכל (${count})`,
           showFewer: "הצג פחות",
-          noArrivals: (minutes) => `אין הגעות ב־${minutes} הדקות הקרובות.`,
-          noDepartures: "אין יציאות מתוכננות בשעות האלה.",
-          estimated: "הזמנים מוערכים לפי המיקום האחרון שכל רכב שידר.",
-          behind: (minutes) =>
-            minutes === undefined
-              ? "אין נתונים עדכניים בזמן אמת, לכן מוצגים זמנים מתוכננים."
-              : `הנתונים בזמן אמת מאחרים ב־${minutes} דקות, לכן מוצגים זמנים מתוכננים.`,
-          plannedNote: "זמנים מתוכננים, לא בזמן אמת.",
           shown: (shown, total) => `מוצגות ${shown} מתוך ${total}.`,
           source: "מקור",
           map: (count) => `מפת הקו עם ${count} תחנות`,
@@ -635,7 +792,6 @@
             old: "Old, don't rely on it",
             planned: "Timetable only",
           },
-          liveEvery: "The board updates every 30 seconds.",
           livePaused: "The board stopped updating after 15 minutes.",
           refreshFailed: "The last update failed; trying again.",
           refresh: "Refresh the board",
@@ -643,12 +799,56 @@
           allLines: "All lines",
           later: "Later",
           earlier: "Earlier",
+          nextHour: "next hour",
+          nextTrips: (count) => `Next ${count} trips`,
+          lineName: (line) => `line ${line}`,
+          fromTime: (time) => `from ${time}`,
+          liveWord: "live",
+          timetable: "timetable",
+          status: {
+            live: ["Live", (time) => `Updated at ${time}, updates every 30 seconds.`],
+            estimated: [
+              "Live, estimated",
+              (time) =>
+                `From where each vehicle last reported, updated at ${time}. Updates every 30 seconds.`,
+            ],
+            partly: [
+              (live, planned) => `${live} live, ${planned} from the timetable`,
+              () => "The others have no vehicle position in the last 10 minutes.",
+            ],
+            behind: [
+              (minutes) =>
+                minutes === undefined
+                  ? "No recent live data."
+                  : `Live data is ${minutes} min behind.`,
+              () => "Showing the timetable until it catches up.",
+            ],
+            unavailable: [
+              "No live data right now.",
+              () =>
+                "The live source didn't answer. Showing the timetable, and trying again in 30 seconds.",
+            ],
+            planned: ["Timetable", () => "Planned times. Live times are under Now."],
+          },
+          tryNow: "Try now",
+          toNow: "Now",
+          when: {
+            hour: "in the next hour",
+            day: "in the next 24 hours",
+            range: (from, to) => `between ${from} and ${to}`,
+          },
+          noTrips: ({ line, toStop, when }) =>
+            `No ${line ? `line ${line} ` : ""}trips${toStop ? ` to ${toStop}` : ""} ${when}.`,
+          nextTrip: (time, day) =>
+            `The next one by the timetable: ${time}${day ? `, ${day}` : ""}.`,
+          noneInDay: "None in the next 24 hours either.",
+          showFrom: (time) => `Show from ${time}`,
+          laterByTimetable: "Later, by the timetable",
           loading: "Loading…",
           loadFailed: "Couldn't load that. You can try again.",
           toward: (name) => `to ${name}`,
           there: (time) => `Gets there at ${time}`,
           updated: (minutes) => `updated ${minutes} min ago`,
-          updatedAt: (time) => `Updated at ${time}`,
           cancelled: "Cancelled",
           scheduledFor: "scheduled for",
           expectedAt: "expected at",
@@ -660,14 +860,6 @@
           stops: (count) => `${count} stops`,
           showAll: (count) => `Show all (${count})`,
           showFewer: "Show fewer",
-          noArrivals: (minutes) => `No arrivals in the next ${minutes} minutes.`,
-          noDepartures: "No planned departures in these hours.",
-          estimated: "Times are estimated from where each vehicle last reported.",
-          behind: (minutes) =>
-            minutes === undefined
-              ? "No recent live data, so these are planned times."
-              : `Live data is ${minutes} minutes behind, so these are planned times.`,
-          plannedNote: "Planned times, not live.",
           shown: (shown, total) => `Showing ${shown} of ${total}.`,
           source: "Source",
           map: (count) => `Map of the line with ${count} stops`,
@@ -800,6 +992,18 @@
           month: "long",
           timeZone: "UTC",
         }).format(day);
+      }
+
+      /** A date's weekday, short ("Sat", "יום ש׳"), for a step to another day. */
+      function dayName(date) {
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date ?? "");
+        if (!match) {
+          return "";
+        }
+        const day = new Date(
+          Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12),
+        );
+        return new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(day);
       }
 
       /** The header: the title, and a line under it. */
@@ -1052,44 +1256,338 @@
         return body;
       }
 
-      /** The live board of a stop. */
-      function liveBoard(data) {
-        const parts = [];
-        const updated = clockOf(data.source_timestamp ?? data.now);
-        parts.push(
-          header(
-            stopName(data.stop),
-            [
-              words.live,
-              data.stop?.stop_code,
-              data.to_stop ? words.toward(stopName(data.to_stop)) : "",
-              updated ? words.updatedAt(updated) : "",
-            ]
+      /** The board's header: the stop, its code and where to. What it shows is said under it. */
+      function boardHeader(data) {
+        return header(
+          stopName(data.stop),
+          [data.stop?.stop_code, data.to_stop ? words.toward(stopName(data.to_stop)) : ""]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      }
+
+      /** Today's date (YYYY-MM-DD) and the clock's minutes, from a live board's "now". */
+      function nowOf(data) {
+        return { date: String(data.now ?? "").slice(0, 10), minutes: minutesOf(clockOf(data.now)) };
+      }
+
+      /** "HH:MM–HH:MM", kept left to right in Hebrew. */
+      function rangeText(start, end) {
+        return ltr(`${clockText(start)}–${clockText(end)}`);
+      }
+
+      /** A planned board's page: a date and a start minute (back into yesterday when negative). */
+      function page(date, start) {
+        if (start < 0) {
+          return { date: dayAfter(date, -1), start: start + 1440 };
+        }
+        if (start >= 1440) {
+          return { date: dayAfter(date, 1), start: start - 1440 };
+        }
+        return { date, start };
+      }
+
+      /** The rows a board counted in trips shows, in order: arrivals, then the planned ones. */
+      function tripTimes(data) {
+        if (Array.isArray(data.departures)) {
+          return data.departures.map((departure) => ({
+            date: departure.next_day ? dayAfter(data.date, 1) : data.date,
+            time: departure.time,
+          }));
+        }
+        const { date } = nowOf(data);
+        const live = (data.lines ?? []).flatMap((group) =>
+          (group.arrivals ?? []).map((arrival) => ({ date, time: arrival.planned ?? arrival.eta })),
+        );
+        const later = (data.upcoming ?? []).map((trip) => ({
+          date: trip.date ?? date,
+          time: trip.time,
+        }));
+        return [...live, ...later];
+      }
+
+      /**
+       * What the board's bar says and where its steps go. Live is "now": the
+       * next hour (or the next trips of a picked line); its steps lead into the
+       * timetable. A planned board shows its hours, or its trips.
+       */
+      function frameOf(data) {
+        const isLive = !Array.isArray(data.departures);
+        const trips = data.trips;
+        const lineText = data.filter?.line ? words.lineName(data.filter.line) : "";
+        const times = tripTimes(data);
+        const last = times.at(-1);
+        const afterLast = last ? page(last.date, minutesOf(last.time) + 1) : undefined;
+        if (isLive) {
+          const now = nowOf(data);
+          if (now.minutes === undefined) {
+            return undefined;
+          }
+          return {
+            center: words.now,
+            sub: (trips ? [words.nextTrips(trips), lineText] : [words.nextHour, words.liveWord])
               .filter(Boolean)
               .join(" · "),
+            earlier: { ...page(now.date, now.minutes - 120), length: 120 },
+            later:
+              trips && afterLast
+                ? { ...afterLast, trips }
+                : { ...page(now.date, now.minutes + (data.window_minutes ?? 60)), length: 120 },
+          };
+        }
+        const start = minutesOf(data.from);
+        const end = minutesOf(data.to);
+        if (start === undefined || end === undefined) {
+          return undefined;
+        }
+        const length = (end - start + 1440) % 1440 || 120;
+        const cut = (data.count ?? data.departures.length) > data.departures.length && last;
+        const shownEnd = cut ? minutesOf(last.time) : end;
+        return {
+          center:
+            trips && times.length
+              ? rangeText(minutesOf(times[0].time), minutesOf(last.time))
+              : rangeText(start, shownEnd),
+          sub: [dateText(data.date), trips ? words.nextTrips(trips) : "", trips ? lineText : ""]
+            .filter(Boolean)
+            .join(" · "),
+          earlier: { ...page(data.date, start - 120), length: 120 },
+          later: trips
+            ? afterLast
+              ? { ...afterLast, trips }
+              : undefined
+            : { ...page(data.date, cut ? shownEnd + 1 : start + length), length },
+        };
+      }
+
+      /** An arrow drawn in the reading direction, for a step. */
+      function arrow(back) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("fill", "none");
+        svg.setAttribute("stroke", "currentColor");
+        svg.setAttribute("stroke-width", "2.5");
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+        line.setAttribute("points", back ? "15 6 9 12 15 18" : "9 6 15 12 9 18");
+        svg.append(line);
+        return svg;
+      }
+
+      /** A step to the hours (or trips) before or after: what it would show, and the planned board it asks for. */
+      function stepButton({ data, kind, step }) {
+        const back = kind === "earlier";
+        const label = back ? words.earlier : words.later;
+        const other = step.date === (data.date ?? nowOf(data).date) ? "" : dayName(step.date);
+        const hours = step.trips
+          ? words.fromTime(clockText(step.start))
+          : rangeText(step.start, (step.start + step.length) % 1440);
+        const content = () => {
+          const text = el("span", "words");
+          // The space keeps the button's name "Later 10:00–12:00" for screen readers.
+          text.append(
+            el("span", "caption", [label, other].filter(Boolean).join(" · ")),
+            " ",
+            el("span", "time", hours),
+          );
+          return back ? [arrow(true), text] : [text, arrow(false)];
+        };
+        const button = controlButton({
+          label,
+          className: `step ${kind}`,
+          content,
+          onClick: () =>
+            showBoard(
+              defined({
+                ...controls.args,
+                planned: true,
+                date: step.date,
+                from_time: clockText(step.start),
+                trips: step.trips,
+              }),
+            ),
+        });
+        return button;
+      }
+
+      /** The bar over a board: what it shows, with steps to earlier and later. */
+      function timeBar(data) {
+        const frame = frameOf(data);
+        if (!frame) {
+          return [];
+        }
+        const bar = el("div", "frame");
+        const shown = el("p", "shown");
+        shown.append(el("span", "range", frame.center), el("span", "day", frame.sub));
+        bar.append(shown);
+        if (controls.args) {
+          bar.prepend(stepButton({ data, kind: "earlier", step: frame.earlier }));
+          if (frame.later) {
+            bar.append(stepButton({ data, kind: "later", step: frame.later }));
+          }
+        }
+        return [bar];
+      }
+
+      /** The line over the rows that says what the board shows and why, with what to do about it. */
+      function statusLine(data) {
+        const node = el("div", "status");
+        node.setAttribute("role", "status");
+        const text = el("p");
+        let lead;
+        let rest;
+        let kind;
+        let action;
+        if (Array.isArray(data.departures)) {
+          [lead, rest] = words.status.planned;
+          kind = "planned";
+          if (controls.args) {
+            action = {
+              label: words.toNow,
+              onClick: () =>
+                showBoard(
+                  defined({
+                    stop_code: controls.args.stop_code,
+                    line: controls.args.line,
+                    line_ref: controls.args.line_ref,
+                    to_stop: controls.args.to_stop,
+                    trips: controls.args.trips,
+                    language: controls.args.language,
+                  }),
+                ),
+            };
+          }
+          rest = rest();
+        } else {
+          const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
+          const planned = groups.filter((group) => group.arrivals[0].trust === "planned").length;
+          const updated = clockOf(data.source_timestamp ?? data.now) ?? "";
+          if (data.live_data_unavailable) {
+            kind = "old";
+            lead = words.status.unavailable[0];
+            rest = words.status.unavailable[1]();
+          } else if (data.planned_fallback) {
+            kind = "aging";
+            lead = words.status.behind[0](data.live_data_behind_minutes);
+            rest = words.status.behind[1]();
+          } else if (planned && planned < groups.length) {
+            kind = "live";
+            lead = words.status.partly[0](groups.length - planned, planned);
+            rest = words.status.partly[1]();
+          } else {
+            const estimated = data.estimated ? words.status.estimated : words.status.live;
+            kind = "live";
+            lead = estimated[0];
+            rest = estimated[1](updated);
+          }
+          if ((data.live_data_unavailable || data.planned_fallback) && canCallTools && live.args) {
+            action = { label: words.tryNow, onClick: refresh };
+          }
+        }
+        text.append(el("b", kind, lead), /[.!?]$/.test(lead) ? " " : ". ", rest);
+        node.append(text);
+        if (action) {
+          node.append(
+            controlButton({ label: action.label, className: "more", onClick: action.onClick }),
+          );
+        }
+        return node;
+      }
+
+      /** Why a board has nothing in its hours, the next trip, and what to tap. */
+      function nothingHere(data) {
+        const box = el("div", "nothing");
+        const isLive = !Array.isArray(data.departures);
+        const when = data.trips
+          ? words.when.day
+          : isLive
+            ? words.when.hour
+            : words.when.range(data.from, data.to);
+        box.append(
+          el(
+            "p",
+            "why",
+            words.noTrips({
+              line: data.filter?.line,
+              toStop: data.to_stop ? stopName(data.to_stop) : undefined,
+              when,
+            }),
           ),
         );
-        parts.push(...boardControls(data));
-        const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
-        if (!groups.length) {
-          parts.push(el("p", "empty", words.noArrivals(data.window_minutes ?? 60)));
-          if (lang === "en" && data.note) {
-            parts.push(el("p", "note", data.note));
+        const next = data.next_departure;
+        const actions = el("div", "actions");
+        if (next?.time) {
+          const today = isLive ? nowOf(data).date : data.date;
+          box.append(
+            el(
+              "p",
+              "note",
+              words.nextTrip(next.time, next.date !== today ? dateText(next.date) : ""),
+            ),
+          );
+          if (controls.args) {
+            actions.append(
+              controlButton({
+                label: words.showFrom(next.time),
+                className: "more",
+                onClick: () =>
+                  showBoard(
+                    defined({
+                      ...controls.args,
+                      planned: true,
+                      date: next.date,
+                      from_time: next.time,
+                      trips: controls.args.trips,
+                    }),
+                  ),
+              }),
+            );
           }
-          parts.push(...liveStatus());
+        } else if (next === null) {
+          box.append(el("p", "note", words.noneInDay));
+        }
+        if (controls.args && (controls.args.line || controls.args.line_ref)) {
+          const { line: _line, line_ref: _ref, trips: _trips, ...rest } = controls.args;
+          actions.append(
+            controlButton({
+              label: words.allLines,
+              className: "more",
+              onClick: () => showBoard(rest),
+            }),
+          );
+        }
+        if (actions.childElementCount) {
+          box.append(actions);
+        }
+        return box;
+      }
+
+      /** The live board of a stop: now, or the next trips of a picked line. */
+      function liveBoard(data) {
+        const parts = [boardHeader(data), ...boardControls(data), ...timeBar(data)];
+        const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
+        const later = data.upcoming ?? [];
+        if (!groups.length && !later.length) {
+          parts.push(statusLine(data), nothingHere(data), ...liveStatus());
           return parts;
         }
-        groups.sort((first, second) => first.arrivals[0].minutes - second.arrivals[0].minutes);
-        const table = board(words.live, [words.line, words.to, words.arrives], true);
-        table.append(...groups.map((group) => liveRow(group, data)));
-        parts.push(collapsible(table, "tbody", ROW_LIMIT), legend());
+        parts.push(statusLine(data));
+        if (groups.length) {
+          groups.sort((first, second) => first.arrivals[0].minutes - second.arrivals[0].minutes);
+          const table = board(words.live, [words.line, words.to, words.arrives], true);
+          table.append(...groups.map((group) => liveRow(group, data)));
+          parts.push(collapsible(table, "tbody", ROW_LIMIT), legend());
+        }
+        if (later.length) {
+          parts.push(el("p", "later-title", words.laterByTimetable));
+          const table = board(words.planned, [words.line, words.to, words.departs], false);
+          table.createTBody().append(...later.map(plannedRow));
+          parts.push(table);
+        }
         const source = String(data.source ?? "").split(" (")[0];
-        const note = [
-          data.estimated ? words.estimated : "",
-          data.planned_fallback ? words.behind(data.live_data_behind_minutes) : "",
-          source ? `${words.source}: ${ltr(source)}.` : "",
-        ];
-        parts.push(el("p", "note", note.filter(Boolean).join(" ")));
+        if (source) {
+          parts.push(el("p", "note", `${words.source}: ${ltr(source)}.`));
+        }
         parts.push(...liveStatus());
         return parts;
       }
@@ -1125,54 +1623,22 @@
 
       /** The planned timetable of a stop. */
       function plannedBoard(data) {
-        const parts = [];
-        const hours = data.from && data.to ? ltr(`${data.from}–${data.to}`) : "";
-        parts.push(
-          header(
-            stopName(data.stop),
-            [
-              words.planned,
-              data.stop?.stop_code,
-              data.to_stop ? words.toward(stopName(data.to_stop)) : "",
-              dateText(data.date),
-              hours,
-            ]
-              .filter(Boolean)
-              .join(" · "),
-          ),
-        );
-        parts.push(...boardControls(data));
+        const parts = [
+          boardHeader(data),
+          ...boardControls(data),
+          ...timeBar(data),
+          statusLine(data),
+        ];
         if (!data.departures.length) {
-          parts.push(el("p", "empty", words.noDepartures));
-          if (lang === "en" && data.note) {
-            parts.push(el("p", "note", data.note));
-          }
+          parts.push(nothingHere(data));
           return parts;
         }
         const table = board(words.planned, [words.line, words.to, words.departs], false);
         table.createTBody().append(...data.departures.map(plannedRow));
         parts.push(collapsible(table, "tr.plain", ROW_LIMIT));
         const total = data.count ?? data.departures.length;
-        const shown =
-          total > data.departures.length ? words.shown(data.departures.length, total) : "";
-        parts.push(el("p", "note", [words.plannedNote, shown].filter(Boolean).join(" ")));
-        if (controls.args) {
-          const pager = el("div", "pager");
-          pager.append(
-            controlButton({
-              label: words.earlier,
-              className: "more",
-              onClick: earlier,
-              loadingLabel: words.loading,
-            }),
-            controlButton({
-              label: words.later,
-              className: "more",
-              onClick: later,
-              loadingLabel: words.loading,
-            }),
-          );
-          parts.push(pager);
+        if (total > data.departures.length && !data.trips) {
+          parts.push(el("p", "note", words.shown(data.departures.length, total)));
         }
         return parts;
       }
@@ -1232,6 +1698,7 @@
           line: data.filter?.line,
           line_ref: data.filter?.line_ref,
           to_stop: data.filter?.to_stop,
+          trips: data.trips,
           language: data.view_language,
         };
         return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
@@ -1261,6 +1728,7 @@
             line: data.filter?.line,
             line_ref: data.filter?.line_ref,
             to_stop: data.filter?.to_stop,
+            trips: data.trips,
             language: data.view_language,
           });
         }
@@ -1293,6 +1761,10 @@
         controls.busy = true;
         app.setAttribute("aria-busy", "true");
         status.textContent = words.loading;
+        const line = app.querySelector(".status p");
+        if (line) {
+          line.replaceChildren(el("b", "planned", words.loading));
+        }
         try {
           const result = await callTool("refresh_stop_board", defined(args));
           if (!result || result.isError || !argsOf(resultData(result))) {
@@ -1311,8 +1783,11 @@
       }
 
       /** A control button; `pressed` makes it a toggle. It shows loading until the board redraws. */
-      function controlButton({ label, className, pressed, onClick, loadingLabel }) {
-        const button = el("button", className, label);
+      function controlButton({ label, className, pressed, onClick, loadingLabel, content }) {
+        const button = el("button", className, content ? undefined : label);
+        if (content) {
+          button.append(...content());
+        }
         button.type = "button";
         button.dataset.label = label;
         if (pressed !== undefined) {
@@ -1330,44 +1805,15 @@
           void Promise.resolve(onClick()).finally(() => {
             if (button.isConnected) {
               button.classList.remove("loading");
-              button.textContent = label;
+              if (content) {
+                button.replaceChildren(...content());
+              } else {
+                button.textContent = label;
+              }
             }
           });
         });
         return button;
-      }
-
-      /** The planned timetable from where this page of it ends. */
-      async function later() {
-        const data = resultData(lastResult);
-        const last = data?.departures?.at(-1);
-        const end = minutesOf(last?.time ?? data?.to);
-        if (end === undefined) {
-          return;
-        }
-        const nextDay = last?.next_day || (!last && minutesOf(data.to) < minutesOf(data.from));
-        await showBoard({
-          ...controls.args,
-          planned: true,
-          date: nextDay ? dayAfter(data.date, 1) : data.date,
-          from_time: clockText((end + 1) % 1440),
-        });
-      }
-
-      /** The two hours of the planned timetable before this page, back into yesterday if needed. */
-      async function earlier() {
-        const data = resultData(lastResult);
-        const start = minutesOf(data?.from);
-        if (start === undefined) {
-          return;
-        }
-        const from = start - 120;
-        await showBoard({
-          ...controls.args,
-          planned: true,
-          date: from < 0 ? dayAfter(data.date, -1) : data.date,
-          from_time: clockText((from + 1440) % 1440),
-        });
       }
 
       /** "HH:MM" of minutes since midnight. */
@@ -1425,6 +1871,7 @@
         const lines = controls.allLines.length ? controls.allLines : linesOf(data);
         if (lines.length > 1 || args.line || args.line_ref) {
           const keep = planned ? { planned: true, date: args.date, from_time: args.from_time } : {};
+          // A picked line shows its next trips, whatever the hour; all lines show the hour.
           const chips = el("div", "chips");
           chips.setAttribute("role", "group");
           chips.setAttribute("aria-label", words.lines);
@@ -1441,7 +1888,7 @@
                 label: line,
                 className: "chip",
                 pressed: args.line === line,
-                onClick: () => showBoard({ ...base, ...keep, line }),
+                onClick: () => showBoard({ ...base, ...keep, line, trips: LINE_TRIPS }),
               }),
             ),
           );
@@ -1518,7 +1965,7 @@
           });
           return [el("p", "note", words.livePaused), button];
         }
-        return [el("p", "note", live.failures ? words.refreshFailed : words.liveEvery)];
+        return live.failures ? [el("p", "note", words.refreshFailed)] : [];
       }
 
       document.addEventListener("visibilitychange", () => {
@@ -1728,6 +2175,102 @@
         }
       }
 
+      /** A stop board's place, filters and rows, in words the model reads (English, whatever the view's language). */
+      function boardSummary(data) {
+        if (
+          !data?.stop?.stop_code ||
+          !(Array.isArray(data.departures) || Array.isArray(data.lines))
+        ) {
+          return undefined;
+        }
+        const planned = Array.isArray(data.departures);
+        const name = (place) => `${place.name_en ?? place.name} (stop ${place.stop_code})`;
+        const rows = planned
+          ? data.departures.map(
+              (trip) =>
+                `${trip.line_number} to ${trip.to_en ?? trip.to} at ${trip.time}${trip.next_day ? " (next day)" : ""}`,
+            )
+          : [
+              ...(data.lines ?? [])
+                .filter((group) => group.arrivals?.length)
+                .map((group) => {
+                  const next = group.arrivals[0];
+                  const when = next.minutes <= 0 ? "now" : `in ${next.minutes} min`;
+                  return `${group.line_number} to ${group.destination_en ?? group.destination} ${when} (${next.eta}, ${next.trust ?? "live"})`;
+                }),
+              ...(data.upcoming ?? []).map(
+                (trip) =>
+                  `${trip.line_number} to ${trip.to_en ?? trip.to} at ${trip.time} (planned)`,
+              ),
+            ];
+        let shows;
+        if (planned) {
+          shows = data.trips
+            ? `the next ${data.trips} planned trips from ${data.from} on ${data.date}`
+            : `the planned timetable for ${data.date}, ${data.from}–${data.to}`;
+        } else {
+          shows = data.trips
+            ? `the next ${data.trips} trips, live where a vehicle reports`
+            : `live arrivals for the next ${data.window_minutes ?? 60} minutes`;
+        }
+        const filters = [
+          data.filter?.line ? `line ${data.filter.line}` : "",
+          data.to_stop ? `to ${name(data.to_stop)}` : "",
+        ].filter(Boolean);
+        let state = "";
+        if (!planned && data.live_data_unavailable) {
+          state = " Live data is unavailable, so its times are from the timetable.";
+        } else if (!planned && data.planned_fallback) {
+          state = ` Live data is ${data.live_data_behind_minutes ?? "some"} minutes behind, so its times are from the timetable.`;
+        }
+        const next = data.next_departure;
+        const listed = rows.length
+          ? ` Rows: ${rows.slice(0, 10).join("; ")}${rows.length > 10 ? `; and ${rows.length - 10} more` : ""}.`
+          : ` It shows no trips${next?.time ? `; the next one leaves at ${next.time} on ${next.date}` : ""}.`;
+        const text = `The stop board the user sees now shows ${shows} at ${name(data.stop)}${filters.length ? `, ${filters.join(", ")}` : ""}.${state}${listed} This is what the user is looking at, which may differ from the tool result you got.`;
+        const board = defined({
+          stop_code: data.stop.stop_code,
+          board: planned ? "planned" : "live",
+          date: planned ? data.date : String(data.now ?? "").slice(0, 10),
+          from: planned ? data.from : clockOf(data.now),
+          to: planned ? data.to : undefined,
+          line: data.filter?.line,
+          to_stop: data.to_stop?.stop_code,
+          trips: data.trips,
+          live_data_unavailable: data.live_data_unavailable,
+          live_data_behind_minutes: data.live_data_behind_minutes,
+          rows: rows.slice(0, 10),
+        });
+        return { text, board };
+      }
+
+      /**
+       * Tell the host what the board shows now, after the reader or a refresh
+       * changed it, so the model answers about the board on screen (MCP Apps
+       * ui/update-model-context; the Apps SDK's widget state).
+       */
+      function tellModel(data, changed) {
+        const summary = boardSummary(data);
+        if (!summary || summary.text === toldModel) {
+          return;
+        }
+        toldModel = summary.text;
+        if (!changed) {
+          return;
+        }
+        if (hostCapabilities.updateModelContext) {
+          request("ui/update-model-context", {
+            content: [{ type: "text", text: summary.text }],
+            structuredContent: summary.board,
+          }).catch(() => {});
+        }
+        if (typeof window.openai?.setWidgetState === "function") {
+          void Promise.resolve(window.openai.setWidgetState({ board: summary.board })).catch(
+            () => {},
+          );
+        }
+      }
+
       /**
        * Show a tool result. A new result from the model starts the live
        * updates again; `again` redraws (an update, a new language or theme).
@@ -1758,6 +2301,8 @@
           app.append(el("p", "empty", text));
         } else {
           app.append(...renderData(data));
+          // A redraw from the model's own result tells it nothing new.
+          tellModel(data, again || fromControls);
           document.title = app.querySelector("h1")?.textContent || document.title;
           const chips = app.querySelector(".chips");
           if (chips) {
@@ -1874,6 +2419,7 @@
         })
           .then((result) => {
             canCallTools = Boolean(result?.hostCapabilities?.serverTools);
+            hostCapabilities = result?.hostCapabilities ?? {};
             applyContext(result?.hostContext);
             post({ method: "ui/notifications/initialized", params: {} });
           })
