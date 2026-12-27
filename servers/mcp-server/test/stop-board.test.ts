@@ -140,6 +140,12 @@ test("a live board counted in trips adds the planned trips after its own arrival
   expect(data.next_departure).toBeUndefined();
 });
 
+test("a board says so when there is no departure within a day either", async () => {
+  const service = fakeBoard({});
+  const data = await stopBoard({ service, args: { stop_code: "17046", line: "24" } });
+  expect(data.next_departure).toBeNull();
+});
+
 test("a live board without trips asks for no planned trips", async () => {
   const live = {
     stop: STOP,

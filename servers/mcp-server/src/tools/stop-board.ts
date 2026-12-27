@@ -158,7 +158,7 @@ async function plannedBoard({ service, args }: StopBoardProps): Promise<JsonObje
   return {
     ...data,
     trips: args.trips,
-    next_departure: await nextDeparture({ service, args, after }),
+    next_departure: (await nextDeparture({ service, args, after })) ?? null,
   };
 }
 
@@ -180,7 +180,7 @@ async function liveBoard({ service, args }: StopBoardProps): Promise<JsonObject>
   }
   const minutes = typeof data.window_minutes === "number" ? data.window_minutes : 60;
   const after = new Date(now.getTime() + minutes * 60_000);
-  return { ...board, next_departure: await nextDeparture({ service, args, after }) };
+  return { ...board, next_departure: (await nextDeparture({ service, args, after })) ?? null };
 }
 
 /**
