@@ -11,12 +11,19 @@ afterAll(() => {
   server?.kill("SIGKILL");
 });
 
-/** A port that was free a moment ago (the config refuses port 0). */
+/**
+ * A free port (the config refuses port 0). Below those the system hands out by
+ * itself, so no other program is given it before the server listens on it.
+ */
 function freePort(): number {
-  const probe = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
-  const { port } = probe;
-  void probe.stop(true);
-  return port ?? 0;
+  const port = 10_000 + Math.floor(Math.random() * 20_000);
+  try {
+    void Bun.serve({ hostname: "127.0.0.1", port, fetch: () => new Response() }).stop(true);
+    return port;
+  } catch {
+    // In use: try another.
+    return freePort();
+  }
 }
 
 /** Read the stream until it contains this text; returns everything read. */
