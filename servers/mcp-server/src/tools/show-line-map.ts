@@ -1,21 +1,13 @@
-import { type } from "arktype";
 import { defineTool } from "./tool.ts";
-import { lineRef, serviceDate, viewLanguage } from "./shared.ts";
+import { lineMap, lineMapInput } from "./line-map.ts";
 
-/** `show_line_map`: a line's stops drawn on a map. Only when the user asks to see it. */
+/** `show_line_map`: a line's stops drawn on a map, with its vehicles. Only when the user asks to see it. */
 export const showLineMap = defineTool({
   name: "show_line_map",
   title: "Show a line on a map",
   description:
-    "Shows a line's route and stops on a map, in clients that support it. Call this ONLY when the user explicitly asks to see a map or the route of a line. To answer a question about a line (where it stops, whether it goes from A to B), use get_line_stops instead; its text answer is enough.",
+    "Shows a line's route, its stops and where its vehicles are now on a map, in clients that support it. Call this ONLY when the user explicitly asks to see a map or the route of a line. To answer a question about a line (where it stops, whether it goes from A to B), use get_line_stops instead, and get_line_vehicles for where its vehicles are; their text answers are enough.",
   view: true,
-  input: type({
-    line_ref: lineRef,
-    "date?": serviceDate,
-    "language?": viewLanguage,
-  }),
-  run: async ({ service, args }) => ({
-    ...(await service.getLineStops({ line_ref: args.line_ref, date: args.date })),
-    view_language: args.language,
-  }),
+  input: lineMapInput,
+  run: lineMap,
 });

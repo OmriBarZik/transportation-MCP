@@ -30,12 +30,16 @@ const FIXTURES = [
   "stop-planned-many-lines",
   "stop-planned-bus",
   "line-stops",
+  "line-live",
 ];
 /** Pages a reader opens by tapping: the board, what to tap in order, and the trip the server answers with. */
 const TAPPED: Tapped[] = [
   { fixture: "stop-live-trips", taps: [".open-trip"], trip: "trip-live" },
   { fixture: "stop-live-trips", taps: [".open-trip", ".run + .actions .more"], trip: "trip-live" },
   { fixture: "stop-planned-bus", taps: [".open-trip"], trip: "trip-planned" },
+  { fixture: "stop-live-trips", taps: [".open-trip", '[data-opens="line"]'], trip: "trip-live" },
+  { fixture: "line-live", taps: [".rides"], trip: "trip-live" },
+  { fixture: "line-live", taps: [".link.under", ".run + .actions .more"], trip: "trip-live" },
   { fixture: "stop-live-trips", taps: [".open-trip"], trip: "none" },
 ];
 /** 320 is a phone, and a chat column; 768 a wide chat. */
@@ -67,6 +71,7 @@ async function viewPage({ fixture, trip, language, scheme }: ViewPageProps): Pro
   const answers = {
     refresh_stop_board: toolOutput,
     refresh_trip: trip === "none" ? null : await fixtureData(trip),
+    refresh_line_map: await fixtureData("line-live"),
   };
   const host = JSON.stringify({ toolOutput, locale: language, theme: scheme, answers }).replaceAll(
     "<",
@@ -167,7 +172,7 @@ async function checkResize({ origin, fixture }: CheckResizeProps): Promise<numbe
 /**
  * Tap through the pages as a reader does, on a phone: a row opens its trip,
  * the reader's own stop goes back to the board, another stop opens its board,
- * and Back leads out one page at a time.
+ * the map's bus opens its trip, and Back leads out one page at a time.
  */
 async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> {
   await using view = new Bun.WebView({ backend: "chrome", width: 390, height: 800 });
@@ -175,7 +180,8 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
   const found = type("string[]").assert(
     await view.evaluate(`(async () => {
       const problems = [];
-      const shown = () => document.querySelector(".run") ? "trip" : document.querySelector("tbody") ? "board" : "nothing";
+      const shown = () =>
+        document.querySelector(".map") ? "map" : document.querySelector(".run") ? "trip" : document.querySelector("tbody") ? "board" : "nothing";
       const step = async (name, selector, expected) => {
         const target = document.querySelector(selector);
         if (!target) {
@@ -201,6 +207,27 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
       await step("tap a destination", ".open-trip", "trip with a way back");
       await step("open the folded stops", ".link.under", "trip with a way back");
       await step("tap another stop", ".run li .name", "board with a way back");
+      await step("back to the trip", ".back", "trip with a way back");
+      await step("show the line on the map", '[data-opens="line"]', "map with a way back");
+      if (!document.querySelector(".run .picked .rides")) {
+        problems.push("show the line on the map: the trip's vehicle is not picked");
+      }
+      // Tap the picture itself, a little beside what is meant, as a finger does.
+      const tapMap = async (tag) => {
+        const places = [...document.querySelectorAll(".map > svg " + tag)];
+        const box = places.at(tag === "rect" ? 0 : 8).getBoundingClientRect();
+        document.querySelector(".map > svg").dispatchEvent(
+          new MouseEvent("click", { clientX: box.left + box.width / 2 + 3, clientY: box.top + box.height / 2 - 2, bubbles: true }));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      };
+      await tapMap("circle");
+      await step("open the stop tapped on the map", ".picked-card .more", "board with a way back");
+      await step("back to the map", ".back", "map with a way back");
+      await tapMap("rect");
+      await step("open the bus tapped on the map", ".picked-card .more", "trip with a way back");
+      await step("back to the map", ".back", "map with a way back");
+      await step("tap a bus between its stops", ".rides", "trip with a way back");
+      await step("back to the map", ".back", "map with a way back");
       await step("back to the trip", ".back", "trip with a way back");
       await step("back to the board", ".back", "board");
       return problems;

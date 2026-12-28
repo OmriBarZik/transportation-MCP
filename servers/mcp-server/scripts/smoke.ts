@@ -56,6 +56,7 @@ const CALLS: ToolCall[] = [
   // The tools only the view calls: they must still answer over MCP.
   { name: "refresh_stop_board", args: { stop_code: "21472" } },
   { name: "refresh_trip", args: { line_ref: "10933", date: WEEKDAY, time: "12:00" } },
+  { name: "refresh_line_map", args: { line_ref: "10933" } },
   { name: "search_lines", args: { line_number: "1", mode: "light_rail" } },
 ];
 

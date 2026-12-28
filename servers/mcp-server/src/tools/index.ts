@@ -10,6 +10,7 @@ import { getStopLines } from "./get-stop-lines.ts";
 import { getStopSchedule } from "./get-stop-schedule.ts";
 import { getTrip } from "./get-trip.ts";
 import { listOperators } from "./list-operators.ts";
+import { refreshLineMap } from "./refresh-line-map.ts";
 import { refreshStopBoard } from "./refresh-stop-board.ts";
 import { refreshTrip } from "./refresh-trip.ts";
 import { searchLines } from "./search-lines.ts";
@@ -38,4 +39,5 @@ export const TOOLS: readonly TransitTool[] = [
   showLineMap,
   refreshStopBoard,
   refreshTrip,
+  refreshLineMap,
 ];
