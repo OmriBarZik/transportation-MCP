@@ -73,7 +73,16 @@ test("mapData shows a line's recorded vehicles and skips invalid coordinates", (
   const map = mapData({
     line: { line_ref: "10933", line_number: "347" },
     vehicles: [
-      { vehicle: "1", lat: 32.1, lon: 34.8, recorded_at: "08:10", age_minutes: 4 },
+      {
+        vehicle: "1",
+        lat: 32.1,
+        lon: 34.8,
+        recorded_at: "08:10",
+        age_minutes: 4,
+        delay_minutes: 3,
+        trip_scheduled_start: "07:40",
+        trip_date: "2026-12-16",
+      },
       { vehicle: "2", lat: 132.1, lon: 34.8 },
       { vehicle: "3", lat: "32.1", lon: 34.8 },
     ],
@@ -89,6 +98,9 @@ test("mapData shows a line's recorded vehicles and skips invalid coordinates", (
         vehicle: "1",
         recorded_at: "08:10",
         age_minutes: 4,
+        delay_minutes: 3,
+        trip_scheduled_start: "07:40",
+        trip_date: "2026-12-16",
       },
     },
   ]);

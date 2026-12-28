@@ -498,59 +498,6 @@
           opacity: 0.6;
         }
       }
-      /* A line's stops: the pink line of the website, a hole for each stop. */
-      .line {
-        list-style: none;
-        margin-block-start: 0.75rem;
-      }
-      .line li {
-        position: relative;
-        display: grid;
-        grid-template-columns: 28px minmax(0, 1fr) auto;
-        column-gap: 0.875rem;
-        min-block-size: 2.75rem;
-      }
-      .line li::before {
-        content: "";
-        background: var(--stock);
-      }
-      .line li:first-child::before {
-        border-start-start-radius: 3px;
-        border-start-end-radius: 3px;
-      }
-      .line li:last-child::before {
-        border-end-start-radius: 3px;
-        border-end-end-radius: 3px;
-      }
-      .line li::after {
-        content: "";
-        position: absolute;
-        inset-block-start: calc(0.5rem + 0.75em - 7px);
-        inset-inline-start: 7px;
-        inline-size: 14px;
-        block-size: 14px;
-        border: 2px solid var(--ink);
-        border-radius: 50%;
-        background: var(--page);
-      }
-      .line li > * {
-        padding-block: 0.5rem;
-      }
-      .line .code,
-      .line .min {
-        color: var(--muted);
-        font-size: 0.8125rem;
-        font-variant-numeric: tabular-nums;
-      }
-      .line .min {
-        white-space: nowrap;
-      }
-      .line .end {
-        font-weight: 700;
-      }
-      .title h1 {
-        display: block;
-      }
       /* A row that opens its trip, and the plain buttons of the trip page. */
       .tap {
         cursor: pointer;
@@ -606,6 +553,7 @@
       }
       @media (hover: hover) {
         .tap:hover .open-trip,
+        .rides:hover span,
         .link:hover,
         .run .name:hover {
           text-decoration: underline;
@@ -775,6 +723,48 @@
       .run .here .old {
         color: var(--time-old);
       }
+      .run .end .name {
+        font-weight: 700;
+      }
+      .run .picked {
+        background: color-mix(in srgb, var(--stock) 28%, var(--page));
+      }
+      /* A vehicle on the line: tap it for its trip. */
+      .run .rides {
+        display: flex;
+        grid-column: 2 / -1;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        inline-size: 100%;
+        min-block-size: 2.75rem;
+        padding: 0.25rem 0;
+        border: none;
+        background: none;
+        font: 700 1rem/1.3 var(--body);
+        text-align: start;
+        cursor: pointer;
+      }
+      .rides .side {
+        flex: none;
+      }
+      /* What was tapped on the map, and what to do about it. */
+      .picked-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.625rem 0.75rem;
+        border-block-start: 2px solid var(--text);
+        line-height: 1.35;
+      }
+      .picked-card small {
+        display: block;
+        font-size: 0.8125rem;
+      }
+      .picked-card .more {
+        margin: 0;
+      }
       /* While a page loads: the shape of what is coming, without motion. */
       .coming {
         display: grid;
@@ -797,11 +787,13 @@
         border-radius: 3px;
         overflow: hidden;
       }
-      .map svg {
+      .map > svg {
         display: block;
         inline-size: 100%;
         block-size: auto;
-        background: var(--page);
+        background: color-mix(in srgb, var(--text) 5%, var(--page));
+        cursor: pointer;
+        touch-action: manipulation;
       }
       .map .bar {
         display: flex;
@@ -852,15 +844,12 @@
       @media (forced-colors: active) {
         .stub,
         .strip,
-        .line li::before,
-        .line li::after,
         .run .bar,
         .run .bar i,
         .hole {
           forced-color-adjust: none;
         }
-        .hole,
-        .line li::after {
+        .hole {
           background: #ffffff;
         }
       }
@@ -884,12 +873,17 @@
       const ROW_LIMIT = 6;
       /** How many trips a board with a picked line shows. */
       const LINE_TRIPS = 5;
+      /** Stops of a line shown before the first fold, when no vehicle says which matter. */
       const STOP_LIMIT = 8;
+      /** How near a tap on the map must be to a vehicle or a stop, in pixels: about a finger. */
+      const TAP_REACH = 30;
       const TILE_URL = "https://tile.openstreetmap.org";
       /** A live board asks for fresh times every 30 s, waits longer after failures, and stops after 15 min. */
       const REFRESH_MS = 30_000;
       const LIVE_FOR_MS = 15 * 60_000;
       const MAX_WAIT_MS = 5 * 60_000;
+      /** Set while a page is redrawn because another stop's board did not load. */
+      let stopFailed = false;
       /** Whether the host lets the view call the server's tools (MCP Apps serverTools, or the Apps SDK). */
       let canCallTools = false;
       /** The vehicles' shapes, on a 24 by 24 grid: seen from the front, with their windows cut out. */
@@ -916,10 +910,12 @@
       const controls = { args: undefined, allLines: [], failed: false, busy: false };
       /**
        * Pages the reader opened over the model's own result, the last one on top: a trip
-       * (`kind: "trip"`), or the board of another stop (`kind: "board"`, drawn from
+       * (`kind: "trip"`), a line on the map (`kind: "line"`), or the board of another stop (`kind: "board"`, drawn from
        * `lastResult`, which keeps the board under it to go back to).
        */
       const pages = [];
+      /** What the reader picked and unfolded on the line map that is the model's own result. */
+      let lineState = { picked: undefined, open: new Set() };
       /** Lists the reader opened with "Show all", kept open when the board updates. */
       const expandedLists = new Set();
 
@@ -1010,7 +1006,7 @@
           showFewer: "הצג פחות",
           shown: (shown, total) => `מוצגות ${shown} מתוך ${total}.`,
           source: "מקור",
-          map: (count) => `מפת הקו עם ${count} תחנות`,
+          map: (count) => `מפת הקו עם ${count} תחנות. הרשימה שמתחת אומרת מה שיש בה.`,
           openMap: "לפתוח ב־OpenStreetMap",
           scaleNow: "עכשיו",
           scaleHour: "שעה",
@@ -1040,7 +1036,21 @@
           allStops: (count) => `כל התחנות (${count})`,
           fewerStops: "פחות תחנות",
           lastStop: "תחנה אחרונה",
-          tripFailed: "לא הצלחתי לטעון את הנסיעה.",
+          tripFailed: "לא הצלחתי לטעון את זה.",
+          backToMap: "חזרה למפה",
+          onMap: (line) => `קו ${line} על המפה`,
+          onWay: (count, mode) => {
+            if (mode === "bus") {
+              return count === 1 ? "אוטובוס אחד בדרך" : `${count} אוטובוסים בדרך`;
+            }
+            return count === 1 ? "רכבת אחת בדרך" : `${count} רכבות בדרך`;
+          },
+          noVehicles: "אין כרגע מיקומים בזמן אמת לקו הזה.",
+          tapMap: "אפשר לגעת ברכב או בתחנה.",
+          near: (name) => `ליד ${name}`,
+          openTrip: "לנסיעה",
+          openStop: "ללוח התחנה",
+          fromStart: (minutes) => `${minutes} דק׳ מהתחנה הראשונה`,
           tryAgain: "לנסות שוב",
           cancelledView: "בוטל.",
           needsHost: "התצוגה הזו מוצגת ליד תשובה של כלי, באפליקציות שתומכות ב־MCP Apps.",
@@ -1140,7 +1150,8 @@
           showFewer: "Show fewer",
           shown: (shown, total) => `Showing ${shown} of ${total}.`,
           source: "Source",
-          map: (count) => `Map of the line with ${count} stops`,
+          map: (count) =>
+            `Map of the line with ${count} stops. The list under it says what it shows.`,
           openMap: "Open in OpenStreetMap",
           scaleNow: "now",
           scaleHour: "1 hour",
@@ -1174,7 +1185,17 @@
           allStops: (count) => `All stops (${count})`,
           fewerStops: "Fewer stops",
           lastStop: "Last stop",
-          tripFailed: "Couldn't load the trip.",
+          tripFailed: "Couldn't load this.",
+          backToMap: "Back to the map",
+          onMap: (line) => `Line ${line} on the map`,
+          onWay: (count, mode) =>
+            `${count} ${mode === "bus" ? "bus" : "train"}${count === 1 ? "" : mode === "bus" ? "es" : "s"} on the way`,
+          noVehicles: "No live positions for this line right now.",
+          tapMap: "Tap a vehicle or a stop.",
+          near: (name) => `Near ${name}`,
+          openTrip: "Open the trip",
+          openStop: "Open the stop",
+          fromStart: (minutes) => `${minutes} min from the first stop`,
           tryAgain: "Try again",
           cancelledView: "Cancelled.",
           needsHost: "This view is shown next to a tool result, in apps that support MCP Apps.",
@@ -1573,7 +1594,7 @@
         row.classList.add("tap");
         const button = el("button", "open-trip");
         button.type = "button";
-        button.dataset.trip = `${trip.args.line_ref} ${trip.args.time}`;
+        button.dataset.opens = `${trip.args.line_ref} ${trip.args.time}`;
         const name = row.querySelector(".to strong");
         button.append(...name.childNodes, sr(`. ${words.followTrip}`));
         name.append(button);
@@ -2027,11 +2048,13 @@
 
       /** The way back to what is under a page. */
       function backButton() {
-        const under = pages.at(-2);
+        const beneath = topPage().under?.result ?? lastResult;
+        const under = pages.at(-2)?.kind ?? (isLine(resultData(beneath)) ? "line" : "board");
+        const label = { trip: words.back, line: words.backToMap, board: words.backToBoard }[under];
         const button = plainButton({ className: "link back", onClick: goBack });
         const side = arrow(true);
         side.classList.add("side");
-        button.append(side, under?.kind === "trip" ? words.back : words.backToBoard);
+        button.append(side, label);
         return button;
       }
 
@@ -2047,8 +2070,8 @@
         startLive();
         render(lastResult, true);
         window.scrollTo(0, page.scroll);
-        const opener = [...app.querySelectorAll("[data-trip]")].find(
-          (button) => button.dataset.trip === page.opener,
+        const opener = [...app.querySelectorAll("[data-opens]")].find(
+          (button) => button.dataset.opens === page.opener,
         );
         opener?.focus({ preventScroll: true });
         if (live.args) {
@@ -2071,36 +2094,52 @@
         window.scrollTo(0, 0);
       }
 
-      /** Open a row's trip over the board: at once with what the board knows, then with its stops. */
+      /** Open a trip over what shows: at once with what is known of it, then with its stops. */
       async function openTrip({ args, line, stop, time, cancelled }) {
-        const page = {
+        await openPage({
           kind: "trip",
+          tool: "refresh_trip",
           args,
           line,
           stop,
           time,
           cancelled,
           opener: `${args.line_ref} ${args.time}`,
-          scroll: window.scrollY,
-          open: new Set(),
-        };
-        pages.push(page);
-        await loadTrip(page);
+        });
       }
 
-      /** Ask for a trip page's stops, or for them again after a failure. */
-      async function loadTrip(page) {
+      /** Open a trip's line on the map, with the trip's vehicle picked. */
+      async function openLine({ line, picked }) {
+        await openPage({
+          kind: "line",
+          tool: "refresh_line_map",
+          args: { line_ref: line.line_ref },
+          line,
+          picked,
+          opener: "line",
+        });
+      }
+
+      /** Put a page on top and load it. */
+      async function openPage(page) {
+        const opened = { ...page, scroll: window.scrollY, open: new Set() };
+        pages.push(opened);
+        await loadPage(opened);
+      }
+
+      /** Ask for a page's data, or for it again after a failure. */
+      async function loadPage(page) {
         page.failed = false;
         startLive();
         render(lastResult, true);
         showTop();
         status.textContent = words.loading;
         try {
-          const data = resultData(await callTool("refresh_trip", page.args));
+          const data = resultData(await callTool(page.tool, page.args));
           if (!Array.isArray(data?.stops)) {
             throw new Error("load failed");
           }
-          keepTrip(page, data);
+          keepPage(page, data);
         } catch {
           page.failed = true;
         }
@@ -2108,6 +2147,15 @@
         if (topPage() === page) {
           startLive();
           render(lastResult, true);
+        }
+      }
+
+      /** Keep a page's fresh data. */
+      function keepPage(page, data) {
+        if (page.kind === "trip") {
+          keepTrip(page, data);
+        } else {
+          page.data = data;
         }
       }
 
@@ -2131,10 +2179,10 @@
       /** Open the board of a stop of a trip; the reader's own stop is the board already under it. */
       async function openStop(code) {
         const page = topPage();
-        if (controls.busy) {
+        if (controls.busy || !canCallTools) {
           return;
         }
-        if (page.stop?.stop_code === code) {
+        if (page?.stop?.stop_code === code) {
           goBack();
           return;
         }
@@ -2160,9 +2208,9 @@
             showTop();
           }
         } catch {
-          page.stopFailed = true;
+          stopFailed = true;
           render(lastResult, true);
-          page.stopFailed = false;
+          stopFailed = false;
         } finally {
           controls.busy = false;
           app.removeAttribute("aria-busy");
@@ -2414,10 +2462,8 @@
           .replace(/\s*\/\s*(הורדה|Disembark|Drop-?off|Alight)$/i, "");
       }
 
-      /** The trip page: one run of a line, stop by stop, over the board it was opened from. */
-      function tripPage(page) {
-        const { data } = page;
-        const line = data?.line ?? page.line;
+      /** The line's stub, where it goes, and a line of details under that. */
+      function pageHead(line, details) {
         const head = el("div", `trip-head ${stock(line.mode)}`);
         const number = String(line.line_number ?? "");
         const badge = el("span", `stub${number.length > 3 ? " long" : ""}`);
@@ -2425,32 +2471,56 @@
         const title = el("h1", "", shortPlace(local(line.to, line.to_en)));
         title.dir = "auto";
         const text = el("div");
+        text.append(title, el("p", "", details.filter(Boolean).join(" · ")));
+        head.append(badge, text);
+        return head;
+      }
+
+      /** A page that did not load, and the way to try again. */
+      function failedBox(page) {
+        const box = el("div", "nothing");
+        const actions = el("div", "actions");
+        actions.append(
+          plainButton({
+            className: "more",
+            label: words.tryAgain,
+            onClick: () => void loadPage(page),
+          }),
+        );
+        box.append(el("p", "why", words.tripFailed), actions);
+        return box;
+      }
+
+      /** Unfolds all of a page's stops, or folds them back. */
+      function allStopsButton(state, folds, count) {
+        const all = folds.every((fold) => state.open.has(fold));
+        return plainButton({
+          className: "more",
+          label: all ? words.fewerStops : words.allStops(count),
+          onClick: () => {
+            state.open = new Set(all ? [] : folds);
+            render(lastResult, true);
+          },
+        });
+      }
+
+      /** What a page says at its end: a stop that did not open, or updates that stopped. */
+      function pageNotes() {
+        return [...(stopFailed ? [el("p", "note", words.loadFailed)] : []), ...liveStatus()];
+      }
+
+      /** The trip page: one run of a line, stop by stop, over the board it was opened from. */
+      function tripPage(page) {
+        const { data } = page;
+        const line = data?.line ?? page.line;
         const left =
           data && (data.state !== "not_started" && !page.cancelled ? words.leftAt : words.leavesAt);
-        text.append(
-          title,
-          el(
-            "p",
-            "",
-            [operatorName(line.operator), left ? left(data.departs) : ""]
-              .filter(Boolean)
-              .join(" · "),
-          ),
-        );
-        head.append(badge, text);
-        const parts = [backButton(), head];
+        const parts = [
+          backButton(),
+          pageHead(line, [operatorName(line.operator), left ? left(data.departs) : ""]),
+        ];
         if (page.failed && !data) {
-          const box = el("div", "nothing");
-          const actions = el("div", "actions");
-          actions.append(
-            plainButton({
-              className: "more",
-              label: words.tryAgain,
-              onClick: () => void loadTrip(page),
-            }),
-          );
-          box.append(el("p", "why", words.tripFailed), actions);
-          return [...parts, box];
+          return [...parts, failedBox(page)];
         }
         if (!data) {
           return [...parts, coming()];
@@ -2458,71 +2528,225 @@
         const run = runOf(page);
         parts.push(...yourStop(run), tripStatus(run, page.cancelled), runList(run, page));
         const folds = foldsOf(run, new Set());
+        const actions = el("div", "actions");
         if (folds.before || folds.after < data.stops.length - 1) {
-          const all = page.open.has("before") && page.open.has("after");
-          const actions = el("div", "actions");
-          actions.append(
-            plainButton({
-              className: "more",
-              label: all ? words.fewerStops : words.allStops(data.stops.length),
-              onClick: () => {
-                page.open = new Set(all ? [] : ["before", "after"]);
-                render(lastResult, true);
-              },
-            }),
-          );
-          parts.push(actions);
+          actions.append(allStopsButton(page, ["before", "after"], data.stops.length));
         }
-        if (page.stopFailed) {
-          parts.push(el("p", "note", words.loadFailed));
+        // Back leads to the line's map when the trip was opened from it.
+        const under = pages.at(-2) ?? { data: resultData(lastResult) };
+        if (!(isLine(under.data) && under.data.line.line_ref === line.line_ref)) {
+          const button = plainButton({
+            className: "more",
+            label: words.onMap(line.line_number),
+            onClick: () =>
+              void openLine({ line, picked: { trip: `${data.date} ${data.departs}` } }),
+          });
+          button.dataset.opens = "line";
+          actions.append(button);
         }
-        parts.push(...liveStatus());
+        parts.push(actions);
+        parts.push(...pageNotes());
         return parts;
       }
 
-      /** A line: its stub and destination, the map, and its stops on the pink line. */
-      function lineView(data) {
-        const line = data.line;
-        const parts = [];
-        const title = el("table", "title");
-        title.setAttribute("role", "presentation");
-        const row = title.insertRow();
-        row.className = stock(line.mode);
-        row.append(stub(line));
-        const to = el("td", "to");
-        const heading = el("h1", "", local(line.to, line.to_en));
-        heading.dir = "auto";
-        const details = [
-          operatorName(line.operator),
-          words.stops(data.stop_count ?? data.stops.length),
-          dateText(data.date),
-        ];
-        to.append(heading, el("span", "", details.filter(Boolean).join(" · ")));
-        row.append(to);
-        parts.push(title);
-        if (data.map && Array.isArray(data.map.features) && data.map.features.length > 1) {
-          parts.push(renderMap(data.map, words.map(data.stops.length), line.mode));
-        }
-        const list = el("ol", `line ${stock(line.mode)}`);
-        data.stops.forEach((stop, index) => {
-          const item = el("li");
-          const name = el("span");
-          const end = index === 0 || index === data.stops.length - 1;
-          const label = el("span", end ? "end" : "", stopName(stop));
-          label.dir = "auto";
-          name.append(label, " ", el("span", "code", stop.stop_code));
-          if (stop.drop_off_only || stop.boarding_only) {
-            const note = stop.drop_off_only ? words.dropOff : words.boarding;
-            name.append(el("span", "code", ` · ${note}`));
-          }
-          item.append(name);
-          if (stop.minutes_from_start !== undefined) {
-            item.append(el("span", "min", `${stop.minutes_from_start} ${words.inMinutes}`));
-          }
-          list.append(item);
+      /** Whether a result is a line with its stops (a trip has times at them too). */
+      function isLine(data) {
+        return Boolean(data?.line && Array.isArray(data.stops) && !data.departs);
+      }
+
+      /** The line's vehicles, each with the index of the stop it was at or last left. */
+      function vehiclesOf(data) {
+        return (data.vehicles ?? []).map((vehicle) => {
+          const seen = vehicle.at_stop ?? vehicle.after_stop;
+          const exact = data.stops.findIndex(
+            (stop) => stop.seq === seen?.seq && stop.stop_code === seen?.stop_code,
+          );
+          const seconds = (vehicle.age_minutes ?? 0) * 60;
+          return {
+            ...vehicle,
+            index: exact >= 0 ? exact : nearestStop(data.stops, vehicle),
+            kind: freshness({ trust: "estimated", data_age_seconds: seconds }, data).kind,
+            trip: `${vehicle.trip_date} ${vehicle.trip_scheduled_start}`,
+            says: [
+              vehicle.delay_minutes === undefined ? "" : lateWords(vehicle.delay_minutes),
+              seenWords(seconds),
+            ]
+              .filter(Boolean)
+              .join(", "),
+          };
         });
-        parts.push(collapsible(list, "li", STOP_LIMIT));
-        return parts;
+      }
+
+      /** Index of the stop nearest to a vehicle whose place on its run is not known. */
+      function nearestStop(stops, vehicle) {
+        const east = Math.cos((vehicle.lat * Math.PI) / 180);
+        const away = stops.map((stop) =>
+          Math.hypot(stop.lat - vehicle.lat, (stop.lon - vehicle.lon) * east),
+        );
+        return away.indexOf(Math.min(...away.filter(Number.isFinite)));
+      }
+
+      /** Open the trip a vehicle is on. */
+      function openVehicle(vehicle, line) {
+        void openTrip({
+          args: {
+            line_ref: line.line_ref,
+            time: vehicle.trip_scheduled_start,
+            date: vehicle.trip_date,
+          },
+          line,
+        });
+      }
+
+      /** Whether a vehicle's trip can be opened: the view may call tools, and its run is known. */
+      function canOpen(vehicle) {
+        return canCallTools && Boolean(vehicle.trip_scheduled_start && vehicle.trip_date);
+      }
+
+      /** One stop of the line; tapping it opens its board (the last one has none: nobody boards there). */
+      function lineStop({ data, index, picked }) {
+        const stop = data.stops[index];
+        const last = data.stops.length - 1;
+        const opens = canCallTools && index < last;
+        const name = opens
+          ? plainButton({ className: "name", onClick: () => void openStop(stop.stop_code) })
+          : el("span", "name");
+        const text = el("span", "", stopName(stop));
+        text.dir = "auto";
+        name.append(text);
+        const notes = [
+          stop.drop_off_only ? words.dropOff : "",
+          stop.boarding_only ? words.boarding : "",
+        ].filter(Boolean);
+        if (notes.length) {
+          name.append(el("small", "", notes.join(" · ")));
+        }
+        const minutes = stop.minutes_from_start;
+        return runRow({
+          mark: el("i", "ahead"),
+          className: [index === 0 || index === last ? "end" : "", picked ? "picked" : ""]
+            .filter(Boolean)
+            .join(" "),
+          content: [
+            name,
+            ...(minutes === undefined ? [] : [el("span", "was", `${minutes} ${words.inMinutes}`)]),
+          ],
+        });
+      }
+
+      /** A vehicle on the line, between the stops it is between. */
+      function lineVehicle({ vehicle, line, picked }) {
+        const text = el("span", vehicle.kind, vehicle.says);
+        let row = el("span", "rides");
+        if (canOpen(vehicle)) {
+          row = plainButton({ className: "rides", onClick: () => openVehicle(vehicle, line) });
+          row.dataset.opens = `${line.line_ref} ${vehicle.trip_scheduled_start}`;
+          text.append(sr(`. ${words.followTrip}`));
+        }
+        text.prepend(sr(`${words.modes[line.mode] ?? words.modes.bus}: `));
+        row.append(text);
+        if (canOpen(vehicle)) {
+          const side = arrow(false);
+          side.classList.add("side");
+          row.append(side);
+        }
+        return runRow({
+          mark: wagon(line.mode),
+          className: picked ? "picked" : "",
+          content: [row],
+        });
+      }
+
+      /**
+       * The line's stops on its strip, each vehicle in its place among them.
+       * Stops with nothing near them are folded, so the vehicles stay close together.
+       */
+      function lineList({ data, vehicles, state }) {
+        const list = el("ol", `run ${stock(data.line.mode)}`);
+        const last = data.stops.length - 1;
+        const shown = new Set([0, last, state.picked?.stop]);
+        for (const { index } of vehicles) {
+          shown.add(index);
+          shown.add(index + 1);
+        }
+        if (!vehicles.length) {
+          for (let index = 0; index < STOP_LIMIT; index += 1) {
+            shown.add(index);
+          }
+        }
+        let folded = [];
+        const add = (index) =>
+          list.append(lineStop({ data, index, picked: index === state.picked?.stop }));
+        const closeFold = () => {
+          const name = `from ${folded[0]}`;
+          // Folding one or two stops saves nothing.
+          if (folded.length < 3 || state.open.has(name) || state.open.has("all")) {
+            folded.forEach(add);
+          } else {
+            list.append(
+              foldedRow({
+                label: words.moreStops(folded.length),
+                onClick: () => {
+                  state.open.add(name);
+                  render(lastResult, true);
+                },
+              }),
+            );
+          }
+          folded = [];
+        };
+        data.stops.forEach((_stop, index) => {
+          if (!shown.has(index)) {
+            folded.push(index);
+            return;
+          }
+          closeFold();
+          add(index);
+          for (const vehicle of vehicles) {
+            if (vehicle.index === index) {
+              const picked = state.picked?.trip === vehicle.trip;
+              list.append(lineVehicle({ vehicle, line: data.line, picked }));
+            }
+          }
+        });
+        return list;
+      }
+
+      /** A line: where it goes, the map with its vehicles, and its stops with the vehicles between them. */
+      function lineView(data, state) {
+        const line = data.line;
+        const vehicles = vehiclesOf(data);
+        const mode = stock(line.mode);
+        const parts = [
+          pageHead(line, [
+            operatorName(line.operator),
+            data.vehicles ? words.onWay(vehicles.length, mode) : "",
+            words.stops(data.stops.length),
+            data.vehicles || data.live_data_unavailable ? "" : dateText(data.date),
+          ]),
+        ];
+        if (data.map?.features?.length > 1) {
+          parts.push(lineMap({ data, vehicles, state }));
+        }
+        if (data.live_data_unavailable || data.vehicles?.length === 0) {
+          parts.push(el("p", "note", words.noVehicles));
+        }
+        parts.push(lineList({ data, vehicles, state }));
+        if (data.stops.length > STOP_LIMIT + 2) {
+          const actions = el("div", "actions");
+          actions.append(allStopsButton(state, ["all"], data.stops.length));
+          parts.push(actions);
+        }
+        return [...parts, ...pageNotes()];
+      }
+
+      /** A line's map opened from one of its trips. */
+      function linePage(page) {
+        if (page.data) {
+          return [backButton(), ...lineView(page.data, page)];
+        }
+        const head = pageHead(page.line, [operatorName(page.line.operator)]);
+        return [backButton(), head, page.failed ? failedBox(page) : coming()];
       }
 
       /** The arguments that redraw a live board from its data; undefined for anything else. */
@@ -2752,13 +2976,25 @@
       function startLive() {
         clearTimeout(live.timer);
         const page = topPage();
+        const data = resultData(lastResult);
         live.turn += 1;
         if (page?.kind === "trip") {
-          live.tool = "refresh_trip";
+          live.tool = page.tool;
           live.args = page.data && !page.cancelled && isMoving(page.data) ? page.args : undefined;
+        } else if (page?.kind === "line") {
+          live.tool = page.tool;
+          live.args = page.data ? page.args : undefined;
+        } else if (isLine(data)) {
+          // The server adds vehicles, or says it could not, only to a map of today.
+          const isToday = Boolean(data.vehicles || data.live_data_unavailable);
+          live.tool = "refresh_line_map";
+          live.args =
+            isToday && data.line.line_ref
+              ? defined({ line_ref: data.line.line_ref, language: data.view_language })
+              : undefined;
         } else {
           live.tool = "refresh_stop_board";
-          live.args = boardArgs(resultData(lastResult));
+          live.args = boardArgs(data);
         }
         live.since = Date.now();
         live.failures = 0;
@@ -2799,22 +3035,24 @@
             return;
           }
           const data = resultData(result);
-          const isTrip = page?.kind === "trip";
+          const isPage = page && page.kind !== "board";
           if (
             !result ||
             result.isError ||
-            !(isTrip ? Array.isArray(data?.stops) : boardArgs(data))
+            !(isPage || isLine(resultData(lastResult))
+              ? Array.isArray(data?.stops)
+              : boardArgs(data))
           ) {
             throw new Error("refresh failed");
           }
           live.failures = 0;
-          if (isTrip) {
-            keepTrip(page, data);
-            if (!isMoving(data)) {
+          if (isPage) {
+            keepPage(page, data);
+            if (page.kind === "trip" && !isMoving(data)) {
               live.args = undefined;
             }
           }
-          render(isTrip ? lastResult : result, true);
+          render(isPage ? lastResult : result, true);
         } catch {
           if (turn !== live.turn) {
             return;
@@ -2859,7 +3097,7 @@
           return liveBoard(data);
         }
         if (data.line && Array.isArray(data.stops)) {
-          return lineView(data);
+          return lineView(data, lineState);
         }
         return [el("p", "empty", words.noData)];
       }
@@ -2875,141 +3113,242 @@
       }
 
       /**
-       * A map of the result's GeoJSON (line paths, stops, vehicles) over
-       * OpenStreetMap tiles. Without tiles (blocked or offline) the shapes are
-       * still drawn on a plain background. The stop list says what it shows.
+       * Where a map's places go in a picture of this width: as tall as the line
+       * needs, and at the closest zoom that fits it (any zoom, not only the tiles' whole ones).
        */
-      function renderMap(map, label, mode) {
-        const ns = "http://www.w3.org/2000/svg";
-        const [west, south, east, north] = map.bbox;
-        const width = 600;
-        const pad = 28;
-        // As tall as the line needs (a line running north-south), between 220 and 420.
-        const [spanLeft, spanBottom] = mercator([west, south], 10);
-        const [spanRight, spanTop] = mercator([east, north], 10);
-        const aspect = (spanBottom - spanTop) / Math.max(1, spanRight - spanLeft);
+      function mapFrame(bbox, width) {
+        const [west, south, east, north] = bbox;
+        const pad = 40;
+        const [left, bottom] = mercator([west, south], 0);
+        const [right, top] = mercator([east, north], 0);
+        const spanX = Math.max(right - left, 1e-9);
+        const spanY = Math.max(bottom - top, 1e-9);
         const height = Math.round(
-          Math.min(420, Math.max(220, (width - pad * 2) * aspect + pad * 2)),
+          Math.min(420, Math.max(240, ((width - pad * 2) * spanY) / spanX + pad * 2)),
         );
-        // The closest zoom at which the whole bbox fits; at most 16 (a single stop).
-        let zoom = 16;
-        while (zoom > 3) {
-          const [left, bottom] = mercator([west, south], zoom);
-          const [right, top] = mercator([east, north], zoom);
-          if (right - left <= width - pad * 2 && bottom - top <= height - pad * 2) {
-            break;
-          }
-          zoom--;
-        }
-        const [minX, maxY] = mercator([west, south], zoom);
-        const [maxX, minY] = mercator([east, north], zoom);
-        const originX = (minX + maxX) / 2 - width / 2;
-        const originY = (minY + maxY) / 2 - height / 2;
-        const project = (position) => {
-          const [x, y] = mercator(position, zoom);
-          return [x - originX, y - originY];
+        const scale = Math.min((width - pad * 2) / spanX, (height - pad * 2) / spanY, 2 ** 16);
+        const originX = ((left + right) / 2) * scale - width / 2;
+        const originY = ((top + bottom) / 2) * scale - height / 2;
+        return {
+          width,
+          height,
+          scale,
+          originX,
+          originY,
+          place: (position) => {
+            const [x, y] = mercator(position, 0);
+            return [x * scale - originX, y * scale - originY];
+          },
         };
-        const svg = document.createElementNS(ns, "svg");
-        svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-        svg.setAttribute("role", "img");
-        svg.setAttribute("aria-label", label);
-        // Names start beside their stop in either language.
-        svg.setAttribute("direction", "ltr");
-        const tiles = document.createElementNS(ns, "g");
-        svg.append(tiles);
-        const attribution = el("span");
-        const copyright = el("a", "", "© OpenStreetMap contributors");
-        copyright.href = "https://www.openstreetmap.org/copyright";
-        copyright.lang = "en";
-        attribution.append(copyright);
-        let tilesFailed = false;
+      }
+
+      /** The map's OpenStreetMap tiles; `onFail` when the host blocks them or the reader is offline. */
+      function mapTiles({ width, height, scale, originX, originY }, onFail) {
+        const zoom = Math.min(16, Math.max(0, Math.round(Math.log2(scale))));
+        const size = (256 * scale) / 2 ** zoom;
         const lastTile = 2 ** zoom - 1;
-        for (let tileX = Math.floor(originX / 256); tileX * 256 < originX + width; tileX++) {
-          for (let tileY = Math.floor(originY / 256); tileY * 256 < originY + height; tileY++) {
+        const images = [];
+        for (let tileX = Math.floor(originX / size); tileX * size < originX + width; tileX++) {
+          for (let tileY = Math.floor(originY / size); tileY * size < originY + height; tileY++) {
             if (tileX < 0 || tileY < 0 || tileX > lastTile || tileY > lastTile) {
               continue;
             }
-            const image = document.createElementNS(ns, "image");
-            image.setAttribute("href", `${TILE_URL}/${zoom}/${tileX}/${tileY}.png`);
-            image.setAttribute("x", String(tileX * 256 - originX));
-            image.setAttribute("y", String(tileY * 256 - originY));
-            image.setAttribute("width", "256");
-            image.setAttribute("height", "256");
-            image.addEventListener("error", () => {
-              // Blocked by the host's CSP or offline: keep the plain map, drop the credit.
-              if (!tilesFailed) {
-                tilesFailed = true;
-                tiles.replaceChildren();
-                attribution.hidden = true;
-              }
+            const image = shape("image", {
+              href: `${TILE_URL}/${zoom}/${tileX}/${tileY}.png`,
+              x: tileX * size - originX,
+              y: tileY * size - originY,
+              // A hair over, so no seam shows between tiles that are not at their own size.
+              width: size + 0.5,
+              height: size + 0.5,
             });
-            tiles.append(image);
+            image.addEventListener("error", onFail);
+            images.push(image);
           }
         }
-        const shape = (tag, attributes) => {
-          const node = document.createElementNS(ns, tag);
-          for (const [key, value] of Object.entries(attributes)) {
-            node.setAttribute(key, String(value));
-          }
-          svg.append(node);
-          return node;
-        };
+        return images;
+      }
+
+      /** An SVG element with its attributes. */
+      function shape(tag, attributes, text) {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [key, value] of Object.entries(attributes)) {
+          node.setAttribute(key, String(value));
+        }
+        if (text) {
+          node.textContent = text;
+        }
+        return node;
+      }
+
+      /** Where a vehicle is drawn: where it reported, but on the line when it is on its way between two stops. */
+      function vehicleSpot(vehicle, spots) {
+        const [x, y] = vehicle.spot;
+        const from = spots[vehicle.index];
+        const to = spots[vehicle.index + 1];
+        if (!from || !to) {
+          return from ?? [x, y];
+        }
+        const [spanX, spanY] = [to[0] - from[0], to[1] - from[1]];
+        const length = spanX ** 2 + spanY ** 2 || 1;
+        const along = Math.min(
+          1,
+          Math.max(0, ((x - from[0]) * spanX + (y - from[1]) * spanY) / length),
+        );
+        return [from[0] + spanX * along, from[1] + spanY * along];
+      }
+
+      /** A line over OpenStreetMap tiles: its stops, its vehicles, and what the reader tapped. */
+      function lineMap({ data, vehicles, state }) {
+        const width = Math.round(Math.min(680, Math.max(260, app.clientWidth - 4)));
+        const frame = mapFrame(data.map.bbox, width);
+        const svg = shape("svg", {
+          viewBox: `0 0 ${width} ${frame.height}`,
+          role: "img",
+          "aria-label": words.map(data.stops.length),
+          direction: "ltr",
+        });
+        const credit = el("span");
+        const copyright = el("a", "", "© OpenStreetMap contributors");
+        copyright.href = "https://www.openstreetmap.org/copyright";
+        copyright.lang = "en";
+        credit.append(copyright);
+        const tiles = shape("g", {});
+        tiles.append(
+          ...mapTiles(frame, () => {
+            // Blocked by the host or offline: keep the plain map, drop the credit.
+            tiles.replaceChildren();
+            credit.hidden = true;
+          }),
+        );
+        svg.append(tiles);
         const style = getComputedStyle(root);
         const color = (name) => style.getPropertyValue(name).trim();
-        const line = color(`--stock-${stock(mode).replace("_", "-")}`);
-        const round = { fill: "none", "stroke-linejoin": "round", "stroke-linecap": "round" };
-        const stops = map.features.filter((feature) => feature.properties.kind === "stop");
-        for (const feature of map.features) {
-          if (feature.geometry.type === "LineString") {
-            const points = feature.geometry.coordinates
-              .map((position) => project(position).join(","))
-              .join(" ");
-            // The line in its stock, edged in ink, like the strips on the website.
-            shape("polyline", { points, ...round, stroke: "#000", "stroke-width": 8 });
-            shape("polyline", { points, ...round, stroke: line, "stroke-width": 5 });
-          }
-        }
-        stops.forEach((feature, index) => {
-          const [x, y] = project(feature.geometry.coordinates);
-          const end =
-            feature.properties.focus === true || index === 0 || index === stops.length - 1;
-          const dot = { cx: x, cy: y, r: end ? 6 : 3.5, stroke: "#000", "stroke-width": 2 };
-          shape("circle", { ...dot, fill: end ? "#000" : "#fff", stroke: end ? "#fff" : "#000" });
-          if (end) {
-            const name = shape("text", {
-              x: x + 10,
-              y: y + 4,
-              "font-size": 13,
-              "font-weight": 700,
-              fill: color("--text"),
-              // A halo keeps the name readable over the map tiles.
-              stroke: color("--page"),
-              "stroke-width": 4,
-              "paint-order": "stroke",
-            });
-            name.textContent = local(feature.properties.name, feature.properties.name_en);
-          }
+        const spots = data.stops.map((stop) => frame.place([stop.lon, stop.lat]));
+        const points = spots.map((spot) => spot.join(",")).join(" ");
+        const path = {
+          points,
+          fill: "none",
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+        };
+        // The line in its stock, edged in ink, like the strips on the website.
+        const stockColor = color(`--stock-${stock(data.line.mode).replace("_", "-")}`);
+        svg.append(
+          shape("polyline", { ...path, stroke: "#000", "stroke-width": 9 }),
+          shape("polyline", { ...path, stroke: stockColor, "stroke-width": 6 }),
+        );
+        spots.forEach(([cx, cy], index) => {
+          const picked = index === state.picked?.stop;
+          const strong = picked || index === 0 || index === spots.length - 1;
+          svg.append(
+            shape("circle", {
+              cx,
+              cy,
+              r: picked ? 8 : strong ? 6 : 3.25,
+              fill: strong ? "#000" : "#fff",
+              stroke: strong ? "#fff" : "#000",
+              "stroke-width": picked ? 3 : 1.75,
+            }),
+          );
         });
-        for (const feature of map.features) {
-          if (feature.properties.kind === "vehicle") {
-            const [x, y] = project(feature.geometry.coordinates);
-            const box = { x: x - 6, y: y - 6, width: 12, height: 12, rx: 2 };
-            shape("rect", { ...box, fill: "#000", stroke: "#fff", "stroke-width": 1.5 });
-          }
+        const drawn = vehicles.map((vehicle) => {
+          const [x, y] = vehicleSpot(
+            { ...vehicle, spot: frame.place([vehicle.lon, vehicle.lat]) },
+            spots,
+          );
+          return { vehicle, x, y };
+        });
+        for (const { vehicle, x, y } of drawn) {
+          const picked = state.picked?.trip === vehicle.trip;
+          const size = picked ? 34 : 28;
+          svg.append(
+            shape("rect", {
+              x: x - size / 2,
+              y: y - size / 2,
+              width: size,
+              height: size,
+              rx: 3,
+              fill: "#000",
+              stroke: "#fff",
+              "stroke-width": picked ? 3 : 2,
+            }),
+            shape("path", {
+              d: stock(data.line.mode) === "bus" ? BUS_SHAPE : TRAIN_SHAPE,
+              fill: "#fff",
+              transform: `translate(${x - 9} ${y - 9}) scale(0.75)`,
+            }),
+          );
         }
+        // Stops stand closer together than a finger is wide: a tap takes the nearest vehicle, else the nearest stop.
+        svg.addEventListener("click", (event) => {
+          const box = svg.getBoundingClientRect();
+          const tapX = ((event.clientX - box.left) * width) / box.width;
+          const tapY = ((event.clientY - box.top) * frame.height) / box.height;
+          const nearest = (places) => {
+            const away = places.map(([x, y]) => Math.hypot(x - tapX, y - tapY));
+            const least = Math.min(...away);
+            return least <= TAP_REACH ? away.indexOf(least) : -1;
+          };
+          const vehicle = nearest(drawn.map(({ x, y }) => [x, y]));
+          const stop = nearest(spots);
+          state.picked =
+            vehicle >= 0 ? { trip: drawn[vehicle].vehicle.trip } : stop >= 0 ? { stop } : undefined;
+          render(lastResult, true);
+        });
         const container = el("div", "map");
-        container.append(svg);
+        const card = pickedCard({ data, vehicles, picked: state.picked });
+        container.append(svg, ...card);
         const bar = el("div", "bar");
-        const centerLat = ((south + north) / 2).toFixed(5);
-        const centerLon = ((west + east) / 2).toFixed(5);
-        const url = `https://www.openstreetmap.org/?mlat=${centerLat}&mlon=${centerLon}#map=${zoom}/${centerLat}/${centerLon}`;
-        const open = el("a", "", words.openMap);
-        open.href = url;
-        open.target = "_blank";
-        open.rel = "noopener";
-        bar.append(attribution, open);
+        if (!card.length && canCallTools) {
+          bar.append(el("span", "", words.tapMap));
+        }
+        bar.append(credit, mapLink(data.map.bbox, frame.scale));
         container.append(bar);
         return container;
+      }
+
+      /** The same place on OpenStreetMap's own site. */
+      function mapLink([west, south, east, north], scale) {
+        const lat = ((south + north) / 2).toFixed(5);
+        const lon = ((west + east) / 2).toFixed(5);
+        const link = el("a", "", words.openMap);
+        link.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=${Math.floor(Math.log2(scale))}/${lat}/${lon}`;
+        link.target = "_blank";
+        link.rel = "noopener";
+        return link;
+      }
+
+      /** What was tapped on the map, with the one thing to do about it. */
+      function pickedCard({ data, vehicles, picked }) {
+        const vehicle = vehicles.find((candidate) => candidate.trip === picked?.trip);
+        const stop = data.stops[picked?.stop];
+        if (!vehicle && !stop) {
+          return [];
+        }
+        const card = el("div", "picked-card");
+        card.setAttribute("role", "status");
+        const text = el("p");
+        const button = (label, onClick) => plainButton({ className: "more", label, onClick });
+        if (vehicle) {
+          text.append(
+            el("strong", "", words.near(stopName(data.stops[vehicle.index]))),
+            el("small", vehicle.kind, vehicle.says),
+          );
+          card.append(text);
+          if (canOpen(vehicle)) {
+            card.append(button(words.openTrip, () => openVehicle(vehicle, data.line)));
+          }
+          return [card];
+        }
+        text.append(
+          el("strong", "", stopName(stop)),
+          el("small", "", words.fromStart(stop.minutes_from_start ?? 0)),
+        );
+        card.append(text);
+        if (canCallTools && picked.stop < data.stops.length - 1) {
+          card.append(button(words.openStop, () => void openStop(stop.stop_code)));
+        }
+        return [card];
       }
 
       /**
@@ -3078,8 +3417,28 @@
         };
       }
 
-      /** What is on screen, in words the model reads: a trip, or a stop's board. */
+      /** The line on the map, in words the model reads (English, whatever the view's language). */
+      function lineSummary(data) {
+        const { line } = data;
+        const vehicles = vehiclesOf(data).map((vehicle) => {
+          const stop = data.stops[vehicle.index];
+          return `the ${vehicle.trip_scheduled_start ?? "?"} run near ${stop?.name_en ?? stop?.name}, ${vehicle.delay_minutes ?? "?"} min late, seen ${vehicle.age_minutes} min ago`;
+        });
+        return {
+          text: `The view now shows a map of line ${line.line_number} to ${line.to_en ?? line.to}, line_ref ${line.line_ref}, with its ${data.stops.length} stops and ${vehicles.length} vehicles${vehicles.length ? `: ${vehicles.slice(0, 10).join("; ")}` : ""}. This is what the user is looking at, which may differ from the tool result you got.`,
+          board: defined({
+            line_map: line.line_ref,
+            vehicles: data.vehicles?.length,
+            live_data_unavailable: data.live_data_unavailable,
+          }),
+        };
+      }
+
+      /** What is on screen, in words the model reads: a trip, a line's map, or a stop's board. */
       function screenSummary(data) {
+        if (isLine(data)) {
+          return lineSummary(data);
+        }
         return Array.isArray(data?.stops) && data.departs ? tripSummary(data) : boardSummary(data);
       }
 
@@ -3195,6 +3554,7 @@
           // A new result from the model closes the pages opened over the last one.
           if (!fromControls) {
             pages.length = 0;
+            lineState = { picked: undefined, open: new Set() };
           }
           updateControls(data, fromControls);
           startLive();
@@ -3207,8 +3567,8 @@
         if (data?.view_language) {
           setLanguage(data.view_language);
         }
-        if (page?.kind === "trip") {
-          app.append(...tripPage(page));
+        if (page && page.kind !== "board") {
+          app.append(...(page.kind === "trip" ? tripPage(page) : linePage(page)));
           tellModel(page.data, true);
         } else if (result?.isError || !data || data.error) {
           const text =
@@ -3322,6 +3682,16 @@
         }
       });
 
+      // The map is drawn for the width it has.
+      let drawnWidth = 0;
+      new ResizeObserver(() => {
+        if (app.clientWidth !== drawnWidth) {
+          drawnWidth = app.clientWidth;
+          if (app.querySelector(".map")) {
+            render(lastResult, true);
+          }
+        }
+      }).observe(app);
       matchMedia("(prefers-color-scheme: dark)").addEventListener("change", setTheme);
       new ResizeObserver(reportSize).observe(document.body);
       // Apps SDK hosts that predate MCP Apps put the result, theme and locale on window.openai.

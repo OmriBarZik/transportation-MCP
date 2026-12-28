@@ -154,7 +154,16 @@ function lineVehicles(data: Fields): MapFeature[] {
             ...line,
             ...pick({
               fields: vehicle,
-              keys: ["vehicle", "bearing", "speed_kmh", "recorded_at", "age_minutes"],
+              keys: [
+                "vehicle",
+                "bearing",
+                "speed_kmh",
+                "recorded_at",
+                "age_minutes",
+                "delay_minutes",
+                "trip_scheduled_start",
+                "trip_date",
+              ],
             }),
           },
         }),

@@ -43,7 +43,7 @@ afterAll(async () => {
 
 test("server lists every tool with an arktype-generated JSON Schema", async () => {
   const { tools } = await client.listTools();
-  expect(tools).toHaveLength(17);
+  expect(tools).toHaveLength(18);
   const arrivals = tools.find((tool) => tool.name === "get_stop_arrivals");
   expect(arrivals?.inputSchema).toMatchObject({
     type: "object",
@@ -144,6 +144,7 @@ test("server offers the view's own refreshes to the view only, never to the mode
   expect(appOnly.map(({ name, _meta: meta }) => ({ name, meta }))).toEqual([
     { name: "refresh_stop_board", meta: { ui: { visibility: ["app"] } } },
     { name: "refresh_trip", meta: { ui: { visibility: ["app"] } } },
+    { name: "refresh_line_map", meta: { ui: { visibility: ["app"] } } },
   ]);
   expect(appOnly.filter((tool) => !tool.description?.includes("Do not call it"))).toEqual([]);
 });
