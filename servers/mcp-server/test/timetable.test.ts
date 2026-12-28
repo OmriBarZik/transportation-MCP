@@ -313,13 +313,13 @@ test("GtfsTimetable lists every call of one trip in stop order, also after midni
   if (!late) {
     throw new Error("the fixture has a late train");
   }
-  const calls = await timetable.tripCalls(late);
+  const [calls = []] = await timetable.tripCalls({ routeId: "30103", runs: [late] });
   expect(calls.map((call) => [call.stopId, call.time.toISOString()])).toEqual([
     ["37358", "2026-12-20T22:30:00.000Z"],
     ["5000", "2026-12-20T23:10:00.000Z"],
   ]);
   // The trip's number belongs to its own route.
-  expect(await timetable.tripCalls({ ...late, routeId: "10933" })).toEqual([]);
+  expect(await timetable.tripCalls({ routeId: "10933", runs: [late] })).toEqual([[]]);
 });
 
 test("GtfsTimetable reloads its index from disk and rebuilds only when the feed changes", async () => {

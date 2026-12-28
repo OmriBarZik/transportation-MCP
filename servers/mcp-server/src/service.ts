@@ -1330,7 +1330,7 @@ export class TransitService {
 
   /** The planned calls of a run; the timetable may have been rebuilt since the run was found. */
   private async runCalls({ run }: RunCallsProps): Promise<StopCall[]> {
-    const calls = await this.timetable.tripCalls(run);
+    const [calls = []] = await this.timetable.tripCalls({ routeId: run.routeId, runs: [run] });
     if (!calls.length) {
       throw new UserError("The timetable was just updated. Ask again.");
     }
