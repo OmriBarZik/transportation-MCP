@@ -39,6 +39,10 @@ const TAPPED: Tapped[] = [
   { fixture: "stop-planned-bus", taps: [".open-trip"], trip: "trip-planned" },
   { fixture: "stop-live-trips", taps: [".open-trip", '[data-opens="line"]'], trip: "trip-live" },
   { fixture: "line-live", taps: [".rides"], trip: "trip-live" },
+  { fixture: "stop-live-trips", taps: [".full"], trip: "trip-live" },
+  { fixture: "stop-live-behind", taps: [".full"], trip: "none" },
+  { fixture: "stop-live-empty", taps: [".full"], trip: "none" },
+  { fixture: "stop-live-trips", taps: [".full", ".leaves"], trip: "trip-live" },
   { fixture: "line-live", taps: [".link.under", ".run + .actions .more"], trip: "trip-live" },
   { fixture: "stop-live-trips", taps: [".open-trip"], trip: "none" },
 ];
@@ -80,7 +84,7 @@ async function viewPage({ fixture, trip, language, scheme }: ViewPageProps): Pro
   const html = transitViewHtml(undefined).replace(
     "<script>",
     // callTool lets a live board draw its "updates every 30 seconds" line, which axe checks too.
-    `<script>window.openai = ${host}; window.openai.callTool = async (name) => { const data = window.openai.answers[name]; return data ? { structuredContent: data } : { isError: true, content: [] }; };</script>\n<script>`,
+    `<script>window.openai = ${host}; window.openai.callTool = async (name) => { const data = window.openai.answers[name]; return data ? { structuredContent: data } : { isError: true, content: [] }; }; window.openai.requestDisplayMode = async (wanted) => wanted;</script>\n<script>`,
   );
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
@@ -172,7 +176,8 @@ async function checkResize({ origin, fixture }: CheckResizeProps): Promise<numbe
 /**
  * Tap through the pages as a reader does, on a phone: a row opens its trip,
  * the reader's own stop goes back to the board, another stop opens its board,
- * the map's bus opens its trip, and Back leads out one page at a time.
+ * the map's bus opens its trip, the full screen opens and closes, and Back
+ * leads out one page at a time.
  */
 async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> {
   await using view = new Bun.WebView({ backend: "chrome", width: 390, height: 800 });
@@ -181,6 +186,7 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
     await view.evaluate(`(async () => {
       const problems = [];
       const shown = () =>
+        document.querySelector(".sign") ? "full screen" :
         document.querySelector(".map") ? "map" : document.querySelector(".run") ? "trip" : document.querySelector("tbody") ? "board" : "nothing";
       const step = async (name, selector, expected) => {
         const target = document.querySelector(selector);
@@ -230,6 +236,13 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
       await step("back to the map", ".back", "map with a way back");
       await step("back to the trip", ".back", "trip with a way back");
       await step("back to the board", ".back", "board");
+      await step("open the full screen", ".full", "full screen");
+      if (document.documentElement.scrollHeight > innerHeight) {
+        problems.push("open the full screen: it scrolls");
+      }
+      await step("tap an arrival on it", ".leaves", "trip with a way back");
+      await step("back to the full screen", ".back", "full screen");
+      await step("leave the full screen", ".full", "board");
       return problems;
     })()`),
   );
