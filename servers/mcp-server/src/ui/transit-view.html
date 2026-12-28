@@ -196,21 +196,6 @@
       .to .old {
         color: var(--time-old);
       }
-      .legend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.25rem 0.875rem;
-        margin-block: 0.5rem 0;
-        font-size: 0.75rem;
-      }
-      .legend .dot {
-        display: inline-block;
-        inline-size: 0.625rem;
-        block-size: 0.625rem;
-        margin-inline-end: 0.3125rem;
-        border-radius: 50%;
-        background: currentColor;
-      }
       .cancelled .to strong,
       .cancelled .time {
         color: var(--muted);
@@ -1170,18 +1155,6 @@
           .join(", ");
       }
 
-      /** The key to the colours, under the live board. */
-      function legend() {
-        const node = el("p", "legend");
-        node.setAttribute("aria-hidden", "true");
-        for (const kind of ["live", "aging", "old", "planned"]) {
-          const key = el("span", `key ${kind}`);
-          key.append(el("i", "dot"), words.trust[kind]);
-          node.append(key);
-        }
-        return node;
-      }
-
       /** The time cell of a line's next arrival: minutes, clock, and how fresh it is. */
       function arrivalTime(arrival, group, age) {
         const time = el("td", `time ${arrival.cancelled ? "" : age.kind}`);
@@ -1587,7 +1560,8 @@
           groups.sort((first, second) => first.arrivals[0].minutes - second.arrivals[0].minutes);
           const table = board(words.live, [words.line, words.to, words.arrives], true);
           table.append(...groups.map((group) => liveRow(group, data)));
-          parts.push(collapsible(table, "tbody", ROW_LIMIT), legend());
+          // No key to the colours: riders know them from apps like Moovit, and each time's words are on it.
+          parts.push(collapsible(table, "tbody", ROW_LIMIT));
         }
         if (later.length) {
           parts.push(el("p", "later-title", words.laterByTimetable));
