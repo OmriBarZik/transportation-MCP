@@ -112,7 +112,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
   private readonly now: () => Date;
   private readonly siriRouteTtlMs: number;
   private readonly coldWaitMs: number;
-  private readonly positions: Pick<StridePositions, "recent" | "newest">;
+  private readonly positions: Pick<StridePositions, "recent" | "newest" | "held">;
   private readonly siriRouteIds = new Map<string, CachedSiriRoute>();
   /** Line refs whose ids are being looked up again in the background. */
   private readonly refreshingSiriRoutes = new Set<string>();
@@ -315,6 +315,18 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       tripRef: location.siri_ride__journey_ref,
       recordedAt,
     };
+  }
+
+  /**
+   * The newest position of each trip on a line that the store holds, up to 30
+   * minutes old. That is older than an arrival can be estimated from, so the
+   * caller looks at each one's age. Throws when Stride is slow or failing for
+   * a line never read.
+   */
+  async linePositions(lineRef: string): Promise<StrideVehicleLocation[]> {
+    const lines = await this.lookUpSiriRoutes([lineRef]);
+    await this.positions.recent(lines);
+    return latestPerTrip(this.positions.held(lines));
   }
 
   /**

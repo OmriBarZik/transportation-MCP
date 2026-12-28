@@ -23,6 +23,7 @@ export const LLMS_TOOLS: readonly (readonly [string, string])[] = [
   ["search_lines", "find a line by its number, operator or route"],
   ["get_line_stops", "the ordered stops of one line and direction"],
   ["get_line_schedule", "the planned timetable of a line, for any date"],
+  ["get_trip", "one run of a line: where it is, how late, and when it reaches each stop"],
   ["get_line_vehicles", "recent positions of the vehicles on a line"],
   [
     "get_service_alerts",

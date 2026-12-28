@@ -132,11 +132,25 @@ export type MakeDataProps = {
   patterns: RoutePatterns;
 };
 
+/** One stop call as a shard keeps it. */
+export type StopRecord = {
+  trip: number;
+  seconds: number;
+  sequence: number;
+  pickup: number;
+  dropOff: number;
+};
+
+export type ReadRecordProps = { bytes: Buffer; offset: number };
+
 export type ReadStopRecordsProps = { data: TimetableData; stopId: string };
 
 export type CallsOnServiceDatesProps = { stopId: string; serviceDates: string[] };
 
 export type CallsBetweenProps = { stopId: string; from: Date; to: Date };
+
+/** Trips of one route, as `StopCall` names them, each on a service date. */
+export type TripCallsProps = { routeId: string; runs: { trip: number; serviceDate: string }[] };
 
 export type RouteRunsOnProps = { routeId: string; date: string };
 

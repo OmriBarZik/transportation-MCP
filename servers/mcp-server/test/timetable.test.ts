@@ -25,7 +25,8 @@ import { refreshStopBoard } from "../src/tools/refresh-stop-board.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import { buildZip } from "./fixtures/zip.ts";
 import type { RealtimeSource } from "../src/service.types.ts";
-import type { ToStopCase } from "./timetable.test.types.ts";
+import type { FindTripCase, NoTripCase, ToStopCase, VehicleProps } from "./timetable.test.types.ts";
+import type { StrideVehicleLocation } from "../src/sources/stride.types.ts";
 import type { StopVisit } from "../src/sources/realtime.types.ts";
 import type { Server } from "bun";
 
@@ -131,6 +132,11 @@ const realtime: RealtimeSource = {
   },
 };
 
+/** Vehicle positions the fake Stride store holds; undefined when Stride doesn't answer. */
+let vehiclePositions: StrideVehicleLocation[] | undefined = [];
+/** Line refs whose positions were asked for. */
+const positionsAsked: string[] = [];
+
 beforeAll(async () => {
   server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: serveZip });
   url = new URL("/israel-public-transportation.zip", server.url).href;
@@ -138,7 +144,15 @@ beforeAll(async () => {
   const gtfs = new GtfsStatic({ url: "", maxAgeHours: 24 });
   gtfs.ingest(fixtureFiles);
   gtfs.loadedAt = new Date();
-  service = new TransitService({ config: readConfig({}), gtfs, realtime, timetable });
+  const vehicles = {
+    linePositions: async (lineRef: string): Promise<StrideVehicleLocation[]> => {
+      positionsAsked.push(lineRef);
+      return await (vehiclePositions
+        ? Promise.resolve(vehiclePositions)
+        : Promise.reject(new Error("Stride is slow")));
+    },
+  };
+  service = new TransitService({ config: readConfig({}), gtfs, realtime, timetable, vehicles });
   // The first query starts the build and says the timetable is not ready yet.
   const error = await rejectionOf(service.getStopSchedule({ stop_code: "17038" }));
   expect(errorMessage(error)).toMatch(/being indexed/);
@@ -290,6 +304,22 @@ test("TransitService get_line_stops and get_line_schedule use the timetable", as
   expect(friday.times).toEqual(["10:00"]);
   const error = await rejectionOf(service.getLineStops({ line_ref: "10933", date: "2026-12-26" }));
   expect(errorMessage(error)).toMatch(/no service on 2026-12-26/);
+});
+
+test("GtfsTimetable lists every call of one trip in stop order, also after midnight", async () => {
+  const late = (
+    await timetable.callsOnServiceDates({ stopId: "37358", serviceDates: ["2026-12-20"] })
+  ).at(-1);
+  if (!late) {
+    throw new Error("the fixture has a late train");
+  }
+  const [calls = []] = await timetable.tripCalls({ routeId: "30103", runs: [late] });
+  expect(calls.map((call) => [call.stopId, call.time.toISOString()])).toEqual([
+    ["37358", "2026-12-20T22:30:00.000Z"],
+    ["5000", "2026-12-20T23:10:00.000Z"],
+  ]);
+  // The trip's number belongs to its own route.
+  expect(await timetable.tripCalls({ routeId: "10933", runs: [late] })).toEqual([[]]);
 });
 
 test("GtfsTimetable reloads its index from disk and rebuilds only when the feed changes", async () => {
@@ -717,4 +747,177 @@ test("get_stop_schedule refuses a to_stop that is the stop itself", async () => 
     service.getStopSchedule({ stop_code: "21472", to_stop: "21472" }),
   );
   expect(errorMessage(error)).toMatch(/different stop/);
+});
+
+/** A recorded position of a bus on line 347 (route 10933). */
+function vehicleAt({ lat, lon, recordedAt, start }: VehicleProps): StrideVehicleLocation {
+  return {
+    id: 1,
+    recorded_at_time: recordedAt,
+    lat,
+    lon,
+    bearing: 200,
+    velocity: 40,
+    distance_from_journey_start: null,
+    siri_route__line_ref: 10933,
+    siri_route__operator_ref: 15,
+    siri_ride__journey_ref: "2026-12-16-1",
+    siri_ride__scheduled_start_time: start,
+    siri_ride__vehicle_ref: "7654321",
+  };
+}
+
+test.each<FindTripCase>([
+  {
+    name: "by its departure from the first stop",
+    args: { line_ref: "10933", time: "08:00", date: "2026-12-20" },
+    date: "2026-12-20",
+    departs: "08:00",
+    arrives: "08:50",
+  },
+  {
+    name: "by its time at a stop on the way, a few minutes off",
+    args: { line_ref: "10933", stop_code: "21472", time: "08:36", date: "2026-12-20" },
+    date: "2026-12-20",
+    departs: "08:00",
+    arrives: "08:50",
+  },
+  {
+    name: "after midnight, on the calendar date",
+    args: { line_ref: "30103", stop_code: "28627", time: "01:10", date: "2026-12-21" },
+    date: "2026-12-21",
+    departs: "00:30",
+    arrives: "01:10",
+  },
+  {
+    name: "by the date alone when it is the only one",
+    args: { line_ref: "10933", date: "2026-12-25" },
+    date: "2026-12-25",
+    departs: "10:00",
+    arrives: "10:40",
+  },
+])("get_trip finds a run $name", async ({ args, date, departs, arrives }) => {
+  expect(await service.getTrip(args)).toMatchObject({
+    date,
+    departs,
+    arrives,
+    trust: "planned",
+    line: { line_ref: args.line_ref },
+  });
+});
+
+test.each<NoTripCase>([
+  {
+    name: "names the day's times when none is near the time asked for",
+    args: { line_ref: "10933", time: "15:00", date: "2026-12-20" },
+    message: /around 15:00 from its first stop on 2026-12-20\. Planned times: 08:00\./,
+  },
+  {
+    name: "asks for a time when the line runs more than once that day",
+    args: { line_ref: "30103", date: "2026-12-21" },
+    message: /has 2 runs: pass time.*00:30, 09:03/,
+  },
+  {
+    name: "says when the line doesn't run on the date",
+    args: { line_ref: "10933", date: "2026-12-26" },
+    message: /no planned run from its first stop on 2026-12-26/,
+  },
+  {
+    name: "says when the line doesn't serve the stop",
+    args: { line_ref: "10933", stop_code: "17038", time: "08:00", date: "2026-12-20" },
+    message: /no planned run at stop 17038/,
+  },
+  {
+    name: "says when the date is outside the feed",
+    args: { line_ref: "10933", date: "2027-03-01" },
+    message: /covers 2026-12-15 to 2027-02-15/,
+  },
+  {
+    name: "says when the line is unknown",
+    args: { line_ref: "1", time: "08:00" },
+    message: /line_ref 1 has no trips/,
+  },
+])("get_trip $name", async ({ args, message }) => {
+  expect(errorMessage(await rejectionOf(service.getTrip(args)))).toMatch(message);
+});
+
+test("get_trip carries the vehicle's delay on to the stops ahead", async () => {
+  // Wednesday 16 Dec 2026, 08:36: the 08:00 bus was at Azrieli (planned 08:30) two minutes ago.
+  setSystemTime(new Date("2026-12-16T08:36:00+02:00"));
+  vehiclePositions = [
+    vehicleAt({
+      lat: 32.074584,
+      lon: 34.790607,
+      recordedAt: "2026-12-16T08:34:00+02:00",
+      start: "2026-12-16T08:00:00+02:00",
+    }),
+  ];
+  try {
+    const trip = await service.getTrip({ line_ref: "10933", stop_code: "21472", time: "08:30" });
+    expect(trip).toMatchObject({
+      state: "running",
+      trust: "estimated",
+      delay_minutes: 4,
+      data_age_seconds: 120,
+      last_seen: { vehicle: "7654321", at_stop: { stop_code: "21472" }, recorded_at: "08:34" },
+      next_stop: { stop_code: "28627", planned: "08:50", expected: "08:54", minutes: 18 },
+    });
+    expect(rows(trip.stops).map((stop) => [stop.stop_code, stop.passed, stop.expected])).toEqual([
+      ["39907", true, undefined],
+      ["21472", true, undefined],
+      ["28627", undefined, "08:54"],
+    ]);
+  } finally {
+    vehiclePositions = [];
+    setSystemTime();
+  }
+});
+
+test("get_trip shows only the timetable, and where the bus was, when its position is too old", async () => {
+  setSystemTime(new Date("2026-12-16T08:46:00+02:00"));
+  vehiclePositions = [
+    vehicleAt({
+      lat: 32.074584,
+      lon: 34.790607,
+      recordedAt: "2026-12-16T08:34:00+02:00",
+      start: "2026-12-16T08:00:00+02:00",
+    }),
+  ];
+  try {
+    const trip = await service.getTrip({ line_ref: "10933" });
+    expect(trip).toMatchObject({
+      state: "running",
+      trust: "planned",
+      last_seen: { delay_minutes: 4, data_age_seconds: 720 },
+      next_stop: { stop_code: "28627", planned: "08:50" },
+    });
+    expect([trip.delay_minutes, rows(trip.stops).at(-1)?.expected]).toEqual([undefined, undefined]);
+    expect(String(trip.note)).toContain("too old to estimate from");
+  } finally {
+    vehiclePositions = [];
+    setSystemTime();
+  }
+});
+
+test("get_trip falls back to the timetable when Stride doesn't answer", async () => {
+  setSystemTime(new Date("2026-12-16T08:10:00+02:00"));
+  vehiclePositions = undefined;
+  try {
+    const trip = await service.getTrip({ line_ref: "10933" });
+    expect(trip).toMatchObject({
+      state: "running",
+      trust: "planned",
+      live_data_unavailable: true,
+      next_stop: { stop_code: "21472", planned: "08:30" },
+    });
+  } finally {
+    vehiclePositions = [];
+    setSystemTime();
+  }
+});
+
+test("get_trip of another day never asks for vehicle positions", async () => {
+  const before = positionsAsked.length;
+  await service.getTrip({ line_ref: "10933", time: "08:00", date: "2026-12-20" });
+  expect(positionsAsked).toHaveLength(before);
 });

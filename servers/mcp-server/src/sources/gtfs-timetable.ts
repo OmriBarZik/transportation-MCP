@@ -34,16 +34,21 @@ import type {
   InternKeyProps,
   AddProps,
   MakeDataProps,
+  ReadRecordProps,
   ReadStopRecordsProps,
+  StopRecord,
   CallsOnServiceDatesProps,
   CallsBetweenProps,
   RouteRunsOnProps,
+  TripCallsProps,
 } from "./gtfs-timetable.types.ts";
 
 /** Bump when the file format changes: an index of another version is rebuilt. */
 const FORMAT_VERSION = 1;
 /** Bytes per stop call in a shard: stop u32, trip u32, seconds u32, sequence u16, pickup u8, drop-off u8. */
 const RECORD_SIZE = 16;
+/** Shard files read at once for one trip's stops (each is under a megabyte). */
+const SHARDS_AT_ONCE = 8;
 /** Records buffered per shard before a write. */
 const SHARD_BUFFER_RECORDS = 4096;
 const DAY_MS = 86_400_000;
@@ -103,6 +108,17 @@ export function serviceRunsOn({ service, date }: ServiceRunsOnProps): boolean {
     compact <= service.end &&
     (service.days & (1 << weekday(date))) !== 0
   );
+}
+
+/** One stop call, from its place in a shard (the stop itself is known to the reader). */
+function readRecord({ bytes, offset }: ReadRecordProps): StopRecord {
+  return {
+    trip: bytes.readUInt32LE(offset + 4),
+    seconds: bytes.readUInt32LE(offset + 8),
+    sequence: bytes.readUInt16LE(offset + 12),
+    pickup: bytes.readUInt8(offset + 14),
+    dropOff: bytes.readUInt8(offset + 15),
+  };
 }
 
 /**
@@ -725,18 +741,13 @@ export class GtfsTimetable {
     });
   }
 
-  /** Read and scan one shard for the calls at a stop. */
-  private async readStopRecords({
-    data,
-    stopId,
-  }: ReadStopRecordsProps): Promise<
-    { trip: number; seconds: number; sequence: number; pickup: number; dropOff: number }[]
-  > {
+  /** The raw records of the calls at a stop, from its shard. */
+  private async stopBytes({ data, stopId }: ReadStopRecordsProps): Promise<Buffer> {
     const stop = data.stopIndex.get(stopId);
     if (stop === undefined) {
-      return [];
+      return Buffer.alloc(0);
     }
-    const bytes = await this.stopRecords.get({
+    return await this.stopRecords.get({
       key: `${data.meta.builtAt}|${stop}`,
       loader: async () => {
         const shard = await readFile(
@@ -754,15 +765,14 @@ export class GtfsTimetable {
         return Buffer.concat(matching);
       },
     });
-    const records = [];
+  }
+
+  /** The calls at a stop, whatever the day. */
+  private async readStopRecords({ data, stopId }: ReadStopRecordsProps): Promise<StopRecord[]> {
+    const bytes = await this.stopBytes({ data, stopId });
+    const records: StopRecord[] = [];
     for (let offset = 0; offset + RECORD_SIZE <= bytes.length; offset += RECORD_SIZE) {
-      records.push({
-        trip: bytes.readUInt32LE(offset + 4),
-        seconds: bytes.readUInt32LE(offset + 8),
-        sequence: bytes.readUInt16LE(offset + 12),
-        pickup: bytes.readUInt8(offset + 14),
-        dropOff: bytes.readUInt8(offset + 15),
-      });
+      records.push(readRecord({ bytes, offset }));
     }
     return records;
   }
@@ -814,6 +824,53 @@ export class GtfsTimetable {
     }
     const calls = await this.callsOnServiceDates({ stopId, serviceDates: dates });
     return calls.filter((call) => call.time >= from && call.time <= to);
+  }
+
+  /**
+   * Every call of some trips of one route, in stop order, one list for each.
+   * The index is kept by stop, so this reads the stops of the route's sample
+   * trip once and picks these trips' calls: a stop that only another trip
+   * makes would be missing, which shows as a gap in the stop sequence.
+   */
+  async tripCalls({ routeId, runs }: TripCallsProps): Promise<StopCall[][]> {
+    const data = await this.ensureReady();
+    const pattern = await this.routePattern(routeId);
+    const stopIds = [...new Set(pattern.map((stop) => stop.stopId))];
+    const found = runs.map((run) => ({
+      ...run,
+      // A trip number means nothing in another build of the index.
+      known: data.keys.routes[data.trips[run.trip * 2]] === routeId,
+      dayStart: serviceDayStart(run.serviceDate),
+      calls: [] as StopCall[],
+    }));
+    /** Add the calls these trips make at one stop. */
+    const collect = async (stopId: string): Promise<void> => {
+      const bytes = await this.stopBytes({ data, stopId });
+      for (let offset = 0; offset + RECORD_SIZE <= bytes.length; offset += RECORD_SIZE) {
+        const trip = bytes.readUInt32LE(offset + 4);
+        for (const run of found) {
+          if (run.known && run.trip === trip) {
+            const record = readRecord({ bytes, offset });
+            run.calls.push({
+              stopId,
+              routeId,
+              trip,
+              serviceDate: run.serviceDate,
+              time: new Date(run.dayStart + record.seconds * 1000),
+              stopSequence: record.sequence,
+              pickupType: record.pickup,
+              dropOffType: record.dropOff,
+            });
+          }
+        }
+      }
+    };
+    for (let first = 0; first < stopIds.length; first += SHARDS_AT_ONCE) {
+      await Promise.all(stopIds.slice(first, first + SHARDS_AT_ONCE).map(collect));
+    }
+    return found.map(({ calls }) =>
+      calls.toSorted((first, second) => first.stopSequence - second.stopSequence),
+    );
   }
 
   /** True when any trip of the route runs on the date. */

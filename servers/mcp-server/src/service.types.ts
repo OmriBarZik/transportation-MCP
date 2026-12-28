@@ -9,6 +9,8 @@ import type { ServiceAlertsClient } from "./sources/service-alerts.ts";
 import type { Stop, Route } from "./sources/gtfs-static.types.ts";
 import type { StopCall } from "./sources/gtfs-timetable.types.ts";
 import type { StopVisit } from "./sources/realtime.types.ts";
+import type { StrideVehicleLocation } from "./sources/stride.types.ts";
+import type { LastSeen, RunProgress, VehicleSource } from "./trip.types.ts";
 
 export type JsonObject = Record<string, unknown>;
 
@@ -21,6 +23,8 @@ export type ServiceDependencies = {
   realtime?: RealtimeSource;
   stride?: StrideClient;
   timetable?: GtfsTimetable;
+  /** Where the vehicles of a line were last seen: Stride's positions, kept on our server. */
+  vehicles?: VehicleSource;
   /** Learned train platforms; null for none (tests). */
   platforms?: PlatformStore | null;
   alerts?: ServiceAlertsClient;
@@ -82,6 +86,41 @@ export type GetLineScheduleProps = {
   from_time?: string;
   hours?: number;
 };
+
+export type GetTripProps = {
+  line_ref: string;
+  stop_code?: string;
+  time?: string;
+  date?: string;
+};
+
+/** A line's calls at one stop: which of them is the run asked for. */
+export type FindRunProps = { args: GetTripProps; stop: Stop | undefined; now: Date };
+
+/** A run found, and the run's planned calls. */
+export type RunCallsProps = { run: StopCall };
+
+/** A run, its stops, and the vehicle seen on it (none when it isn't running now). */
+export type RunVehicleProps = { run: StopCall; calls: StopCall[]; now: Date };
+
+/** The vehicle on a run, or why there is none to go by. */
+export type RunVehicle = { vehicle?: StrideVehicleLocation; unavailable?: boolean };
+
+export type FormatRunProps = {
+  run: StopCall;
+  calls: StopCall[];
+  now: Date;
+  vehicle: RunVehicle;
+};
+
+export type FormatLastSeenProps = {
+  seen: LastSeen | undefined;
+  vehicle: StrideVehicleLocation | undefined;
+  stops: (Stop | undefined)[];
+  now: Date;
+};
+
+export type TripNoteProps = { progress: RunProgress; unavailable: boolean; incomplete: boolean };
 
 export type GetLineVehiclesProps = { line_ref: string; minutes_back?: number };
 
