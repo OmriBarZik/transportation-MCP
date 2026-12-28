@@ -1,4 +1,5 @@
 import { mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { silentLogger } from "@transit/logger";
@@ -66,6 +67,7 @@ async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
 // Trip t4: a late train whose times pass midnight (24:30, 25:10).
 // Trips t5/t6: buses from platforms 3 and 6 of the Savidor terminal (stop_code 24068, a
 // parent station whose platforms share its code), about 300 m from the train station.
+// Trip t7: the same line as t6 on Friday evening, going on past its last stop to Azrieli (13103).
 const timetableFiles = {
   "calendar.txt": `\uFEFFservice_id,sunday,monday,tuesday,wednesday,thursday,friday,saturday,start_date,end_date
 1,1,1,1,1,1,0,0,20261215,20270215
@@ -78,6 +80,7 @@ const timetableFiles = {
 30103,1,t4,כרמיאל,0,1
 13428,1,t5,בת ים,0,3
 10934,1,t6,רעננה,1,4
+10934,2,t7,רעננה,1,5
 `,
   "stop_times.txt": `\uFEFFtrip_id,arrival_time,departure_time,stop_id,stop_sequence,pickup_type,drop_off_type,shape_dist_traveled
 t1,09:03:00,09:03:00,37358,1,0,1,0
@@ -93,6 +96,9 @@ t5,08:10:00,08:10:00,60001,1,0,1,0
 t5,08:30:00,08:30:00,13103,2,1,0,2000
 t6,08:20:00,08:20:00,60002,1,0,1,0
 t6,09:00:00,09:00:00,942,2,1,0,20000
+t7,21:00:00,21:00:00,60002,1,0,1,0
+t7,21:40:00,21:40:00,942,2,0,0,20000
+t7,21:50:00,21:50:00,13103,3,1,0,25000
 `,
 };
 
@@ -205,8 +211,8 @@ test("GtfsTimetable streams the feed with range requests and indexes it on disk"
   expect(ranges.length > 0).toBeTruthy();
   const status = timetable.status();
   expect(status.state).toBe("ready");
-  expect(status.trips).toBe(6);
-  expect(status.stopCalls).toBe(13);
+  expect(status.trips).toBe(7);
+  expect(status.stopCalls).toBe(16);
   expect(status.coverage).toEqual({ from: "2026-12-15", to: "2027-02-15" });
   expect(
     await Bun.file(cacheFilePath({ cacheDir, fileName: "timetable-meta.json" })).exists(),
@@ -329,6 +335,37 @@ test("GtfsTimetable lists every call of one trip in stop order, also after midni
   expect(await timetable.tripCalls({ routeId: "10933", runs: [late] })).toEqual([[]]);
 });
 
+test("GtfsTimetable lists the stops of a trip that its line's other trips don't make", async () => {
+  const [evening] = await timetable.callsOnServiceDates({
+    stopId: "60002",
+    serviceDates: ["2026-12-25"],
+  });
+  const [calls = []] = await timetable.tripCalls({ routeId: "10934", runs: [evening] });
+  expect(calls.map((call) => call.stopId)).toEqual(["60002", "942", "13103"]);
+});
+
+// Line 10934 ends at HaTidhar (39907) on weekdays, and goes on to Azrieli (21472) on Fridays.
+test.each([
+  ["2026-12-20", ["24068", "39907"]],
+  ["2026-12-25", ["24068", "39907", "21472"]],
+])("TransitService get_line_stops gives the way a line's trips take on %s", async (date, stops) => {
+  const result = await service.getLineStops({ line_ref: "10934", date });
+  expect(rows(result.stops).map((stop) => stop.stop_code)).toEqual(stops);
+});
+
+test("GtfsTimetable serves an index without the other trips' stops while it builds a new one", async () => {
+  const olderDir = mkdtempSync(join(tmpdir(), "gtfs-timetable-older-"));
+  const first = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir: olderDir });
+  await rejectionOf(first.ensureReady());
+  await first.waitForBuild();
+  await rm(cacheFilePath({ cacheDir: olderDir, fileName: "timetable-other-stops.json" }));
+  const next = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir: olderDir });
+  // The older index answers at once; the same feed is indexed again for the missing file.
+  expect((await next.ensureReady()).otherStops).toBeUndefined();
+  await next.waitForBuild();
+  expect((await next.ensureReady()).otherStops).toEqual({ "3": [expect.any(Number)] });
+});
+
 test("GtfsTimetable reloads its index from disk and rebuilds only when the feed changes", async () => {
   const fromDisk = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir });
   await fromDisk.ensureReady();
@@ -427,7 +464,7 @@ test("workerBuilder builds the index in a Worker, and reports a failed build", a
   const fromWorker = new GtfsTimetable({ url, maxAgeHours: 24, cacheDir: dir, buildIndex: build });
   await rejectionOf(fromWorker.ensureReady());
   await fromWorker.waitForBuild();
-  expect(fromWorker.status()).toMatchObject({ state: "ready", trips: 6, stopCalls: 13 });
+  expect(fromWorker.status()).toMatchObject({ state: "ready", trips: 7, stopCalls: 16 });
   // Nothing listens on port 1: the Worker's download fails and the build rejects with its error.
   const unreachable = "http://127.0.0.1:1/israel-public-transportation.zip";
   expect(
@@ -971,6 +1008,25 @@ test("get_line_vehicles says which run each vehicle is on, where on it and how l
     });
     expect(vehicles[1]).toMatchObject({ trip_scheduled_start: "08:00", age_minutes: 2 });
     expect(vehicles[1]).not.toHaveProperty("delay_minutes");
+  } finally {
+    vehiclePositions = [];
+    setSystemTime();
+  }
+});
+
+test("get_line_vehicles leaves out a parked vehicle that still reports this morning's run", async () => {
+  setSystemTime(new Date("2026-12-16T21:00:00+02:00"));
+  vehiclePositions = [
+    // At the central station, where the 08:00 ended at 08:50.
+    vehicleAt({
+      lat: 32.0557,
+      lon: 34.7797,
+      recordedAt: "2026-12-16T20:58:00+02:00",
+      start: "2026-12-16T08:00:00+02:00",
+    }),
+  ];
+  try {
+    expect((await service.getLineVehicles({ line_ref: "10933" })).vehicles).toEqual([]);
   } finally {
     vehiclePositions = [];
     setSystemTime();

@@ -51,6 +51,9 @@ export type TimetableMeta = {
 /** Stop pattern of one sample trip per route: [stopIndex, seconds, sequence, pickup, dropOff] × n. */
 export type RoutePatterns = Record<string, number[]>;
 
+/** By route index: the stops (stop indexes) that some of its trips make and its sample trip doesn't. */
+export type OtherStops = Record<string, number[]>;
+
 /** A loaded index, ready for queries. */
 export type TimetableData = {
   meta: TimetableMeta;
@@ -60,6 +63,8 @@ export type TimetableData = {
   /** Per trip: route index, service index. */
   trips: Uint32Array;
   patterns: RoutePatterns;
+  /** Undefined for an index built before there was such a file: a new one is built. */
+  otherStops: OtherStops | undefined;
   /** First and last service date of the feed (YYYY-MM-DD). */
   coverage: { from: string; to: string };
 };
@@ -130,6 +135,7 @@ export type MakeDataProps = {
   keys: TimetableKeys;
   trips: Uint32Array;
   patterns: RoutePatterns;
+  otherStops: OtherStops | undefined;
 };
 
 /** One stop call as a shard keeps it. */
@@ -161,5 +167,6 @@ export type IndexStopTimesProps = {
   stops: string[];
   stopIndex: Map<string, number>;
   patterns: RoutePatterns;
+  otherStops: OtherStops;
   writer: ShardWriter;
 };

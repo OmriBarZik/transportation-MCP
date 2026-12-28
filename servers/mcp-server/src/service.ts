@@ -1252,9 +1252,11 @@ export class TransitService {
     };
   }
 
-  /** The stops of a line (one sample trip), checking that it runs on the date. */
+  /** The stops of a line (one sample trip, on the way most trips take that day), checking that it runs then. */
   private async lineStops({ lineRef, date }: LineStopsProps): Promise<PatternStop[]> {
-    const stops = await this.fromTimetable(async () => await this.timetable.routePattern(lineRef));
+    const stops = await this.fromTimetable(
+      async () => await this.timetable.usualStops({ routeId: lineRef, date }),
+    );
     if (!stops.length) {
       throw new UserError(
         `line_ref ${lineRef} has no trips in the current MoT GTFS feed. Use search_lines to get valid line_refs.`,
@@ -1614,7 +1616,7 @@ export class TransitService {
     return this.latestPositions(rows);
   }
 
-  /** A line's vehicles, each with the run it is on and where on it. */
+  /** The vehicles on the road for a line, each with the run it is on and where on it. */
   private async vehiclesOfLine(props: VehiclesOfLineProps): Promise<LineVehicle[]> {
     const { lineRef, minutesBack, now } = props;
     const found = await this.positionsOf(props);
@@ -1645,12 +1647,17 @@ export class TransitService {
       const known = runs.filter((run) => run !== undefined);
       const callsOfRuns = await this.timetable.tripCalls({ routeId: lineRef, runs: known });
       const callsByRun = new Map(known.map((run, index) => [run, callsOfRuns[index]]));
-      return recent.map((vehicle, index) => {
+      return recent.flatMap((vehicle, index) => {
         const run = runs[index];
         const calls = (run && callsByRun.get(run)) ?? [];
+        const end = calls.at(-1)?.time;
+        // Its run is long over: a parked vehicle that still reports it.
+        if (end && vehicle.recordedAt.getTime() > end.getTime() + FOLLOW_AFTER_MS) {
+          return [];
+        }
         const stops = calls.map((call) => this.gtfs.stopsById.get(call.stopId));
         const seen = lastSeen({ calls, stops, vehicle: vehicle.position });
-        return { ...vehicle, start: calls[0]?.time, calls, stops, seen };
+        return [{ ...vehicle, start: calls[0]?.time, calls, stops, seen }];
       });
     } catch (error) {
       // Positions are worth showing while the timetable is still being indexed.
