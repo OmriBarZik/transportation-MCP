@@ -1,0 +1,48 @@
+/* The strip: printed marks are the timetable, holes are real vehicles, over the next hour. */
+transit-strip,
+transit-strip i {
+  box-sizing: border-box;
+}
+transit-strip {
+  position: relative;
+  display: block;
+  block-size: 22px;
+  border-start-end-radius: 3px;
+  border-end-end-radius: 3px;
+  border-inline-start: 2px dotted var(--ink);
+  background: var(--stock);
+  color: var(--ink);
+}
+transit-strip i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(12px + (100% - 24px) * var(--m) / 60);
+}
+.quarter {
+  border-inline-start: 1px dotted var(--ink);
+  opacity: 0.45;
+}
+.printed {
+  inline-size: 3px;
+  margin-inline-start: -1.5px;
+  background: var(--ink);
+}
+.hole {
+  inline-size: 14px;
+  block-size: 14px;
+  margin-block: auto;
+  margin-inline-start: -7px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--page);
+}
+/* The stock means something by its colour, so the strip keeps it. */
+@media (forced-colors: active) {
+  transit-strip,
+  .hole {
+    forced-color-adjust: none;
+  }
+  .hole {
+    background: #ffffff;
+  }
+}

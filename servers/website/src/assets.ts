@@ -4,7 +4,14 @@ import BUS_STOP from "./assets/bus-stop.svg" with { type: "text" };
 import ICON from "./assets/icon.svg" with { type: "text" };
 import CSS from "./assets/site.css" with { type: "text" };
 import SCRIPT from "./assets/site.client.js" with { type: "text" };
-import { assetHash, colorCss, fontFaceCss, loadFonts } from "@transit/brand";
+import {
+  COMPONENT_CSS,
+  MINUTE_CSS,
+  assetHash,
+  colorCss,
+  fontFaceCss,
+  loadFonts,
+} from "@transit/brand";
 import type { TextAssetProps } from "./assets.types.ts";
 import type { Asset } from "./website.types.ts";
 
@@ -34,11 +41,11 @@ export const ICONS = {
 /** Every file the pages load, by name. All of them are inside the executable. */
 export const ASSETS: ReadonlyMap<string, Asset> = new Map([
   ...fonts,
-  // The fonts' rules and the colours come first, shared with the MCP server's view.
+  // The fonts' rules, the colours and the shared components come first, shared with the MCP server's view.
   [
     "site.css",
     textAsset({
-      body: `${fontFaceCss({ origin: "", fonts: fontFiles })}\n${colorCss({ dark: "media" })}\n${CSS}`,
+      body: `${fontFaceCss({ origin: "", fonts: fontFiles })}\n${colorCss({ dark: "media" })}\n${COMPONENT_CSS}\n${MINUTE_CSS}\n${CSS}`,
       type: "text/css; charset=utf-8",
     }),
   ],

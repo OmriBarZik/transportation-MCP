@@ -1,0 +1,10 @@
+/* The stock (ticket colour) is the mode of what is drawn: a class on the piece or on anything around it. */
+.bus {
+  --stock: var(--stock-bus);
+}
+.rail {
+  --stock: var(--stock-rail);
+}
+.light_rail {
+  --stock: var(--stock-light-rail);
+}
