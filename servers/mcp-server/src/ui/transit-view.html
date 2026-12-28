@@ -765,6 +765,130 @@
       .picked-card .more {
         margin: 0;
       }
+      /* The board as a station sign, over the whole screen: large, read from a few steps away. */
+      .with-full {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 0.75rem;
+      }
+      .full {
+        display: grid;
+        place-items: center;
+        inline-size: 2.75rem;
+        block-size: 2.75rem;
+        padding: 0;
+        border: 2px solid var(--text);
+        border-radius: 3px;
+        background: none;
+        color: var(--text);
+        cursor: pointer;
+      }
+      .full svg {
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+      }
+      body.fullscreen {
+        padding: calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-top, 0px))
+          calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-right, 0px))
+          calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-bottom, 0px))
+          calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-left, 0px));
+      }
+      /* A trip or a map is still read from up close. */
+      body.fullscreen #app:not(:has(.sign)) {
+        max-inline-size: 45rem;
+        margin-inline: auto;
+      }
+      .sign {
+        --unit: clamp(1.75rem, 1rem + 3.2vmin, 3.5rem);
+      }
+      .sign-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem 1.25rem;
+        margin-block-end: calc(var(--unit) * 0.6);
+      }
+      .sign h1 {
+        flex: 1 1 14rem;
+        font: 700 calc(var(--unit) * 0.78) / 1.2 var(--body);
+      }
+      .sign-head small {
+        display: block;
+        margin-block-start: 0.25rem;
+        color: var(--muted);
+        font-size: max(0.8125rem, 0.5em);
+        font-weight: 400;
+      }
+      .sign .clock {
+        font-size: calc(var(--unit) * 1.35);
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+      }
+      .sign ol {
+        display: grid;
+        gap: calc(var(--unit) * 0.36);
+        list-style: none;
+      }
+      .sign .leaves {
+        display: grid;
+        grid-template-columns: calc(var(--unit) * 2.5) minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: calc(var(--unit) * 0.45);
+        inline-size: 100%;
+        padding: 0;
+        border: none;
+        background: none;
+        color: var(--text);
+        font: 700 calc(var(--unit) * 0.72) / 1.15 var(--body);
+        text-align: start;
+      }
+      .sign .leaves > span {
+        overflow-wrap: anywhere;
+      }
+      .sign button.leaves {
+        cursor: pointer;
+      }
+      .sign .number {
+        display: grid;
+        place-items: center;
+        block-size: calc(var(--unit) * 1.7);
+        border-radius: 3px;
+        background: var(--stock);
+        color: var(--ink);
+        font-size: calc(var(--unit) * 0.95);
+        font-variant-numeric: tabular-nums;
+      }
+      .sign .number.long {
+        font-size: calc(var(--unit) * 0.72);
+      }
+      .sign .soon {
+        font-size: var(--unit);
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        text-align: end;
+        white-space: nowrap;
+      }
+      .sign .soon small {
+        font-size: max(0.8125rem, 0.4em);
+      }
+      .sign .soon .by {
+        display: block;
+        margin-block-start: 0.25rem;
+        color: var(--muted);
+        font-weight: 400;
+      }
+      @media (max-width: 40rem) {
+        .sign h1 {
+          flex-basis: 100%;
+          order: 3;
+        }
+        .sign .clock {
+          font-size: calc(var(--unit) * 1.6);
+        }
+      }
       /* While a page loads: the shape of what is coming, without motion. */
       .coming {
         display: grid;
@@ -846,6 +970,7 @@
         .strip,
         .run .bar,
         .run .bar i,
+        .sign .number,
         .hole {
           forced-color-adjust: none;
         }
@@ -881,6 +1006,13 @@
       /** A live board asks for fresh times every 30 s, waits longer after failures, and stops after 15 min. */
       const REFRESH_MS = 30_000;
       const LIVE_FOR_MS = 15 * 60_000;
+      /** A full screen is left standing to be read, so it keeps going longer. */
+      const FULL_LIVE_FOR_MS = 60 * 60_000;
+      /** Rows a full screen always shows, however short it is; more when they fit. */
+      const SIGN_LEAST = 3;
+      const SIGN_MOST = 14;
+      /** How often the full screen's clock is set. */
+      const CLOCK_MS = 5000;
       const MAX_WAIT_MS = 5 * 60_000;
       /** Set while a page is redrawn because another stop's board did not load. */
       let stopFailed = false;
@@ -893,6 +1025,10 @@
         "M11 1h2v2h4a2 2 0 0 1 2 2v11a3 3 0 0 1-2 2.8L19 22h-2.6l-1.6-3H9.2l-1.6 3H5l2-3.2A3 3 0 0 1 5 16V5a2 2 0 0 1 2-2h4zM7 6v5h10V6zm1 7.5v2h2.5v-2zm5.5 0v2H16v-2z";
       /** What the host offers the view (MCP Apps), from its answer to ui/initialize. */
       let hostCapabilities = {};
+      /** How the host shows the view, and the ways it can (MCP Apps display modes, or the Apps SDK's). */
+      const display = { mode: "inline", modes: [] };
+      /** When the last tool result came, for a clock that goes on from the server's time. */
+      let receivedAt = Date.now();
       /** The last account of the board given to the model, so the same one is not sent twice. */
       let toldModel = "";
       const live = {
@@ -1038,6 +1174,9 @@
           lastStop: "תחנה אחרונה",
           tripFailed: "לא הצלחתי לטעון את זה.",
           backToMap: "חזרה למפה",
+          fullScreen: "מסך מלא",
+          leaveFull: "לצאת ממסך מלא",
+          keepsUp: "מתעדכן כל 30 שניות.",
           onMap: (line) => `קו ${line} על המפה`,
           onWay: (count, mode) => {
             if (mode === "bus") {
@@ -1187,6 +1326,9 @@
           lastStop: "Last stop",
           tripFailed: "Couldn't load this.",
           backToMap: "Back to the map",
+          fullScreen: "Full screen",
+          leaveFull: "Leave full screen",
+          keepsUp: "Updates every 30 seconds.",
           onMap: (line) => `Line ${line} on the map`,
           onWay: (count, mode) =>
             `${count} ${mode === "bus" ? "bus" : "train"}${count === 1 ? "" : mode === "bus" ? "es" : "s"} on the way`,
@@ -1571,19 +1713,20 @@
         cell.colSpan = 2;
         cell.append(strip(group, data));
         stripRow.append(cell);
-        // The run by its planned time here; one with no planned time, by the time it is expected.
-        opensTrip(body, {
-          args: {
-            line_ref: group.line_ref,
-            stop_code: data.stop?.stop_code,
-            time: first.planned ?? first.eta,
-          },
+        opensTrip(body, arrivalTrip({ group, arrival: first, data }));
+        return body;
+      }
+
+      /** The trip of a live arrival: by its planned time here, or without one by the time it is expected. */
+      function arrivalTrip({ group, arrival, data }) {
+        const time = arrival.planned ?? arrival.eta;
+        return {
+          args: { line_ref: group.line_ref, stop_code: data.stop?.stop_code, time },
           line: { ...group, to: group.destination, to_en: group.destination_en },
           stop: data.stop,
-          time: first.planned ?? first.eta,
-          cancelled: first.cancelled === true,
-        });
-        return body;
+          time,
+          cancelled: arrival.cancelled === true,
+        };
       }
 
       /** Make a board's row open its trip: the whole row for a finger, its destination for a keyboard. */
@@ -1616,6 +1759,143 @@
             .filter(Boolean)
             .join(" · "),
         );
+      }
+
+      /** A button that is only a picture, with its name for screen readers and on hover. */
+      function iconButton({ path, label, onClick }) {
+        const button = plainButton({ className: "full", onClick });
+        const svg = shape("svg", {
+          viewBox: "0 0 24 24",
+          "aria-hidden": "true",
+          fill: "none",
+          stroke: "currentColor",
+          "stroke-width": 2.5,
+        });
+        svg.append(shape("path", { d: path }));
+        button.append(svg);
+        button.setAttribute("aria-label", label);
+        button.title = label;
+        return button;
+      }
+
+      /** Ask the host for a display mode; it answers with the one it set, which may be another. */
+      async function requestMode(mode) {
+        try {
+          const result = window.openai?.requestDisplayMode
+            ? await window.openai.requestDisplayMode({ mode })
+            : await request("ui/request-display-mode", { mode });
+          setMode(result?.mode ?? display.mode);
+        } catch {
+          // The host said no: the board stays as it is.
+        }
+      }
+
+      /** Draw the view for the mode it is shown in. */
+      function setMode(mode) {
+        if (!mode || mode === display.mode) {
+          return;
+        }
+        display.mode = mode;
+        document.body.classList.toggle("fullscreen", mode === "fullscreen");
+        if (lastResult) {
+          live.since = Date.now();
+          render(lastResult, true);
+          app.querySelector(".full")?.focus();
+        }
+      }
+
+      /** The live board's header, with a way to the full screen where the host has one. */
+      function liveHeader(data) {
+        if (!display.modes.includes("fullscreen")) {
+          return boardHeader(data);
+        }
+        const node = el("div", "with-full");
+        node.append(
+          boardHeader(data),
+          iconButton({
+            path: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+            label: words.fullScreen,
+            onClick: () => void requestMode("fullscreen"),
+          }),
+        );
+        return node;
+      }
+
+      /** The time now by the server's clock, which goes on between its answers. */
+      function clockNow(data) {
+        const start = minutesOf(clockOf(data.now)) ?? 0;
+        const seconds = Number(/T\d{2}:\d{2}:(\d{2})/.exec(data.now ?? "")?.[1] ?? 0);
+        const passed = Math.floor((seconds + (Date.now() - receivedAt) / 1000) / 60);
+        return clockText((start + passed) % 1440);
+      }
+
+      /** One arrival on the full screen: its line, where it goes, and how soon. */
+      function signRow({ group, arrival, data }) {
+        const trip = arrivalTrip({ group, arrival, data });
+        const item = el("li", stock(group.mode));
+        const opens = canCallTools && trip.args.line_ref;
+        const row = opens
+          ? plainButton({ className: "leaves", onClick: () => void openTrip(trip) })
+          : el("div", "leaves");
+        if (opens) {
+          row.dataset.opens = `${trip.args.line_ref} ${trip.time}`;
+        }
+        const number = String(group.line_number ?? "");
+        const badge = el("span", `number${number.length > 2 ? " long" : ""}`);
+        badge.append(sr(`${words.modes[group.mode] ?? words.modes.bus}, ${words.line} `), number);
+        // A long name may break after its slash, before any word is cut.
+        const name = shortPlace(local(group.destination, group.destination_en)) ?? "";
+        const place = el("span", "", name.replaceAll("/", "/\u200b"));
+        place.dir = "auto";
+        const age = freshness(arrival, data);
+        const soon = el("span", `soon ${age.kind}`);
+        if (age.kind === "planned") {
+          soon.append(arrival.eta, el("small", "by", words.timetable));
+        } else if (arrival.minutes <= 0) {
+          soon.append(words.now);
+        } else {
+          soon.append(String(arrival.minutes), el("small", "", ` ${words.inMinutes}`));
+        }
+        row.append(badge, place, soon);
+        item.append(row);
+        return item;
+      }
+
+      /** A stop's live board as a station sign: every arrival by time, large, with a clock. */
+      function signBoard(data) {
+        const node = el("section", "sign");
+        const head = el("header", "sign-head");
+        const title = el("h1", "", stopName(data.stop));
+        title.dir = "auto";
+        const lead = data.live_data_unavailable
+          ? words.status.unavailable[0]
+          : data.planned_fallback
+            ? words.status.behind[0](data.live_data_behind_minutes)
+            : (data.estimated ? words.status.estimated : words.status.live)[0];
+        title.append(el("small", "", `${lead.replace(/\.$/, "")}. ${words.keepsUp}`));
+        const leave = iconButton({
+          path: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
+          label: words.leaveFull,
+          onClick: () => void requestMode("inline"),
+        });
+        head.append(title, el("time", "clock", clockNow(data)), leave);
+        const arrivals = (data.lines ?? [])
+          .flatMap((group) => (group.arrivals ?? []).map((arrival) => ({ group, arrival, data })))
+          .filter(({ arrival }) => !arrival.cancelled)
+          .toSorted((first, second) => first.arrival.minutes - second.arrival.minutes);
+        const list = el("ol");
+        list.append(...arrivals.slice(0, SIGN_MOST).map(signRow));
+        node.append(head, list);
+        return arrivals.length ? [node, ...liveStatus()] : [node, nothingHere(data)];
+      }
+
+      /** A sign is read, not scrolled: take off the last rows that don't fit the screen. */
+      function fitSign() {
+        const rows = [...app.querySelectorAll(".sign li")].slice(SIGN_LEAST);
+        const over = rows.filter((row) => row.getBoundingClientRect().bottom > window.innerHeight);
+        for (const row of over) {
+          row.remove();
+        }
       }
 
       /** Today's date (YYYY-MM-DD) and the clock's minutes, from a live board's "now". */
@@ -1925,7 +2205,7 @@
 
       /** The live board of a stop: now, or the next trips of a picked line. */
       function liveBoard(data) {
-        const parts = [boardHeader(data), ...boardControls(data), ...timeBar(data)];
+        const parts = [liveHeader(data), ...boardControls(data), ...timeBar(data)];
         const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
         const later = data.upcoming ?? [];
         if (!groups.length && !later.length) {
@@ -3011,7 +3291,8 @@
         if (!canCallTools || !live.args || live.paused) {
           return;
         }
-        if (Date.now() - live.since >= LIVE_FOR_MS) {
+        const until = display.mode === "fullscreen" ? FULL_LIVE_FOR_MS : LIVE_FOR_MS;
+        if (Date.now() - live.since >= until) {
           live.paused = true;
           render(lastResult, true);
           return;
@@ -3094,7 +3375,7 @@
           return plannedBoard(data);
         }
         if (Array.isArray(data.lines) && data.stop) {
-          return liveBoard(data);
+          return display.mode === "fullscreen" ? signBoard(data) : liveBoard(data);
         }
         if (data.line && Array.isArray(data.stops)) {
           return lineView(data, lineState);
@@ -3543,6 +3824,9 @@
        * updates again; `again` redraws (an update, a new language or theme).
        */
       function render(result, again = false, fromControls = false) {
+        if (result !== lastResult) {
+          receivedAt = Date.now();
+        }
         lastResult = result;
         const data = resultData(result);
         const focused = document.activeElement?.closest?.("button");
@@ -3586,6 +3870,7 @@
             showChips({ row: chips, scrollLeft: fromControls ? undefined : chipsScroll });
           }
         }
+        fitSign();
         // A page's title keeps the focus it got when the page opened, while its stops come in.
         if (onTitle) {
           focusTitle();
@@ -3620,6 +3905,13 @@
         if (context.locale) {
           setLanguage(context.locale);
         }
+        if (Array.isArray(context.availableDisplayModes)) {
+          display.modes = context.availableDisplayModes;
+        }
+        for (const [side, size] of Object.entries(context.safeAreaInsets ?? {})) {
+          root.style.setProperty(`--inset-${side}`, `${Number(size) || 0}px`);
+        }
+        setMode(context.displayMode);
         if (lastResult) {
           render(lastResult, true);
         }
@@ -3699,13 +3991,36 @@
       hostTheme = window.openai?.theme;
       setTheme();
 
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && display.mode === "fullscreen") {
+          void requestMode("inline");
+        }
+      });
+      window.addEventListener("resize", () => {
+        if (app.querySelector(".sign")) {
+          render(lastResult, true);
+        }
+      });
+      setInterval(() => {
+        const clock = app.querySelector(".sign .clock");
+        if (clock) {
+          clock.textContent = clockNow(resultData(lastResult));
+        }
+      }, CLOCK_MS);
+
       if (window.openai && window.openai.toolOutput) {
         canCallTools = typeof window.openai.callTool === "function";
+        display.modes = window.openai.requestDisplayMode ? ["inline", "fullscreen"] : [];
+        // The host says so when the reader opens or closes the full screen with its own buttons.
+        window.addEventListener("openai:set_globals", (event) =>
+          setMode(event.detail?.globals?.displayMode),
+        );
+        setMode(window.openai.displayMode);
         render({ structuredContent: window.openai.toolOutput });
       } else if (window.parent !== window) {
         request("ui/initialize", {
           appInfo: { name: "israel-transit-view", version: "1.0.0" },
-          appCapabilities: {},
+          appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
           protocolVersion: "2026-01-26",
         })
           .then((result) => {

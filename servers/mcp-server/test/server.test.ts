@@ -181,8 +181,9 @@ test("server serves the view as a self-contained MCP Apps resource that declares
   expect(html).toContain("© OpenStreetMap contributors");
   expect(html).toContain("Show all (");
   // A guard against the page growing by accident, not a host limit: hosts read it once per
-  // conversation. Two languages, the live updates and the board controls; no images.
-  expect(html.length).toBeLessThan(64 * 1024);
+  // conversation. Two languages, and four screens that keep themselves up to date (the board, a
+  // trip, a line's map and the full screen); no images.
+  expect(html.length).toBeLessThan(80 * 1024);
 });
 
 test("defineTool keeps the text result of a view tool and adds structured data with a GeoJSON map", async () => {

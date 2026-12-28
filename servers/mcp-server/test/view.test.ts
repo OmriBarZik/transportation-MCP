@@ -96,6 +96,12 @@ test("view asks only for the tools kept for it, and for all of them", () => {
   expect([...asked].toSorted()).toEqual(kept.toSorted());
 });
 
+test("view tells the host it can be shown full screen, and asks for it in the host's own words", () => {
+  const html = transitViewHtml(undefined);
+  expect(html).toContain('availableDisplayModes:["inline","fullscreen"]');
+  expect(html).toContain('"ui/request-display-mode"');
+});
+
 test("view page is sent minified, and its script still parses", () => {
   const html = transitViewHtml(undefined);
   const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));

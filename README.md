@@ -35,7 +35,7 @@ Examples of what an agent can now answer:
 | `show_stop_view`          | Shows a stop's live or planned timetable as a view (MCP Apps / Codex), once, after the text answer to a timetable question. A live board updates itself every 30 s for 15 min; its colours show how sure each time is, and chips pick a line | Same as arrivals / schedule, plus `trips` (the next N departures instead of a time window) |
 | `show_line_map`           | Shows a line's stops on a map. Only when the user asks to see it                                                                                                                                                                             | GTFS                                                                                       |
 
-Tapping a row of the board opens that trip in the view: its stops, where the vehicle was last seen and when it reaches the reader's stop. Tapping a stop there opens that stop's board, and a button shows the line on a map, where every vehicle stands between the stops it is between; tapping one opens its trip.
+Tapping a row of the board opens that trip in the view: its stops, where the vehicle was last seen and when it reaches the reader's stop. Tapping a stop there opens that stop's board, and a button shows the line on a map, where every vehicle stands between the stops it is between; tapping one opens its trip. In apps that can give a view the whole screen, a live board has a button that turns it into a station sign.
 
 The view refreshes and redraws itself through `refresh_stop_board`, `refresh_trip` and `refresh_line_map`, tools only the view may call (MCP Apps visibility `app`), so hosts don't offer them to the model. Each asks for what is on screen only.
 
