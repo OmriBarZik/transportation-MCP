@@ -35,18 +35,6 @@ export type MatchCallProps = { calls: StopCall[]; pattern: PatternStop[]; start:
 
 export type MatchedCall = { call: StopCall; patternIndex: number };
 
-export type NearestPatternStopProps = {
-  pattern: PatternStop[];
-  position: { lat: number; lon: number };
-};
-
-export type NearestPatternStop = {
-  index: number;
-  meters: number;
-  /** Distance from the line: the nearest of the straight lines between its consecutive stops. */
-  routeMeters: number;
-};
-
 export type PlannedVisitsProps = {
   stopCode: string;
   calls: StopCall[];
