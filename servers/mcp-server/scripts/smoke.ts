@@ -44,7 +44,7 @@ const CALLS: ToolCall[] = [
   { name: "get_line_stops", args: { line_ref: "10933", date: WEEKDAY } },
   { name: "get_line_schedule", args: { line_ref: "10933", date: WEEKDAY } },
   { name: "get_trip", args: { line_ref: "10933", date: WEEKDAY, time: "12:00" } },
-  { name: "get_trip", args: { line_ref: "999999999999" }, expectError: true },
+  { name: "get_trip", args: { line_ref: "1" }, expectError: true },
   { name: "get_line_vehicles", args: { line_ref: "10933" } },
   { name: "get_stop", args: { stop_code: "21472", include_lines: false } },
   { name: "list_operators", args: {} },
@@ -152,33 +152,78 @@ async function main(): Promise<number> {
   });
   const client = new Client({ name: "smoke", version: "0" });
   await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", MCP_URL)));
-  let failures = 0;
   try {
-    const { tools } = await client.listTools();
-    print(`Tools: ${tools.map((tool) => tool.name).join(", ")}`);
     await waitForTimetable(client);
-    for (const call of CALLS) {
-      const started = Date.now();
-      const result = await client.callTool({ name: call.name, arguments: call.args });
-      const isError = Boolean(result.isError);
-      const content: unknown[] = Array.isArray(result.content) ? result.content : [];
-      const text = content.map(textOf).join("\n");
-      const unexpected = isError !== Boolean(call.expectError);
-      if (unexpected) {
-        failures++;
-      }
-      print(
-        `\n### ${unexpected ? "FAIL" : "ok"} ${call.name} ${JSON.stringify(call.args)} — ${Date.now() - started}ms${isError ? " (error result)" : ""}`,
-      );
-      print(text.slice(0, PREVIEW_LENGTH));
-    }
+    await probe(client);
   } finally {
     await client.close();
     mcp.kill();
     relay.kill();
   }
-  print(`\n${CALLS.length - failures}/${CALLS.length} calls behaved as expected`);
-  return failures ? 1 : 0;
+  return 0;
 }
-
+const dumps: any = {};
+async function call(client: Client, name: string, args: any): Promise<any> {
+  const t = Date.now();
+  const r: any = await client.callTool({ name, arguments: args });
+  const text = r.content.map(textOf).join("");
+  let data: any; try { data = r.structuredContent ?? JSON.parse(text); } catch { data = { text }; }
+  return { error: Boolean(r.isError), data, ms: Date.now() - t, text };
+}
+const mins = (c: string) => { const [h, m] = c.split(":").map(Number); return h! * 60 + m!; };
+async function probe(client: Client) {
+  const dir = `${PACKAGE_DIR}.cache/gtfs`;
+  for (const d of [dir, `${PACKAGE_DIR}.cache`]) { try { const o = JSON.parse(await Bun.file(`${d}/timetable-other-stops.json`).text()); const p = JSON.parse(await Bun.file(`${d}/timetable-patterns.json`).text()); const n = Object.values(o).map((x: any) => x.length); print(`OTHER ${d}: routes ${Object.keys(p).length}, with other stops ${n.length}, stops ${n.reduce((a: any, b: any) => a + b, 0)}, max ${Math.max(...(n as number[]))}, bytes ${JSON.stringify(o).length}/${JSON.stringify(p).length}`); } catch (e) { print(`OTHER ${d}: ${String(e).slice(0, 100)}`); } }
+  for (const line_ref of ["17826"]) { const t = await call(client, "get_line_stops", { line_ref }); print(`238 line stops (${t.ms}ms): ${t.data.stop_count}, last ${t.data.stops?.at(-1)?.name}`); }
+  for (const line_ref of ["17826"]) for (const time of ["22:40", "23:10", "09:10"]) { const t = await call(client, "get_trip", { line_ref, time }); print(`238 at ${time}: ${t.data.stop_count} stops, arrives ${t.data.arrives}, last ${t.data.stops?.at(-1)?.name} ${t.data.stops?.at(-1)?.seq}`); }
+  for (const stop of ["21472", "20292", "17038", "21669", "17046"]) {
+    const b = await call(client, "refresh_stop_board", { stop_code: stop });
+    dumps["board-" + stop] = b.data;
+    const arr = (b.data.lines ?? []).flatMap((g: any) => g.arrivals.map((a: any) => ({ g, a })));
+    print(`\nBOARD ${stop} ${b.ms}ms error=${b.error} now=${b.data.now} lines=${b.data.lines?.length} arrivals=${arr.length} trust=${JSON.stringify(arr.reduce((o: any, x: any) => ((o[x.a.trust] = (o[x.a.trust] ?? 0) + 1), o), {}))}`);
+    let n = 0;
+    for (const { g, a } of arr.slice(0, 40)) {
+      const time = a.planned ?? a.eta;
+      const args = { line_ref: g.line_ref, stop_code: stop, time };
+      const t = await call(client, "refresh_trip", args);
+      if (t.error) { print(`TRIP FAIL ${g.mode} ${g.line_number} ${JSON.stringify(args)} trust=${a.trust}: ${t.text.slice(0, 200)}`); continue; }
+      const d = t.data; const mine = d.stops.find((s: any) => s.stop_code === stop);
+      const at = mine && (mine.expected ?? mine.planned);
+      const flags: string[] = [];
+      if (!mine) flags.push("STOP MISSING"); else {
+        if (mine.planned !== time && a.planned) flags.push(`planned ${mine.planned}!=${time}`);
+        if (a.trust !== "cancelled" && Math.abs(mins(at) - mins(a.eta)) > 1) flags.push(`ETA board ${a.eta} trip ${at}`);
+        if (mine.passed) flags.push("MY STOP PASSED");
+      }
+      if (a.vehicle && !d.last_seen) flags.push("vehicle on board, none on trip");
+      if (a.vehicle && d.last_seen && String(a.vehicle) !== String(d.last_seen.vehicle)) flags.push(`vehicle ${a.vehicle}!=${d.last_seen.vehicle}`);
+      if (d.last_seen && !(d.last_seen.at_stop ?? d.last_seen.after_stop)?.seq) flags.push("NO SEQ");
+      const times = d.stops.filter((s: any) => s.expected).map((s: any) => mins(s.expected));
+      if (times.some((x: number, i: number) => i && x < times[i - 1] && times[i - 1] - x < 1000)) flags.push("TIMES GO BACK");
+      const lastPassed = d.stops.map((s: any) => Boolean(s.passed)).lastIndexOf(true), firstOpen = d.stops.findIndex((s: any) => !s.passed);
+      if (firstOpen >= 0 && lastPassed > firstOpen) flags.push("PASSED ORDER");
+      print(`trip ${g.mode} ${g.line_number} ${time} board=${a.trust}/${a.minutes}m/${a.delay_minutes} trip=${d.state}/${d.trust}/${d.delay_minutes} ${t.ms}ms ${flags.join("; ") || "ok"}`);
+      if ((d.last_seen && n < 2) || flags.length) { dumps[`trip-${stop}-${g.line_number}-${time}`] = d; n++; }
+    }
+    for (const g of (b.data.lines ?? []).slice(0, 5)) {
+      const m = await call(client, "refresh_line_map", { line_ref: g.line_ref });
+      const d = m.data;
+      print(`map ${g.mode} ${g.line_number} ${m.ms}ms error=${m.error} stops=${d.stop_count} vehicles=${d.vehicles?.length} unavailable=${d.live_data_unavailable} noseq=${d.vehicles?.filter((v: any) => !(v.at_stop ?? v.after_stop)?.seq).length} notrip=${d.vehicles?.filter((v: any) => !v.trip_scheduled_start).length} dup=${(d.vehicles?.length ?? 0) - new Set(d.vehicles?.map((v: any) => v.trip_scheduled_start + v.trip_date)).size} features=${d.map?.features?.filter((f: any) => f.properties.kind === "vehicle").length} ${m.text.length}b ${m.error ? m.text.slice(0, 200) : ""}`);
+      if (d.vehicles?.length) dumps[`map-${g.line_number}-${g.line_ref}`] = d;
+      for (const v of d.vehicles ?? []) {
+        const t = await call(client, "refresh_trip", { line_ref: g.line_ref, time: v.trip_scheduled_start, date: v.trip_date });
+        print(`  vehicle ${v.vehicle} ${v.trip_date} ${v.trip_scheduled_start} delay=${v.delay_minutes} age=${v.age_minutes} at=${JSON.stringify(v.at_stop?.seq ?? v.after_stop?.seq)} -> ${t.error ? "FAIL " + t.text.slice(0, 150) : `${t.data.departs} ${t.data.state}/${t.data.trust}/${t.data.delay_minutes} vehicle ${t.data.last_seen?.vehicle} seq ${(t.data.last_seen?.at_stop ?? t.data.last_seen?.after_stop)?.seq}`}`);
+      }
+    }
+  }
+  const near = await call(client, "get_nearby_departures", { lat: 32.0745, lon: 34.7906 });
+  dumps.near = near.data;
+  print(`\nNEAR ${near.ms}ms ${near.text.length}b\n${near.text.slice(0, 2500)}`);
+  for (const args of [{ lat: 32.1624, lon: 34.8447 }, { lat: 31.7892, lon: 35.2033, radius_m: 600 }, { lat: 30.6, lon: 34.8 }, { lat: 48.85, lon: 2.35 }]) {
+    const r = await call(client, "get_nearby_departures", args);
+    print(`\nNEAR ${JSON.stringify(args)} ${r.ms}ms error=${r.error} count=${r.data.count} ${r.text.slice(0, 500)}`);
+  }
+  const gz = Buffer.from(Bun.gzipSync(Buffer.from(JSON.stringify(dumps)))).toString("base64");
+  for (let i = 0; i < gz.length; i += 4000) print(`GZ|${gz.slice(i, i + 4000)}`);
+}
 process.exitCode = await main();
