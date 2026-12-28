@@ -130,6 +130,8 @@ files = ["servers/mcp-server/src/**/*.ts"]
 # `bun test`: the MCP server embeds a page built before it runs (its scripts/build-view.ts).
 [test]
 preload = ["./servers/mcp-server/scripts/test-preload.ts"]
+# The UI tests need Chrome, so they run apart: `bun run test:ui`.
+pathIgnorePatterns = ["**/test/ui/**"]
 
 # `bun fmt`
 [fmt]

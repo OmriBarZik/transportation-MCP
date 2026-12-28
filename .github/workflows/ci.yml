@@ -39,6 +39,8 @@ jobs:
         run: bun --filter website a11y
       - name: Accessibility of the stop board and line views (axe, WCAG 2.2 AA)
         run: bun --filter israel-transit-mcp a11y
+      - name: UI tests of the views (in Chrome, every request mocked)
+        run: bun --filter israel-transit-mcp test:ui
       - name: bun compile --trim (every server)
         run: bun run build
       # bun test runs the sources; a trimmed executable can still miss an API, so

@@ -274,6 +274,7 @@ bun lint --fix    # lint (type-aware; rules in bunfig.toml [lint])
 bun fmt           # format everything (TS, JSON, YAML, Markdown)
 bun run build     # one executable per server in dist/ (the MCP server's options: servers/mcp-server/scripts/build.ts)
 bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
+bun run test:ui   # the MCP views in Chrome, tapped through, every request mocked (needs Chrome)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
 bun run evals     # by hand only: asks a model 42 rider questions through the tools and scores the runs (see below)
 ```
