@@ -21,6 +21,14 @@ export const lineRef = documented({
   expected: "a numeric line_ref, e.g. 10933",
 });
 
+/** One line_ref, for a tool that answers about a single line. */
+export const singleLineRef = documented({
+  schema: type(/^\d{1,12}$/),
+  description:
+    "line_ref (GTFS route_id / SIRI LineRef) from search_lines, get_stop_lines, get_stop_arrivals or get_stop_schedule.",
+  expected: "one numeric line_ref, e.g. 10933",
+});
+
 /** The stop a rider wants to reach from the one asked about: narrows that stop's list, plans no route. */
 export const toStop = documented({
   schema: type(/^\d{1,6}$/),

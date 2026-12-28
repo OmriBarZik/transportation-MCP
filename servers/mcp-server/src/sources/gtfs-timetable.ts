@@ -38,12 +38,15 @@ import type {
   CallsOnServiceDatesProps,
   CallsBetweenProps,
   RouteRunsOnProps,
+  TripCallsProps,
 } from "./gtfs-timetable.types.ts";
 
 /** Bump when the file format changes: an index of another version is rebuilt. */
 const FORMAT_VERSION = 1;
 /** Bytes per stop call in a shard: stop u32, trip u32, seconds u32, sequence u16, pickup u8, drop-off u8. */
 const RECORD_SIZE = 16;
+/** Shard files read at once for one trip's stops (each is under a megabyte). */
+const SHARDS_AT_ONCE = 8;
 /** Records buffered per shard before a write. */
 const SHARD_BUFFER_RECORDS = 4096;
 const DAY_MS = 86_400_000;
@@ -814,6 +817,45 @@ export class GtfsTimetable {
     }
     const calls = await this.callsOnServiceDates({ stopId, serviceDates: dates });
     return calls.filter((call) => call.time >= from && call.time <= to);
+  }
+
+  /**
+   * Every call of one trip, in stop order. The index is kept by stop, so this
+   * reads the stops of the route's sample trip and picks this trip's calls: a
+   * stop that only this trip makes would be missing, which shows as a gap in
+   * the stop sequence.
+   */
+  async tripCalls({ routeId, trip, serviceDate }: TripCallsProps): Promise<StopCall[]> {
+    const data = await this.ensureReady();
+    const pattern = await this.routePattern(routeId);
+    // A trip number means nothing in another build of the index.
+    if (data.keys.routes[data.trips[trip * 2]] !== routeId) {
+      return [];
+    }
+    const stopIds = [...new Set(pattern.map((stop) => stop.stopId))];
+    const dayStart = serviceDayStart(serviceDate);
+    const calls: StopCall[] = [];
+    for (let first = 0; first < stopIds.length; first += SHARDS_AT_ONCE) {
+      const found = await Promise.all(
+        stopIds.slice(first, first + SHARDS_AT_ONCE).map(async (stopId) => {
+          const records = await this.readStopRecords({ data, stopId });
+          return records
+            .filter((record) => record.trip === trip)
+            .map((record) => ({
+              stopId,
+              routeId,
+              trip,
+              serviceDate,
+              time: new Date(dayStart + record.seconds * 1000),
+              stopSequence: record.sequence,
+              pickupType: record.pickup,
+              dropOffType: record.dropOff,
+            }));
+        }),
+      );
+      calls.push(...found.flat());
+    }
+    return calls.toSorted((first, second) => first.stopSequence - second.stopSequence);
   }
 
   /** True when any trip of the route runs on the date. */

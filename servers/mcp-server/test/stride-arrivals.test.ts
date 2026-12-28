@@ -249,6 +249,22 @@ test("StrideArrivalsProvider leaves out a bus whose nearest stop comes after the
   expect(result.visits).toEqual([]);
 });
 
+test("StrideArrivalsProvider.linePositions gives older positions too, from the same store", async () => {
+  const seen = location({
+    vehicle: "quiet",
+    lat: 32.01,
+    lon: 34.8,
+    recordedAt: new Date(NOW.getTime() - 25 * MINUTE),
+    start: new Date("2026-12-25T08:50:00Z"),
+  });
+  const { provider, strideCalls } = makeProvider({ rows: [seen], now: NOW });
+  // Too old to estimate an arrival from, but it still says where the bus was.
+  const arrivals = await provider.getStopVisits({ stopCode: "C", previewMinutes: 5 });
+  expect(arrivals.visits.filter((visit) => visit.vehicleRef)).toEqual([]);
+  expect(await provider.linePositions("100")).toEqual([seen]);
+  expect(strideCalls).toEqual({ routes: 1, locations: 1 });
+});
+
 test("StrideArrivalsProvider reads a stop's positions once, then answers from the store", async () => {
   const { provider, strideCalls } = makeProvider({ rows: [], now: NOW });
   await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });

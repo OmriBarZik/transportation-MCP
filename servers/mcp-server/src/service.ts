@@ -2,7 +2,7 @@ import { silentLogger } from "@transit/logger";
 import { UserError, errorMessage } from "./errors.ts";
 import { RealtimeService } from "./realtime.ts";
 import { GtfsStatic } from "./sources/gtfs-static.ts";
-import { GtfsTimetable, TimetableNotReadyError } from "./sources/gtfs-timetable.ts";
+import { GtfsTimetable, TimetableNotReadyError, addDays } from "./sources/gtfs-timetable.ts";
 import { workerBuilder } from "./sources/timetable-build.ts";
 import { NIGHT_ALTERNATIVES } from "./sources/night-stations.ts";
 import { PLATFORM_BACKUP_FILE, PLATFORM_DB_FILE } from "./paths.ts";
@@ -16,6 +16,7 @@ import { Cache, jsonSize } from "./util/cache.ts";
 import { delayMinutes, isCancelled, matchPlanned, plannedWindow } from "./live-delay.ts";
 import { haversine } from "./util/geo.ts";
 import { TRUST_NOTE, arrivalTrust, dataAgeSeconds } from "./trust.ts";
+import { closestToNow, followRun, pickAroundNow, pickByTime, vehicleOfRun } from "./trip.ts";
 
 /** How to read to_stop in live arrivals. */
 const TO_STOP_LIVE_NOTE =
@@ -37,11 +38,20 @@ import type { Route, Stop, StopSearchResult } from "./sources/gtfs-static.types.
 import type { PatternStop, StopCall } from "./sources/gtfs-timetable.types.ts";
 import type { StopMonitoringResult, StopVisit } from "./sources/realtime.types.ts";
 import type { StrideVehicleLocation } from "./sources/stride.types.ts";
+import type { VehicleSource } from "./trip.types.ts";
 import type {
   ArrivalGroup,
   GetLineScheduleProps,
   GetLineStopsProps,
   GetLineVehiclesProps,
+  FindRunProps,
+  FormatLastSeenProps,
+  FormatRunProps,
+  GetTripProps,
+  RunCallsProps,
+  RunVehicle,
+  RunVehicleProps,
+  TripNoteProps,
   GetStopProps,
   GetStopArrivalsProps,
   GetStopLinesProps,
@@ -79,6 +89,12 @@ import type {
   ArrivesThereProps,
   RequireTargetProps,
 } from "./service.types.ts";
+
+/** A run is followed from an hour before it starts to an hour and a half after it should end. */
+const FOLLOW_BEFORE_MS = 60 * 60_000;
+const FOLLOW_AFTER_MS = 90 * 60_000;
+/** Most planned times named when the run asked for isn't found. */
+const TIMES_NAMED = 40;
 
 /** Remove undefined/null/empty-string fields so tool output stays compact. */
 function compact<Shape extends JsonObject>(object: Shape): Shape {
@@ -135,6 +151,7 @@ export class TransitService {
   readonly realtime: RealtimeSource;
   readonly stride: StrideClient;
   readonly timetable: GtfsTimetable;
+  private readonly vehicles: VehicleSource;
   /** Train platforms learned from live data; undefined while there is nothing to learn from. */
   readonly platforms?: PlatformStore;
   /** MOT service alerts; undefined (and the tool unlisted) until their URL and key are set. */
@@ -183,16 +200,19 @@ export class TransitService {
           logFormat: config.logFormat,
         }),
       });
+    // Stride's recorded positions, read once for the stop board, a trip and a line's vehicles.
+    const stridePositions = new StrideArrivalsProvider({
+      stride: this.stride,
+      gtfs: this.gtfs,
+      timetable: this.timetable,
+    });
+    this.vehicles = dependencies.vehicles ?? stridePositions;
     this.realtime =
       dependencies.realtime ??
       new RealtimeService({
         config,
         // When curlbus (and SIRI) can't answer: estimates from Stride's recorded positions.
-        fallback: new StrideArrivalsProvider({
-          stride: this.stride,
-          gtfs: this.gtfs,
-          timetable: this.timetable,
-        }),
+        fallback: stridePositions,
         logger: logger.child("realtime"),
       });
     // Platforms are learned only from MOT SIRI (curlbus does not report them):
@@ -1157,6 +1177,227 @@ export class TransitService {
       times: schedule.departures.map((departure) => departure.time),
       source: schedule.source,
       note: schedule.count ? undefined : schedule.note,
+    });
+  }
+
+  /**
+   * The run a rider means: the line's call at the stop (its first stop when
+   * none is named) nearest to the time asked for, or, without a time, the run
+   * under way or coming next. A date alone is enough when the line runs once
+   * that day, as a train does.
+   */
+  private async findRun({ args, stop, now }: FindRunProps): Promise<StopCall> {
+    const date = this.serviceDate(args.date);
+    const today = israelDate(now);
+    const wanted =
+      args.time === undefined
+        ? undefined
+        : args.date === undefined
+          ? closestToNow({ time: args.time, now })
+          : israelLocalToUtc({ date, time: args.time });
+    const day = wanted ? israelDate(wanted) : date;
+    const pattern = await this.timetable.routePattern(args.line_ref);
+    const [origin] = pattern;
+    if (!origin) {
+      throw new UserError(
+        `line_ref ${args.line_ref} has no trips in the current MoT GTFS feed. Use search_lines to get valid line_refs.`,
+      );
+    }
+    // The day before too, since a trip after midnight belongs to it; the day after for the next run.
+    const serviceDates = [-1, 0, 1].map((days) => addDays({ date: day, days }));
+    const stopIds = stop ? this.gtfs.stopIds(stop.code) : [origin.stopId];
+    const found = await Promise.all(
+      stopIds.map(
+        async (stopId) => await this.timetable.callsOnServiceDates({ stopId, serviceDates }),
+      ),
+    );
+    const calls = found
+      .flat()
+      .filter((call) => call.routeId === args.line_ref)
+      .toSorted((first, second) => first.time.getTime() - second.time.getTime());
+    const ofDay = calls.filter((call) => israelDate(call.time) === day);
+    const rideMs = stop ? 0 : (pattern.at(-1)?.secondsFromStart ?? 0) * 1000;
+    let run: StopCall | undefined;
+    if (wanted) {
+      run = pickByTime({ calls, wanted });
+    } else if (args.date === undefined || date === today) {
+      run = pickAroundNow({ calls, now, rideMs });
+    } else {
+      run = ofDay.length === 1 ? ofDay[0] : undefined;
+    }
+    if (run) {
+      return run;
+    }
+    const where = stop ? `at stop ${stop.code}` : "from its first stop";
+    if (!ofDay.length) {
+      throw new UserError(
+        (await this.coverageNote(day)) ??
+          `line_ref ${args.line_ref} has no planned run ${where} on ${day}. Try another date, or get_line_stops for the stops it serves.`,
+      );
+    }
+    const times = ofDay.map((call) => toIsraelHHMM(call.time));
+    const more = times.length > TIMES_NAMED ? `, and ${times.length - TIMES_NAMED} more` : "";
+    throw new UserError(
+      `${args.time ? `No run of line_ref ${args.line_ref} around ${args.time}` : `line_ref ${args.line_ref} has ${times.length} runs: pass time`} ${where} on ${day}. Planned times: ${times.slice(0, TIMES_NAMED).join(", ")}${more}.`,
+    );
+  }
+
+  /**
+   * The vehicle last seen on a run. Asked for only while the run can be on the
+   * road, so a trip of another day never waits for (or loads) Stride.
+   */
+  private async runVehicle({ run, calls, now }: RunVehicleProps): Promise<RunVehicle> {
+    const start = calls[0].time;
+    const end = calls[calls.length - 1].time;
+    if (
+      now.getTime() < start.getTime() - FOLLOW_BEFORE_MS ||
+      now.getTime() > end.getTime() + FOLLOW_AFTER_MS
+    ) {
+      return {};
+    }
+    let positions: StrideVehicleLocation[];
+    try {
+      positions = await this.vehicles.linePositions(run.routeId);
+    } catch {
+      // Stride is slow or down: the timetable, marked as such.
+      return { unavailable: true };
+    }
+    const dates = [-1, 0, 1].map((days) => addDays({ date: run.serviceDate, days }));
+    const departures = await this.timetable.callsOnServiceDates({
+      stopId: calls[0].stopId,
+      serviceDates: dates,
+    });
+    const starts = departures
+      .filter((call) => call.routeId === run.routeId)
+      .map((call) => call.time);
+    return { vehicle: vehicleOfRun({ positions, start, starts, now }) };
+  }
+
+  /** Where a run's vehicle was when it last reported, and how late it was there. */
+  private formatLastSeen({
+    seen,
+    vehicle,
+    stops,
+    now,
+  }: FormatLastSeenProps): JsonObject | undefined {
+    if (!seen || !vehicle) {
+      return undefined;
+    }
+    const stop = stops[seen.index];
+    return compact({
+      vehicle: vehicle.siri_ride__vehicle_ref,
+      lat: vehicle.lat,
+      lon: vehicle.lon,
+      bearing: vehicle.bearing ?? undefined,
+      speed_kmh: vehicle.velocity ?? undefined,
+      [seen.atStop ? "at_stop" : "after_stop"]: stop
+        ? compact({ stop_code: stop.code, name: stop.name, name_en: stop.nameEn })
+        : undefined,
+      delay_minutes: Math.round(seen.delayMs / 60_000),
+      recorded_at: toIsraelHHMM(seen.recordedAt),
+      data_age_seconds: Math.max(0, Math.round((now.getTime() - seen.recordedAt.getTime()) / 1000)),
+    });
+  }
+
+  /** How to read a trip's times. */
+  private tripNote({ progress, unavailable, incomplete }: TripNoteProps): string {
+    const seen = progress.lastSeen;
+    const why = progress.estimated
+      ? "expected times are estimates: how late the vehicle was at its last recorded position (last_seen), carried on to the stops ahead. Say how old that is."
+      : unavailable
+        ? "Live data is unavailable (Open Bus Stride did not answer in time), so these are planned timetable times, not live."
+        : seen
+          ? "The vehicle's last position is too old to estimate from, so the times are the planned timetable; last_seen says where it was and how late then. Say so when answering."
+          : "No vehicle has reported on this run lately, so these are planned timetable times, not live.";
+    return `${why} passed: the vehicle has left that stop, or should have by now.${
+      incomplete ? " This run also makes stops that are not listed (gaps in seq)." : ""
+    }`;
+  }
+
+  /** get_trip: one run of a line, stop by stop, with its live delay. */
+  async getTrip(args: GetTripProps): Promise<JsonObject> {
+    await this.gtfs.ensureLoaded();
+    await this.refreshStations();
+    const now = new Date();
+    const stop = args.stop_code === undefined ? undefined : this.requireStop(args.stop_code);
+    return await this.fromTimetable(async () => {
+      const run = await this.findRun({ args, stop, now });
+      const calls = await this.runCalls({ run });
+      const vehicle = await this.runVehicle({ run, calls, now });
+      return this.formatRun({ run, calls, now, vehicle });
+    });
+  }
+
+  /** The planned calls of a run; the timetable may have been rebuilt since the run was found. */
+  private async runCalls({ run }: RunCallsProps): Promise<StopCall[]> {
+    const calls = await this.timetable.tripCalls(run);
+    if (!calls.length) {
+      throw new UserError("The timetable was just updated. Ask again.");
+    }
+    return calls;
+  }
+
+  /** Tool-facing representation of a run. */
+  private formatRun({ run, calls, now, vehicle }: FormatRunProps): JsonObject {
+    const route = this.gtfs.getRoute(run.routeId);
+    const stops = calls.map((call) => this.gtfs.stopsById.get(call.stopId));
+    const progress = followRun({ calls, stops, vehicle: vehicle.vehicle, now });
+    const [first] = calls;
+    const last = calls[calls.length - 1];
+    const date = israelDate(first.time);
+    const next = progress.stops.findIndex((stop) => !stop.passed);
+    const formatted = calls.map((call, index) => {
+      const stop = stops[index];
+      const { expected, passed } = progress.stops[index];
+      return compact({
+        seq: call.stopSequence,
+        stop_code: stop?.code,
+        name: stop?.name,
+        name_en: stop?.nameEn,
+        city: stop?.city,
+        planned: toIsraelHHMM(call.time),
+        next_day: israelDate(call.time) === date ? undefined : true,
+        expected: expected ? toIsraelHHMM(expected) : undefined,
+        minutes: expected
+          ? Math.max(0, Math.round(minutesBetween({ from: now, to: expected })))
+          : undefined,
+        passed: passed || undefined,
+        ...this.callPlatform({ call, route }),
+        drop_off_only: call.pickupType === 1 && index < calls.length - 1 ? true : undefined,
+        boarding_only: call.dropOffType === 1 && index > 0 ? true : undefined,
+      });
+    });
+    // Stops are numbered one by one: a gap is a stop the line's sample trip doesn't make.
+    const incomplete = last.stopSequence - first.stopSequence + 1 > calls.length;
+    const lastSeen = this.formatLastSeen({
+      seen: progress.lastSeen,
+      vehicle: vehicle.vehicle,
+      stops,
+      now,
+    });
+    return compact({
+      line: route ? this.formatRoute(route) : { line_ref: run.routeId },
+      date,
+      departs: toIsraelHHMM(first.time),
+      arrives: toIsraelHHMM(last.time),
+      now: toIsraelIso(now),
+      state: progress.state,
+      trust: progress.estimated ? "estimated" : "planned",
+      delay_minutes: progress.estimated ? lastSeen?.delay_minutes : undefined,
+      data_age_seconds: progress.estimated ? lastSeen?.data_age_seconds : undefined,
+      live_data_unavailable: vehicle.unavailable,
+      last_seen: lastSeen,
+      next_stop: progress.state === "finished" ? undefined : formatted[next],
+      stop_count: formatted.length,
+      stops: formatted,
+      source: progress.lastSeen
+        ? "MOT GTFS planned timetable and vehicle positions recorded by Open Bus Stride"
+        : "MOT GTFS planned timetable",
+      note: this.tripNote({
+        progress,
+        unavailable: vehicle.unavailable === true,
+        incomplete,
+      }),
     });
   }
 

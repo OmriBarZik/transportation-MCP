@@ -42,6 +42,8 @@ const CALLS: ToolCall[] = [
   { name: "search_lines", args: { line_number: "347", text: "רעננה" } },
   { name: "get_line_stops", args: { line_ref: "10933", date: WEEKDAY } },
   { name: "get_line_schedule", args: { line_ref: "10933", date: WEEKDAY } },
+  { name: "get_trip", args: { line_ref: "10933", date: WEEKDAY, time: "12:00" } },
+  { name: "get_trip", args: { line_ref: "1" }, expectError: true },
   { name: "get_line_vehicles", args: { line_ref: "10933" } },
   { name: "get_stop", args: { stop_code: "21472", include_lines: false } },
   { name: "list_operators", args: {} },

@@ -11,6 +11,7 @@ Examples of what an agent can now answer:
 - "Which train leaves Tel Aviv Center for Jerusalem next?" → `get_stop_arrivals {stop_code: "17038"}`
 - "Does line 480 pass through stop X before Y? How long is the ride?" → `search_lines` → `get_line_stops`
 - "What's the timetable of line 1 tomorrow?" → `get_line_schedule`
+- "Where is the 07:42 train, and when does it get to Haifa?" → `get_stop_schedule` (its `line_ref`) → `get_trip`
 
 ## Tools
 
@@ -24,6 +25,7 @@ Examples of what an agent can now answer:
 | `search_lines`            | Lines by number / operator / origin-destination text / mode                                                                                                                                                                                  | GTFS (local index)                                                                         |
 | `get_line_stops`          | Ordered stops of a line with planned minutes from start                                                                                                                                                                                      | GTFS                                                                                       |
 | `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                                                                                                                                                     | GTFS                                                                                       |
+| `get_trip`                | One run of a line, stop by stop: planned time, expected time from the vehicle's delay, which stops it has passed, where it was last seen and how long ago. Named by `line_ref` and its planned time at a stop                                | GTFS + Stride positions                                                                    |
 | `get_line_vehicles`       | Recent positions of all vehicles on a line                                                                                                                                                                                                   | SIRI archive (Stride)                                                                      |
 | `get_service_alerts`      | Current disruptions (detours, closed stops, works). Listed only when the alerts feed is configured                                                                                                                                           | MOT service alerts (GTFS-RT)                                                               |
 | `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                                                                                                                                                               | GTFS                                                                                       |
@@ -269,12 +271,12 @@ bun fmt           # format everything (TS, JSON, YAML, Markdown)
 bun run build     # one executable per server in dist/ (the MCP server's options: servers/mcp-server/scripts/build.ts)
 bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
-bun run evals     # by hand only: asks a model 38 rider questions through the tools and scores the runs (see below)
+bun run evals     # by hand only: asks a model 40 rider questions through the tools and scores the runs (see below)
 ```
 
 ### Evals (by hand, never in CI)
 
-`servers/mcp-server/scripts/evals.ts` asks Claude 38 rider questions through the MCP server's tools: 6 real questions as they were asked, typos included (a stated public place stands in for a home or workplace), and 32 written in Hebrew and English pairs. It scores each run with code checks and a model judge, each reported on its own:
+`servers/mcp-server/scripts/evals.ts` asks Claude 40 rider questions through the MCP server's tools: 6 real questions as they were asked, typos included (a stated public place stands in for a home or workplace), and 34 written in Hebrew and English pairs. It scores each run with code checks and a model judge, each reported on its own:
 
 | Check          | What it asks                                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -306,7 +308,7 @@ Each attempt writes a row to `.claude/hillclimb/transit-tools/<variant>/results.
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-bun run evals                                                   # baseline: 38 cases × 2 reps against http://127.0.0.1:3000/mcp
+bun run evals                                                   # baseline: 40 cases × 2 reps against http://127.0.0.1:3000/mcp
 bun --filter israel-transit-mcp evals -- --variant v1 --skill   # the same with the agent skill, to compare
 # other flags: --url, --model (default claude-opus-5-6), --effort (default medium), --reps, --concurrency (default 3),
 #              --timeout-s (per attempt, default 300), --max-turns, --only <id,id>, --dry-run (calls no model),
@@ -315,7 +317,7 @@ bun --filter israel-transit-mcp evals -- --calibrate-judge      # check the judg
 node <claude-api skill>/shared/evals/report/build-report-lite.mjs .claude/hillclimb/transit-tools/   # report.html
 ```
 
-With 38 cases × 2 reps, the pass rate is accurate to about ±11 points (95%). A smaller difference between two variants isn't a real difference. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
+With 40 cases × 2 reps, the pass rate is accurate to about ±11 points (95%). A smaller difference between two variants isn't a real difference. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
 
 ## Scope / non-goals
 

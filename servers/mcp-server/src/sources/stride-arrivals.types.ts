@@ -12,7 +12,7 @@ export type StrideArrivalsProps = {
   /** The clock (tests). */
   now?: () => Date;
   /** Where the vehicle positions come from (tests; a `StridePositions` over `stride` by default). */
-  positions?: Pick<StridePositions, "recent" | "newest">;
+  positions?: Pick<StridePositions, "recent" | "newest" | "held">;
   /** How long a line's Stride ids are used before they are looked up again (tests; 6 hours). */
   siriRouteTtlMs?: number;
   /** Longest a request waits for the ids of lines never looked up (5 seconds). */

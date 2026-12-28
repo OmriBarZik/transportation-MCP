@@ -18,6 +18,14 @@ The tools give live and planned data from the Ministry of Transport feeds. They 
 - A future day or time means the timetable: call `get_stop_schedule` with `date` and `from_time` (Israel time).
 - "Does anything from here go to X, and when do I get there?" is one call. Use `get_stop_arrivals` or `get_stop_schedule` at the boarding stop with `to_stop` set to X's code. Each result gives `arrives_at_to_stop` and `ride_minutes`. Don't call `get_line_stops` once per line for this.
 
+## Follow one trip
+
+"Where is the 07:42 train", "how late is my bus" and "when does it get to Haifa" are about one run of a line. Call `get_trip` with the `line_ref`, and the run's planned `time` with the `stop_code` it's at, as `get_stop_arrivals` or `get_stop_schedule` listed them. Without a time you get the run under way now, or the next one.
+
+- `expected` is there only when the vehicle reported in the last 10 minutes. Without it, give `planned` and say it's the timetable.
+- `last_seen` says where the vehicle was, how late it was there and how old that is. Say the age: "it was at Binyamina 6 minutes ago".
+- A train's number is its line number, and it usually runs once a day, so its `line_ref` is enough.
+
 ## Say how far to trust the times
 
 Every live arrival has `trust` and `data_age_seconds`.

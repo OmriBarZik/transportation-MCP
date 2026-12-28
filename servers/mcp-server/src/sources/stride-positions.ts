@@ -162,6 +162,11 @@ export class StridePositions {
     return newest === undefined ? undefined : new Date(newest);
   }
 
+  /** Every position the store holds for these lines, up to 30 minutes old: the newest of each trip. */
+  held(lines: StrideLine[]): StrideVehicleLocation[] {
+    return lines.flatMap((line) => [...(this.lines.get(line.lineRef)?.trips.values() ?? [])]);
+  }
+
   /**
    * Read the lines asked about lately that were not read in the last
    * interval, and forget the ones nobody asked about for 15 minutes.

@@ -263,6 +263,30 @@ export const EVAL_CASES: readonly EvalCase[] = [
     },
   },
   {
+    id: "trip-stops-en",
+    language: "en",
+    source: "synthetic",
+    question:
+      "Take the next train from Tel Aviv HaShalom to Haifa Hof HaCarmel: where does it stop on the way, and when does it reach each station?",
+    expect: {
+      tools: ["search_stops", "get_trip"],
+      args: [{ tool: "get_trip", match: { line_ref: /^\d+$/ } }],
+      answer: [ENGLISH],
+    },
+  },
+  {
+    id: "trip-stops-he",
+    language: "he",
+    source: "synthetic",
+    question:
+      "הרכבת הבאה מתל אביב השלום לחיפה חוף הכרמל: באילו תחנות היא עוצרת בדרך, ומתי היא מגיעה לכל אחת?",
+    expect: {
+      tools: ["search_stops", "get_trip"],
+      args: [{ tool: "get_trip", match: { line_ref: /^\d+$/ } }],
+      answer: [HEBREW],
+    },
+  },
+  {
     id: "operators-en",
     language: "en",
     source: "synthetic",

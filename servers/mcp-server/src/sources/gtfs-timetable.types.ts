@@ -138,6 +138,9 @@ export type CallsOnServiceDatesProps = { stopId: string; serviceDates: string[] 
 
 export type CallsBetweenProps = { stopId: string; from: Date; to: Date };
 
+/** One trip of a route, as `StopCall` names it, on a service date. */
+export type TripCallsProps = { routeId: string; trip: number; serviceDate: string };
+
 export type RouteRunsOnProps = { routeId: string; date: string };
 
 export type IndexStopTimesProps = {
