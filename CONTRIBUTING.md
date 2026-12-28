@@ -25,6 +25,8 @@ bun fmt         # rewrite files in place
 bun run build   # compile every server
 bun run a11y    # check the website with axe (needs Chrome)
 bun run test:ui # use the MCP views as a person does, in Chrome (needs Chrome)
+bun run storybook # the design system, to look at and try, on http://localhost:6006
+bun run pictures  # compare every story with its approved picture (needs Chrome, on Linux)
 ```
 
 ## Rules
@@ -45,6 +47,14 @@ Rules that a linter can check are enforced by `bunfig.toml` (`[lint]`) and fail 
 
 - `servers/<name>/` – a deployable server: its own `package.json`, `src/`, `test/`, `Dockerfile`, `.env.example`.
 - `packages/<name>/` – a shared library used by servers (e.g. `@transit/logger`), referenced as `workspace:*`.
+
+## The design system
+
+What the website and the MCP views both draw lives in `packages/brand` (colours, fonts, components), and
+`packages/storybook` shows it: `bun run storybook`, page "How it works". CI compares a picture of every story, in Hebrew
+and English, light and dark, phone and wide, with the approved ones in `packages/storybook/pictures/`. When a look
+should change, put the new pictures in the same pull request (`bun run pictures --update` on Linux, or the `pictures`
+download of the failed check): merging it approves them.
 
 A new server uses `@transit/logger` for logs and `@transit/metrics` for metrics. For metrics:
 

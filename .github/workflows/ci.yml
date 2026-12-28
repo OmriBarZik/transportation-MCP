@@ -55,6 +55,33 @@ jobs:
           servers/mcp-server/dist/mcp-server --healthcheck --url=http://127.0.0.1:3100/internal/health
           servers/website/dist/website --healthcheck --url=http://127.0.0.1:3102/internal/health
 
+  pictures:
+    name: Pictures of the design system
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No GitHub token left in .git/config for later steps to read.
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      # Not the runner's own Chrome: a new version draws a little differently.
+      - name: Get the Chrome the approved pictures were taken with
+        run: packages/storybook/scripts/get-chrome.sh "$RUNNER_TEMP/chrome"
+      - name: Compare every story with its approved picture
+        run: bun run pictures
+        env:
+          BUN_CHROME_PATH: ${{ runner.temp }}/chrome/chrome-linux64/chrome
+      - name: Keep the pictures that changed (before, after, and what moved)
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pictures
+          path: packages/storybook/changed
+          if-no-files-found: ignore
+
   docker:
     name: Build image (${{ matrix.package }})
     runs-on: ubuntu-latest

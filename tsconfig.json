@@ -21,6 +21,7 @@
     "servers/*/scripts",
     "packages/*/src",
     "packages/*/test",
-    "packages/*/scripts"
+    "packages/*/scripts",
+    "packages/*/.storybook"
   ]
 }

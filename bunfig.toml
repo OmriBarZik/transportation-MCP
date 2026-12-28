@@ -127,6 +127,11 @@ files = ["servers/mcp-server/src/**/*.ts"]
   ] },
 ]
 
+# The storybook's preview loads its stylesheets by importing them.
+[[lint.overrides]]
+files = ["packages/storybook/.storybook/preview.js"]
+rules = { "import/no-unassigned-import" = "off" }
+
 # `bun test`: the MCP server embeds a page built before it runs (its scripts/build-view.ts).
 [test]
 preload = ["./servers/mcp-server/scripts/test-preload.ts"]

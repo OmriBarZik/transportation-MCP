@@ -1,0 +1,18 @@
+/* What the website and the views both set around the components. */
+.surface {
+  padding: 1rem;
+  background: var(--page);
+  color: var(--text);
+  color-scheme: light;
+  font:
+    400 1rem/1.5 "Miriam Libre",
+    Arial,
+    sans-serif;
+}
+.surface[data-theme="dark"] {
+  color-scheme: dark;
+}
+.surface,
+.surface * {
+  box-sizing: border-box;
+}

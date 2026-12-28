@@ -13,6 +13,7 @@ COPY packages/brand/package.json packages/brand/
 COPY packages/internal/package.json packages/internal/
 COPY packages/logger/package.json packages/logger/
 COPY packages/metrics/package.json packages/metrics/
+COPY packages/storybook/package.json packages/storybook/
 COPY servers/mcp-server/package.json servers/mcp-server/
 COPY servers/curlbus-relay/package.json servers/curlbus-relay/
 COPY servers/website/package.json servers/website/
