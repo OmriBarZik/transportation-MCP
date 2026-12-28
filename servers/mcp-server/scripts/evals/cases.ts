@@ -287,6 +287,28 @@ export const EVAL_CASES: readonly EvalCase[] = [
     },
   },
   {
+    id: "nearby-en",
+    language: "en",
+    source: "synthetic",
+    question: "I'm at 32.0745, 34.7906. What leaves near me in the next 15 minutes?",
+    expect: {
+      tools: ["get_nearby_departures"],
+      maxCalls: 3,
+      answer: [ENGLISH],
+    },
+  },
+  {
+    id: "nearby-he",
+    language: "he",
+    source: "synthetic",
+    question: "אני בנקודה 32.0745, 34.7906. מה יוצא לידי ברבע השעה הקרובה?",
+    expect: {
+      tools: ["get_nearby_departures"],
+      maxCalls: 3,
+      answer: [HEBREW],
+    },
+  },
+  {
     id: "operators-en",
     language: "en",
     source: "synthetic",

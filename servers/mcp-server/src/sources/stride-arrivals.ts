@@ -128,11 +128,13 @@ export class StrideArrivalsProvider implements RealtimeProvider {
 
   /**
    * Estimated arrivals at a stop in the next `previewMinutes`, worked out
-   * against the current time from the positions the store holds.
+   * against the current time from the positions the store holds. With
+   * `lineRefs`, only those lines' positions are read.
    */
   async getStopVisits({
     stopCode,
     previewMinutes,
+    lineRefs,
   }: GetStopVisitsProps): Promise<StopMonitoringResult> {
     const { gtfs, timetable } = this.options;
     const stopIds = gtfs.stopIds(stopCode);
@@ -146,7 +148,9 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       await Promise.all(
         stopIds.map(async (stopId) => await timetable.callsBetween({ stopId, from, to })),
       )
-    ).flat();
+    )
+      .flat()
+      .filter((call) => !lineRefs || lineRefs.includes(call.routeId));
     const callsByRoute = new Map<string, StopCall[]>();
     for (const call of calls) {
       const list = callsByRoute.get(call.routeId) ?? [];

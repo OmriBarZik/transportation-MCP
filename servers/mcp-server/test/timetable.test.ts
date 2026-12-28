@@ -25,7 +25,13 @@ import { refreshStopBoard } from "../src/tools/refresh-stop-board.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import { buildZip } from "./fixtures/zip.ts";
 import type { RealtimeSource } from "../src/service.types.ts";
-import type { FindTripCase, NoTripCase, ToStopCase, VehicleProps } from "./timetable.test.types.ts";
+import type {
+  EmptyNearbyCase,
+  FindTripCase,
+  NoTripCase,
+  ToStopCase,
+  VehicleProps,
+} from "./timetable.test.types.ts";
 import type { StrideVehicleLocation } from "../src/sources/stride.types.ts";
 import type { StopVisit } from "../src/sources/realtime.types.ts";
 import type { Server } from "bun";
@@ -976,6 +982,61 @@ test("get_line_vehicles names a run that get_trip then follows", async () => {
     });
   } finally {
     vehiclePositions = [];
+    setSystemTime();
+  }
+});
+
+test("get_nearby_departures lists each line once, at its nearest stop, soonest first", async () => {
+  // Wednesday 16 Dec 2026, 08:15, near the Savidor bus terminal (24068), whose lines are 1 and 347 to Ra'anana.
+  setSystemTime(new Date("2026-12-16T08:15:00+02:00"));
+  const bus = { stopCode: "24068", vehicleRef: "1", recordedAt: new Date() };
+  liveVisits = [
+    { ...bus, lineRef: "10934", expectedArrival: new Date("2026-12-16T08:24:00+02:00") },
+    { ...bus, lineRef: "13428", expectedArrival: new Date("2026-12-16T08:18:00+02:00") },
+    // Another line at the terminal, with no planned call around now.
+    { ...bus, lineRef: "10933", expectedArrival: new Date("2026-12-16T08:19:00+02:00") },
+  ];
+  try {
+    const result = await service.getNearbyDepartures({ lat: 32.0834, lon: 34.795, radius_m: 1000 });
+    expect(
+      rows(result.lines).map((line) => [line.line_number, line.stop_code, rows(line.arrivals)]),
+    ).toEqual([
+      ["1", "24068", [{ minutes: 3, eta: "08:18", trust: "live", data_age_seconds: 0 }]],
+      ["347", "24068", [{ minutes: 9, eta: "08:24", trust: "live", data_age_seconds: 0 }]],
+    ]);
+    expect(rows(result.lines)[0]?.distance_m).toBeLessThan(50);
+    expect(result).toMatchObject({ count: 2, window_minutes: 15 });
+  } finally {
+    liveVisits = undefined;
+    setSystemTime();
+  }
+});
+
+test.each<EmptyNearbyCase>([
+  { name: "no stop is near", at: { lat: 31, lon: 35 }, note: /No stop within 400 m/ },
+  {
+    name: "nothing leaves soon",
+    at: { lat: 32.0834, lon: 34.795 },
+    note: /Nothing leaves within 400 m in the next 15 minutes/,
+  },
+])("get_nearby_departures says so when $name", async ({ at, note }) => {
+  // Saturday: no service at all.
+  setSystemTime(new Date("2026-12-19T12:00:00+02:00"));
+  try {
+    const result = await service.getNearbyDepartures(at);
+    expect(result).toMatchObject({ count: 0, lines: [] });
+    expect(String(result.note)).toMatch(note);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("get_nearby_departures fails when no stop's live data answers", async () => {
+  setSystemTime(new Date("2026-12-16T08:15:00+02:00"));
+  try {
+    const error = await rejectionOf(service.getNearbyDepartures({ lat: 32.0834, lon: 34.795 }));
+    expect(errorMessage(error)).toBe("no live data in this test");
+  } finally {
     setSystemTime();
   }
 });

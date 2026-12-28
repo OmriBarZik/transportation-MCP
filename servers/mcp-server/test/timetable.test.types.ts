@@ -18,3 +18,5 @@ export type NoTripCase = {
 
 /** A vehicle of line 347 (route 10933), as Stride records it. */
 export type VehicleProps = { lat: number; lon: number; recordedAt: string; start: string };
+
+export type EmptyNearbyCase = { name: string; at: { lat: number; lon: number }; note: RegExp };

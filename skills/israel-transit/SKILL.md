@@ -16,6 +16,7 @@ The tools give live and planned data from the Ministry of Transport feeds. They 
 
 - "When does the bus come" means live data: call `get_stop_arrivals` with `stop_code`, and `line` when the rider named one.
 - A future day or time means the timetable: call `get_stop_schedule` with `date` and `from_time` (Israel time).
+- "What leaves near me" is one call: `get_nearby_departures` with the rider's coordinates, or a place's from `search_stops`. Each line comes with its nearest stop. Say which stop, and don't suggest one that leaves before the rider can walk there.
 - "Does anything from here go to X, and when do I get there?" is one call. Use `get_stop_arrivals` or `get_stop_schedule` at the boarding stop with `to_stop` set to X's code. Each result gives `arrives_at_to_stop` and `ride_minutes`. Don't call `get_line_stops` once per line for this.
 
 ## Follow one trip

@@ -14,6 +14,7 @@ import { StrideArrivalsProvider } from "./sources/stride-arrivals.ts";
 import { StrideClient } from "./sources/stride.ts";
 import { Cache, jsonSize } from "./util/cache.ts";
 import { delayMinutes, isCancelled, matchPlanned, plannedWindow } from "./live-delay.ts";
+import { nearestStopPerLine } from "./nearby.ts";
 import { haversine } from "./util/geo.ts";
 import { TRUST_NOTE, arrivalTrust, dataAgeSeconds } from "./trust.ts";
 import {
@@ -41,6 +42,7 @@ import {
   toIsraelIso,
 } from "./util/time.ts";
 import type { Config } from "./config.types.ts";
+import type { NearbyStop } from "./nearby.types.ts";
 import type { GetServiceAlertsProps } from "./alerts.types.ts";
 import type { Route, Stop, StopSearchResult } from "./sources/gtfs-static.types.ts";
 import type { PatternStop, StopCall } from "./sources/gtfs-timetable.types.ts";
@@ -64,6 +66,9 @@ import type {
   RunVehicle,
   RunVehicleProps,
   TripNoteProps,
+  ArrivalsNearProps,
+  GetNearbyDeparturesProps,
+  NearbyStopsProps,
   GetStopProps,
   GetStopArrivalsProps,
   GetStopLinesProps,
@@ -105,6 +110,23 @@ import type {
 /** A run is followed from an hour before it starts to an hour and a half after it should end. */
 const FOLLOW_BEFORE_MS = 60 * 60_000;
 const FOLLOW_AFTER_MS = 90 * 60_000;
+/** Most stops looked at around a point, and most asked for live arrivals (each is a stop board's worth of calls). */
+const STOPS_NEARBY = 40;
+const LIVE_STOPS_NEARBY = 8;
+/** A line whose vehicle was due this long ago may still be on its way. */
+const LATE_NEARBY_MS = 30 * 60_000;
+/** What each arrival of a nearby list keeps: the vehicle's own details are one get_stop_arrivals away. */
+const NEARBY_ARRIVAL_FIELDS = [
+  "minutes",
+  "eta",
+  "planned",
+  "delay_minutes",
+  "cancelled",
+  "trust",
+  "data_age_seconds",
+  "platform",
+];
+
 /** How far back the positions kept on our server go (`StridePositions`). */
 const STORED_MINUTES = 30;
 /** Most planned times named when the run asked for isn't found. */
@@ -118,6 +140,21 @@ function compact<Shape extends JsonObject>(object: Shape): Shape {
     }
   }
   return object;
+}
+
+/** The JSON objects in a list (none when it is not one). */
+function objectsIn(value: unknown): JsonObject[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (item): item is JsonObject =>
+          typeof item === "object" && item !== null && !Array.isArray(item),
+      )
+    : [];
+}
+
+/** Minutes to the first arrival of a line in a tool's answer. */
+function minutesToNext(line: JsonObject): number {
+  return Number(objectsIn(line.arrivals)[0]?.minutes);
 }
 
 /** When a live visit is due: its ETA, or for a cancelled run (which has none) its planned time. */
@@ -464,9 +501,14 @@ export class TransitService {
   private async fetchStopVisits({
     stopCode,
     maxMinutes,
+    lineRefs,
   }: FetchStopVisitsProps): Promise<StopMonitoringResult> {
     try {
-      return await this.realtime.getStopVisits({ stopCode, previewMinutes: maxMinutes });
+      return await this.realtime.getStopVisits({
+        stopCode,
+        previewMinutes: maxMinutes,
+        lineRefs: lineRefs && [...lineRefs],
+      });
     } catch (error) {
       if (error instanceof StopNotFoundError) {
         throw new UserError(`${error.message}. Use search_stops to find valid stop codes.`, {
@@ -492,9 +534,13 @@ export class TransitService {
             target: this.requireTarget({ stopCode: args.stop_code, toStop: args.to_stop }),
             maxMinutes,
           });
-    const result = await this.fetchStopVisits({ stopCode: args.stop_code, maxMinutes });
-    const now = new Date();
     const filter = parseLineFilter({ line: args.line, lineRef: args.line_ref });
+    const result = await this.fetchStopVisits({
+      stopCode: args.stop_code,
+      maxMinutes,
+      lineRefs: filter.lineRefs,
+    });
+    const now = new Date();
     const visits = result.visits.filter((visit) => {
       if (filter.lineNumber && visit.lineNumber !== filter.lineNumber) {
         return false;
@@ -585,6 +631,103 @@ export class TransitService {
             "ETAs are live SIRI predictions from the operators' GPS. 'minutes' is time from now; 'planned' and 'delay_minutes' compare with the timetable when known. cancelled: true marks a run the operator cancelled, shown at its planned time. Vehicles with no live tracking may be missing; compare with get_stop_schedule."
           } ${TRUST_NOTE}${toStop ? ` ${TO_STOP_LIVE_NOTE}` : ""}`
         : `No live arrivals${filtered ? " for this filter" : ""} in the next ${maxMinutes} minutes. ${toStop && toStop.rideMinutes.size === 0 ? "No line that serves this stop now is planned to continue to to_stop. " : ""}The line may not serve this stop, may not be running now, or the vehicle may not be transmitting. Check get_stop_schedule for planned times.`,
+    });
+  }
+
+  /** The stops around a point that have a line to board soon, nearest first, with those lines. */
+  private async nearbyStops({
+    lat,
+    lon,
+    radiusMeters,
+    maxMinutes,
+    now,
+  }: NearbyStopsProps): Promise<NearbyStop[]> {
+    const from = new Date(now.getTime() - LATE_NEARBY_MS);
+    const to = new Date(now.getTime() + maxMinutes * 60_000);
+    const stops = this.gtfs.searchStops({ lat, lon, radiusMeters, limit: STOPS_NEARBY });
+    return await this.fromTimetable(
+      async () =>
+        await Promise.all(
+          stops.map(async (stop) => {
+            const calls = await this.stopCalls({
+              stop,
+              query: async (stopId) => await this.timetable.callsBetween({ stopId, from, to }),
+            });
+            const boarding = calls.filter((call) => call.pickupType !== 1);
+            return { stop, lineRefs: new Set(boarding.map((call) => call.routeId)) };
+          }),
+        ),
+    );
+  }
+
+  /** One nearby stop's arrivals on the lines it was chosen for, each line saying where it stops. */
+  private async arrivalsNear({ near, maxMinutes }: ArrivalsNearProps): Promise<JsonObject[]> {
+    const { stop, lineRefs } = near;
+    const board = await this.getStopArrivals({
+      stop_code: stop.code,
+      line_ref: [...lineRefs].join(","),
+      max_minutes: maxMinutes,
+      limit_per_line: 2,
+    });
+    return objectsIn(board.lines).map((line) => ({
+      ...line,
+      stop_code: stop.code,
+      stop_name: stop.name,
+      stop_name_en: stop.nameEn,
+      distance_m: stop.distanceMeters,
+      arrivals: objectsIn(line.arrivals).map((arrival) =>
+        Object.fromEntries(
+          NEARBY_ARRIVAL_FIELDS.filter((field) => arrival[field] !== undefined).map((field) => [
+            field,
+            arrival[field],
+          ]),
+        ),
+      ),
+    }));
+  }
+
+  /** get_nearby_departures: each line around a point, at its nearest stop, soonest first. */
+  async getNearbyDepartures(args: GetNearbyDeparturesProps): Promise<JsonObject> {
+    await this.gtfs.ensureLoaded();
+    await this.refreshStations();
+    const now = new Date();
+    const radiusMeters = args.radius_m ?? 400;
+    const maxMinutes = args.max_minutes ?? 15;
+    const limit = args.limit ?? 25;
+    const around = await this.nearbyStops({
+      lat: args.lat,
+      lon: args.lon,
+      radiusMeters,
+      maxMinutes,
+      now,
+    });
+    const chosen = nearestStopPerLine({ stops: around, maxStops: LIVE_STOPS_NEARBY });
+    const answers = await Promise.allSettled(
+      chosen.map(async (near) => await this.arrivalsNear({ near, maxMinutes })),
+    );
+    const failed = answers.filter((answer) => answer.status === "rejected");
+    if (failed.length && failed.length === answers.length) {
+      throw failed[0].reason;
+    }
+    const lines = answers
+      .flatMap((answer) => (answer.status === "fulfilled" ? answer.value : []))
+      .toSorted((first, second) => minutesToNext(first) - minutesToNext(second));
+    const why = around.length
+      ? `Nothing leaves within ${radiusMeters} m in the next ${maxMinutes} minutes. Try a larger radius_m or max_minutes; get_stop_schedule has later times.`
+      : `No stop within ${radiusMeters} m of this point. Try a larger radius_m, or search_stops for the place.`;
+    return compact({
+      center: { lat: args.lat, lon: args.lon },
+      radius_m: radiusMeters,
+      window_minutes: maxMinutes,
+      now: toIsraelIso(now),
+      stops_nearby: around.length,
+      count: lines.length,
+      lines: lines.slice(0, limit).map((line) => compact(line)),
+      truncated: lines.length > limit ? true : undefined,
+      stops_failed: failed.length || undefined,
+      note: lines.length
+        ? `Each line is listed once, at the nearest stop where it can be boarded; distance_m is a straight line, so check there is time to walk there. ${TRUST_NOTE}`
+        : why,
     });
   }
 

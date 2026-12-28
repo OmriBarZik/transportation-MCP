@@ -67,16 +67,18 @@ export class RealtimeService {
 
   /**
    * Live visits at a stop. Always requests a generous window (≥90 min) so the
-   * per-stop cache can serve different filters.
+   * per-stop cache can serve different filters. With `lineRefs`, visits of other
+   * lines may be missing, so those answers are kept apart.
    */
   async getStopVisits({
     stopCode,
     previewMinutes,
+    lineRefs,
   }: GetStopVisitsProps): Promise<StopMonitoringResult> {
     const window = Math.max(previewMinutes, 90);
     return await this.cache.get({
-      key: stopCode,
-      loader: async () => await this.queryProviders({ stopCode, window }),
+      key: lineRefs ? `${stopCode}|${lineRefs.toSorted().join(",")}` : stopCode,
+      loader: async () => await this.queryProviders({ stopCode, window, lineRefs }),
     });
   }
 
@@ -88,11 +90,12 @@ export class RealtimeService {
   private async queryProviders({
     stopCode,
     window,
+    lineRefs,
   }: QueryProvidersProps): Promise<StopMonitoringResult> {
     let lastError: unknown;
     for (const provider of this.providers) {
       try {
-        return await provider.getStopVisits({ stopCode, previewMinutes: window });
+        return await provider.getStopVisits({ stopCode, previewMinutes: window, lineRefs });
       } catch (error) {
         if (error instanceof StopNotFoundError) {
           throw error;
