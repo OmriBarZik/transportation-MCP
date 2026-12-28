@@ -1,0 +1,327 @@
+{
+  "line": {
+    "line_ref": "28855",
+    "line_number": "11",
+    "mode": "bus",
+    "operator": "דן (Dan)",
+    "operator_id": "5",
+    "from": "מסוף הטייסים, תל אביב יפו",
+    "to": "מסוף אוניברסיטת ת''א/הורדה, תל אביב יפו",
+    "to_en": "TA University /Disembark, Tel Aviv Yafo",
+    "direction": "2",
+    "makat": "82011"
+  },
+  "date": "2026-12-27",
+  "departs": "07:38",
+  "arrives": "08:11",
+  "now": "2026-12-27T08:00:30+02:00",
+  "state": "running",
+  "trust": "estimated",
+  "delay_minutes": 4,
+  "data_age_seconds": 90,
+  "last_seen": {
+    "vehicle": "7612345",
+    "lat": 32.0765,
+    "lon": 34.8016,
+    "bearing": 350,
+    "speed_kmh": 24,
+    "after_stop": {
+      "seq": 16,
+      "stop_code": "2210",
+      "name": "עליית הנוער/כצנלסון",
+      "name_en": "Aliyat HaNoar/Katznelson"
+    },
+    "delay_minutes": 4,
+    "recorded_at": "07:59",
+    "data_age_seconds": 90
+  },
+  "next_stop": {
+    "seq": 17,
+    "stop_code": "21125",
+    "name": "ערבי נחל/בורוכוב",
+    "name_en": "Arve Nahal/Borochov",
+    "city": "גבעתיים",
+    "planned": "07:56",
+    "expected": "08:00",
+    "minutes": 0
+  },
+  "stop_count": 29,
+  "stops": [
+    {
+      "seq": 1,
+      "stop_code": "21486",
+      "name": "מסוף הטייסים",
+      "name_en": "HaTayasim Terminal",
+      "city": "תל אביב יפו",
+      "planned": "07:38",
+      "passed": true
+    },
+    {
+      "seq": 2,
+      "stop_code": "21282",
+      "name": "דרך הטייסים/דרך בר לב",
+      "name_en": "HaTayasim Road/Bar Lev Road",
+      "city": "תל אביב יפו",
+      "planned": "07:39",
+      "passed": true
+    },
+    {
+      "seq": 3,
+      "stop_code": "21265",
+      "name": "דרך בר לב/דרך הטייסים",
+      "name_en": "Bar Lev Road/HaTayasim Road",
+      "city": "תל אביב יפו",
+      "planned": "07:39",
+      "passed": true
+    },
+    {
+      "seq": 4,
+      "stop_code": "21437",
+      "name": "דרך בר לב/שד' ששת הימים",
+      "name_en": "Bar Lev Road/Sheshet HaYamim Blvd",
+      "city": "תל אביב יפו",
+      "planned": "07:40",
+      "passed": true
+    },
+    {
+      "seq": 5,
+      "stop_code": "26005",
+      "name": "צביה לובטקין/צוקרמן",
+      "name_en": "Zivia Lubetkin/Zuckerman",
+      "city": "תל אביב יפו",
+      "planned": "07:42",
+      "passed": true
+    },
+    {
+      "seq": 6,
+      "stop_code": "26026",
+      "name": "ביה''ס בעש''ט/צביה לובטקין",
+      "name_en": "Bescht School/Zivia Lubetkin",
+      "city": "תל אביב יפו",
+      "planned": "07:43",
+      "passed": true
+    },
+    {
+      "seq": 7,
+      "stop_code": "20639",
+      "name": "מח''ל/ הרב אלנקווה",
+      "name_en": "Mahal/HaRav Elnekave",
+      "city": "תל אביב יפו",
+      "planned": "07:45",
+      "passed": true
+    },
+    {
+      "seq": 8,
+      "stop_code": "21277",
+      "name": "דרך משה דיין/ההגנה",
+      "name_en": "Moshe Dayan Road/HaHagana",
+      "city": "תל אביב יפו",
+      "planned": "07:46",
+      "passed": true
+    },
+    {
+      "seq": 9,
+      "stop_code": "26018",
+      "name": "דרך משה דיין/צבי נשרי",
+      "name_en": "Moshe Dayan Road/Tsvi Nishri",
+      "city": "תל אביב יפו",
+      "planned": "07:47",
+      "passed": true
+    },
+    {
+      "seq": 10,
+      "stop_code": "26030",
+      "name": "דרך משה דיין/לה גווארדייה",
+      "name_en": "Moshe Dayan Road/La Guardia",
+      "city": "תל אביב יפו",
+      "planned": "07:48",
+      "passed": true
+    },
+    {
+      "seq": 11,
+      "stop_code": "26035",
+      "name": "דרך משה דיין/משה שטינשנידר",
+      "name_en": "Moshe Dayan Road/Moshe Steinschneider",
+      "city": "תל אביב יפו",
+      "planned": "07:49",
+      "passed": true
+    },
+    {
+      "seq": 12,
+      "stop_code": "25743",
+      "name": "דרך משה דיין/יצחק שדה",
+      "name_en": "Moshe Dayan Road/Yitshak Sade",
+      "city": "תל אביב יפו",
+      "planned": "07:50",
+      "passed": true
+    },
+    {
+      "seq": 13,
+      "stop_code": "25747",
+      "name": "רמת ישראל/דרך משה דיין",
+      "name_en": "Ramat Yisrael/Moshe Dayan Road",
+      "city": "תל אביב יפו",
+      "planned": "07:51",
+      "passed": true
+    },
+    {
+      "seq": 14,
+      "stop_code": "25750",
+      "name": "דרך משה דיין/דרך השלום",
+      "name_en": "Moshe Dayan Road/HaShalom Road",
+      "city": "תל אביב יפו",
+      "planned": "07:52",
+      "passed": true
+    },
+    {
+      "seq": 15,
+      "stop_code": "26100",
+      "name": "עליית הנוער/נחלת יצחק",
+      "name_en": "Aliyat HaNo'ar/Nahalat Yitshak",
+      "city": "גבעתיים",
+      "planned": "07:54",
+      "passed": true
+    },
+    {
+      "seq": 16,
+      "stop_code": "2210",
+      "name": "עליית הנוער/כצנלסון",
+      "name_en": "Aliyat HaNoar/Katznelson",
+      "city": "גבעתיים",
+      "planned": "07:55",
+      "passed": true
+    },
+    {
+      "seq": 17,
+      "stop_code": "21125",
+      "name": "ערבי נחל/בורוכוב",
+      "name_en": "Arve Nahal/Borochov",
+      "city": "גבעתיים",
+      "planned": "07:56",
+      "expected": "08:00",
+      "minutes": 0
+    },
+    {
+      "seq": 18,
+      "stop_code": "20292",
+      "name": "רכבת סבידור מרכז/גשר מודעי",
+      "name_en": "Savidor Central Railway Station/Moda'i Bridge",
+      "city": "רמת גן",
+      "planned": "08:00",
+      "expected": "08:04",
+      "minutes": 4
+    },
+    {
+      "seq": 19,
+      "stop_code": "21564",
+      "name": "דרך נמיר/ז'בוטינסקי",
+      "name_en": "Namir Road/Jabotinsky",
+      "city": "תל אביב יפו",
+      "planned": "08:01",
+      "expected": "08:05",
+      "minutes": 5
+    },
+    {
+      "seq": 20,
+      "stop_code": "21615",
+      "name": "דרך נמיר/פנקס",
+      "name_en": "Namir Road/Pinkas",
+      "city": "תל אביב יפו",
+      "planned": "08:02",
+      "expected": "08:06",
+      "minutes": 6
+    },
+    {
+      "seq": 21,
+      "stop_code": "21415",
+      "name": "דרך נמיר/יהודה המכבי",
+      "name_en": "Namir Road/Yehuda HaMaccabi",
+      "city": "תל אביב יפו",
+      "planned": "08:03",
+      "expected": "08:07",
+      "minutes": 7
+    },
+    {
+      "seq": 22,
+      "stop_code": "21613",
+      "name": "סמינר הקיבוצים/חיים לבנון",
+      "name_en": "Seminar HaKibbutzim/Chaim Levanon",
+      "city": "תל אביב יפו",
+      "planned": "08:05",
+      "expected": "08:09",
+      "minutes": 9
+    },
+    {
+      "seq": 23,
+      "stop_code": "21698",
+      "name": "רדינג/ברודצקי",
+      "name_en": "Reading/Brodetsky",
+      "city": "תל אביב יפו",
+      "planned": "08:05",
+      "expected": "08:09",
+      "minutes": 9
+    },
+    {
+      "seq": 24,
+      "stop_code": "25989",
+      "name": "בית ברודצקי/ברודצקי",
+      "name_en": "Beit Brodetzsky/Brodetsky",
+      "city": "תל אביב יפו",
+      "planned": "08:07",
+      "expected": "08:11",
+      "minutes": 11
+    },
+    {
+      "seq": 25,
+      "stop_code": "25992",
+      "name": "ברודצקי/רדינג",
+      "name_en": "Brodetsky/Reading",
+      "city": "תל אביב יפו",
+      "planned": "08:07",
+      "expected": "08:11",
+      "minutes": 11
+    },
+    {
+      "seq": 26,
+      "stop_code": "21199",
+      "name": "קניון רמת אביב/ברודצקי",
+      "name_en": "Ramat Aviv Mall/Brodetsky",
+      "city": "תל אביב יפו",
+      "planned": "08:08",
+      "expected": "08:12",
+      "minutes": 12
+    },
+    {
+      "seq": 27,
+      "stop_code": "27065",
+      "name": "האוניברסיטה/חיים לבנון",
+      "name_en": "University/Haim Levanon",
+      "city": "תל אביב יפו",
+      "planned": "08:09",
+      "expected": "08:13",
+      "minutes": 13
+    },
+    {
+      "seq": 28,
+      "stop_code": "21547",
+      "name": "קלצ'קין/חיים לבנון",
+      "name_en": "Klaczkin/Chaim Levanon",
+      "city": "תל אביב יפו",
+      "planned": "08:10",
+      "expected": "08:14",
+      "minutes": 14
+    },
+    {
+      "seq": 29,
+      "stop_code": "26683",
+      "name": "מסוף אוניברסיטת ת''א/הורדה",
+      "name_en": "TA University /Disembark",
+      "city": "תל אביב יפו",
+      "planned": "08:11",
+      "expected": "08:15",
+      "minutes": 15
+    }
+  ],
+  "source": "MOT GTFS planned timetable and vehicle positions recorded by Open Bus Stride",
+  "note": "passed: the vehicle has left that stop, or should have by now."
+}

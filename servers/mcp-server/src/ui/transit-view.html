@@ -551,6 +551,246 @@
       .title h1 {
         display: block;
       }
+      /* A row that opens its trip, and the plain buttons of the trip page. */
+      .tap {
+        cursor: pointer;
+      }
+      .open-trip,
+      .link,
+      .run .name {
+        padding: 0;
+        border: none;
+        background: none;
+        color: inherit;
+        font: inherit;
+        text-align: start;
+        cursor: pointer;
+      }
+      .open-trip {
+        inline-size: 100%;
+        line-height: 1.25;
+        text-wrap: pretty;
+      }
+      .tap .time {
+        position: relative;
+        padding-inline-end: 1.5rem;
+      }
+      .side {
+        inline-size: 1.25rem;
+        block-size: 1.25rem;
+        color: var(--text);
+      }
+      .tap .side {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-end: -0.125rem;
+        margin-block: auto;
+      }
+      [dir="rtl"] .side {
+        transform: scaleX(-1);
+      }
+      table:has(.tap) th:last-child {
+        padding-inline-end: 1.5rem;
+      }
+      .link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-block-size: 2.75rem;
+        font-weight: 700;
+      }
+      .link.under {
+        font-size: 0.8125rem;
+        text-decoration: underline;
+        text-underline-offset: 0.3em;
+      }
+      @media (hover: hover) {
+        .tap:hover .open-trip,
+        .link:hover,
+        .run .name:hover {
+          text-decoration: underline;
+          text-underline-offset: 0.25em;
+        }
+      }
+      /* A trip: its line and destination, the reader's stop, and its stops standing on the strip. */
+      .trip-head {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-block: 0.25rem 0.75rem;
+      }
+      .trip-head .stub {
+        display: grid;
+        flex: none;
+        place-items: center;
+      }
+      h1:focus {
+        outline: none;
+      }
+      .trip-head p,
+      .run small,
+      .run .was,
+      .mine .your {
+        color: var(--muted);
+        font-size: 0.8125rem;
+        line-height: 1.4;
+      }
+      .mine {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: end;
+        gap: 0.75rem;
+        padding: 0.625rem 0.75rem;
+        border: 2px solid var(--text);
+        border-radius: 3px;
+      }
+      .mine strong {
+        line-height: 1.3;
+      }
+      .mine .when {
+        font-size: 0.8125rem;
+        text-align: end;
+        white-space: nowrap;
+      }
+      .mine .when b {
+        font-size: 1.75rem;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+      }
+      .mine .at {
+        display: flex;
+        justify-content: end;
+      }
+      .at {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.375rem;
+        font-variant-numeric: tabular-nums;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .at s {
+        color: var(--muted);
+        font-size: 0.8125rem;
+        font-weight: 400;
+        text-decoration-thickness: 2px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-block-start: 0.75rem;
+      }
+      .actions .more {
+        margin: 0;
+      }
+      /* A hole is a stop the vehicle was at; a printed mark is one still ahead, or known only from the timetable. */
+      .run {
+        list-style: none;
+        margin-block-start: 0.75rem;
+      }
+      .run li {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) auto;
+        column-gap: 0.75rem;
+        min-block-size: 2.75rem;
+      }
+      .run li > * {
+        align-self: center;
+      }
+      .run .bar {
+        display: grid;
+        align-self: stretch;
+        place-items: center;
+        background: var(--stock);
+        color: var(--ink);
+      }
+      .run li:first-child .bar {
+        border-start-start-radius: 3px;
+        border-start-end-radius: 3px;
+      }
+      .run li:last-child .bar {
+        border-end-start-radius: 3px;
+        border-end-end-radius: 3px;
+      }
+      .run .bar .hole {
+        margin: 0;
+      }
+      .run .ahead {
+        inline-size: 14px;
+        block-size: 3px;
+        background: var(--ink);
+      }
+      .run .folded {
+        inline-size: 6px;
+        block-size: 6px;
+        border-radius: 50%;
+        background: var(--ink);
+        box-shadow:
+          0 -10px var(--ink),
+          0 10px var(--ink);
+      }
+      .wagon {
+        display: grid;
+        place-items: center;
+        inline-size: 28px;
+        block-size: 28px;
+        border-radius: 3px;
+        background: #000;
+        color: #fff;
+      }
+      .wagon svg {
+        inline-size: 18px;
+        block-size: 18px;
+      }
+      .run .name {
+        display: block;
+        inline-size: 100%;
+        min-block-size: 2.75rem;
+        padding-block: 0.25rem;
+        line-height: 1.3;
+      }
+      .run small {
+        display: block;
+      }
+      .run .gone .name {
+        color: var(--muted);
+      }
+      .run .yours {
+        border-radius: 3px;
+        outline: 2px solid var(--text);
+        outline-offset: -1px;
+        padding-inline-end: 0.5rem;
+      }
+      .run .yours .name {
+        font-weight: 700;
+      }
+      .run .here {
+        padding-block: 0.375rem;
+        line-height: 1.3;
+      }
+      .run .here .aging {
+        color: var(--time-aging);
+      }
+      .run .here .old {
+        color: var(--time-old);
+      }
+      /* While a page loads: the shape of what is coming, without motion. */
+      .coming {
+        display: grid;
+        gap: 0.75rem;
+        margin-block-start: 0.75rem;
+      }
+      .coming i {
+        inline-size: 48%;
+        block-size: 1.25rem;
+        border-radius: 3px;
+        background: var(--rule);
+        opacity: 0.6;
+      }
+      .coming i:nth-child(odd) {
+        inline-size: 70%;
+      }
       .map {
         margin-block-start: 1rem;
         border: 2px solid var(--text);
@@ -599,6 +839,14 @@
         .time b {
           font-size: 1.5rem;
         }
+        .tap .time,
+        table:has(.tap) th:last-child {
+          padding-inline-end: 1.125rem;
+        }
+        .tap .side {
+          inline-size: 1rem;
+          block-size: 1rem;
+        }
       }
       /* The stock means something by its colour, so keep it; the rest follows the system. */
       @media (forced-colors: active) {
@@ -606,6 +854,8 @@
         .strip,
         .line li::before,
         .line li::after,
+        .run .bar,
+        .run .bar i,
         .hole {
           forced-color-adjust: none;
         }
@@ -642,12 +892,20 @@
       const MAX_WAIT_MS = 5 * 60_000;
       /** Whether the host lets the view call the server's tools (MCP Apps serverTools, or the Apps SDK). */
       let canCallTools = false;
+      /** The vehicles' shapes, on a 24 by 24 grid: seen from the front, with their windows cut out. */
+      const BUS_SHAPE =
+        "M5 3h14a2 2 0 0 1 2 2v12a1 1 0 0 1-1 1h-1v2h-3v-2H8v2H5v-2H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2zm0 3v6h14V6zm1 8v2h3v-2zm9 0v2h3v-2z";
+      const TRAIN_SHAPE =
+        "M11 1h2v2h4a2 2 0 0 1 2 2v11a3 3 0 0 1-2 2.8L19 22h-2.6l-1.6-3H9.2l-1.6 3H5l2-3.2A3 3 0 0 1 5 16V5a2 2 0 0 1 2-2h4zM7 6v5h10V6zm1 7.5v2h2.5v-2zm5.5 0v2H16v-2z";
       /** What the host offers the view (MCP Apps), from its answer to ui/initialize. */
       let hostCapabilities = {};
       /** The last account of the board given to the model, so the same one is not sent twice. */
       let toldModel = "";
       const live = {
+        tool: "refresh_stop_board",
         args: undefined,
+        /** Grows with every page shown, so an answer for a page already left is dropped. */
+        turn: 0,
         since: 0,
         failures: 0,
         timer: 0,
@@ -656,6 +914,12 @@
       };
       /** The board on screen: the arguments that drew it, every line seen at the stop, and a failed change. */
       const controls = { args: undefined, allLines: [], failed: false, busy: false };
+      /**
+       * Pages the reader opened over the model's own result, the last one on top: a trip
+       * (`kind: "trip"`), or the board of another stop (`kind: "board"`, drawn from
+       * `lastResult`, which keeps the board under it to go back to).
+       */
+      const pages = [];
       /** Lists the reader opened with "Show all", kept open when the board updates. */
       const expandedLists = new Set();
 
@@ -751,6 +1015,33 @@
           scaleNow: "עכשיו",
           scaleHour: "שעה",
           noData: "אין נתונים.",
+          back: "חזרה",
+          backToBoard: "חזרה ללוח",
+          followTrip: "לעקוב אחרי הנסיעה",
+          yourStop: "התחנה שלך",
+          passedAt: (time) => `עבר כאן ב־${time}`,
+          leftAt: (time) => `יצא ב־${time}`,
+          leavesAt: (time) => `יוצא ב־${time}`,
+          here: { bus: "האוטובוס כאן", rail: "הרכבת כאן", light_rail: "הרכבת כאן" },
+          seenNow: "עודכן עכשיו",
+          seenMinuteAgo: "עודכן לפני דקה",
+          late: (minutes) => `מאחר ב־${minutes} דק׳`,
+          early: (minutes) => `מקדים ב־${minutes} דק׳`,
+          onTime: "בזמן",
+          lastSeen: (name) => `נראה לאחרונה ליד ${name}. מתעדכן כל 30 שניות.`,
+          tripState: {
+            not_started: ["עוד לא יצא", "הזמנים לפי הלוח, עד שהוא יוצא."],
+            running: ["אין מיקום עדכני לנסיעה הזו", "הזמנים לפי הלוח."],
+            finished: ["הנסיעה הסתיימה", ""],
+            cancelled: ["הנסיעה בוטלה", "אלה הזמנים שתוכננו."],
+          },
+          passedStops: (count) => (count === 1 ? "עברה תחנה אחת" : `עברו ${count} תחנות`),
+          moreStops: (count) => (count === 1 ? "עוד תחנה אחת" : `עוד ${count} תחנות`),
+          allStops: (count) => `כל התחנות (${count})`,
+          fewerStops: "פחות תחנות",
+          lastStop: "תחנה אחרונה",
+          tripFailed: "לא הצלחתי לטעון את הנסיעה.",
+          tryAgain: "לנסות שוב",
           cancelledView: "בוטל.",
           needsHost: "התצוגה הזו מוצגת ליד תשובה של כלי, באפליקציות שתומכות ב־MCP Apps.",
           modes: {
@@ -854,6 +1145,37 @@
           scaleNow: "now",
           scaleHour: "1 hour",
           noData: "No data.",
+          back: "Back",
+          backToBoard: "Back to the board",
+          followTrip: "Follow this trip",
+          yourStop: "Your stop",
+          passedAt: (time) => `Passed here at ${time}`,
+          leftAt: (time) => `Left at ${time}`,
+          leavesAt: (time) => `Leaves at ${time}`,
+          here: {
+            bus: "The bus is here",
+            rail: "The train is here",
+            light_rail: "The train is here",
+          },
+          seenNow: "updated just now",
+          seenMinuteAgo: "updated 1 min ago",
+          late: (minutes) => `${minutes} min late`,
+          early: (minutes) => `${minutes} min early`,
+          onTime: "On time",
+          lastSeen: (name) => `Last seen near ${name}. Updates every 30 seconds.`,
+          tripState: {
+            not_started: ["Hasn't left yet", "Times are from the timetable until it leaves."],
+            running: ["No recent position for this trip", "Times are from the timetable."],
+            finished: ["This trip has ended", ""],
+            cancelled: ["This trip is cancelled", "These are the times it was planned for."],
+          },
+          passedStops: (count) => (count === 1 ? "1 stop passed" : `${count} stops passed`),
+          moreStops: (count) => (count === 1 ? "1 more stop" : `${count} more stops`),
+          allStops: (count) => `All stops (${count})`,
+          fewerStops: "Fewer stops",
+          lastStop: "Last stop",
+          tripFailed: "Couldn't load the trip.",
+          tryAgain: "Try again",
           cancelledView: "Cancelled.",
           needsHost: "This view is shown next to a tool result, in apps that support MCP Apps.",
           modes: {
@@ -1228,7 +1550,41 @@
         cell.colSpan = 2;
         cell.append(strip(group, data));
         stripRow.append(cell);
+        // The run by its planned time here; one with no planned time, by the time it is expected.
+        opensTrip(body, {
+          args: {
+            line_ref: group.line_ref,
+            stop_code: data.stop?.stop_code,
+            time: first.planned ?? first.eta,
+          },
+          line: { ...group, to: group.destination, to_en: group.destination_en },
+          stop: data.stop,
+          time: first.planned ?? first.eta,
+          cancelled: first.cancelled === true,
+        });
         return body;
+      }
+
+      /** Make a board's row open its trip: the whole row for a finger, its destination for a keyboard. */
+      function opensTrip(row, trip) {
+        if (!canCallTools || !trip.args.line_ref || !trip.args.time) {
+          return;
+        }
+        row.classList.add("tap");
+        const button = el("button", "open-trip");
+        button.type = "button";
+        button.dataset.trip = `${trip.args.line_ref} ${trip.args.time}`;
+        const name = row.querySelector(".to strong");
+        button.append(...name.childNodes, sr(`. ${words.followTrip}`));
+        name.append(button);
+        const side = arrow(false);
+        side.classList.add("side");
+        row.querySelector(".time").append(side);
+        row.addEventListener("click", () => {
+          if (!controls.busy) {
+            void openTrip(trip);
+          }
+        });
       }
 
       /** The board's header: the stop, its code and where to. What it shows is said under it. */
@@ -1566,7 +1922,7 @@
         if (later.length) {
           parts.push(el("p", "later-title", words.laterByTimetable));
           const table = board(words.planned, [words.line, words.to, words.departs], false);
-          table.createTBody().append(...later.map(plannedRow));
+          table.createTBody().append(...later.map((trip) => plannedRow(trip, data)));
           parts.push(table);
         }
         const source = String(data.source ?? "").split(" (")[0];
@@ -1578,7 +1934,7 @@
       }
 
       /** One planned departure: line, destination, time and platform. */
-      function plannedRow(departure) {
+      function plannedRow(departure, data) {
         const row = el("tr", `plain ${stock(departure.mode)}`);
         row.append(stub(departure));
         const to = el("td", "to");
@@ -1603,6 +1959,18 @@
           time.append(el("span", "state", `${words.platform} ${departure.platform}`));
         }
         row.append(time);
+        const day = departure.date ?? data.date;
+        opensTrip(row, {
+          args: defined({
+            line_ref: departure.line_ref,
+            stop_code: data.stop?.stop_code,
+            time: departure.time,
+            date: departure.next_day && day ? dayAfter(day, 1) : day,
+          }),
+          line: departure,
+          stop: data.stop,
+          time: departure.time,
+        });
         return row;
       }
 
@@ -1619,12 +1987,496 @@
           return parts;
         }
         const table = board(words.planned, [words.line, words.to, words.departs], false);
-        table.createTBody().append(...data.departures.map(plannedRow));
+        table
+          .createTBody()
+          .append(...data.departures.map((departure) => plannedRow(departure, data)));
         parts.push(collapsible(table, "tr.plain", ROW_LIMIT));
         const total = data.count ?? data.departures.length;
         if (total > data.departures.length && !data.trips) {
           parts.push(el("p", "note", words.shown(data.departures.length, total)));
         }
+        return parts;
+      }
+
+      /** A plain button that does one thing in the view. */
+      function plainButton({ className, label, onClick }) {
+        const button = el("button", className, label);
+        button.type = "button";
+        button.addEventListener("click", onClick);
+        return button;
+      }
+
+      /** A small filled picture of a vehicle: a bus, or a train. */
+      function wagon(mode) {
+        const node = el("span", "wagon");
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("fill", "currentColor");
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", stock(mode) === "bus" ? BUS_SHAPE : TRAIN_SHAPE);
+        svg.append(path);
+        node.append(svg);
+        return node;
+      }
+
+      /** The page on top, or undefined when the model's own result shows. */
+      function topPage() {
+        return pages.at(-1);
+      }
+
+      /** The way back to what is under a page. */
+      function backButton() {
+        const under = pages.at(-2);
+        const button = plainButton({ className: "link back", onClick: goBack });
+        const side = arrow(true);
+        side.classList.add("side");
+        button.append(side, under?.kind === "trip" ? words.back : words.backToBoard);
+        return button;
+      }
+
+      /** Close the page on top and bring what was under it up to date. */
+      function goBack() {
+        const page = pages.pop();
+        if (page.under) {
+          lastResult = page.under.result;
+          controls.args = argsOf(resultData(lastResult));
+          controls.allLines = page.under.allLines;
+          controls.failed = false;
+        }
+        startLive();
+        render(lastResult, true);
+        window.scrollTo(0, page.scroll);
+        const opener = [...app.querySelectorAll("[data-trip]")].find(
+          (button) => button.dataset.trip === page.opener,
+        );
+        opener?.focus({ preventScroll: true });
+        if (live.args) {
+          void refresh();
+        }
+      }
+
+      /** Put the keyboard and screen reader on the title of what is shown. */
+      function focusTitle() {
+        const heading = app.querySelector("h1");
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus({ preventScroll: true });
+        }
+      }
+
+      /** A page just opened: its top in sight, and the focus on its title. */
+      function showTop() {
+        focusTitle();
+        window.scrollTo(0, 0);
+      }
+
+      /** Open a row's trip over the board: at once with what the board knows, then with its stops. */
+      async function openTrip({ args, line, stop, time, cancelled }) {
+        const page = {
+          kind: "trip",
+          args,
+          line,
+          stop,
+          time,
+          cancelled,
+          opener: `${args.line_ref} ${args.time}`,
+          scroll: window.scrollY,
+          open: new Set(),
+        };
+        pages.push(page);
+        await loadTrip(page);
+      }
+
+      /** Ask for a trip page's stops, or for them again after a failure. */
+      async function loadTrip(page) {
+        page.failed = false;
+        startLive();
+        render(lastResult, true);
+        showTop();
+        status.textContent = words.loading;
+        try {
+          const data = resultData(await callTool("refresh_trip", page.args));
+          if (!Array.isArray(data?.stops)) {
+            throw new Error("load failed");
+          }
+          keepTrip(page, data);
+        } catch {
+          page.failed = true;
+        }
+        status.textContent = "";
+        if (topPage() === page) {
+          startLive();
+          render(lastResult, true);
+        }
+      }
+
+      /** Keep a trip's fresh data, and ask from now on for exactly that run: by its start, not a stop's time. */
+      function keepTrip(page, data) {
+        // The server has the timetable, not the cancellation the board showed: only planned times then.
+        page.data = page.cancelled
+          ? {
+              ...data,
+              trust: "planned",
+              stops: data.stops.map(({ expected: _expected, passed: _passed, ...stop }) => stop),
+            }
+          : data;
+        page.args = defined({
+          line_ref: data.line?.line_ref ?? page.args.line_ref,
+          time: data.departs,
+          date: data.date,
+        });
+      }
+
+      /** Open the board of a stop of a trip; the reader's own stop is the board already under it. */
+      async function openStop(code) {
+        const page = topPage();
+        if (controls.busy) {
+          return;
+        }
+        if (page.stop?.stop_code === code) {
+          goBack();
+          return;
+        }
+        controls.busy = true;
+        app.setAttribute("aria-busy", "true");
+        status.textContent = words.loading;
+        try {
+          const result = await callTool(
+            "refresh_stop_board",
+            defined({ stop_code: code, language: controls.args?.language }),
+          );
+          if (!result || result.isError || !argsOf(resultData(result))) {
+            throw new Error("load failed");
+          }
+          if (topPage() === page) {
+            pages.push({
+              kind: "board",
+              scroll: window.scrollY,
+              under: { result: lastResult, allLines: controls.allLines },
+            });
+            controls.allLines = [];
+            render(result, false, true);
+            showTop();
+          }
+        } catch {
+          page.stopFailed = true;
+          render(lastResult, true);
+          page.stopFailed = false;
+        } finally {
+          controls.busy = false;
+          app.removeAttribute("aria-busy");
+          status.textContent = "";
+        }
+      }
+
+      /** How late or early a vehicle runs, in words. */
+      function lateWords(minutes) {
+        if (minutes > 0) {
+          return words.late(minutes);
+        }
+        return minutes < 0 ? words.early(-minutes) : words.onTime;
+      }
+
+      /** How long ago a vehicle reported, in words. */
+      function seenWords(seconds) {
+        const minutes = Math.floor((seconds ?? 0) / 60);
+        if (minutes < 1) {
+          return words.seenNow;
+        }
+        return minutes === 1 ? words.seenMinuteAgo : words.updated(minutes);
+      }
+
+      /** What the page needs to know of a run beyond its data: where the vehicle was, and how fresh that is. */
+      function runOf(page) {
+        const data = page.data;
+        const seen = page.cancelled ? undefined : data.last_seen;
+        const seq = (seen?.at_stop ?? seen?.after_stop)?.seq;
+        const index = data.stops.findIndex((stop) => stop.seq === seq);
+        const known = data.state !== "finished" && index >= 0;
+        return {
+          data,
+          mode: data.line?.mode,
+          seen: known ? seen : undefined,
+          seenAt: known ? index : -1,
+          // Without a recent position the times are the timetable's, in black.
+          kind:
+            data.trust === "estimated"
+              ? freshness({ trust: "estimated", data_age_seconds: data.data_age_seconds }, data)
+                  .kind
+              : "planned",
+          mine: yourStopOf(page),
+        };
+      }
+
+      /** Index of the reader's stop on a run; a line that comes back to a stop has it twice, so by its time too. */
+      function yourStopOf(page) {
+        const stops = page.data.stops;
+        const code = page.stop?.stop_code;
+        const exact = stops.findIndex(
+          (stop) => stop.stop_code === code && stop.planned === page.time,
+        );
+        return exact >= 0 ? exact : stops.findIndex((stop) => stop.stop_code === code);
+      }
+
+      /** When a run is at a stop: the time, and the planned one struck through when it moved. */
+      function timeAtStop(stop, run) {
+        const time = stop.expected ?? stop.planned;
+        const node = el("span", `at ${stop.expected ? run.kind : ""}`);
+        const moved = Math.abs(((minutesOf(time) - minutesOf(stop.planned) + 2160) % 1440) - 720);
+        if (moved > 2 || (moved > 0 && run.mode === "rail")) {
+          node.append(
+            sr(`${words.scheduledFor} `),
+            el("s", "", stop.planned),
+            sr(` ${words.expectedAt} `),
+          );
+        }
+        node.append(el("time", "", time));
+        return node;
+      }
+
+      /** The reader's stop over the run's stops: how long until the vehicle is there. */
+      function yourStop(run) {
+        const stop = run.data.stops[run.mine];
+        if (!stop) {
+          return [];
+        }
+        const box = el("div", "mine");
+        const text = el("div");
+        text.append(el("p", "your", words.yourStop), el("strong", "", stopName(stop)));
+        const time = el("p", `when ${stop.expected ? run.kind : ""}`);
+        const now = nowOf(run.data);
+        const left = minutesBetween(clockText(now.minutes ?? 0), stop.expected ?? stop.planned);
+        if (stop.passed) {
+          time.append(words.passedAt(stop.planned));
+        } else {
+          // Minutes only for a trip of the coming hour: a planned one may be of another day.
+          if (run.data.date === now.date && left <= 60) {
+            time.append(el("b", "", left === 0 ? words.now : left));
+            if (left > 0) {
+              time.append(` ${words.inMinutes}`);
+            }
+          }
+          time.append(timeAtStop(stop, run));
+        }
+        box.append(text, time);
+        return [box];
+      }
+
+      /** What a trip's times rest on, over its stops. */
+      function tripStatus(run, cancelled) {
+        const node = el("div", "status");
+        const text = el("p");
+        if (run.data.trust === "estimated" && run.seen) {
+          const place = run.seen.at_stop ?? run.seen.after_stop;
+          text.append(
+            el("b", run.kind, lateWords(run.data.delay_minutes ?? 0)),
+            ". ",
+            words.lastSeen(stopName(place)),
+          );
+        } else {
+          const [lead, rest] = words.tripState[cancelled ? "cancelled" : run.data.state];
+          text.append(el("b", "planned", lead), ". ", rest);
+        }
+        node.append(text);
+        return node;
+      }
+
+      /** A row on the standing strip: its mark, then what it says. */
+      function runRow({ mark: shape, className, content }) {
+        const item = el("li", className);
+        const bar = el("span", "bar");
+        bar.append(shape);
+        item.append(bar, ...content);
+        return item;
+      }
+
+      /** One stop of a run; tapping it opens that stop's board. */
+      function runStop({ stop, index, run }) {
+        const isMine = index === run.mine;
+        const isLast = index === run.data.stops.length - 1;
+        const name = plainButton({
+          className: "name",
+          onClick: () => void openStop(stop.stop_code),
+        });
+        if (isMine || isLast) {
+          name.append(el("small", "", isMine ? words.yourStop : words.lastStop));
+        }
+        const text = el("span", "", stopName(stop));
+        text.dir = "auto";
+        name.append(text);
+        const notes = [
+          stop.platform ? `${words.platform} ${stop.platform}` : "",
+          stop.drop_off_only ? words.dropOff : "",
+          stop.boarding_only ? words.boarding : "",
+          stop.next_day ? words.nextDay : "",
+        ].filter(Boolean);
+        if (notes.length) {
+          name.append(el("small", "", notes.join(" · ")));
+        }
+        return runRow({
+          mark: el("i", index <= run.seenAt ? "hole" : "ahead"),
+          className: [stop.passed ? "gone" : "", isMine ? "yours" : ""].filter(Boolean).join(" "),
+          content: [name, stop.passed ? el("span", "was", stop.planned) : timeAtStop(stop, run)],
+        });
+      }
+
+      /** Where the vehicle was when it last reported, between the stops. */
+      function vehicleRow(run) {
+        const kind = freshness(
+          { trust: "estimated", data_age_seconds: run.seen.data_age_seconds },
+          run.data,
+        ).kind;
+        const text = el("span", "here");
+        text.append(
+          el("b", "", words.here[run.mode] ?? words.here.bus),
+          el(
+            "small",
+            kind,
+            `${lateWords(run.seen.delay_minutes ?? 0)}, ${seenWords(run.seen.data_age_seconds)}`,
+          ),
+        );
+        return runRow({ mark: wagon(run.mode), className: "", content: [text] });
+      }
+
+      /** Stops folded into one row that opens them. */
+      function foldedRow({ label, onClick }) {
+        return runRow({
+          mark: el("i", "folded"),
+          className: "",
+          content: [plainButton({ className: "link under", label, onClick })],
+        });
+      }
+
+      /**
+       * Which stops of a run to fold: the ones long passed, and the ones far
+       * past the reader's stop (or past the next ones, without it).
+       */
+      function foldsOf(run, open) {
+        const stops = run.data.stops;
+        const last = stops.length - 1;
+        const next = stops.findIndex((stop) => !stop.passed);
+        const ahead = Math.max(run.seenAt + 1, next < 0 ? 0 : next);
+        const until = Math.min(last, (run.mine >= ahead ? run.mine : ahead + 2) + 2);
+        const finished = run.data.state === "finished";
+        const before =
+          finished || open.has("before") ? 0 : Math.max(0, run.seen ? run.seenAt : ahead - 1);
+        return {
+          // Folding a single stop saves nothing.
+          before: before > 1 ? before : 0,
+          after: finished || open.has("after") || last - until <= 2 ? last : until,
+        };
+      }
+
+      /** A run's stops, standing on its strip, with the vehicle where it was last seen. */
+      function runList(run, page) {
+        const list = el("ol", `run ${stock(run.mode)}`);
+        const stops = run.data.stops;
+        const last = stops.length - 1;
+        const folds = foldsOf(run, page.open);
+        const openFold = (name) => () => {
+          page.open.add(name);
+          render(lastResult, true);
+        };
+        if (folds.before) {
+          const label = run.seen ? words.passedStops(folds.before) : words.moreStops(folds.before);
+          list.append(foldedRow({ label, onClick: openFold("before") }));
+        }
+        stops.forEach((stop, index) => {
+          if (index === folds.after + 1 && index < last) {
+            const label = words.moreStops(last - folds.after - 1);
+            list.append(foldedRow({ label, onClick: openFold("after") }));
+          }
+          if (index >= folds.before && (index <= folds.after || index === last)) {
+            list.append(runStop({ stop, index, run }));
+          }
+          if (run.seen && index === run.seenAt) {
+            list.append(vehicleRow(run));
+          }
+        });
+        return list;
+      }
+
+      /** The shape of a page whose answer has not come yet. */
+      function coming() {
+        const node = el("div", "coming");
+        node.append(el("p", "note", words.loading));
+        for (let row = 0; row < 5; row += 1) {
+          node.append(el("i"));
+        }
+        return node;
+      }
+
+      /** Where a line goes, short enough for a title: without the city, and without "drop-off only" in the stop's name. */
+      function shortPlace(name) {
+        return name
+          .replace(/,[^,]*$/, "")
+          .replace(/\s*\/\s*(הורדה|Disembark|Drop-?off|Alight)$/i, "");
+      }
+
+      /** The trip page: one run of a line, stop by stop, over the board it was opened from. */
+      function tripPage(page) {
+        const { data } = page;
+        const line = data?.line ?? page.line;
+        const head = el("div", `trip-head ${stock(line.mode)}`);
+        const number = String(line.line_number ?? "");
+        const badge = el("span", `stub${number.length > 3 ? " long" : ""}`);
+        badge.append(sr(`${words.modes[line.mode] ?? words.modes.bus}, ${words.line} `), number);
+        const title = el("h1", "", shortPlace(local(line.to, line.to_en)));
+        title.dir = "auto";
+        const text = el("div");
+        const left =
+          data && (data.state !== "not_started" && !page.cancelled ? words.leftAt : words.leavesAt);
+        text.append(
+          title,
+          el(
+            "p",
+            "",
+            [operatorName(line.operator), left ? left(data.departs) : ""]
+              .filter(Boolean)
+              .join(" · "),
+          ),
+        );
+        head.append(badge, text);
+        const parts = [backButton(), head];
+        if (page.failed && !data) {
+          const box = el("div", "nothing");
+          const actions = el("div", "actions");
+          actions.append(
+            plainButton({
+              className: "more",
+              label: words.tryAgain,
+              onClick: () => void loadTrip(page),
+            }),
+          );
+          box.append(el("p", "why", words.tripFailed), actions);
+          return [...parts, box];
+        }
+        if (!data) {
+          return [...parts, coming()];
+        }
+        const run = runOf(page);
+        parts.push(...yourStop(run), tripStatus(run, page.cancelled), runList(run, page));
+        const folds = foldsOf(run, new Set());
+        if (folds.before || folds.after < data.stops.length - 1) {
+          const all = page.open.has("before") && page.open.has("after");
+          const actions = el("div", "actions");
+          actions.append(
+            plainButton({
+              className: "more",
+              label: all ? words.fewerStops : words.allStops(data.stops.length),
+              onClick: () => {
+                page.open = new Set(all ? [] : ["before", "after"]);
+                render(lastResult, true);
+              },
+            }),
+          );
+          parts.push(actions);
+        }
+        if (page.stopFailed) {
+          parts.push(el("p", "note", words.loadFailed));
+        }
+        parts.push(...liveStatus());
         return parts;
       }
 
@@ -1885,10 +2737,29 @@
         return parts;
       }
 
-      /** Start keeping a newly shown live board up to date (nothing for other results). */
-      function startLive(data) {
+      /** Whether a trip can still change: it is on its way, or leaves within the hour. */
+      function isMoving(data) {
+        const now = nowOf(data);
+        return (
+          data.state === "running" ||
+          (data.state === "not_started" &&
+            data.date === now.date &&
+            minutesOf(data.departs) - (now.minutes ?? 0) <= 60)
+        );
+      }
+
+      /** Start keeping what is on top up to date: a live board or a trip (nothing for other results). */
+      function startLive() {
         clearTimeout(live.timer);
-        live.args = boardArgs(data);
+        const page = topPage();
+        live.turn += 1;
+        if (page?.kind === "trip") {
+          live.tool = "refresh_trip";
+          live.args = page.data && !page.cancelled && isMoving(page.data) ? page.args : undefined;
+        } else {
+          live.tool = "refresh_stop_board";
+          live.args = boardArgs(resultData(lastResult));
+        }
         live.since = Date.now();
         live.failures = 0;
         live.paused = false;
@@ -1920,14 +2791,34 @@
           return;
         }
         live.waiting = false;
+        const { turn, tool, args } = live;
+        const page = topPage();
         try {
-          const result = await callTool("refresh_stop_board", live.args);
-          if (!result || result.isError || !boardArgs(resultData(result))) {
+          const result = await callTool(tool, args);
+          if (turn !== live.turn) {
+            return;
+          }
+          const data = resultData(result);
+          const isTrip = page?.kind === "trip";
+          if (
+            !result ||
+            result.isError ||
+            !(isTrip ? Array.isArray(data?.stops) : boardArgs(data))
+          ) {
             throw new Error("refresh failed");
           }
           live.failures = 0;
-          render(result, true);
+          if (isTrip) {
+            keepTrip(page, data);
+            if (!isMoving(data)) {
+              live.args = undefined;
+            }
+          }
+          render(isTrip ? lastResult : result, true);
         } catch {
+          if (turn !== live.turn) {
+            return;
+          }
           live.failures += 1;
           render(lastResult, true);
         }
@@ -2160,6 +3051,38 @@
         }
       }
 
+      /** The trip on screen, in words the model reads (English, whatever the view's language). */
+      function tripSummary(data) {
+        const name = (place) => `${place.name_en ?? place.name} (stop ${place.stop_code})`;
+        const line = data.line ?? {};
+        const next = data.next_stop;
+        const place = data.last_seen?.at_stop ?? data.last_seen?.after_stop;
+        const seen =
+          data.trust === "estimated" && place
+            ? ` It was last seen near ${name(place)}, ${data.delay_minutes ?? 0} minutes behind its timetable.`
+            : " Its times are from the timetable, with no recent position.";
+        const ahead = next
+          ? ` Next stop: ${name(next)} at ${next.expected ?? next.planned}.`
+          : " It has made its last stop.";
+        const text = `The user opened one trip in the view: line ${line.line_number} to ${line.to_en ?? line.to}, line_ref ${line.line_ref}, which leaves its first stop at ${data.departs} on ${data.date} (${data.state}).${seen}${ahead} This is what the user is looking at now, in place of the stop board. For its stops, call get_trip with the same line_ref, time and date.`;
+        return {
+          text,
+          board: defined({
+            trip: line.line_ref,
+            time: data.departs,
+            date: data.date,
+            state: data.state,
+            trust: data.trust,
+            delay_minutes: data.delay_minutes,
+          }),
+        };
+      }
+
+      /** What is on screen, in words the model reads: a trip, or a stop's board. */
+      function screenSummary(data) {
+        return Array.isArray(data?.stops) && data.departs ? tripSummary(data) : boardSummary(data);
+      }
+
       /** A stop board's place, filters and rows, in words the model reads (English, whatever the view's language). */
       function boardSummary(data) {
         if (
@@ -2235,7 +3158,7 @@
        * ui/update-model-context; the Apps SDK's widget state).
        */
       function tellModel(data, changed) {
-        const summary = boardSummary(data);
+        const summary = screenSummary(data);
         if (!summary || summary.text === toldModel) {
           return;
         }
@@ -2264,13 +3187,19 @@
         lastResult = result;
         const data = resultData(result);
         const focused = document.activeElement?.closest?.("button");
+        const onTitle = document.activeElement?.matches?.("#app h1");
         // A loading button's own label and class, not "Loading…".
         const focusedLabel = focused?.dataset.label ?? focused?.textContent;
         const focusedClass = focused?.className.replace(/\s*\bloading\b/, "");
         if (!again) {
+          // A new result from the model closes the pages opened over the last one.
+          if (!fromControls) {
+            pages.length = 0;
+          }
           updateControls(data, fromControls);
-          startLive(data);
+          startLive();
         }
+        const page = topPage();
         // A redraw (every 30 s on a live board) keeps the chips where the reader scrolled them.
         const chipsScroll = app.querySelector(".chips")?.scrollLeft;
         app.replaceChildren();
@@ -2278,14 +3207,17 @@
         if (data?.view_language) {
           setLanguage(data.view_language);
         }
-        if (result?.isError || !data || data.error) {
+        if (page?.kind === "trip") {
+          app.append(...tripPage(page));
+          tellModel(page.data, true);
+        } else if (result?.isError || !data || data.error) {
           const text =
             (result?.content ?? []).map((block) => block.text ?? "").join("\n") ||
             data?.error ||
             words.noData;
           app.append(el("p", "empty", text));
         } else {
-          app.append(...renderData(data));
+          app.append(...(page ? [backButton()] : []), ...renderData(data));
           // A redraw from the model's own result tells it nothing new.
           tellModel(data, again || fromControls);
           document.title = app.querySelector("h1")?.textContent || document.title;
@@ -2293,6 +3225,10 @@
           if (chips) {
             showChips({ row: chips, scrollLeft: fromControls ? undefined : chipsScroll });
           }
+        }
+        // A page's title keeps the focus it got when the page opened, while its stops come in.
+        if (onTitle) {
+          focusTitle();
         }
         // An update must not take the keyboard away from the button the reader was on.
         if (focused) {

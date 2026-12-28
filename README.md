@@ -35,7 +35,9 @@ Examples of what an agent can now answer:
 | `show_stop_view`          | Shows a stop's live or planned timetable as a view (MCP Apps / Codex), once, after the text answer to a timetable question. A live board updates itself every 30 s for 15 min; its colours show how sure each time is, and chips pick a line | Same as arrivals / schedule, plus `trips` (the next N departures instead of a time window) |
 | `show_line_map`           | Shows a line's stops on a map. Only when the user asks to see it                                                                                                                                                                             | GTFS                                                                                       |
 
-The view refreshes and redraws itself through `refresh_stop_board`, a tool only the view may call (MCP Apps visibility `app`), so hosts don't offer it to the model.
+Tapping a row of the board opens that trip in the view: its stops, where the vehicle was last seen and when it reaches the reader's stop. Tapping a stop there opens that stop's board.
+
+The view refreshes and redraws itself through `refresh_stop_board` and `refresh_trip`, tools only the view may call (MCP Apps visibility `app`), so hosts don't offer them to the model. Each asks for what is on screen only.
 
 Also provided: resource `israel-transit://data-sources` (what the data is and where it comes from), prompts `when-is-my-bus` and `plan-trip`, and an agent skill, [`skills/israel-transit/SKILL.md`](skills/israel-transit/SKILL.md), that teaches assistants to use the tools.
 
@@ -284,7 +286,7 @@ bun run evals     # by hand only: asks a model 42 rider questions through the to
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pass           | Code checks and Judge both pass                                                                                                              |
 | Code checks    | All the code checks below except Times grounded                                                                                              |
-| Right tools    | The tools the question needs, none it shouldn't call, never `refresh_stop_board`                                                             |
+| Right tools    | The tools the question needs, none it shouldn't call, never `refresh_stop_board` or `refresh_trip`                                           |
 | Right args     | For example `to_stop: "28627"` when the rider asked about stop 28627                                                                         |
 | Board once     | The stop board at most once, and last after a timetable answer                                                                               |
 | Language       | The answer is in the rider's language                                                                                                        |

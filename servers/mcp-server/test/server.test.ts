@@ -43,7 +43,7 @@ afterAll(async () => {
 
 test("server lists every tool with an arktype-generated JSON Schema", async () => {
   const { tools } = await client.listTools();
-  expect(tools).toHaveLength(16);
+  expect(tools).toHaveLength(17);
   const arrivals = tools.find((tool) => tool.name === "get_stop_arrivals");
   expect(arrivals?.inputSchema).toMatchObject({
     type: "object",
@@ -136,15 +136,16 @@ test("server shows the view only through the show_* tools, never from a data too
   });
 });
 
-test("server offers the board's refresh to the view only, never to the model", async () => {
+test("server offers the view's own refreshes to the view only, never to the model", async () => {
   const { tools } = await client.listTools();
   const appOnly = tools.filter(({ _meta: meta }) =>
     JSON.stringify({ ui: meta?.ui }).includes('"app"'),
   );
   expect(appOnly.map(({ name, _meta: meta }) => ({ name, meta }))).toEqual([
     { name: "refresh_stop_board", meta: { ui: { visibility: ["app"] } } },
+    { name: "refresh_trip", meta: { ui: { visibility: ["app"] } } },
   ]);
-  expect(appOnly[0]?.description).toContain("Do not call it");
+  expect(appOnly.filter((tool) => !tool.description?.includes("Do not call it"))).toEqual([]);
 });
 
 test.each(["get_stop_arrivals", "get_stop_schedule"])(

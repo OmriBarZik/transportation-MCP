@@ -138,6 +138,8 @@ export type FormatRunProps = {
 export type FormatLastSeenProps = {
   seen: LastSeen | undefined;
   vehicle: StrideVehicleLocation | undefined;
+  /** The run's planned calls and the stop of each, in the same order. */
+  calls: StopCall[];
   stops: (Stop | undefined)[];
   now: Date;
 };
@@ -153,6 +155,8 @@ export type LineVehicle = {
   position: StrideVehicleLocation;
   recordedAt: Date;
   start?: Date;
+  /** The run's planned calls and the stop of each; empty when the run is not known. */
+  calls: StopCall[];
   stops: (Stop | undefined)[];
   seen?: LastSeen;
 };

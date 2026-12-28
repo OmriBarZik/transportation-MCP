@@ -22,6 +22,7 @@ import { getStopSchedule } from "../src/tools/get-stop-schedule.ts";
 import { showLineMap } from "../src/tools/show-line-map.ts";
 import { showStopView } from "../src/tools/show-stop-view.ts";
 import { refreshStopBoard } from "../src/tools/refresh-stop-board.ts";
+import { refreshTrip } from "../src/tools/refresh-trip.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
 import { buildZip } from "./fixtures/zip.ts";
 import type { RealtimeSource } from "../src/service.types.ts";
@@ -847,6 +848,18 @@ test.each<NoTripCase>([
   expect(errorMessage(await rejectionOf(service.getTrip(args)))).toMatch(message);
 });
 
+test("refresh_trip gives the view the same trip as get_trip, as data", async () => {
+  const args = { line_ref: "10933", stop_code: "21472", time: "08:30", date: "2026-12-20" };
+  setSystemTime(new Date("2026-12-19T12:00:00+02:00"));
+  try {
+    const refreshed = await refreshTrip.call({ service, args });
+    expect(refreshed.isError).toBeUndefined();
+    expect(refreshed.structuredContent).toEqual(await service.getTrip(args));
+  } finally {
+    setSystemTime();
+  }
+});
+
 test("get_trip carries the vehicle's delay on to the stops ahead", async () => {
   // Wednesday 16 Dec 2026, 08:36: the 08:00 bus was at Azrieli (planned 08:30) two minutes ago.
   setSystemTime(new Date("2026-12-16T08:36:00+02:00"));
@@ -865,7 +878,11 @@ test("get_trip carries the vehicle's delay on to the stops ahead", async () => {
       trust: "estimated",
       delay_minutes: 4,
       data_age_seconds: 120,
-      last_seen: { vehicle: "7654321", at_stop: { stop_code: "21472" }, recorded_at: "08:34" },
+      last_seen: {
+        vehicle: "7654321",
+        at_stop: { seq: 2, stop_code: "21472" },
+        recorded_at: "08:34",
+      },
       next_stop: { stop_code: "28627", planned: "08:50", expected: "08:54", minutes: 18 },
     });
     expect(rows(trip.stops).map((stop) => [stop.stop_code, stop.passed, stop.expected])).toEqual([
@@ -948,7 +965,7 @@ test("get_line_vehicles says which run each vehicle is on, where on it and how l
     expect(vehicles[0]).toMatchObject({
       trip_scheduled_start: "08:00",
       trip_date: "2026-12-16",
-      after_stop: { stop_code: "21472" },
+      after_stop: { seq: 2, stop_code: "21472" },
       delay_minutes: 2,
       age_minutes: 0,
     });
