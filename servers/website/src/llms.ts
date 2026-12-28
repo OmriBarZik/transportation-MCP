@@ -16,6 +16,10 @@ export const LLMS_TOOLS: readonly (readonly [string, string])[] = [
     "live arrival times at a stop, all lines or one line, or only those going on to another stop (to_stop)",
   ],
   [
+    "get_nearby_departures",
+    "what leaves around a point in the next minutes, each line at its nearest stop, live",
+  ],
+  [
     "get_stop_schedule",
     "the planned timetable at a stop, for any date, optionally only trips going on to another stop (to_stop)",
   ],

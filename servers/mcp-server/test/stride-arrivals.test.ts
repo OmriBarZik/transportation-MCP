@@ -274,6 +274,18 @@ test("StrideArrivalsProvider reads a stop's positions once, then answers from th
   expect(strideCalls).toEqual({ routes: 1, locations: 1 });
 });
 
+test("StrideArrivalsProvider asks Stride only for the lines wanted", async () => {
+  const { provider, strideCalls } = makeProvider({ rows: [], now: NOW });
+  const other = await provider.getStopVisits({
+    stopCode: "C",
+    previewMinutes: 90,
+    lineRefs: ["200"],
+  });
+  expect([other.visits, strideCalls]).toEqual([[], { routes: 0, locations: 0 }]);
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 90, lineRefs: ["100"] });
+  expect(strideCalls).toEqual({ routes: 1, locations: 1 });
+});
+
 test("StrideArrivalsProvider ignores a position recorded after now (a vehicle's clock is off)", async () => {
   const rows = [
     location({

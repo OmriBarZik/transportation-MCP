@@ -51,7 +51,13 @@ export type StopMonitoringResult = {
   liveBehind?: LiveBehind;
 };
 
-export type GetStopVisitsProps = { stopCode: string; previewMinutes: number; lineRef?: string };
+export type GetStopVisitsProps = {
+  stopCode: string;
+  previewMinutes: number;
+  lineRef?: string;
+  /** The only lines wanted. Stride, which is read line by line, skips the rest; SIRI and curlbus return them all. */
+  lineRefs?: string[];
+};
 
 export type RealtimeProvider = {
   readonly name: string;

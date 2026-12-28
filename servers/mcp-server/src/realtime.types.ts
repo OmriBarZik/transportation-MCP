@@ -11,6 +11,11 @@ export type RealtimeServiceProps = {
 
 export type SelectProvidersProps = { config: Config; fallback?: RealtimeProvider };
 
-export type QueryProvidersProps = { stopCode: string; window: number };
+export type QueryProvidersProps = { stopCode: string; window: number; lineRefs?: string[] };
 
-export type GetStopVisitsProps = { stopCode: string; previewMinutes: number };
+export type GetStopVisitsProps = {
+  stopCode: string;
+  previewMinutes: number;
+  /** The only lines the caller wants: a source that reads line by line reads just these. */
+  lineRefs?: string[];
+};

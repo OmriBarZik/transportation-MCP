@@ -37,6 +37,7 @@ const CALLS: ToolCall[] = [
   { name: "search_stops", args: { lat: 32.0745, lon: 34.7906, radius_m: 200, limit: 5 } },
   { name: "get_stop_arrivals", args: { stop_code: "21472", line: "347" } },
   { name: "get_stop_arrivals", args: { stop_code: "21472", max_minutes: 15, limit_per_line: 2 } },
+  { name: "get_nearby_departures", args: { lat: 32.0745, lon: 34.7906, radius_m: 200, limit: 5 } },
   { name: "get_stop_schedule", args: { stop_code: "21472", line: "347", hours: 3 } },
   { name: "get_stop_lines", args: { stop_code: "21472" } },
   { name: "search_lines", args: { line_number: "347", text: "רעננה" } },

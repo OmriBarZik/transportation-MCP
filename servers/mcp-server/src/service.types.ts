@@ -9,6 +9,7 @@ import type { ServiceAlertsClient } from "./sources/service-alerts.ts";
 import type { Stop, Route } from "./sources/gtfs-static.types.ts";
 import type { StopCall } from "./sources/gtfs-timetable.types.ts";
 import type { StopVisit } from "./sources/realtime.types.ts";
+import type { NearbyStop } from "./nearby.types.ts";
 import type { StrideVehicleLocation } from "./sources/stride.types.ts";
 import type { LastSeen, RunProgress, VehicleSource } from "./trip.types.ts";
 
@@ -55,6 +56,24 @@ export type GetStopArrivalsProps = {
   max_minutes?: number;
   limit_per_line?: number;
 };
+
+export type GetNearbyDeparturesProps = {
+  lat: number;
+  lon: number;
+  radius_m?: number;
+  max_minutes?: number;
+  limit?: number;
+};
+
+export type NearbyStopsProps = {
+  lat: number;
+  lon: number;
+  radiusMeters: number;
+  maxMinutes: number;
+  now: Date;
+};
+
+export type ArrivalsNearProps = { near: NearbyStop; maxMinutes: number };
 
 export type GetStopScheduleProps = {
   stop_code: string;
@@ -170,7 +189,11 @@ export type NoServiceNoteProps = { date: string; span: string };
 
 export type EnglishPlaceProps = { name?: string; city?: string };
 
-export type FetchStopVisitsProps = { stopCode: string; maxMinutes: number };
+export type FetchStopVisitsProps = {
+  stopCode: string;
+  maxMinutes: number;
+  lineRefs?: Set<string>;
+};
 
 export type PlannedTrainTimesProps = { stop: Stop | undefined; visits: StopVisit[] };
 

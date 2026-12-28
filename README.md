@@ -11,6 +11,7 @@ Examples of what an agent can now answer:
 - "Which train leaves Tel Aviv Center for Jerusalem next?" → `get_stop_arrivals {stop_code: "17038"}`
 - "Does line 480 pass through stop X before Y? How long is the ride?" → `search_lines` → `get_line_stops`
 - "What's the timetable of line 1 tomorrow?" → `get_line_schedule`
+- "What leaves near me in the next 15 minutes?" → `get_nearby_departures {lat, lon}`
 - "Where is the 07:42 train, and when does it get to Haifa?" → `get_stop_schedule` (its `line_ref`) → `get_trip`
 
 ## Tools
@@ -20,6 +21,7 @@ Examples of what an agent can now answer:
 | `search_stops`            | Stops and stations by name (HE/EN), street, city, or lat/lon radius                                                                                                                                                                          | MOT GTFS (local index)                                                                     |
 | `get_stop`                | Stop details, nearby stops (e.g. the stop across the street), lines serving it                                                                                                                                                               | GTFS                                                                                       |
 | `get_stop_arrivals`       | **Live ETAs** at a stop, grouped by line: minutes, ETA, vehicle id, GPS position, how far to trust each one (`trust`, `data_age_seconds`); filter by line or by `to_stop` (only what goes on there, with the time it gets there)             | **SIRI-SM** (MOT direct or curlbus)                                                        |
+| `get_nearby_departures`   | What leaves around a point in the next minutes: each line and direction once, at its nearest stop, with its next live arrivals and `trust`                                                                                                   | Same as arrivals                                                                           |
 | `get_stop_schedule`       | Planned departures at a stop for any date/time window; `to_stop` keeps the trips that go on there                                                                                                                                            | GTFS                                                                                       |
 | `get_stop_lines`          | All lines at a stop on a date with first/last times and trip count                                                                                                                                                                           | GTFS                                                                                       |
 | `search_lines`            | Lines by number / operator / origin-destination text / mode                                                                                                                                                                                  | GTFS (local index)                                                                         |
@@ -271,12 +273,12 @@ bun fmt           # format everything (TS, JSON, YAML, Markdown)
 bun run build     # one executable per server in dist/ (the MCP server's options: servers/mcp-server/scripts/build.ts)
 bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
 bun run smoke     # live end-to-end test: starts both servers and calls every tool over HTTP
-bun run evals     # by hand only: asks a model 40 rider questions through the tools and scores the runs (see below)
+bun run evals     # by hand only: asks a model 42 rider questions through the tools and scores the runs (see below)
 ```
 
 ### Evals (by hand, never in CI)
 
-`servers/mcp-server/scripts/evals.ts` asks Claude 40 rider questions through the MCP server's tools: 6 real questions as they were asked, typos included (a stated public place stands in for a home or workplace), and 34 written in Hebrew and English pairs. It scores each run with code checks and a model judge, each reported on its own:
+`servers/mcp-server/scripts/evals.ts` asks Claude 42 rider questions through the MCP server's tools: 6 real questions as they were asked, typos included (a stated public place stands in for a home or workplace), and 36 written in Hebrew and English pairs. It scores each run with code checks and a model judge, each reported on its own:
 
 | Check          | What it asks                                                                                                                                 |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -308,7 +310,7 @@ Each attempt writes a row to `.claude/hillclimb/transit-tools/<variant>/results.
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-bun run evals                                                   # baseline: 40 cases × 2 reps against http://127.0.0.1:3000/mcp
+bun run evals                                                   # baseline: 42 cases × 2 reps against http://127.0.0.1:3000/mcp
 bun --filter israel-transit-mcp evals -- --variant v1 --skill   # the same with the agent skill, to compare
 # other flags: --url, --model (default claude-opus-5-6), --effort (default medium), --reps, --concurrency (default 3),
 #              --timeout-s (per attempt, default 300), --max-turns, --only <id,id>, --dry-run (calls no model),
@@ -317,7 +319,7 @@ bun --filter israel-transit-mcp evals -- --calibrate-judge      # check the judg
 node <claude-api skill>/shared/evals/report/build-report-lite.mjs .claude/hillclimb/transit-tools/   # report.html
 ```
 
-With 40 cases × 2 reps, the pass rate is accurate to about ±11 points (95%). A smaller difference between two variants isn't a real difference. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
+With 42 cases × 2 reps, the pass rate is accurate to about ±11 points (95%). A smaller difference between two variants isn't a real difference. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
 
 ## Scope / non-goals
 
