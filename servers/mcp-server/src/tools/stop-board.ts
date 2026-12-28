@@ -162,7 +162,7 @@ async function plannedBoard({ service, args }: StopBoardProps): Promise<JsonObje
   };
 }
 
-/** The live board; with `trips`, planned trips after its arrivals; when empty, the next departure. */
+/** The live board; with `trips`, planned trips after its arrivals; when empty, the next planned departure from now. */
 async function liveBoard({ service, args }: StopBoardProps): Promise<JsonObject> {
   const data = await service.getStopArrivals({
     stop_code: args.stop_code,
@@ -178,9 +178,12 @@ async function liveBoard({ service, args }: StopBoardProps): Promise<JsonObject>
   if (arrivalCount(data) || later.length) {
     return board;
   }
-  const minutes = typeof data.window_minutes === "number" ? data.window_minutes : 60;
-  const after = new Date(now.getTime() + minutes * 60_000);
-  return { ...board, next_departure: (await nextDeparture({ service, args, after })) ?? null };
+  // From now, not from the hour's end: a live board can be empty for want of
+  // live data while the timetable still has trips in that hour.
+  return {
+    ...board,
+    next_departure: (await nextDeparture({ service, args, after: now })) ?? null,
+  };
 }
 
 /**

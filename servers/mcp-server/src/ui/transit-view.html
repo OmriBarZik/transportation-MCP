@@ -740,6 +740,7 @@
             `אין ${line ? `נסיעות בקו ${line}` : "נסיעות"}${toStop ? ` שמגיעות ל${toStop}` : ""} ${when}.`,
           nextTrip: (time, day) => `הנסיעה הבאה לפי הלוח: ${time}${day ? `, ${day}` : ""}.`,
           noneInDay: "גם ביממה הקרובה אין נסיעות כאלה.",
+          noLiveTimes: "אין כרגע זמנים בזמן אמת לנסיעות האלה.",
           showFrom: (time) => `להציג מ־${time}`,
           laterByTimetable: "אחר כך, לפי הלוח",
           loading: "טוען…",
@@ -842,6 +843,7 @@
           nextTrip: (time, day) =>
             `The next one by the timetable: ${time}${day ? `, ${day}` : ""}.`,
           noneInDay: "None in the next 24 hours either.",
+          noLiveTimes: "No live times for these trips right now.",
           showFrom: (time) => `Show from ${time}`,
           laterByTimetable: "Later, by the timetable",
           loading: "Loading…",
@@ -1503,18 +1505,27 @@
           : isLive
             ? words.when.hour
             : words.when.range(data.from, data.to);
+        const next = data.next_departure;
+        // A live board can be empty while the timetable has a trip within its hour: then live times are what is missing.
+        const now = isLive ? nowOf(data) : undefined;
+        const untilNext =
+          now && next?.time && next.date === now.date
+            ? minutesOf(next.time) - (now.minutes ?? 0)
+            : undefined;
+        const inWindow = untilNext !== undefined && untilNext <= (data.window_minutes ?? 60);
         box.append(
           el(
             "p",
             "why",
-            words.noTrips({
-              line: data.filter?.line,
-              toStop: data.to_stop ? stopName(data.to_stop) : undefined,
-              when,
-            }),
+            inWindow
+              ? words.noLiveTimes
+              : words.noTrips({
+                  line: data.filter?.line,
+                  toStop: data.to_stop ? stopName(data.to_stop) : undefined,
+                  when,
+                }),
           ),
         );
-        const next = data.next_departure;
         const actions = el("div", "actions");
         if (next?.time) {
           const today = isLive ? nowOf(data).date : data.date;
