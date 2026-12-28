@@ -1,8 +1,7 @@
-import { distanceToSegment, haversine } from "../util/geo.ts";
 import { parseTimestamp, toIsraelHHMM } from "../util/time.ts";
+import { placeVehicle } from "../vehicle-place.ts";
 import { StopNotFoundError } from "./realtime-errors.ts";
 import { StridePositions, StrideSlowError, settleWithin } from "./stride-positions.ts";
-import type { LatLon } from "../util/geo.types.ts";
 import type { PatternStop, StopCall } from "./gtfs-timetable.types.ts";
 import type {
   GetStopVisitsProps,
@@ -15,8 +14,6 @@ import type {
   EstimateVisitProps,
   MatchCallProps,
   MatchedCall,
-  NearestPatternStop,
-  NearestPatternStopProps,
   PlannedVisitsProps,
   StrideBehindNoteProps,
   StrideArrivalsProps,
@@ -35,12 +32,6 @@ const COLD_WAIT_MS = 5000;
 const LATE_LOOKBACK_MS = 30 * 60_000;
 /** Farthest a planned call can be from where the trip's start puts it, to match. */
 const MATCH_TOLERANCE_MS = 20 * 60_000;
-/**
- * A vehicle farther than this from its line (the straight lines between its
- * stops, so a train between two far-apart stations is still on it) is off its
- * route: a depot, or bad GPS.
- */
-const MAX_OFF_ROUTE_METERS = 3000;
 /** An estimate this far in the past still shows (as due now); an older one has passed. */
 const PASSED_GRACE_MS = 60_000;
 
@@ -107,8 +98,8 @@ export function matchCall({ calls, pattern, start }: MatchCallProps): MatchedCal
  * Live arrivals estimated from Open Bus Stride, the fallback when curlbus
  * (and MOT SIRI) cannot answer. Stride records the SIRI vehicle positions, not
  * the operators' ETAs, so for each vehicle on a line that serves the stop:
- * find where it is on the line (its nearest stop), and add the planned time
- * from there to the stop, scaled to its own trip's timetable.
+ * find where it is on the line (at a stop, or part of the way to the next),
+ * and add the planned time from there to the stop, scaled to its own trip's timetable.
  *
  * The lines' Stride ids are kept for hours and refreshed in the background;
  * their positions come from `StridePositions`, which keeps them on our server
@@ -281,23 +272,26 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       return undefined;
     }
     const position = { lat: location.lat, lon: location.lon };
-    const nearest = this.nearestPatternStop({ pattern, position });
-    if (
-      !nearest ||
-      nearest.routeMeters > MAX_OFF_ROUTE_METERS ||
-      nearest.index > matched.patternIndex
-    ) {
+    const place = placeVehicle({
+      points: pattern.map((patternStop) => {
+        const stop = this.options.gtfs.stopsById.get(patternStop.stopId);
+        return stop && { lat: stop.lat, lon: stop.lon, seconds: patternStop.secondsFromStart };
+      }),
+      position,
+      elapsedSeconds: (recordedAt.getTime() - start.getTime()) / 1000,
+    });
+    // A bus not past its first leg before its start time leaves at its start time.
+    const waiting = place?.index === 0 && recordedAt < start;
+    const sampleToStop = pattern[matched.patternIndex].secondsFromStart * 1000;
+    const sampleToHere = place && !waiting ? place.seconds * 1000 : 0;
+    if (!place || sampleToHere > sampleToStop) {
       return undefined;
     }
-    const sampleToStop = pattern[matched.patternIndex].secondsFromStart * 1000;
-    const sampleToNearest = pattern[nearest.index].secondsFromStart * 1000;
     // The sample trip may run faster or slower than this one (rush hour): scale to this trip's timetable.
     const tripToStop = matched.call.time.getTime() - start.getTime();
     const scale = sampleToStop > 0 ? Math.min(2, Math.max(0.5, tripToStop / sampleToStop)) : 1;
-    // A bus still at its first stop before its start time leaves at its start time.
-    const leaves =
-      nearest.index === 0 ? Math.max(recordedAt.getTime(), start.getTime()) : recordedAt.getTime();
-    const estimated = leaves + (sampleToStop - sampleToNearest) * scale;
+    const leaves = waiting ? start.getTime() : recordedAt.getTime();
+    const estimated = leaves + (sampleToStop - sampleToHere) * scale;
     // Its position is minutes old: a bus whose estimate has passed has most likely
     // reached the stop since, so it is left out rather than shown as due now.
     if (estimated < now.getTime() - PASSED_GRACE_MS) {
@@ -321,32 +315,6 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       tripRef: location.siri_ride__journey_ref,
       recordedAt,
     };
-  }
-
-  /** The line's stop nearest to a position, and how far the position is from the line itself. */
-  private nearestPatternStop({
-    pattern,
-    position,
-  }: NearestPatternStopProps): NearestPatternStop | undefined {
-    let best: NearestPatternStop | undefined;
-    let routeMeters = Number.POSITIVE_INFINITY;
-    let previous: LatLon | undefined;
-    for (const [index, patternStop] of pattern.entries()) {
-      const stop = this.options.gtfs.stopsById.get(patternStop.stopId);
-      if (!stop) {
-        continue;
-      }
-      const meters = haversine({ from: position, to: stop });
-      if (!best || meters < best.meters) {
-        best = { index, meters, routeMeters: 0 };
-      }
-      routeMeters = Math.min(
-        routeMeters,
-        previous ? distanceToSegment({ point: position, from: previous, to: stop }) : meters,
-      );
-      previous = stop;
-    }
-    return best ? { ...best, routeMeters } : undefined;
   }
 
   /**

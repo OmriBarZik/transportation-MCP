@@ -155,6 +155,22 @@ test("StrideArrivalsProvider adds the planned time from the bus's nearest stop t
   expect(visit.vehicleRef).toBe("late");
 });
 
+test("StrideArrivalsProvider counts how far a vehicle got between two stops", async () => {
+  const rows = [
+    // Half way from A to B: 2.5 planned minutes from B, 7.5 from C.
+    location({
+      vehicle: "between",
+      lat: 32.005,
+      lon: 34.8,
+      recordedAt: new Date(NOW.getTime() - 2 * MINUTE),
+      start: new Date("2026-12-25T08:50:00Z"),
+    }),
+  ];
+  const { provider } = makeProvider({ rows, now: NOW });
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(result.visits[0]?.expectedArrival?.toISOString()).toBe("2026-12-25T09:05:30.000Z");
+});
+
 test("StrideArrivalsProvider waits for a bus at its first stop to leave at its start time", async () => {
   const rows = [
     location({

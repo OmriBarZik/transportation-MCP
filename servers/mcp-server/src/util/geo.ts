@@ -1,4 +1,4 @@
-import type { DistanceToSegmentProps, HaversineProps } from "./geo.types.ts";
+import type { DistanceToSegmentProps, HaversineProps, SegmentPlace } from "./geo.types.ts";
 
 const EARTH_RADIUS_METERS = 6_371_000;
 
@@ -18,11 +18,10 @@ export function haversine({ from, to }: HaversineProps): number {
 }
 
 /**
- * Distance from a point to the straight line between two others, in metres.
- * Projects onto a flat plane around the segment, which is plenty for the few
+ * Where a point falls on the straight line between two others. Projects onto a flat plane around the segment, which is plenty for the few
  * kilometres between two stops (or tens between two stations).
  */
-export function distanceToSegment({ point, from, to }: DistanceToSegmentProps): number {
+export function placeOnSegment({ point, from, to }: DistanceToSegmentProps): SegmentPlace {
   const metersPerDegreeLat = (Math.PI * EARTH_RADIUS_METERS) / 180;
   const metersPerDegreeLon = metersPerDegreeLat * Math.cos(toRadians((from.lat + to.lat) / 2));
   const segmentX = (to.lon - from.lon) * metersPerDegreeLon;
@@ -34,5 +33,5 @@ export function distanceToSegment({ point, from, to }: DistanceToSegmentProps): 
     lengthSquared === 0
       ? 0
       : Math.min(1, Math.max(0, (pointX * segmentX + pointY * segmentY) / lengthSquared));
-  return Math.hypot(pointX - along * segmentX, pointY - along * segmentY);
+  return { meters: Math.hypot(pointX - along * segmentX, pointY - along * segmentY), along };
 }
