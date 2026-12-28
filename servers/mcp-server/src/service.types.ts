@@ -100,6 +100,9 @@ export type FindRunProps = { args: GetTripProps; stop: Stop | undefined; now: Da
 /** A run found, and the run's planned calls. */
 export type RunCallsProps = { run: StopCall };
 
+/** The line's planned departures from its first stop around a service date. */
+export type RouteStartsProps = { routeId: string; stopId: string; serviceDate: string };
+
 /** A run, its stops, and the vehicle seen on it (none when it isn't running now). */
 export type RunVehicleProps = { run: StopCall; calls: StopCall[]; now: Date };
 
@@ -123,6 +126,19 @@ export type FormatLastSeenProps = {
 export type TripNoteProps = { progress: RunProgress; unavailable: boolean; incomplete: boolean };
 
 export type GetLineVehiclesProps = { line_ref: string; minutes_back?: number };
+
+export type VehiclesOfLineProps = { lineRef: string; minutesBack: number; now: Date };
+
+/** A vehicle's newest position, the run it is on and where on it (when both are known). */
+export type LineVehicle = {
+  position: StrideVehicleLocation;
+  recordedAt: Date;
+  start?: Date;
+  stops: (Stop | undefined)[];
+  seen?: LastSeen;
+};
+
+export type FormatLineVehicleProps = { vehicle: LineVehicle; now: Date };
 
 export type StopLineSummary = {
   lineRef: string;

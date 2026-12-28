@@ -16,7 +16,15 @@ import { Cache, jsonSize } from "./util/cache.ts";
 import { delayMinutes, isCancelled, matchPlanned, plannedWindow } from "./live-delay.ts";
 import { haversine } from "./util/geo.ts";
 import { TRUST_NOTE, arrivalTrust, dataAgeSeconds } from "./trust.ts";
-import { closestToNow, followRun, pickAroundNow, pickByTime, vehicleOfRun } from "./trip.ts";
+import {
+  closestToNow,
+  followRun,
+  lastSeen,
+  pickAroundNow,
+  pickByTime,
+  startOf,
+  vehicleOfRun,
+} from "./trip.ts";
 
 /** How to read to_stop in live arrivals. */
 const TO_STOP_LIVE_NOTE =
@@ -46,6 +54,10 @@ import type {
   GetLineVehiclesProps,
   FindRunProps,
   FormatLastSeenProps,
+  FormatLineVehicleProps,
+  LineVehicle,
+  RouteStartsProps,
+  VehiclesOfLineProps,
   FormatRunProps,
   GetTripProps,
   RunCallsProps,
@@ -93,6 +105,8 @@ import type {
 /** A run is followed from an hour before it starts to an hour and a half after it should end. */
 const FOLLOW_BEFORE_MS = 60 * 60_000;
 const FOLLOW_AFTER_MS = 90 * 60_000;
+/** How far back the positions kept on our server go (`StridePositions`). */
+const STORED_MINUTES = 30;
 /** Most planned times named when the run asked for isn't found. */
 const TIMES_NAMED = 40;
 
@@ -158,7 +172,7 @@ export class TransitService {
   readonly alerts?: ServiceAlertsClient;
   /** Timetable build the station stops were last read from. */
   private stationsBuiltAt: string | undefined;
-  // Stride vehicle positions: one minute (Stride records a position per minute).
+  // Stride vehicle positions further back than the store goes: one minute.
   private readonly vehiclesCache = new Cache<StrideVehicleLocation[]>({ ttlMs: 60_000, max: 200 });
   // Tool results that come only from the GTFS feed and the timetable index.
   // Keys include both versions, so a new feed is never answered from the old
@@ -339,6 +353,11 @@ export class TransitService {
       is_station: this.gtfs.isStation(stop) ? true : undefined,
       distance_m: (stop as StopSearchResult).distanceMeters,
     });
+  }
+
+  /** A stop by its code and names alone, where its place doesn't matter. */
+  private formatStopName(stop: Stop): JsonObject {
+    return compact({ stop_code: stop.code, name: stop.name, name_en: stop.nameEn });
   }
 
   /** Tool-facing representation of a line (route). */
@@ -1262,15 +1281,25 @@ export class TransitService {
       // Stride is slow or down: the timetable, marked as such.
       return { unavailable: true };
     }
-    const dates = [-1, 0, 1].map((days) => addDays({ date: run.serviceDate, days }));
-    const departures = await this.timetable.callsOnServiceDates({
+    const starts = await this.routeStarts({
+      routeId: run.routeId,
       stopId: calls[0].stopId,
-      serviceDates: dates,
+      serviceDate: run.serviceDate,
     });
-    const starts = departures
-      .filter((call) => call.routeId === run.routeId)
-      .map((call) => call.time);
-    return { vehicle: vehicleOfRun({ positions, start, starts, now }) };
+    return {
+      vehicle: vehicleOfRun({ positions, start, starts: starts.map((call) => call.time), now }),
+    };
+  }
+
+  /** The line's planned departures from its first stop, from the day before a service date to the day after. */
+  private async routeStarts({
+    routeId,
+    stopId,
+    serviceDate,
+  }: RouteStartsProps): Promise<StopCall[]> {
+    const serviceDates = [-1, 0, 1].map((days) => addDays({ date: serviceDate, days }));
+    const departures = await this.timetable.callsOnServiceDates({ stopId, serviceDates });
+    return departures.filter((call) => call.routeId === routeId);
   }
 
   /** Where a run's vehicle was when it last reported, and how late it was there. */
@@ -1290,9 +1319,7 @@ export class TransitService {
       lon: vehicle.lon,
       bearing: vehicle.bearing ?? undefined,
       speed_kmh: vehicle.velocity ?? undefined,
-      [seen.atStop ? "at_stop" : "after_stop"]: stop
-        ? compact({ stop_code: stop.code, name: stop.name, name_en: stop.nameEn })
-        : undefined,
+      [seen.atStop ? "at_stop" : "after_stop"]: stop ? this.formatStopName(stop) : undefined,
       delay_minutes: Math.round(seen.delayMs / 60_000),
       recorded_at: toIsraelHHMM(seen.recordedAt),
       data_age_seconds: Math.max(0, Math.round((now.getTime() - seen.recordedAt.getTime()) / 1000)),
@@ -1369,7 +1396,7 @@ export class TransitService {
     });
     // Stops are numbered one by one: a gap is a stop the line's sample trip doesn't make.
     const incomplete = last.stopSequence - first.stopSequence + 1 > calls.length;
-    const lastSeen = this.formatLastSeen({
+    const seenAt = this.formatLastSeen({
       seen: progress.lastSeen,
       vehicle: vehicle.vehicle,
       stops,
@@ -1383,10 +1410,10 @@ export class TransitService {
       now: toIsraelIso(now),
       state: progress.state,
       trust: progress.estimated ? "estimated" : "planned",
-      delay_minutes: progress.estimated ? lastSeen?.delay_minutes : undefined,
-      data_age_seconds: progress.estimated ? lastSeen?.data_age_seconds : undefined,
+      delay_minutes: progress.estimated ? seenAt?.delay_minutes : undefined,
+      data_age_seconds: progress.estimated ? seenAt?.data_age_seconds : undefined,
       live_data_unavailable: vehicle.unavailable,
-      last_seen: lastSeen,
+      last_seen: seenAt,
       next_stop: progress.state === "finished" ? undefined : formatted[next],
       stop_count: formatted.length,
       stops: formatted,
@@ -1414,53 +1441,125 @@ export class TransitService {
     return [...latest.values()];
   }
 
-  /** get_line_vehicles */
-  async getLineVehicles(args: GetLineVehiclesProps): Promise<JsonObject> {
-    await this.gtfs.ensureLoaded();
-    const minutesBack = Math.min(args.minutes_back ?? 20, 120);
-    const now = new Date();
-    const since = new Date(now.getTime() - minutesBack * 60_000);
+  /**
+   * The newest position of each vehicle of a line. Up to half an hour back they
+   * come from the positions kept on our server, like the stop board's; only a
+   * longer look back asks Stride each time.
+   */
+  private async positionsOf({
+    lineRef,
+    minutesBack,
+    now,
+  }: VehiclesOfLineProps): Promise<StrideVehicleLocation[]> {
+    if (minutesBack <= STORED_MINUTES) {
+      return await this.vehicles.linePositions(lineRef);
+    }
     const rows = await this.vehiclesCache.get({
-      key: `veh:${args.line_ref}:${minutesBack}:${Math.floor(now.getTime() / 60_000)}`,
+      key: `veh:${lineRef}:${minutesBack}:${Math.floor(now.getTime() / 60_000)}`,
       loader: async () =>
         await this.stride.vehicleLocations({
-          lineRef: args.line_ref,
-          sinceUtc: since,
+          lineRef,
+          sinceUtc: new Date(now.getTime() - minutesBack * 60_000),
           untilUtc: new Date(now.getTime() + 60_000),
           limit: 1000,
         }),
     });
-    const route = this.gtfs.getRoute(args.line_ref);
-    const vehicles = this.latestPositions(rows)
-      .toSorted(
-        (first, second) =>
-          (second.distance_from_journey_start ?? 0) - (first.distance_from_journey_start ?? 0),
-      )
-      .map((position) => {
-        const recordedAt = parseTimestamp(position.recorded_at_time) ?? now;
-        const scheduledStart = parseTimestamp(position.siri_ride__scheduled_start_time);
-        return compact({
-          vehicle: position.siri_ride__vehicle_ref,
-          lat: position.lat,
-          lon: position.lon,
-          bearing: position.bearing ?? undefined,
-          speed_kmh: position.velocity ?? undefined,
-          km_from_trip_start:
-            typeof position.distance_from_journey_start === "number"
-              ? Math.round(position.distance_from_journey_start / 100) / 10
-              : undefined,
-          trip_scheduled_start: scheduledStart ? toIsraelHHMM(scheduledStart) : undefined,
-          recorded_at: toIsraelHHMM(recordedAt),
-          age_minutes: Math.round(minutesBetween({ from: recordedAt, to: now })),
-        });
+    return this.latestPositions(rows);
+  }
+
+  /** A line's vehicles, each with the run it is on and where on it. */
+  private async vehiclesOfLine(props: VehiclesOfLineProps): Promise<LineVehicle[]> {
+    const { lineRef, minutesBack, now } = props;
+    const found = await this.positionsOf(props);
+    const recent = found.flatMap((position) => {
+      const recordedAt = parseTimestamp(position.recorded_at_time);
+      const age = recordedAt ? minutesBetween({ from: recordedAt, to: now }) : undefined;
+      // A position "from the future" is a vehicle whose clock is off.
+      return recordedAt && age !== undefined && age >= -1 && age <= minutesBack
+        ? [{ position, recordedAt }]
+        : [];
+    });
+    const unplaced = recent.map((vehicle) => ({ ...vehicle, stops: [] }));
+    try {
+      const [origin] = await this.timetable.routePattern(lineRef);
+      if (!origin || !recent.length) {
+        return unplaced;
+      }
+      const departures = await this.routeStarts({
+        routeId: lineRef,
+        stopId: origin.stopId,
+        serviceDate: israelDate(now),
       });
+      const starts = departures.map((call) => call.time);
+      const runs = recent.map(({ position }) => {
+        const start = startOf({ position, starts });
+        return departures.find((call) => call.time === start);
+      });
+      const known = runs.filter((run) => run !== undefined);
+      const callsOfRuns = await this.timetable.tripCalls({ routeId: lineRef, runs: known });
+      const callsByRun = new Map(known.map((run, index) => [run, callsOfRuns[index]]));
+      return recent.map((vehicle, index) => {
+        const run = runs[index];
+        const calls = (run && callsByRun.get(run)) ?? [];
+        const stops = calls.map((call) => this.gtfs.stopsById.get(call.stopId));
+        const seen = lastSeen({ calls, stops, vehicle: vehicle.position });
+        return { ...vehicle, start: calls[0]?.time, stops, seen };
+      });
+    } catch (error) {
+      // Positions are worth showing while the timetable is still being indexed.
+      if (error instanceof TimetableNotReadyError) {
+        return unplaced;
+      }
+      throw error;
+    }
+  }
+
+  /** One vehicle of a line: where it is, on which run, and how late. */
+  private formatLineVehicle({ vehicle, now }: FormatLineVehicleProps): JsonObject {
+    const { position, recordedAt, seen, stops } = vehicle;
+    const start = vehicle.start ?? parseTimestamp(position.siri_ride__scheduled_start_time);
+    const stop = seen ? stops[seen.index] : undefined;
+    return compact({
+      vehicle: position.siri_ride__vehicle_ref,
+      lat: position.lat,
+      lon: position.lon,
+      bearing: position.bearing ?? undefined,
+      speed_kmh: position.velocity ?? undefined,
+      km_from_trip_start:
+        typeof position.distance_from_journey_start === "number"
+          ? Math.round(position.distance_from_journey_start / 100) / 10
+          : undefined,
+      trip_scheduled_start: start ? toIsraelHHMM(start) : undefined,
+      trip_date: start ? israelDate(start) : undefined,
+      ...(stop ? { [seen?.atStop ? "at_stop" : "after_stop"]: this.formatStopName(stop) } : {}),
+      delay_minutes: seen ? Math.round(seen.delayMs / 60_000) : undefined,
+      recorded_at: toIsraelHHMM(recordedAt),
+      age_minutes: Math.round(minutesBetween({ from: recordedAt, to: now })),
+    });
+  }
+
+  /** get_line_vehicles */
+  async getLineVehicles(args: GetLineVehiclesProps): Promise<JsonObject> {
+    await this.gtfs.ensureLoaded();
+    const now = new Date();
+    const minutesBack = Math.min(args.minutes_back ?? 20, 120);
+    const lineRefs = [...new Set(args.line_ref.split(","))];
+    const found = await Promise.all(
+      lineRefs.map(async (lineRef) => await this.vehiclesOfLine({ lineRef, minutesBack, now })),
+    );
+    const route = this.gtfs.getRoute(args.line_ref);
+    const vehicles = found
+      .flat()
+      // The one furthest along first: the run that started first.
+      .toSorted((first, second) => (first.start?.getTime() ?? 0) - (second.start?.getTime() ?? 0))
+      .map((vehicle) => this.formatLineVehicle({ vehicle, now }));
     return compact({
       line: route ? this.formatRoute(route) : { line_ref: args.line_ref },
       now: toIsraelIso(now),
       source: "MOT SIRI vehicle positions recorded by Open Bus Stride",
       count: vehicles.length,
       vehicles,
-      note: "Positions are typically 2–15 minutes behind real time (archive pipeline). For live ETAs at a stop use get_stop_arrivals, which includes live vehicle positions.",
+      note: "Positions are typically 2-15 minutes behind real time: say how old each one is (age_minutes). at_stop / after_stop is the stop the vehicle was at or had last left, and delay_minutes how late it was there. For a vehicle's whole run and when it reaches each stop, call get_trip with the line_ref, time = trip_scheduled_start and date = trip_date. For ETAs at one stop use get_stop_arrivals.",
     });
   }
 
