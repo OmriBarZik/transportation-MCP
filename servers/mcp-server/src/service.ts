@@ -1449,6 +1449,7 @@ export class TransitService {
   private formatLastSeen({
     seen,
     vehicle,
+    calls,
     stops,
     now,
   }: FormatLastSeenProps): JsonObject | undefined {
@@ -1462,7 +1463,9 @@ export class TransitService {
       lon: vehicle.lon,
       bearing: vehicle.bearing ?? undefined,
       speed_kmh: vehicle.velocity ?? undefined,
-      [seen.atStop ? "at_stop" : "after_stop"]: stop ? this.formatStopName(stop) : undefined,
+      [seen.atStop ? "at_stop" : "after_stop"]: stop
+        ? { seq: calls[seen.index].stopSequence, ...this.formatStopName(stop) }
+        : undefined,
       delay_minutes: Math.round(seen.delayMs / 60_000),
       recorded_at: toIsraelHHMM(seen.recordedAt),
       data_age_seconds: Math.max(0, Math.round((now.getTime() - seen.recordedAt.getTime()) / 1000)),
@@ -1542,6 +1545,7 @@ export class TransitService {
     const seenAt = this.formatLastSeen({
       seen: progress.lastSeen,
       vehicle: vehicle.vehicle,
+      calls,
       stops,
       now,
     });
@@ -1622,7 +1626,7 @@ export class TransitService {
         ? [{ position, recordedAt }]
         : [];
     });
-    const unplaced = recent.map((vehicle) => ({ ...vehicle, stops: [] }));
+    const unplaced = recent.map((vehicle) => ({ ...vehicle, calls: [], stops: [] }));
     try {
       const [origin] = await this.timetable.routePattern(lineRef);
       if (!origin || !recent.length) {
@@ -1646,7 +1650,7 @@ export class TransitService {
         const calls = (run && callsByRun.get(run)) ?? [];
         const stops = calls.map((call) => this.gtfs.stopsById.get(call.stopId));
         const seen = lastSeen({ calls, stops, vehicle: vehicle.position });
-        return { ...vehicle, start: calls[0]?.time, stops, seen };
+        return { ...vehicle, start: calls[0]?.time, calls, stops, seen };
       });
     } catch (error) {
       // Positions are worth showing while the timetable is still being indexed.
@@ -1659,7 +1663,7 @@ export class TransitService {
 
   /** One vehicle of a line: where it is, on which run, and how late. */
   private formatLineVehicle({ vehicle, now }: FormatLineVehicleProps): JsonObject {
-    const { position, recordedAt, seen, stops } = vehicle;
+    const { position, recordedAt, seen, calls, stops } = vehicle;
     const start = vehicle.start ?? parseTimestamp(position.siri_ride__scheduled_start_time);
     const stop = seen ? stops[seen.index] : undefined;
     return compact({
@@ -1674,7 +1678,14 @@ export class TransitService {
           : undefined,
       trip_scheduled_start: start ? toIsraelHHMM(start) : undefined,
       trip_date: start ? israelDate(start) : undefined,
-      ...(stop ? { [seen?.atStop ? "at_stop" : "after_stop"]: this.formatStopName(stop) } : {}),
+      ...(seen && stop
+        ? {
+            [seen.atStop ? "at_stop" : "after_stop"]: {
+              seq: calls[seen.index].stopSequence,
+              ...this.formatStopName(stop),
+            },
+          }
+        : {}),
       delay_minutes: seen ? Math.round(seen.delayMs / 60_000) : undefined,
       recorded_at: toIsraelHHMM(recordedAt),
       age_minutes: Math.round(minutesBetween({ from: recordedAt, to: now })),

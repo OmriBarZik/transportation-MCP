@@ -9,7 +9,7 @@ import type {
 } from "./grade.types.ts";
 
 /** Tools only the view may call: a model never should. */
-const APP_ONLY_TOOLS = ["refresh_stop_board"];
+const APP_ONLY_TOOLS = ["refresh_stop_board", "refresh_trip"];
 /** Words that tell the rider an answer is an estimate or the timetable, not live. */
 const NOT_LIVE_WORDS =
   /estimat|planned|schedul|timetable|approximate|משוער|מוערך|הערכה|מתוכנן|לוח הזמנים|לפי הלוח/i;

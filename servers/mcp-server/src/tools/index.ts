@@ -11,6 +11,7 @@ import { getStopSchedule } from "./get-stop-schedule.ts";
 import { getTrip } from "./get-trip.ts";
 import { listOperators } from "./list-operators.ts";
 import { refreshStopBoard } from "./refresh-stop-board.ts";
+import { refreshTrip } from "./refresh-trip.ts";
 import { searchLines } from "./search-lines.ts";
 import { searchStops } from "./search-stops.ts";
 import { showLineMap } from "./show-line-map.ts";
@@ -36,4 +37,5 @@ export const TOOLS: readonly TransitTool[] = [
   showStopView,
   showLineMap,
   refreshStopBoard,
+  refreshTrip,
 ];

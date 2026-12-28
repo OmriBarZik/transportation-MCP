@@ -90,6 +90,12 @@ test.each(["show_stop_view", "show_line_map"])(
   },
 );
 
+test("view asks only for the tools kept for it, and for all of them", () => {
+  const asked = new Set([...VIEW_SOURCE.matchAll(/"(refresh_\w+)"/g)].map((match) => match[1]));
+  const kept = TOOLS.filter((tool) => tool.appOnly).map((tool) => tool.listing.name);
+  expect([...asked].toSorted()).toEqual(kept.toSorted());
+});
+
 test("view page is sent minified, and its script still parses", () => {
   const html = transitViewHtml(undefined);
   const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));
