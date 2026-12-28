@@ -921,3 +921,61 @@ test("get_trip of another day never asks for vehicle positions", async () => {
   await service.getTrip({ line_ref: "10933", time: "08:00", date: "2026-12-20" });
   expect(positionsAsked).toHaveLength(before);
 });
+
+test("get_line_vehicles says which run each vehicle is on, where on it and how late", async () => {
+  setSystemTime(new Date("2026-12-16T08:42:00+02:00"));
+  const start = "2026-12-16T08:00:00+02:00";
+  vehiclePositions = [
+    // Half way from Azrieli (planned 08:30) to the central station (08:50), just now.
+    vehicleAt({ lat: 32.065, lon: 34.7855, recordedAt: "2026-12-16T08:42:00+02:00", start }),
+    // Far from its route, so its place on the run is unknown.
+    vehicleAt({ lat: 31.5, lon: 34.8, recordedAt: "2026-12-16T08:40:00+02:00", start }),
+    // Older than asked for.
+    vehicleAt({ lat: 32.1, lon: 34.8, recordedAt: "2026-12-16T08:20:00+02:00", start }),
+    // Its clock is hours ahead.
+    vehicleAt({ lat: 32.1, lon: 34.8, recordedAt: "2026-12-16T12:20:00+02:00", start }),
+  ];
+  try {
+    const result = await service.getLineVehicles({ line_ref: "10933" });
+    const vehicles = rows(result.vehicles);
+    expect(vehicles).toHaveLength(2);
+    expect(vehicles[0]).toMatchObject({
+      trip_scheduled_start: "08:00",
+      trip_date: "2026-12-16",
+      after_stop: { stop_code: "21472" },
+      delay_minutes: 2,
+      age_minutes: 0,
+    });
+    expect(vehicles[1]).toMatchObject({ trip_scheduled_start: "08:00", age_minutes: 2 });
+    expect(vehicles[1]).not.toHaveProperty("delay_minutes");
+  } finally {
+    vehiclePositions = [];
+    setSystemTime();
+  }
+});
+
+test("get_line_vehicles names a run that get_trip then follows", async () => {
+  setSystemTime(new Date("2026-12-16T08:36:00+02:00"));
+  vehiclePositions = [
+    vehicleAt({
+      lat: 32.074584,
+      lon: 34.790607,
+      recordedAt: "2026-12-16T08:34:00+02:00",
+      start: "2026-12-16T08:00:00+02:00",
+    }),
+  ];
+  try {
+    const [vehicle] = rows((await service.getLineVehicles({ line_ref: "10933" })).vehicles);
+    const trip = await service.getTrip({
+      line_ref: "10933",
+      time: String(vehicle?.trip_scheduled_start),
+      date: String(vehicle?.trip_date),
+    });
+    expect(trip).toMatchObject({
+      last_seen: { vehicle: vehicle?.vehicle, delay_minutes: vehicle?.delay_minutes },
+    });
+  } finally {
+    vehiclePositions = [];
+    setSystemTime();
+  }
+});

@@ -8,9 +8,11 @@ import type {
   ClosestToNowProps,
   FollowRunProps,
   LastSeen,
+  LastSeenProps,
   PickAroundNowProps,
   PickByTimeProps,
   RunProgress,
+  StartOfProps,
   VehicleOfRunProps,
 } from "./trip.types.ts";
 
@@ -58,6 +60,17 @@ export function pickAroundNow({ calls, now, rideMs }: PickAroundNowProps): StopC
   return running.at(-1) ?? calls.find(({ time }) => time.getTime() > at) ?? calls.at(-1);
 }
 
+/** The planned start a vehicle's reported one means: the line's nearest, at most 20 minutes off. */
+export function startOf({ position, starts }: StartOfProps): Date | undefined {
+  const reported = parseTimestamp(position.siri_ride__scheduled_start_time);
+  if (!reported) {
+    return undefined;
+  }
+  const distance = (start: Date): number => Math.abs(start.getTime() - reported.getTime());
+  const [nearest] = starts.toSorted((first, second) => distance(first) - distance(second));
+  return nearest && distance(nearest) <= START_TOLERANCE_MS ? nearest : undefined;
+}
+
 /** The newest position of the vehicle on this run: the one whose reported start is this run's, not another's. */
 export function vehicleOfRun({
   positions,
@@ -66,19 +79,13 @@ export function vehicleOfRun({
   now,
 }: VehicleOfRunProps): StrideVehicleLocation | undefined {
   const onRun = positions.filter((position) => {
-    const reported = parseTimestamp(position.siri_ride__scheduled_start_time)?.getTime();
-    const recorded = parseTimestamp(position.recorded_at_time)?.getTime();
+    const recorded = parseTimestamp(position.recorded_at_time);
     // Some vehicles report a clock hours off; a position "from the future" says nothing.
-    if (
-      reported === undefined ||
-      recorded === undefined ||
-      recorded > now.getTime() + MINUTE_MS ||
-      Math.abs(reported - start.getTime()) > START_TOLERANCE_MS
-    ) {
-      return false;
-    }
-    const distance = Math.abs(reported - start.getTime());
-    return starts.every((other) => Math.abs(reported - other.getTime()) >= distance);
+    return (
+      recorded !== undefined &&
+      recorded.getTime() <= now.getTime() + MINUTE_MS &&
+      startOf({ position, starts })?.getTime() === start.getTime()
+    );
   });
   return onRun
     .toSorted((first, second) => first.recorded_at_time.localeCompare(second.recorded_at_time))
@@ -86,7 +93,7 @@ export function vehicleOfRun({
 }
 
 /** Where the vehicle was on the run when it last reported, and how late; undefined when it can't be placed. */
-function lastSeen({ calls, stops, vehicle }: FollowRunProps): LastSeen | undefined {
+export function lastSeen({ calls, stops, vehicle }: LastSeenProps): LastSeen | undefined {
   const recordedAt = parseTimestamp(vehicle?.recorded_at_time);
   if (!vehicle || !recordedAt || !calls.length) {
     return undefined;

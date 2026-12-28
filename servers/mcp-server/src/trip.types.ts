@@ -19,21 +19,25 @@ export type ClosestToNowProps = { time: string; now: Date };
 
 export type VehicleOfRunProps = {
   positions: StrideVehicleLocation[];
-  /** The run's planned start, and those of the line's other runs around it. */
+  /** The run's planned start. */
   start: Date;
+  /** Every planned start of the line around it, this run's too. */
   starts: Date[];
   now: Date;
 };
 
-export type FollowRunProps = {
+export type StartOfProps = { position: StrideVehicleLocation; starts: Date[] };
+
+export type LastSeenProps = {
   /** The run's planned calls, in stop order. */
   calls: StopCall[];
   /** The stop of each call, in the same order. */
   stops: (Stop | undefined)[];
   /** The run's vehicle, when one was seen lately. */
   vehicle: StrideVehicleLocation | undefined;
-  now: Date;
 };
+
+export type FollowRunProps = LastSeenProps & { now: Date };
 
 /** Where the run's vehicle was when it last reported. */
 export type LastSeen = {
