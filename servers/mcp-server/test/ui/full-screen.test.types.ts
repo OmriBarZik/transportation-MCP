@@ -6,4 +6,7 @@ export type FullScreenLanguageCase = {
   leave: string;
   /** Its rows, soonest first. */
   rows: string[];
+  /** What it says once it stops updating, and the button that starts it again. */
+  stopped: string;
+  refresh: string;
 };
