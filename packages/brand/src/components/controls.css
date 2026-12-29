@@ -1,0 +1,128 @@
+/* A button, or a link that looks like one. `filled` is the one thing to do; `outlined` is anything else. */
+.button {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 2.75rem;
+  border: 2px solid;
+  border-radius: 3px;
+  font: 700 1rem/1.25 var(--body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.button[hidden] {
+  display: none;
+}
+.filled {
+  padding: 0.5rem 1.25rem;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+.filled:hover {
+  background: #ffffff;
+  color: #000000;
+}
+.outlined {
+  padding: 0.375rem 1rem;
+  border-color: var(--text);
+  background: none;
+  color: var(--text);
+}
+.outlined:hover {
+  background: var(--text);
+  color: var(--page);
+}
+/* A chip: a link that leads to one of several things, or a button that picks what a board shows. */
+.chip {
+  flex: none;
+  min-block-size: 2.75rem;
+  border: 2px solid var(--text);
+  border-radius: 3px;
+}
+a.chip {
+  display: grid;
+  align-items: center;
+  padding: 0.375rem 1rem;
+  text-decoration: none;
+}
+a.chip:hover {
+  text-decoration: underline;
+}
+a.chip:focus-visible {
+  outline-offset: 1px;
+}
+a.chip[aria-current] {
+  border-color: var(--stock-bus);
+  background: var(--stock-bus);
+  color: var(--ink);
+  font-weight: 700;
+}
+a.chip[aria-current]:focus-visible {
+  outline-color: var(--text);
+}
+button.chip {
+  min-inline-size: 2.75rem;
+  padding: 0.25rem 0.75rem;
+  background: none;
+  color: var(--text);
+  font: 700 0.9375rem/1.25 var(--body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+button.chip[aria-pressed="true"],
+button.chip:hover {
+  background: var(--text);
+  color: var(--page);
+}
+/* One row that scrolls sideways. An edge fades while something hides past it (`more-before`, `more-after`). */
+.fading {
+  --before: 0px;
+  --after: 0px;
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 0.375rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    90deg,
+    #0000,
+    #000 var(--before),
+    #000 calc(100% - var(--after)),
+    #0000
+  );
+}
+[dir="rtl"] .fading {
+  mask-image: linear-gradient(
+    270deg,
+    #0000,
+    #000 var(--before),
+    #000 calc(100% - var(--after)),
+    #0000
+  );
+}
+.fading.more-before {
+  --before: 3.5rem;
+}
+.fading.more-after {
+  --after: 3.5rem;
+}
+.fading:focus-within {
+  mask-image: none;
+}
+.fading > * {
+  flex: none;
+}
+/* A mouse can't swipe: with a small or zoomed window it needs the bar. */
+@media (pointer: fine) {
+  .fading {
+    scrollbar-width: thin;
+  }
+}
+@media (forced-colors: active) {
+  .filled {
+    border-color: ButtonText;
+  }
+  a.chip[aria-current] {
+    border-color: Highlight;
+  }
+}

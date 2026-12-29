@@ -120,7 +120,7 @@ function renderStep({ step, app, mcpUrl, content }: StepProps): string {
     : keepNamesWhole(step.text);
   const copy = step.copy
     ? `<div class="copy"><pre dir="ltr" id="text-${app}">${escapeHtml(copyText({ app, mcpUrl }))}</pre>
-<button type="button" hidden data-copy="${app}" aria-label="${content.copy.button}: ${content.apps[app].copies}">${content.copy.button}</button></div>`
+<button class="button filled" type="button" hidden data-copy="${app}" aria-label="${content.copy.button}: ${content.apps[app].copies}">${content.copy.button}</button></div>`
     : "";
   return `<li><div><p>${text}</p>${copy}</div></li>`;
 }
@@ -218,14 +218,14 @@ export function renderPage({ language, mcpUrl }: RenderPageProps): string {
   const body = `${renderTop({ content, otherPath: other.path, sections: true })}
 <main>
 <div class="card">
-<div class="say"><h1 id="main" tabindex="-1">${content.headline}</h1><p>${content.lead}</p><a class="go" href="#add" data-count="start/add">${content.start}</a></div>
+<div class="say"><h1 id="main" tabindex="-1">${content.headline}</h1><p>${content.lead}</p><a class="button filled go" href="#add" data-count="start/add">${content.start}</a></div>
 <div class="tear">${renderBoard(content.board)}</div>
 </div>
 <section class="section" id="add">
 <div><h2>${add.title}</h2><p>${add.text}</p></div>
 <div>
 <nav class="apps-nav" aria-labelledby="pick"><p id="pick">${add.pick}</p>
-<ul class="apps" role="list">${APPS.map((app: App) => `<li><a href="#${app}">${APP_NAMES[app]}</a></li>`).join("")}</ul></nav>
+<ul class="apps fading" role="list">${APPS.map((app: App) => `<li><a class="chip" href="#${app}">${APP_NAMES[app]}</a></li>`).join("")}</ul></nav>
 <div class="panels" role="region" aria-label="${add.steps}" tabindex="0">${panels.join("")}</div>
 <p class="sr" role="status" data-done="${content.copy.done}" data-failed="${content.copy.failed}"></p>
 </div>
@@ -286,7 +286,7 @@ export function renderNotFound(language: Language): string {
   const body = `${renderTop({ content, otherPath, sections: false })}
 <main>
 <div class="card">
-<div class="say"><h1 id="main" tabindex="-1">${content.notFound.headline}</h1><p>${content.notFound.text}</p><a class="go" href="${home}">${content.notFound.link}</a></div>
+<div class="say"><h1 id="main" tabindex="-1">${content.notFound.headline}</h1><p>${content.notFound.text}</p><a class="button filled go" href="${home}">${content.notFound.link}</a></div>
 <div class="tear"><img class="stop" src="${assetUrl("bus-stop.svg")}" alt="" width="420" height="236">${renderEmptyBoard(content)}</div>
 </div>
 </main>
@@ -320,7 +320,7 @@ export function renderPolicy({ language, kind }: RenderPolicyProps): string {
   const body = `${renderTop({ content, otherPath, sections: false })}
 <main class="policy">
 <div class="card">
-<div class="say"><h1 id="main" tabindex="-1">${policy.title}</h1><p>${policy.lead}</p><p class="updated">${policy.updated}</p><a class="go" href="${pagePath({ language, kind: "home" })}">${policy.home}</a></div>
+<div class="say"><h1 id="main" tabindex="-1">${policy.title}</h1><p>${policy.lead}</p><p class="updated">${policy.updated}</p><a class="button filled go" href="${pagePath({ language, kind: "home" })}">${policy.home}</a></div>
 </div>
 ${policy.sections.map(renderPolicySection).join("\n")}
 </main>

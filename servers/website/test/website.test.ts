@@ -401,7 +401,7 @@ test("website answers 404 with a page for an unknown address", async () => {
   const page = await response.text();
   expect(page).toContain("<title>הדף לא נמצא</title>");
   expect(page).toContain('<html lang="he" dir="rtl">');
-  expect(page).toContain('class="go" href="/"');
+  expect(page).toContain('class="button filled go" href="/"');
   // The header has only the other language; privacy and accessibility are in the footer.
   expect(pageHeader(page)).not.toContain("<nav");
   expect(pageHeader(page)).toContain('class="other" href="/en"');
@@ -422,7 +422,7 @@ test("website answers 404 in English under /en, with the English header and foot
   const page = await response.text();
   expect(page).toContain('<html lang="en" dir="ltr">');
   expect(page).toContain(`<title>${CONTENT.en.notFound.title}</title>`);
-  expect(page).toContain('class="go" href="/en"');
+  expect(page).toContain('class="button filled go" href="/en"');
   expect(pageHeader(page)).not.toContain("<nav");
   expect(pageHeader(page)).toContain('class="other" href="/"');
   expect(pageFooter(page)).toContain('href="/en/privacy"');
@@ -729,7 +729,9 @@ test.each(PAGES.filter((entry) => entry.kind !== "home").map((page) => [page.pat
     expect(text).toContain(policy.updated);
     expect(pageHeader(text)).not.toContain("<nav");
     expect(pageHeader(text)).toContain(`class="other" href="${other?.path}"`);
-    expect(text).toContain(`class="go" href="${page.language === "en" ? "/en" : "/"}"`);
+    expect(text).toContain(
+      `class="button filled go" href="${page.language === "en" ? "/en" : "/"}"`,
+    );
     const otherContent = CONTENT[page.language === "he" ? "en" : "he"];
     const otherPolicy = page.kind === "privacy" ? otherContent.privacy : otherContent.accessibility;
     expect(text).not.toContain(otherPolicy.lead);

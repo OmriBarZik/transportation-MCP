@@ -12,6 +12,9 @@ export type Words = {
   old: string;
   cancelled: string;
   headline: string;
+  start: string;
+  showAll: string;
+  allLines: string;
   text: string;
 };
 
