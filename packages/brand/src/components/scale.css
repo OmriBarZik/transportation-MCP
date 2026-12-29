@@ -1,0 +1,26 @@
+/* The hour over the strips: its minutes stand right above theirs. */
+transit-scale {
+  position: relative;
+  display: block;
+  min-block-size: 1.125rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+}
+transit-scale span {
+  position: absolute;
+  inset-inline-start: calc(12px + (100% - 24px) * var(--m) / 60);
+  inline-size: 60px;
+  margin-inline-start: -30px;
+  text-align: center;
+}
+transit-scale span:first-child {
+  inset-inline-start: 0;
+  margin: 0;
+  text-align: start;
+}
+transit-scale span:last-child {
+  inset-inline: auto 0;
+  margin: 0;
+  text-align: end;
+}

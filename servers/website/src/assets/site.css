@@ -193,31 +193,9 @@ figcaption,
 figcaption {
   margin-block-start: 0.75rem;
 }
-.scale {
-  position: relative;
-  min-block-size: 1.125rem;
+transit-scale {
   margin-block: 0.5rem 0.25rem;
   margin-inline-start: var(--stub);
-  color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.125rem;
-}
-.scale span {
-  position: absolute;
-  inset-inline-start: calc(12px + (100% - 24px) * var(--m) / 60);
-  inline-size: 60px;
-  margin-inline-start: -30px;
-  text-align: center;
-}
-.scale span:first-child {
-  inset-inline-start: 0;
-  margin: 0;
-  text-align: start;
-}
-.scale span:last-child {
-  inset-inline: auto 0;
-  margin: 0;
-  text-align: end;
 }
 .row {
   display: grid;
@@ -233,12 +211,7 @@ figcaption {
   place-content: center;
   inline-size: 4rem;
   min-block-size: 3.25rem;
-  border-radius: 3px;
-  background: var(--stock);
-  color: var(--ink);
   font-size: 1.75rem;
-  font-weight: 700;
-  line-height: 1;
 }
 .row .stub {
   grid-row: 1 / 3;
@@ -250,19 +223,6 @@ figcaption {
   padding: 0.125rem 0.5rem 0.375rem 0.75rem;
   padding-inline: 0.75rem 0.5rem;
 }
-.to strong,
-.to span {
-  display: block;
-}
-.to strong {
-  line-height: 1.25;
-  text-wrap: pretty;
-}
-.to span {
-  color: var(--muted);
-  font-size: 0.8125rem;
-  line-height: 1.35;
-}
 .to .aging,
 .to .old {
   font-weight: 700;
@@ -270,36 +230,9 @@ figcaption {
 .time {
   align-self: center;
   padding-block-end: 0.25rem;
-  font-size: 0.8125rem;
-  line-height: 1.35;
-  text-align: end;
-  white-space: nowrap;
-}
-.time b {
-  font-size: 1.75rem;
-  line-height: 1;
 }
 .time > span:not(.unit, .sr) {
   display: block;
-}
-.time time {
-  font-weight: 700;
-}
-.time s {
-  color: var(--muted);
-  text-decoration-thickness: 2px;
-}
-/* colour is the age of the data, never how late the vehicle is */
-.live {
-  color: var(--time-live);
-}
-.aging,
-.to .aging {
-  color: var(--time-aging);
-}
-.old,
-.to .old {
-  color: var(--time-old);
 }
 /* its look is shared (packages/brand); here, only its place in the row */
 transit-strip {

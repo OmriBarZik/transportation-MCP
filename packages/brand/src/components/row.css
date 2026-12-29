@@ -1,0 +1,54 @@
+/* A line's number on its ticket stub. How large it is depends on where it stands. */
+.stub {
+  border-radius: 3px;
+  background: var(--stock);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1;
+}
+/* Where it goes: the destination, and small words under it. */
+.to strong,
+.to span {
+  display: block;
+}
+.to strong {
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.to span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+/* When it comes: the minutes large, the clock under them, a time that moved crossed out. */
+.time {
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-align: end;
+  white-space: nowrap;
+}
+.time b {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+.time time {
+  font-weight: 700;
+}
+.time s,
+.to s {
+  color: var(--muted);
+  text-decoration-thickness: 2px;
+}
+/* Colour is the age of the data, never how late the vehicle is; black is the timetable alone. */
+.live,
+.to .live {
+  color: var(--time-live);
+}
+.aging,
+.to .aging {
+  color: var(--time-aging);
+}
+.old,
+.to .old {
+  color: var(--time-old);
+}

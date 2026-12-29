@@ -7,8 +7,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./colors.ts": "./src/colors.ts",
     "./strip.ts": "./src/components/strip.ts",
-    "./strip.client.js": "./src/components/strip.client.js"
+    "./scale.ts": "./src/components/scale.ts",
+    "./elements.client.js": "./src/components/elements.client.js"
   },
   "scripts": {
     "test": "bun test"
