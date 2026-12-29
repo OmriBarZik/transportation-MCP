@@ -24,6 +24,7 @@ bun lint --fix  # fix what the linter can
 bun fmt         # rewrite files in place
 bun run build   # compile every server
 bun run a11y    # check the website with axe (needs Chrome)
+bun run test:ui # use the MCP views as a person does, in Chrome (needs Chrome)
 ```
 
 ## Rules

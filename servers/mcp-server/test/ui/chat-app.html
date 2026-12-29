@@ -1,0 +1,147 @@
+<!doctype html>
+<!--
+  A chat app small enough to test with: it shows the view of a tool's result in a
+  frame and speaks MCP Apps to it (JSON-RPC over postMessage), and passes the
+  tool calls on to the MCP server, as Claude and ChatGPT do. What to show is in
+  the "chat" JSON, which chat-app.ts fills in.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <link rel="icon" href="data:," />
+    <title>Chat app</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      iframe {
+        display: block;
+        inline-size: 100%;
+        border: 0;
+      }
+      .fullscreen iframe {
+        block-size: 100vh !important;
+      }
+    </style>
+    <script type="application/json" id="chat">
+      {}
+    </script>
+  </head>
+  <body>
+    <iframe title="view" sandbox="allow-scripts allow-same-origin"></iframe>
+    <script>
+      "use strict";
+      const chat = JSON.parse(document.getElementById("chat").textContent);
+      const frame = document.querySelector("iframe");
+      /** What the view told the model, and the links it asked to open. */
+      const heard = { model: [], links: [] };
+      /** Tool calls the server has not answered yet. */
+      let waiting = 0;
+      let nextId = 1;
+
+      /** Ask the MCP server. */
+      async function mcp(method, params) {
+        waiting += 1;
+        try {
+          const response = await fetch("/mcp", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json, text/event-stream",
+            },
+            body: JSON.stringify({ jsonrpc: "2.0", id: nextId++, method, params }),
+          });
+          const answer = await response.json();
+          if (answer.error) {
+            throw new Error(answer.error.message);
+          }
+          return answer.result;
+        } finally {
+          waiting -= 1;
+        }
+      }
+
+      /** Send the view a message. */
+      function post(message) {
+        frame.contentWindow.postMessage({ jsonrpc: "2.0", ...message }, "*");
+      }
+
+      /** What the app answers the view's requests with. */
+      const answers = {
+        "ui/initialize": () => ({
+          protocolVersion: "2026-01-26",
+          hostInfo: { name: "test-chat-app", version: "1.0.0" },
+          hostCapabilities: { serverTools: {}, openLinks: {}, updateModelContext: { text: {} } },
+          hostContext: {
+            theme: "light",
+            locale: chat.locale,
+            displayMode: "inline",
+            availableDisplayModes: chat.displayModes,
+          },
+        }),
+        "tools/call": (params) => mcp("tools/call", params),
+        "ui/request-display-mode": ({ mode }) => {
+          const shown = chat.displayModes.includes(mode) ? mode : "inline";
+          document.body.className = shown;
+          return { mode: shown };
+        },
+        "ui/update-model-context": ({ content }) => {
+          heard.model.push(content[0].text);
+          return {};
+        },
+        "ui/open-link": ({ url }) => {
+          heard.links.push(url);
+          return {};
+        },
+      };
+
+      /** What the app does when the view says something. */
+      const notices = {
+        "ui/notifications/initialized": async () => {
+          const params = { name: chat.tool, arguments: chat.args };
+          post({ method: "ui/notifications/tool-input", params: { arguments: chat.args } });
+          post({
+            method: "ui/notifications/tool-result",
+            params: await mcp("tools/call", params),
+          });
+        },
+        "ui/notifications/size-changed": ({ height }) => {
+          frame.style.blockSize = `${height}px`;
+        },
+      };
+
+      /** Settles once nothing on the page is about to move: its fonts are in, and the frame has the view's height. */
+      async function steady() {
+        const view = frames[0].document;
+        await view.fonts.ready;
+        for (let still = 0; still < 2;) {
+          await new Promise(requestAnimationFrame);
+          const height = Math.ceil(view.body.getBoundingClientRect().height);
+          still =
+            document.body.className === "fullscreen" || height === frame.clientHeight
+              ? still + 1
+              : 0;
+        }
+      }
+
+      addEventListener("message", async ({ source, data }) => {
+        if (source !== frame.contentWindow) {
+          return;
+        }
+        const { id, method, params } = data;
+        if (id === undefined) {
+          await notices[method]?.(params);
+          return;
+        }
+        try {
+          post({ id, result: await answers[method](params) });
+        } catch (error) {
+          post({ id, error: { code: -32000, message: String(error) } });
+        }
+      });
+
+      frame.src = "/view";
+    </script>
+  </body>
+</html>

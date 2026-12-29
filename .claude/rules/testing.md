@@ -2,6 +2,7 @@
 paths:
   - "**/test/**/*.ts"
   - "**/*.test.ts"
+  - "servers/mcp-server/src/ui/**"
 ---
 
 # Tests
@@ -24,3 +25,11 @@ paths:
    names the case and the other cases still run. To check many values from one result, compare them in one
    `expect` on an array (`expect(paths.filter(isBad)).toEqual([])`). Helpers and setup may loop.
    _(lint: `no-restricted-syntax` refuses `for`, `while` and `forEach` inside `test()`, and a loop that makes tests)_
+10. **The MCP views are tested in Chrome, in `servers/mcp-server/test/ui/`** (`bun run test:ui`, apart from
+    `bun test`, because it needs Chrome). A small chat app shows the real view next to the real MCP server; a test
+    opens it with `ChatApp.open`, then presses and reads what a person would, by role and name, not by class.
+    - **Every request is mocked with MSW,** the server's and Chrome's, in `outside.ts`. Nothing goes to the network,
+      and a request without a handler fails the test. Set `outside.state`, or add handlers with `outside.use`.
+      Don't use MSW's `setupServer`: it doesn't see Bun's `fetch`.
+    - **Time stands still** at `NOW`, in the server and the view. Move it with `app.passTime`, never by waiting.
+    - Wait for what should show (`app.sees`), never for a while (`Bun.sleep`).
