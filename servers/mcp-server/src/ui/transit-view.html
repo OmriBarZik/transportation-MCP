@@ -995,6 +995,8 @@
         failures: 0,
         timer: 0,
         paused: false,
+        /** How long it went on before it paused: the screen may have changed since. */
+        pausedAfterMs: 0,
         waiting: false,
       };
       /** The board on screen: the arguments that drew it, every line seen at the stop, and a failed change. */
@@ -1029,7 +1031,7 @@
             old: "ישן, לא לסמוך",
             planned: "לפי לוח הזמנים",
           },
-          livePaused: "הלוח הפסיק להתעדכן אחרי 15 דקות.",
+          livePaused: (minutes) => `הלוח הפסיק להתעדכן אחרי ${minutes} דקות.`,
           refreshFailed: "העדכון האחרון נכשל, מנסה שוב.",
           refresh: "לרענן את הלוח",
           lines: "קווים",
@@ -1173,7 +1175,7 @@
             old: "Old, don't rely on it",
             planned: "Timetable only",
           },
-          livePaused: "The board stopped updating after 15 minutes.",
+          livePaused: (minutes) => `The board stopped updating after ${minutes} minutes.`,
           refreshFailed: "The last update failed; trying again.",
           refresh: "Refresh the board",
           lines: "Lines",
@@ -3233,7 +3235,8 @@
 
       /**
        * Plan the board's next update: 30 s, doubled after each failure up to 5
-       * minutes. After 15 minutes it stops and says so, with a button to go on.
+       * minutes. After 15 minutes, or an hour in full screen, it stops and says so,
+       * with a button to go on.
        */
       function scheduleRefresh() {
         clearTimeout(live.timer);
@@ -3243,6 +3246,7 @@
         const until = display.mode === "fullscreen" ? FULL_LIVE_FOR_MS : LIVE_FOR_MS;
         if (Date.now() - live.since >= until) {
           live.paused = true;
+          live.pausedAfterMs = until;
           render(lastResult, true);
           return;
         }
@@ -3307,7 +3311,7 @@
             live.paused = false;
             void refresh();
           });
-          return [el("p", "note", words.livePaused), button];
+          return [el("p", "note", words.livePaused(live.pausedAfterMs / 60_000)), button];
         }
         return live.failures ? [el("p", "note", words.refreshFailed)] : [];
       }
