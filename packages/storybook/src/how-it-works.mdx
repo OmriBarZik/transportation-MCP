@@ -1,0 +1,46 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="How it works" />
+
+# How it works
+
+The website and the views in chat apps draw the same things: a strip, a line number, a time. Each is
+written once, in `packages/brand`, and both use it. This Storybook shows that very code, so what you
+see here is what people see.
+
+## Two kinds of pieces
+
+- **An element**, for a piece that has something to work out. `<transit-strip planned="1 7" live="2">`
+  turns minutes into marks. It is a web component without a shadow root.
+- **A class**, for a piece that is only a look: a button, a chip, a table cell. The browser's own
+  `<button>` and `<td>` already do the rest.
+
+## Why no shadow root
+
+The website allows no inline style and no HTML from a script, and it works without JavaScript. A shadow
+root would need its styles inside it. The policy refuses a `<style>` there, and adding them from a
+script draws nothing when scripts are off. Without a shadow root the server sends the element already
+drawn, and one stylesheet covers everything, right to left included.
+
+## The two ways to draw an element
+
+- **On a server:** `stripHtml({ planned, live })` gives the element with its marks inside. The website
+  loads no script for it.
+- **In a view:** set the attributes, and the element draws itself. The view's build puts the element's
+  code and styles inside its one page.
+
+Both take their marks from the same function, `stripMarks`.
+
+## Nothing changes by accident
+
+Every story has two pictures in `packages/storybook/pictures`, for a phone and a wide screen. Each shows
+the story in Hebrew and English, light and dark. CI takes them again on every pull request and fails if
+one looks different. To change a look on purpose, put the new pictures in the same pull request: you see
+the old and the new side by side in its files, and merging it approves them.
+
+## Adding a piece
+
+1. Write its function, styles and element in `packages/brand/src/components`, and test the function.
+2. Add its stories here, one for each case people meet, the empty and the longest ones too.
+3. Run `bun run pictures --update` on Linux, or take the pictures from the check that fails.
+4. Use it in the website and the views, and delete what it replaces.

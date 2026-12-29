@@ -28,9 +28,9 @@ git merge-base --is-ancestor "$revision" HEAD 2>/dev/null \
 
 # What goes into the image: the server itself, and what every server shares. Tests
 # never reach the image (it holds only the compiled server), so a change to a test/
-# folder alone builds nothing.
+# folder alone builds nothing. Neither does packages/storybook, which no server uses.
 changed="$(git diff --name-only --no-renames "$revision" HEAD -- \
   "servers/$server" packages package.json bun.lock bunfig.toml .dockerignore \
-  ':(exclude,glob)**/test/**')"
+  ':(exclude,glob)**/test/**' ':(exclude)packages/storybook')"
 [[ -z "$changed" ]] || answer true "changed since ${revision:0:7}:"$'\n'"$changed"
 answer false "unchanged since ${revision:0:7}"

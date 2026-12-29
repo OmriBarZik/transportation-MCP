@@ -61,6 +61,7 @@ test("needs-build builds only the server that changed, also some commits later",
 
 test("needs-build builds nothing when no server's image changed", () => {
   commit({ file: "deploy/compose.yaml", content: "changed" });
+  commit({ file: "packages/storybook/src/strip.stories.ts", content: "changed" });
   expect(toBuild()).toEqual([]);
 });
 
