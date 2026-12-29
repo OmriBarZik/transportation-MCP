@@ -75,7 +75,7 @@ libraries (`packages/`):
   to add it. Plain HTML that works without JavaScript, checked for WCAG 2.2 AA in CI (`bun run a11y`). See
   [Website privacy](#website-privacy).
 - **`packages/brand`** (`@transit/brand`) – the look the website and the MCP server's views share: colours, fonts and
-  components (the strip of the next hour is a web component, `<transit-strip>`).
+  components (the strip of the next hour and the scale over it are web components).
 - **`packages/storybook`** – that design system, to look at and try (`bun run storybook`), with its docs and an
   approved picture of every story that CI compares (`bun run pictures`). Not part of any server: once merged, a
   change to it goes online by itself on [GitHub Pages](https://omribarzik.github.io/transportation-MCP/).

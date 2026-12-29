@@ -1,4 +1,8 @@
 /* What the website and the views both set around the components. */
+:root {
+  --display: Karantina, "Arial Narrow", Arial, sans-serif;
+  --body: "Miriam Libre", Arial, sans-serif;
+}
 .surface {
   padding: 1rem;
   background: var(--page);
@@ -15,4 +19,60 @@
 .surface,
 .surface * {
   box-sizing: border-box;
+}
+.surface p {
+  margin: 0;
+}
+/* Words only screen readers read, as both pages have. */
+.sr {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* How the stories lay pieces out. The pieces themselves never depend on it. */
+.stack {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+.stack.wide {
+  justify-items: stretch;
+}
+.beside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.example-stub {
+  display: grid;
+  place-content: center;
+  inline-size: 4rem;
+  block-size: 3.25rem;
+  font-size: 1.75rem;
+}
+.example-row {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+  align-items: center;
+}
+.example-row .to {
+  padding-inline: 0.75rem 0.5rem;
+}
+.swatch {
+  display: grid;
+  grid-template-columns: 4rem auto;
+  align-items: center;
+  gap: 0.75rem;
+}
+.swatch i {
+  block-size: 2.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+.display {
+  font: 700 3rem/0.95 var(--display);
 }

@@ -1,9 +1,7 @@
 import { html } from "lit";
 import "virtual:brand.css";
 import "./preview.css";
-import { TransitStrip } from "@transit/brand/strip.client.js";
-
-customElements.define("transit-strip", TransitStrip);
+import "@transit/brand/elements.client.js";
 
 /** Every look a component has, in the order a picture shows them. */
 const LOOKS = [
@@ -36,7 +34,8 @@ export default {
     // In the language and theme picked in the toolbar, or in all four looks at once.
     (story, { globals }) =>
       html`${(globals.looks === "all" ? LOOKS : [globals]).map((look) =>
-        surface({ look, content: story() }),
+        // The story reads its language from the globals, for its words.
+        surface({ look, content: story({ globals: { ...globals, ...look } }) }),
       )}`,
   ],
   parameters: { layout: "fullscreen" },

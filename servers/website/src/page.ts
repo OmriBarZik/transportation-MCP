@@ -1,4 +1,4 @@
-import { stripHtml } from "@transit/brand";
+import { escapeHtml, scaleHtml, stripHtml } from "@transit/brand";
 import { assetUrl } from "./assets.ts";
 import { APP_NAMES, CONTENT } from "./content.ts";
 import { APPS } from "./interactions.ts";
@@ -36,15 +36,6 @@ const FIRST_FONTS: Record<Language, string[]> = {
   he: ["karantina-hebrew-700.woff2", "miriam-hebrew-400.woff2"],
   en: ["karantina-latin-700.woff2", "miriam-latin-400.woff2"],
 };
-
-/** Text made safe to place in HTML, in an element or a quoted attribute. */
-function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
 /** A minute of the sample hour as a clock time. */
 function clock(minute: number): string {
@@ -103,7 +94,7 @@ function renderBoard(board: Content["board"]): string {
   );
   return `<figure class="board">
 <div class="board-head"><h2>${board.title}</h2><p>${board.area}</p></div>
-<div class="scale" aria-hidden="true"><span>${board.now}</span><span class="m15">15</span><span class="m30">30</span><span class="m45">45</span><span>${board.hour}</span></div>
+${scaleHtml(board)}
 <ol role="list">${rows.join("")}</ol>
 <figcaption>${board.note}</figcaption>
 </figure>`;
