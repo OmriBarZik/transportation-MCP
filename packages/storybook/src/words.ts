@@ -13,6 +13,9 @@ const WORDS: Record<"he" | "en", Words> = {
     old: "ישן, לא לסמוך",
     cancelled: "בוטל",
     headline: "מתי האוטובוס מגיע?",
+    start: "להוסיף ל־Claude",
+    showAll: "הצג הכל (12)",
+    allLines: "כל הקווים",
     text: "קו 5 יוצא מהתחנה בעוד 7 דקות, ב־17:07.",
   },
   en: {
@@ -26,6 +29,9 @@ const WORDS: Record<"he" | "en", Words> = {
     old: "Old, don't rely on it",
     cancelled: "Cancelled",
     headline: "When does the bus come?",
+    start: "Add to Claude",
+    showAll: "Show all (12)",
+    allLines: "All lines",
     text: "Line 5 leaves the stop in 7 minutes, at 17:07.",
   },
 };

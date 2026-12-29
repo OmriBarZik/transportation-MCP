@@ -47,22 +47,10 @@ a {
 a:hover {
   text-decoration-thickness: 2px;
 }
-:focus-visible {
-  outline: 3px solid currentColor;
-  outline-offset: 3px;
-}
 /* moved to by the script or the skip link, not by the Tab key */
 h1:focus:not(:focus-visible),
 h3:focus:not(:focus-visible) {
   outline: none;
-}
-.sr {
-  position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 .skip {
   position: absolute;
@@ -130,20 +118,6 @@ h1 {
   margin-block-end: 2rem;
   font-size: 1.1875rem;
 }
-.go,
-button {
-  display: inline-grid;
-  place-items: center;
-  min-block-size: 2.75rem;
-  padding: 0.5rem 1.25rem;
-  border: 2px solid var(--ink);
-  border-radius: 3px;
-  background: var(--ink);
-  color: #ffffff;
-  font: 700 1rem/1.25 var(--body);
-  text-decoration: none;
-  cursor: pointer;
-}
 .go {
   min-block-size: 3.25rem;
   margin-block-start: auto;
@@ -152,11 +126,6 @@ button {
 }
 .go:focus-visible {
   outline-color: var(--ink);
-}
-.go:hover,
-button:hover {
-  background: #ffffff;
-  color: #000000;
 }
 .tear {
   display: grid;
@@ -272,82 +241,20 @@ transit-strip {
 /* apps: one row of links that scrolls, and one app's steps in view at a time */
 .apps,
 .panels {
-  display: flex;
   margin-inline: calc(-1 * var(--margin));
   padding-inline: var(--margin);
-  overflow-x: auto;
   scroll-padding-inline: var(--margin);
-  scrollbar-width: none;
 }
 .apps {
-  --before: 0px;
-  --after: 0px;
-  gap: 0.5rem;
   margin-block-start: 0.25rem;
-  padding-block: 0.375rem;
-  mask-image: linear-gradient(
-    90deg,
-    #0000,
-    #000 var(--before),
-    #000 calc(100% - var(--after)),
-    #0000
-  );
-}
-[dir="rtl"] .apps {
-  mask-image: linear-gradient(
-    270deg,
-    #0000,
-    #000 var(--before),
-    #000 calc(100% - var(--after)),
-    #0000
-  );
-}
-.apps.more-before {
-  --before: 3.5rem;
-}
-.apps.more-after {
-  --after: 3.5rem;
-}
-.apps:focus-within {
-  mask-image: none !important;
-}
-.apps li {
-  flex: none;
-}
-/* a mouse can't swipe: with a small or zoomed window it needs the bar */
-@media (pointer: fine) {
-  .apps {
-    scrollbar-width: thin;
-  }
-}
-.apps a {
-  display: grid;
-  align-items: center;
-  min-block-size: 2.75rem;
-  padding: 0.375rem 1rem;
-  border: 2px solid var(--text);
-  border-radius: 3px;
-  text-decoration: none;
-}
-.apps a:hover {
-  text-decoration: underline;
-}
-.apps a:focus-visible {
-  outline-offset: 1px;
-}
-.apps [aria-current] {
-  border-color: var(--stock-bus);
-  background: var(--stock-bus);
-  color: var(--ink);
-  font-weight: 700;
-}
-.apps [aria-current]:focus-visible {
-  outline-color: var(--text);
 }
 .panels {
+  display: flex;
   gap: 6rem;
   margin-block-start: 1.25rem;
   padding-block: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
   scroll-snap-type: x mandatory;
   overscroll-behavior-x: contain;
 }
@@ -447,13 +354,10 @@ pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-button {
+.copy .button {
   flex: none;
   min-inline-size: 6.5rem;
   border-color: var(--text);
-}
-button[hidden] {
-  display: none;
 }
 [role="status"]:not(.sr) {
   margin-block-start: 0.75rem;
@@ -597,9 +501,6 @@ footer {
   .line li::after {
     forced-color-adjust: none;
   }
-  .apps [aria-current] {
-    border-color: Highlight;
-  }
   .points li::before {
     background: CanvasText;
   }
@@ -609,8 +510,7 @@ footer {
   .line li::after {
     background: #ffffff;
   }
-  .go,
-  button {
+  .copy .button {
     border-color: ButtonText;
   }
 }
