@@ -77,7 +77,8 @@ libraries (`packages/`):
 - **`packages/brand`** (`@transit/brand`) – the look the website and the MCP server's views share: colours, fonts and
   components (the strip of the next hour is a web component, `<transit-strip>`).
 - **`packages/storybook`** – that design system, to look at and try (`bun run storybook`), with its docs and an
-  approved picture of every story that CI compares (`bun run pictures`). Not part of any server.
+  approved picture of every story that CI compares (`bun run pictures`). Not part of any server: once merged, a
+  change to it goes online by itself on [GitHub Pages](https://omribarzik.github.io/transportation-MCP/).
 - **`packages/logger`** (`@transit/logger`) – the shared logger: levels (`debug` < `info` < `warn` < `error`),
   `json` or `pretty` lines on the console, scoped child loggers (`israel-transit:gtfs`) and structured fields.
   With the `GRAFANA_*` variables set it also sends info, warning and error lines to Grafana Cloud's Loki
