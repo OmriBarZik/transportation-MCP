@@ -1,0 +1,59 @@
+name: Storybook
+
+# Puts the design system's Storybook (packages/storybook) on GitHub Pages, open to
+# everyone. Only from main, so what is online is what was merged, and only when
+# something it shows changed. It has nothing to do with the servers.
+# Once per repository, by hand: Settings -> Pages -> Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/brand/**"
+      - "packages/storybook/**"
+      - "bun.lock"
+      - ".bun-version"
+      - ".github/workflows/storybook.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and never half of one: a newer push waits for the one going online.
+concurrency:
+  group: storybook
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the Storybook
+    # A manual run can name any branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No GitHub token left in .git/config for later steps to read.
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: bun --filter @transit/storybook build
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: packages/storybook/dist
+
+  deploy:
+    name: Put it on GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    # Only this job can write to Pages, and it runs none of the repository's code.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

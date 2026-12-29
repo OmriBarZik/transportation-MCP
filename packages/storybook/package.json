@@ -2,7 +2,7 @@
   "name": "@transit/storybook",
   "version": "0.1.0",
   "private": true,
-  "description": "The design system, to look at and try: every shared component with its docs, and the pictures that keep its look. Never deployed with the servers",
+  "description": "The design system, to look at and try: every shared component with its docs, and the pictures that keep its look. On GitHub Pages, never in a server",
   "license": "MIT",
   "type": "module",
   "scripts": {
