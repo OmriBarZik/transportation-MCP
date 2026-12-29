@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { COMPONENT_CSS } from "@transit/brand";
 import type { BunMinifyProps } from "./build-view.types.ts";
 
 /**
@@ -11,6 +12,12 @@ import type { BunMinifyProps } from "./build-view.types.ts";
 
 const SOURCE = new URL("../src/ui/transit-view.html", import.meta.url);
 const OUTPUT = new URL("../dist/transit-view.html", import.meta.url);
+/** Where the source wants the shared components' styles. */
+const COMPONENTS_MARK = "/* @components */";
+/** The script in the source: a module, to import the shared components. Sent bundled, as a plain script. */
+const SCRIPT_TAG = '<script type="module">';
+/** Names the script as if it stood beside the page, so its imports are found from there. */
+const SCRIPT_NAME = new URL("../src/ui/view.js", import.meta.url).pathname;
 /** Where view.ts puts the website's fonts and colours: kept, the styles are minified around them. */
 const MARKS = /(\/\* @font-face \*\/|\/\* @colors \*\/)/;
 
@@ -35,11 +42,13 @@ async function bunMinify({ name, text }: BunMinifyProps): Promise<string> {
 async function minifyPage(html: string): Promise<string> {
   const styleStart = html.indexOf("<style>") + "<style>".length;
   const styleEnd = html.indexOf("</style>");
-  const scriptStart = html.indexOf("<script>") + "<script>".length;
+  const scriptTag = html.indexOf(SCRIPT_TAG);
+  const scriptStart = scriptTag + SCRIPT_TAG.length;
   const scriptEnd = html.indexOf("</script>");
   const style = await Promise.all(
     html
       .slice(styleStart, styleEnd)
+      .replace(COMPONENTS_MARK, COMPONENT_CSS)
       .split(MARKS)
       .map((piece) =>
         MARKS.test(piece) || !piece.trim()
@@ -47,11 +56,12 @@ async function minifyPage(html: string): Promise<string> {
           : bunMinify({ name: "/view.css", text: piece }),
       ),
   );
-  const script = await bunMinify({ name: "/view.js", text: html.slice(scriptStart, scriptEnd) });
+  const script = await bunMinify({ name: SCRIPT_NAME, text: html.slice(scriptStart, scriptEnd) });
   return [
     outdent(html.slice(0, styleStart)),
     style.join(""),
-    outdent(html.slice(styleEnd, scriptStart)),
+    outdent(html.slice(styleEnd, scriptTag)),
+    "<script>",
     script,
     outdent(html.slice(scriptEnd)),
   ].join("");

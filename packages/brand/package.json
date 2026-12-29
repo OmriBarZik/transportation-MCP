@@ -6,7 +6,9 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./strip.ts": "./src/components/strip.ts",
+    "./strip.client.js": "./src/components/strip.client.js"
   },
   "scripts": {
     "test": "bun test"

@@ -7,6 +7,7 @@
     <style>
       /* @font-face */
       /* @colors */
+      /* @components */
       /* The website's look: its palette (above, from @transit/brand), ticket stubs and strips, black ink. */
       :root {
         color-scheme: light;
@@ -108,15 +109,6 @@
         padding: 0;
         vertical-align: middle;
       }
-      .bus {
-        --stock: var(--stock-bus);
-      }
-      .rail {
-        --stock: var(--stock-rail);
-      }
-      .light_rail {
-        --stock: var(--stock-light-rail);
-      }
       /* A gap between rows, drawn as a clear border so the stub's colour stops at it. */
       tbody + tbody tr:first-child td,
       .plain + .plain td {
@@ -204,42 +196,6 @@
         text-decoration: line-through;
         text-decoration-thickness: 3px;
       }
-      /* The strip: printed marks are the timetable, holes are real vehicles, over the next hour. */
-      .strip {
-        position: relative;
-        block-size: 22px;
-        border-start-end-radius: 3px;
-        border-end-end-radius: 3px;
-        border-inline-start: 2px dotted var(--ink);
-        background: var(--stock);
-        color: var(--ink);
-      }
-      .strip i,
-      .scale span {
-        position: absolute;
-        inset-inline-start: calc(12px + (100% - 24px) * var(--m) / 60);
-      }
-      .strip i {
-        inset-block: 0;
-      }
-      .quarter {
-        border-inline-start: 1px dotted var(--ink);
-        opacity: 0.45;
-      }
-      .printed {
-        inline-size: 3px;
-        margin-inline-start: -1.5px;
-        background: var(--ink);
-      }
-      .hole {
-        inline-size: 14px;
-        block-size: 14px;
-        margin-block: auto;
-        margin-inline-start: -7px;
-        border: 2px solid var(--ink);
-        border-radius: 50%;
-        background: var(--page);
-      }
       .scale {
         position: relative;
         block-size: 1.125rem;
@@ -248,6 +204,8 @@
         line-height: 1.125rem;
       }
       .scale span {
+        position: absolute;
+        inset-inline-start: calc(12px + (100% - 24px) * var(--m) / 60);
         inline-size: 60px;
         margin-inline-start: -30px;
         text-align: center;
@@ -967,15 +925,10 @@
       /* The stock means something by its colour, so keep it; the rest follows the system. */
       @media (forced-colors: active) {
         .stub,
-        .strip,
         .run .bar,
         .run .bar i,
-        .sign .number,
-        .hole {
+        .sign .number {
           forced-color-adjust: none;
-        }
-        .hole {
-          background: #ffffff;
         }
       }
     </style>
@@ -983,8 +936,10 @@
   <body>
     <main id="app"><p class="empty">…</p></main>
     <p id="status" class="sr" role="status"></p>
-    <script>
-      "use strict";
+    <script type="module">
+      import { TransitStrip } from "@transit/brand/strip.client.js";
+
+      customElements.define("transit-strip", TransitStrip);
       const app = document.getElementById("app");
       /** Says "loading" to screen readers; outside the board, so a redraw keeps it. */
       const status = document.getElementById("status");
@@ -1602,27 +1557,21 @@
         return { kind: "old", minutes, estimated };
       }
 
-      /** A time mark on the strip, at a minute of the coming hour. */
-      function mark(className, minute) {
-        const node = el("i", className);
-        node.style.setProperty("--m", String(minute));
-        return node;
-      }
-
-      /** The marks of a line's strip: quarters, planned times and real vehicles. */
+      /** A line's strip: its planned times and real vehicles in the coming hour. */
       function strip(group, data) {
-        const node = el("div", "strip");
+        const node = el("transit-strip");
         const now = clockOf(data.now);
-        node.append(mark("quarter", 15), mark("quarter", 30), mark("quarter", 45));
-        for (const arrival of group.arrivals) {
-          const planned = minutesBetween(now, arrival.planned);
-          if (planned !== undefined && planned <= 60) {
-            node.append(mark("printed", planned));
-          }
-          if (!arrival.cancelled && arrival.vehicle && arrival.minutes <= 60) {
-            node.append(mark("hole", Math.max(0, arrival.minutes)));
-          }
-        }
+        const planned = group.arrivals.map((arrival) => minutesBetween(now, arrival.planned));
+        const seen = group.arrivals.filter((arrival) => !arrival.cancelled && arrival.vehicle);
+        const soon = (minute) => minute !== undefined && minute <= 60;
+        node.setAttribute("planned", planned.filter(soon).join(" "));
+        node.setAttribute(
+          "live",
+          seen
+            .map((arrival) => Math.max(0, arrival.minutes))
+            .filter(soon)
+            .join(" "),
+        );
         return node;
       }
 

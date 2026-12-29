@@ -1,3 +1,4 @@
+import { stripHtml } from "@transit/brand";
 import { assetUrl } from "./assets.ts";
 import { APP_NAMES, CONTENT } from "./content.ts";
 import { APPS } from "./interactions.ts";
@@ -68,14 +69,6 @@ export function copyText({ app, mcpUrl }: CopyTextProps): string {
   return mcpUrl;
 }
 
-/** The marks of a strip: a class at each minute. Positions are classes, as the policy allows no inline style. */
-function marks(times: SampleTimes): string {
-  const quarters = [15, 30, 45].map((minute) => `<i class="quarter m${minute}"></i>`);
-  const printed = times.planned.map((minute) => `<i class="printed m${minute}"></i>`);
-  const holes = times.live.map((minute) => `<i class="hole m${minute}"></i>`);
-  return [...quarters, ...printed, ...holes].join("");
-}
-
 /**
  * One row of the sample board. The strip is a picture of what the words
  * already say, so it is hidden from screen readers; what the picture and the
@@ -95,7 +88,7 @@ function boardRow({ row, times, board }: BoardRowProps): string {
 <p class="stub"><span class="sr">${board.line} </span>${row.line}</p>
 <p class="to"><strong>${row.to}</strong> <span>${row.vehicle}</span> ${age}</p>
 <p class="time ${freshness}"><b>${next}</b> <span class="unit" aria-hidden="true">${board.minutesShort}</span><span class="sr">${board.minutes}. </span> <span class="clock">${late}<time>${clock(next)}</time></span> ${freshness === "live" ? `<span>${board.live}</span>` : ""}</p>
-<div class="strip" aria-hidden="true">${marks(times)}</div>
+${stripHtml(times)}
 </li>`;
 }
 
@@ -284,7 +277,7 @@ function renderEmptyBoard(content: Content): string {
 <p class="stub"><span class="sr">${board.line} </span>404</p>
 <p class="to"><strong>${notFound.board.to}</strong> <span>${notFound.board.vehicle}</span></p>
 <p class="time"><span class="sr">${board.scheduledFor} </span><span>${missed}</span> <span><strong>${notFound.board.never}</strong></span></p>
-<div class="strip" aria-hidden="true">${marks(NEVER_CAME)}</div>
+${stripHtml(NEVER_CAME)}
 </div>
 <figcaption>${notFound.board.note}</figcaption>
 </figure>`;
