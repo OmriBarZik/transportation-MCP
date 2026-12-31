@@ -1,7 +1,6 @@
 /* The website's look (its tokens, above, from @transit/brand): ticket stubs and strips, black ink. */
 :root {
   color-scheme: light;
-  --stub: 4rem;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -31,13 +30,6 @@ a {
 [hidden] {
   display: none !important;
 }
-h1 {
-  font-size: var(--type-title);
-  font-weight: 700;
-  line-height: 1.25;
-  text-wrap: balance;
-}
-.note,
 .empty {
   color: var(--muted);
   font-size: var(--type-small);
@@ -51,28 +43,6 @@ h1 {
 .status-note,
 .empty-note {
   margin-block-start: var(--space-12);
-}
-/* What the board is showing, and why, over its rows. */
-.status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8) var(--space-12);
-  margin-block-start: var(--space-12);
-  padding: var(--space-8) var(--space-12);
-  border: var(--edge) solid var(--rule, currentColor);
-  border-radius: var(--corner);
-  font-size: var(--type-small);
-  line-height: 1.45;
-}
-.status p {
-  flex: 1 1 12rem;
-}
-.status .more {
-  margin: 0;
-}
-.status b.planned {
-  color: var(--text);
 }
 /* While a new board loads, the old one stays, dimmed. */
 #app[aria-busy="true"] .board-table,
@@ -125,279 +95,20 @@ button.loading::before {
     opacity: 0.6;
   }
 }
-/* The plain buttons of the trip page. */
-.link,
-.run .name {
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.side {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  color: var(--text);
-}
-[dir="rtl"] .side {
-  transform: scaleX(-1);
-}
-.link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-block-size: 2.75rem;
-  font-weight: 700;
-}
-.link.under {
-  font-size: var(--type-small);
-  text-decoration: underline;
-  text-underline-offset: 0.3em;
-}
-@media (hover: hover) {
-  .rides:hover span,
-  .link:hover,
-  .run .name:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
-  }
-}
-/* A trip: its line and destination, the reader's stop, and its stops standing on the strip. */
-.trip-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-  margin-block: var(--space-4) var(--space-12);
-}
-.trip-head .stub {
-  display: grid;
-  flex: none;
-  place-items: center;
-  inline-size: var(--stub);
-  block-size: 3.25rem;
-  font-size: 1.625rem;
-  font-variant-numeric: tabular-nums;
-}
-.trip-head .stub.long {
-  font-size: var(--type-title);
-}
 h1:focus {
   outline: none;
 }
-.trip-head p,
-.run small,
-.run .was,
-.mine .your {
-  color: var(--muted);
-  font-size: var(--type-small);
-  line-height: 1.4;
-}
-.mine {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-12);
-  padding: 0.625rem var(--space-12);
-  border: var(--edge) solid var(--text);
-  border-radius: var(--corner);
-}
-.mine strong {
-  line-height: 1.3;
-}
-.mine .when {
-  font-size: var(--type-small);
-  text-align: end;
-  white-space: nowrap;
-}
-.mine .when b {
-  font-size: var(--type-number);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.mine .at {
-  display: flex;
-  justify-content: end;
-}
-.at {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-6);
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.at s {
-  color: var(--muted);
-  font-size: var(--type-small);
-  font-weight: 400;
-  text-decoration-thickness: 2px;
+.trip-line,
+.actions {
+  margin-block-start: var(--space-12);
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-8);
-  margin-block-start: var(--space-12);
 }
-.actions .more {
-  margin: 0;
-}
-/* A hole is a stop the vehicle was at; a printed mark is one still ahead, or known only from the timetable. */
-.run {
-  list-style: none;
-  margin-block-start: var(--space-12);
-}
-.run li {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  column-gap: var(--space-12);
-  min-block-size: 2.75rem;
-}
-.run li > * {
-  align-self: center;
-}
-.run .bar {
-  display: grid;
-  align-self: stretch;
-  place-items: center;
-  background: var(--stock);
-  color: var(--ink);
-}
-.run li:first-child .bar {
-  border-start-start-radius: var(--corner);
-  border-start-end-radius: var(--corner);
-}
-.run li:last-child .bar {
-  border-end-start-radius: var(--corner);
-  border-end-end-radius: var(--corner);
-}
-.run .bar .hole {
-  margin: 0;
-}
-.run .ahead {
-  inline-size: 14px;
-  block-size: 3px;
-  background: var(--ink);
-}
-.run .folded {
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: 50%;
-  background: var(--ink);
-  box-shadow:
-    0 -10px var(--ink),
-    0 10px var(--ink);
-}
-.wagon {
-  display: grid;
-  place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
-  border-radius: var(--corner);
-  background: #000;
-  color: #fff;
-}
-.wagon svg {
-  inline-size: 18px;
-  block-size: 18px;
-}
-.run .name {
-  display: block;
-  inline-size: 100%;
-  min-block-size: 2.75rem;
-  padding-block: var(--space-4);
-  line-height: 1.3;
-}
-.run small {
-  display: block;
-}
-.run .gone .name {
-  color: var(--muted);
-}
-.run .yours {
-  border-radius: var(--corner);
-  outline: 2px solid var(--text);
-  outline-offset: -1px;
-  padding-inline-end: var(--space-8);
-}
-.run .yours .name {
-  font-weight: 700;
-}
-.run .here {
-  padding-block: var(--space-6);
-  line-height: 1.3;
-}
-.run .here .aging {
-  color: var(--time-aging);
-}
-.run .here .old {
-  color: var(--time-old);
-}
-.run .end .name {
-  font-weight: 700;
-}
-.run .picked {
-  background: color-mix(in srgb, var(--stock) 28%, var(--page));
-}
-/* A vehicle on the line: tap it for its trip. */
-.run .rides {
-  display: flex;
-  grid-column: 2 / -1;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8);
-  inline-size: 100%;
-  min-block-size: 2.75rem;
-  padding: var(--space-4) 0;
-  border: none;
-  background: none;
-  font: 700 var(--type-body) / 1.3 var(--body);
-  text-align: start;
-  cursor: pointer;
-}
-.rides .side {
-  flex: none;
-}
-/* What was tapped on the map, and what to do about it. */
-.picked-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-12);
-  padding: 0.625rem var(--space-12);
-  border-block-start: var(--edge) solid var(--text);
-  line-height: 1.35;
-}
-.picked-card small {
-  display: block;
-  font-size: var(--type-small);
-}
-.picked-card .more {
-  margin: 0;
-}
-/* The board as a station sign, over the whole screen: large, read from a few steps away. */
-.with-full {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: var(--space-12);
-}
-.full {
-  display: grid;
-  place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
-  padding: 0;
-  border: var(--edge) solid var(--text);
-  border-radius: var(--corner);
-  background: none;
-  color: var(--text);
-  cursor: pointer;
-}
-.full svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+.map {
+  margin-block-start: var(--space-16);
 }
 body.fullscreen {
   padding: calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-top, 0px))
@@ -409,96 +120,6 @@ body.fullscreen {
 body.fullscreen #app:not(:has(.sign)) {
   max-inline-size: 45rem;
   margin-inline: auto;
-}
-.sign {
-  --unit: clamp(1.75rem, 1rem + 3.2vmin, 3.5rem);
-}
-.sign-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-8) var(--space-20);
-  margin-block-end: calc(var(--unit) * 0.6);
-}
-.sign h1 {
-  flex: 1 1 14rem;
-  font: 700 calc(var(--unit) * 0.78) / 1.2 var(--body);
-}
-.sign-head small {
-  display: block;
-  margin-block-start: var(--space-4);
-  color: var(--muted);
-  font-size: max(var(--type-small), 0.5em);
-  font-weight: 400;
-}
-.sign .clock {
-  font-size: calc(var(--unit) * 1.35);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-.sign ol {
-  display: grid;
-  gap: calc(var(--unit) * 0.36);
-  list-style: none;
-}
-.sign .leaves {
-  display: grid;
-  grid-template-columns: calc(var(--unit) * 2.5) minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: calc(var(--unit) * 0.45);
-  inline-size: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--text);
-  font: 700 calc(var(--unit) * 0.72) / 1.15 var(--body);
-  text-align: start;
-}
-.sign .leaves > span {
-  overflow-wrap: anywhere;
-}
-.sign button.leaves {
-  cursor: pointer;
-}
-.sign .number {
-  display: grid;
-  place-items: center;
-  block-size: calc(var(--unit) * 1.7);
-  border-radius: var(--corner);
-  background: var(--stock);
-  color: var(--ink);
-  font-size: calc(var(--unit) * 0.95);
-  font-variant-numeric: tabular-nums;
-}
-.sign .number.long {
-  font-size: calc(var(--unit) * 0.72);
-}
-.sign .soon {
-  font-size: var(--unit);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  text-align: end;
-  white-space: nowrap;
-}
-.sign .soon small {
-  font-size: max(var(--type-small), 0.4em);
-}
-.sign .soon .by {
-  display: block;
-  margin-block-start: var(--space-4);
-  color: var(--muted);
-  font-weight: 400;
-}
-@media (max-width: 40rem) {
-  .sign h1 {
-    flex-basis: 100%;
-    order: 3;
-  }
-  .sign .clock {
-    font-size: calc(var(--unit) * 1.6);
-  }
 }
 /* While a page loads: the shape of what is coming, without motion. */
 .coming {
@@ -516,57 +137,8 @@ body.fullscreen #app:not(:has(.sign)) {
 .coming i:nth-child(odd) {
   inline-size: 70%;
 }
-.map {
-  margin-block-start: var(--space-16);
-  border: var(--edge) solid var(--text);
-  border-radius: var(--corner);
-  overflow: hidden;
-}
-.map > svg {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-  background: color-mix(in srgb, var(--text) 5%, var(--page));
-  cursor: pointer;
-  touch-action: manipulation;
-}
-.map .bar {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0 var(--space-16);
-  padding: 0 var(--space-12);
-  border-block-start: var(--edge) solid var(--text);
-  color: var(--muted);
-  font-size: var(--type-small);
-}
-.map .bar a {
-  display: inline-grid;
-  align-items: center;
-  min-block-size: 2.75rem;
-  color: var(--text);
-}
 @media (max-width: 30rem) {
   body {
     padding: var(--space-12);
-  }
-  :root {
-    --stub: 3.25rem;
-  }
-  .trip-head .stub {
-    font-size: 1.375rem;
-  }
-  .trip-head .stub.long {
-    font-size: 1.0625rem;
-  }
-}
-/* The stock means something by its colour, so keep it; the rest follows the system. */
-@media (forced-colors: active) {
-  .stub,
-  .run .bar,
-  .run .bar i,
-  .sign .number {
-    forced-color-adjust: none;
   }
 }

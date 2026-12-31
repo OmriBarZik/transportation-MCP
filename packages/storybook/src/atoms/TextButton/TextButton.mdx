@@ -1,0 +1,67 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./TextButton.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# TextButton
+
+A button that looks like the words around it: a way back, or one more thing to see.
+
+## When to use it
+
+- **Use it** for a step that leads out of where the reader is, or that shows a little more of the same.
+- **Say where it leads.** "Back to the board" is better than "Back".
+- **Don't use it** for the main thing to do. A [Button](?path=/docs/atoms-button--how-to-use) has a frame, so it is found first.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Both sizes
+
+The large one stands alone at the top of a page, with an icon before it. The small one is underlined, because it stands among other small words.
+
+<Canvas of={Stories.Sizes} />
+
+## How to use it
+
+```astro
+---
+import TextButton from "@transit/brand/atoms/TextButton.astro";
+---
+
+<TextButton><Icon name="back" />Back to the board</TextButton>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({ node, data: { $text: "3 more stops", $click: showThem } });
+```
+
+| Part                 | What goes in it                                                                |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `data-part="button"` | The button itself. Give it a name of its own where a piece holds more than one |
+
+`$text` replaces all that is inside, an icon too. To keep the icon, put the words in a part of their own beside it.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It looks like text and still is a real button, so a keyboard finds it.
+- It is 44 pixels high, though its words are not.
+- The arrow turns around in Hebrew, because "back" is the other way there.
+
+## Made of, and used in
+
+- **Made of:** its own words, and an [Icon](?path=/docs/atoms-icon--how-to-use) put in it.
+- **Used in:** the top of every page that opens over a board, in the views, and a [TripFold](?path=/docs/molecules-tripfold--how-to-use).

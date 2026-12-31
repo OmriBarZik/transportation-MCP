@@ -1,12 +1,15 @@
 import type { StatusNoteProps } from "@transit/brand/molecules/StatusNote/status-note.types.ts";
+import type { LineMapWords } from "@transit/brand/organisms/LineMap/line-map.types.ts";
 import type { LiveTableRowWords } from "@transit/brand/organisms/LiveTableRow/live-table-row.types.ts";
+import type { StationSignWords } from "@transit/brand/organisms/StationSign/station-sign.types.ts";
+import type { YourStopWords } from "@transit/brand/organisms/YourStop/your-stop.types.ts";
 
 /** The words a story shows, in one language. */
 export type Words = {
   now: string;
   hour: string;
   /** What the components say around the data, by their `data-word` names. */
-  parts: LiveTableRowWords;
+  parts: LiveTableRowWords & YourStopWords & LineMapWords & StationSignWords;
   destination: string;
   longDestination: string;
   operator: string;
@@ -68,4 +71,27 @@ type ViewWords = {
   dropOff: string;
   upToDate: string;
   cancelled: string;
+  trip: TripWords;
+};
+
+/** What a trip, the map of a line and the full screen say. */
+type TripWords = {
+  back: string;
+  about: string;
+  yourStop: string;
+  lastStop: string;
+  passed: string;
+  passedStops: string;
+  moreStops: string;
+  here: string;
+  /** How a vehicle runs, and how new that is. */
+  runs: string;
+  kind: string;
+  near: string;
+  fromStart: string;
+  open: string;
+  openStop: string;
+  map: string;
+  keepsUp: string;
+  timetable: string;
 };

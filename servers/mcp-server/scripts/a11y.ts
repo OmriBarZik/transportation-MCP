@@ -113,7 +113,7 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
       const problems = [];
       const shown = () =>
         document.querySelector(".sign") ? "full screen" :
-        document.querySelector(".map") ? "map" : document.querySelector(".run") ? "trip" : document.querySelector("tbody") ? "board" : "nothing";
+        document.querySelector(".map") ? "map" : document.querySelector(".trip-line") ? "trip" : document.querySelector("tbody") ? "board" : "nothing";
       const step = async (name, selector, expected) => {
         const target = document.querySelector(selector);
         if (!target) {
@@ -122,7 +122,7 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
         }
         target.click();
         await new Promise((resolve) => setTimeout(resolve, 50));
-        const depth = document.querySelector(".back") ? 1 : 0;
+        const depth = document.querySelector('[data-part="back"]') ? 1 : 0;
         const now = shown() + (depth ? " with a way back" : "");
         if (now !== expected) {
           problems.push(name + ": shows " + now + ", not " + expected);
@@ -137,11 +137,11 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
         problems.push("tap your stop: focus is not back on the row");
       }
       await step("tap a destination", ".open-trip", "trip with a way back");
-      await step("open the folded stops", ".link.under", "trip with a way back");
-      await step("tap another stop", ".run li .name", "board with a way back");
-      await step("back to the trip", ".back", "trip with a way back");
+      await step("open the folded stops", ".text-button.small", "trip with a way back");
+      await step("tap another stop", ".trip-line li .name", "board with a way back");
+      await step("back to the trip", '[data-part="back"]', "trip with a way back");
       await step("show the line on the map", '[data-opens="line"]', "map with a way back");
-      if (!document.querySelector(".run .picked .rides")) {
+      if (!document.querySelector(".trip-line .picked .rides")) {
         problems.push("show the line on the map: the trip's vehicle is not picked");
       }
       // Tap the picture itself, a little beside what is meant, as a finger does.
@@ -153,22 +153,22 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
         await new Promise((resolve) => setTimeout(resolve, 50));
       };
       await tapMap("circle");
-      await step("open the stop tapped on the map", ".picked-card .more", "board with a way back");
-      await step("back to the map", ".back", "map with a way back");
+      await step("open the stop tapped on the map", ".picked-card button", "board with a way back");
+      await step("back to the map", '[data-part="back"]', "map with a way back");
       await tapMap("rect");
-      await step("open the bus tapped on the map", ".picked-card .more", "trip with a way back");
-      await step("back to the map", ".back", "map with a way back");
+      await step("open the bus tapped on the map", ".picked-card button", "trip with a way back");
+      await step("back to the map", '[data-part="back"]', "map with a way back");
       await step("tap a bus between its stops", ".rides", "trip with a way back");
-      await step("back to the map", ".back", "map with a way back");
-      await step("back to the trip", ".back", "trip with a way back");
-      await step("back to the board", ".back", "board");
+      await step("back to the map", '[data-part="back"]', "map with a way back");
+      await step("back to the trip", '[data-part="back"]', "trip with a way back");
+      await step("back to the board", '[data-part="back"]', "board");
       await step("open the full screen", ".icon-button", "full screen");
       if (document.documentElement.scrollHeight > innerHeight) {
         problems.push("open the full screen: it scrolls");
       }
       await step("tap an arrival on it", ".leaves", "trip with a way back");
-      await step("back to the full screen", ".back", "full screen");
-      await step("leave the full screen", ".full", "board");
+      await step("back to the full screen", '[data-part="back"]', "full screen");
+      await step("leave the full screen", ".icon-button", "board");
       return problems;
     })()`),
   );

@@ -1,0 +1,74 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./PickedCard.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# PickedCard
+
+What was pressed on a map, and the one thing to do about it.
+
+## When to use it
+
+- **Use it** under a map, inside a [LineMap](?path=/docs/organisms-linemap--how-to-use). A stop on a map is smaller than a finger, so a press first says what it hit.
+- **Give one button.** The next press opens the board, or the trip.
+- **Don't open anything** from the map itself. A finger lands beside what it meant too often.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### A vehicle, a stop, and one with nothing to open
+
+How a vehicle runs has the colour of its data. How far a stop is has none.
+
+<Canvas of={Stories.Kinds} />
+
+## How to use it
+
+```astro
+---
+import PickedCard from "@transit/brand/molecules/PickedCard.astro";
+---
+
+<PickedCard name="Near Dizengoff Center" says="2 min late, updated just now" age="live" action="Open the trip" />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    name: "Near Dizengoff Center",
+    says: { $class: "live", $text: "2 min late, updated just now" },
+    action: { $text: "Open the trip", $click: openTrip },
+  },
+});
+```
+
+| Part                 | What goes in it                                                        |
+| -------------------- | ---------------------------------------------------------------------- |
+| `data-part="picked"` | The whole piece, for the map that holds it                             |
+| `data-part="name"`   | The stop, or where the vehicle is                                      |
+| `data-part="says"`   | Small words under it. For a vehicle their class is the age of its data |
+| `data-part="action"` | The button. Take it out when there is nothing to open                  |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It has `role="status"`, so a screen reader says what was picked without leaving the map.
+- Everything on the map is also in the [TripLine](?path=/docs/organisms-tripline--how-to-use) under it, with buttons of its own.
+
+## Made of, and used in
+
+- **Made of:** [Button](?path=/docs/atoms-button--how-to-use).
+- **Used in:** a [LineMap](?path=/docs/organisms-linemap--how-to-use).

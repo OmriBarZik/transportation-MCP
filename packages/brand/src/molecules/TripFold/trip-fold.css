@@ -1,0 +1,10 @@
+/* Three dots on the strip, where stops are folded. */
+.trip-line .folded {
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow:
+    0 -10px var(--ink),
+    0 10px var(--ink);
+}

@@ -1,0 +1,15 @@
+---
+/** The rider's own stop on a trip, over all of its stops: how long until the vehicle is there. */
+import type { HTMLAttributes } from "astro/types";
+import StopTime from "../../molecules/StopTime/StopTime.astro";
+import type { YourStopProps } from "./your-stop.types.ts";
+import "./your-stop.css";
+
+type Props = YourStopProps & Omit<HTMLAttributes<"div">, keyof YourStopProps>;
+
+const { name, minutes, time, passed, words, "data-part": part = "yourStop", class: className, ...rest } = Astro.props;
+/** With no name it is blank: every part is there, for a script to fill or take out. */
+const blank = name === undefined;
+---
+
+<div class:list={["your-stop", className]} data-part={part} {...rest}><div><p class="your" data-word="yourStop">{words?.yourStop}</p><strong data-part="name">{name}</strong></div><p class:list={["when", time?.age]} data-part="when">{passed}{(blank || minutes !== undefined) && <b data-part="minutes">{minutes}</b>}{(blank || typeof minutes === "number") && <span data-part="unit">{" "}<span data-word="inMinutes">{words?.inMinutes}</span></span>}{(blank || time) && <StopTime {...time} words={words} />}</p></div>

@@ -1,0 +1,33 @@
+---
+/** One stop of a trip or a line, on its strip: a hole where the vehicle was, a printed mark where it wasn't yet. */
+import type { HTMLAttributes } from "astro/types";
+import StopTime from "../../molecules/StopTime/StopTime.astro";
+import type { TripStopProps } from "./trip-stop.types.ts";
+import "./trip-stop.css";
+
+type Props = TripStopProps & Omit<HTMLAttributes<"li">, keyof TripStopProps>;
+
+const {
+  name,
+  about,
+  notes,
+  time,
+  was,
+  punched = false,
+  look,
+  opens = false,
+  words,
+  "data-part": part = "stops",
+  class: className,
+  ...rest
+} = Astro.props;
+/** With no name it is blank: every part is there, for a script to fill or take out. */
+const blank = name === undefined;
+/** The name is a button where it opens the stop's board, and plain words where it can't. */
+const names = [
+  { tag: "button", part: "opens", shows: blank || opens },
+  { tag: "span", part: "plain", shows: blank || !opens },
+] as const;
+---
+
+<li class:list={[look, className]} data-part={part} {...rest}><span class="bar"><i class={punched ? "hole" : "ahead"} data-part="mark" /></span>{names.filter(({ shows }) => shows).map(({ tag: Name, part: namePart }) => <Name type={Name === "button" ? "button" : undefined} class="name" data-part={namePart}>{(blank || about) && <small data-part="about">{about}</small>}<span dir="auto" data-part="name">{name}</span>{(blank || notes) && <small data-part="notes">{notes}</small>}</Name>)}{(blank || time) && <StopTime {...time} words={words} />}{(blank || was) && <span class="was" data-part="was">{was}</span>}</li>

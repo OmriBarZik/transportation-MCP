@@ -1,0 +1,19 @@
+---
+/**
+ * A line on a map: the frame around the drawing, what was pressed on it, and where the map comes from. The
+ * drawing itself is a script's work, because it depends on the data and on how wide the map is.
+ * @slot default - The drawing, inside the `svg`
+ */
+import type { HTMLAttributes } from "astro/types";
+import PickedCard from "../../molecules/PickedCard/PickedCard.astro";
+import type { LineMapProps } from "./line-map.types.ts";
+import "./line-map.css";
+
+type Props = LineMapProps & Omit<HTMLAttributes<"div">, keyof LineMapProps>;
+
+const { label, viewBox, picked, place = "https://www.openstreetmap.org", words, "data-part": part = "map", class: className, ...rest } = Astro.props;
+/** With no words for the drawing it is blank: every part is there, for a script to fill or take out. */
+const blank = label === undefined;
+---
+
+<div class:list={["map", className]} data-part={part} {...rest}><svg role="img" direction="ltr" aria-label={label ?? ""} viewBox={viewBox} data-part="drawing"><slot /></svg>{(blank || picked) && <PickedCard {...picked} />}<div class="map-foot">{(blank || !picked) && <span data-part="hint" data-word="tapMap">{words?.tapMap}</span>}<span data-part="credit"><a href="https://www.openstreetmap.org/copyright" lang="en">© OpenStreetMap contributors</a></span><a href={place} target="_blank" rel="noopener" data-part="place" data-word="openMap">{words?.openMap}</a></div></div>

@@ -1,0 +1,65 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./TripFold.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# TripFold
+
+Stops folded into one row, for a line that is too long to read.
+
+## When to use it
+
+- **Use it** inside a [TripLine](?path=/docs/organisms-tripline--how-to-use), for the stops that nobody asked about: those already passed, and those far after the rider's own.
+- **Fold three stops or more.** One row for two saves nothing.
+- **Say how many,** and what they are: "5 stops passed", or "3 more stops".
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Among the stops
+
+Three dots on the strip, where the stops are.
+
+<Canvas of={Stories.Folded} />
+
+## How to use it
+
+```astro
+---
+import TripFold from "@transit/brand/molecules/TripFold.astro";
+---
+
+<TripFold text="3 more stops" />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({ node, data: { unfold: { $text: "3 more stops", $click: showThem } } });
+```
+
+| Part                 | What goes in it                           |
+| -------------------- | ----------------------------------------- |
+| `data-part="folds"`  | The whole row, for the line that holds it |
+| `data-part="unfold"` | The button, with how many there are       |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It is a button, so everybody can bring the stops back.
+- The dots are only a look. The words say the same.
+
+## Made of, and used in
+
+- **Made of:** [TextButton](?path=/docs/atoms-textbutton--how-to-use).
+- **Used in:** a [TripLine](?path=/docs/organisms-tripline--how-to-use), on a trip and on the map of a line, in the views.

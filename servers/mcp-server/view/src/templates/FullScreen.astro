@@ -1,0 +1,13 @@
+---
+/** A stop's live board over the whole screen. */
+import Icon from "@transit/brand/atoms/Icon.astro";
+import TextButton from "@transit/brand/atoms/TextButton.astro";
+import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
+import StationSign from "@transit/brand/organisms/StationSign.astro";
+import Ending from "./Ending.astro";
+---
+
+<TextButton data-part="back"><Icon name="back" /><span data-part="label"></span></TextButton>
+<StationSign />
+<EmptyNote />
+<Ending />

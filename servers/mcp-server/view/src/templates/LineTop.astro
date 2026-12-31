@@ -1,0 +1,13 @@
+---
+/** The top of a page about one line: the way back, the line, and what stands there until its stops come. */
+import Icon from "@transit/brand/atoms/Icon.astro";
+import Note from "@transit/brand/atoms/Note.astro";
+import TextButton from "@transit/brand/atoms/TextButton.astro";
+import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
+import LineHead from "@transit/brand/molecules/LineHead.astro";
+---
+
+<TextButton data-part="back"><Icon name="back" /><span data-part="label"></span></TextButton>
+<LineHead />
+<EmptyNote data-part="failed" />
+<div class="coming" data-part="coming"><Note data-word="loading" /><i></i><i></i><i></i><i></i><i></i></div>

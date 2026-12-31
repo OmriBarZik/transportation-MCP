@@ -1,0 +1,107 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./StationSign.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# StationSign
+
+A stop's live board over a whole screen, like the sign in a station.
+
+## When to use it
+
+- **Use it** in full screen, for a screen that is read from a few steps away.
+- **Show only what fits.** Nobody scrolls a sign, so the last rows give way.
+- **Don't use it** in a chat's own column. A [BoardTable](?path=/docs/organisms-boardtable--how-to-use) says more in less space.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Full
+
+Every kind of arrival: live, now, late, and from the timetable alone.
+
+<Canvas of={Stories.Full} />
+
+## How to use it
+
+```astro
+---
+import StationSign from "@transit/brand/organisms/StationSign.astro";
+---
+
+<StationSign
+  name="Dizengoff Center"
+  lead="Live. Updates every 30 seconds."
+  clock="17:00"
+  rows={[{ number: 5, mode: "bus", to: "Tel Aviv, Central Station", when: 7, age: "live", opens: true }]}
+  words={words}
+/>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    name: "Dizengoff Center",
+    lead: "Live. Updates every 30 seconds.",
+    clock: "17:00",
+    leave: { $click: leaveFullScreen },
+    rows: [
+      {
+        $class: "bus",
+        opens: {
+          $click: openTrip,
+          stub: { kind: "Bus, ", number: "5" },
+          to: "Tel Aviv, Central Station",
+          soon: { $class: "live", when: 7, by: null },
+        },
+        plain: null,
+      },
+    ],
+  },
+});
+```
+
+| Part                | What goes in it                                            |
+| ------------------- | ---------------------------------------------------------- |
+| `data-part="sign"`  | The whole sign, for the screen that holds it               |
+| `data-part="name"`  | The stop                                                   |
+| `data-part="lead"`  | Small words under it: how good the times are               |
+| `data-part="clock"` | The time now                                               |
+| `data-part="leave"` | The button that leaves the full screen                     |
+| `data-part="rows"`  | One arrival. Give a list, the soonest first                |
+| `data-part="to"`    | Where it goes                                              |
+| `data-part="soon"`  | When it comes. Its class is the age of the data            |
+| `data-part="when"`  | The minutes, or a word or a time in their place            |
+| `data-part="unit"`  | "min" after the number. Take it out after a word or a time |
+| `data-part="by"`    | Small words under it, for a time from the timetable alone  |
+
+| Word                    | What it says            |
+| ----------------------- | ----------------------- |
+| `data-word="inMinutes"` | The unit of the minutes |
+
+A row has two parts, `opens` for a button and `plain` for a row that opens nothing. Keep one of them.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Its sizes grow with the screen, and the smallest text is still 13 pixels.
+- A row is a button when it opens its trip, as tall as its stub.
+- The clock is text, so a screen reader can ask for it. It is not said each minute.
+
+## Made of, and used in
+
+- **Made of:** [Stub](?path=/docs/atoms-stub--how-to-use) and [IconButton](?path=/docs/molecules-iconbutton--how-to-use).
+- **Used in:** the full screen of a live board, in the views.

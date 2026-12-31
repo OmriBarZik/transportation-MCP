@@ -1,0 +1,21 @@
+---
+/** A stop's live board over a whole screen, like the sign in a station: large, with a clock, and read from a few steps away. */
+import type { HTMLAttributes } from "astro/types";
+import Stub from "../../atoms/Stub/Stub.astro";
+import IconButton from "../../molecules/IconButton/IconButton.astro";
+import type { StationSignProps } from "./station-sign.types.ts";
+import "./station-sign.css";
+
+type Props = StationSignProps & Omit<HTMLAttributes<"section">, keyof StationSignProps>;
+
+const { name, lead, clock, rows, words, "data-part": part = "sign", class: className, ...rest } = Astro.props;
+/** With no name it is blank: every part is there, for a script to fill or take out. */
+const blank = name === undefined;
+/** A row is a button where it opens its trip, and plain where it can't. */
+const kinds = [
+  { tag: "button", part: "opens", isButton: true },
+  { tag: "div", part: "plain", isButton: false },
+] as const;
+---
+
+<section class:list={["sign", className]} data-part={part} {...rest}><header class="sign-head"><h1 dir="auto"><span data-part="name">{name}</span><small data-part="lead">{lead}</small></h1><time class="clock" data-part="clock">{clock}</time><IconButton icon="shrink" label={words?.leaveFull} data-part="leave" /></header><ol>{(rows ?? [{}]).map((row) => <li class={row.mode} data-part="rows">{kinds.filter(({ isButton }) => blank || isButton === (row.opens ?? false)).map(({ tag: Row, part: rowPart, isButton }) => <Row type={isButton ? "button" : undefined} class="leaves" data-part={rowPart}><Stub as="span" number={row.number} line={words?.line} /><span class="place" dir="auto" data-part="to">{row.to}</span><span class:list={["soon", row.age]} data-part="soon"><span data-part="when">{row.when}</span>{(blank || typeof row.when === "number") && <small data-part="unit">{" "}<span data-word="inMinutes">{words?.inMinutes}</span></small>}{(blank || row.by) && <small class="by" data-part="by">{row.by}</small>}</span></Row>)}</li>)}</ol></section>

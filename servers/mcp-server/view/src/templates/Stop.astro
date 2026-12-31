@@ -5,7 +5,9 @@
  */
 import Button from "@transit/brand/atoms/Button.astro";
 import Chip from "@transit/brand/atoms/Chip.astro";
+import Icon from "@transit/brand/atoms/Icon.astro";
 import Note from "@transit/brand/atoms/Note.astro";
+import TextButton from "@transit/brand/atoms/TextButton.astro";
 import BoardHead from "@transit/brand/molecules/BoardHead.astro";
 import ChipRow from "@transit/brand/molecules/ChipRow.astro";
 import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
@@ -15,8 +17,10 @@ import TimeBar from "@transit/brand/molecules/TimeBar.astro";
 import BoardTable from "@transit/brand/organisms/BoardTable.astro";
 import LiveTableRow from "@transit/brand/organisms/LiveTableRow.astro";
 import PlannedRow from "@transit/brand/organisms/PlannedRow.astro";
+import Ending from "./Ending.astro";
 ---
 
+<TextButton data-part="back"><Icon name="back" /><span data-part="label"></span></TextButton>
 <BoardHead><IconButton icon="enlarge" data-part="full" /></BoardHead>
 <ChipRow role="group" class="chips" data-part="chips"><Chip data-part="lines" /></ChipRow>
 <Note data-part="failed" data-word="loadFailed" />
@@ -29,3 +33,4 @@ import PlannedRow from "@transit/brand/organisms/PlannedRow.astro";
 <Button class="more" data-part="morePlanned" />
 <EmptyNote />
 <Note data-part="source" />
+<Ending />

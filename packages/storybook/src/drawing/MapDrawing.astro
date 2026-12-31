@@ -1,0 +1,16 @@
+---
+/** A line on a plain map, as the views' script draws it: five stops, and a bus after the third. */
+const stops = [
+  [40, 150],
+  [110, 120],
+  [185, 128],
+  [270, 70],
+  [345, 45],
+] as const;
+const points = stops.map((stop) => stop.join(",")).join(" ");
+---
+
+<polyline points={points} fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"></polyline>
+<polyline points={points} fill="none" stroke="#f5a3b5" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"></polyline>
+{stops.map(([cx, cy]) => <circle cx={cx} cy={cy} r="5" fill="#fff" stroke="#000" stroke-width="2"></circle>)}
+<rect x="214" y="85" width="28" height="28" rx="3" fill="#000" stroke="#fff" stroke-width="2"></rect>

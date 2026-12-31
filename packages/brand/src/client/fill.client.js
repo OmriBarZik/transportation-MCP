@@ -5,9 +5,10 @@
  * right under it, so two pieces may use the same name inside. Text goes in as
  * text, never as HTML. An object fills the parts inside, a list repeats the part,
  * and `null` or `false` takes it out. A part that isn't named, or is `true`, stays
- * as it came. Four names are about the element itself: `$` holds its attributes,
- * `$class` is added to its classes, `$text` is its own text, and `$click` is what
- * a press does.
+ * as it came. Five names are about the element itself: `$` holds its attributes,
+ * `$class` is added to its classes, `$text` is its own text, `$click` is what a
+ * press does, and `$rows` is a list of parts of several kinds, each as its name
+ * and its data.
  */
 export function fill({ node, data }) {
   if (data === null || data === undefined || data === false) {
@@ -34,6 +35,12 @@ const OWN = {
     node.textContent = value;
   },
   $click: ({ node, value }) => node.addEventListener("click", value),
+  $rows: ({ node, value }) =>
+    node.replaceChildren(
+      ...value.map(([name, data]) =>
+        fill({ node: findPart({ node, name }).cloneNode(true), data }),
+      ),
+    ),
 };
 
 /** The part around this place, or nothing when no part holds it. */

@@ -1,0 +1,18 @@
+/* One time on a line of its own: the planned one crossed out and small, the expected one in bold. */
+.stop-time {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-6);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stop-time .moved {
+  display: contents;
+}
+.stop-time s {
+  color: var(--muted);
+  font-size: var(--type-small);
+  font-weight: 400;
+  text-decoration-thickness: 2px;
+}

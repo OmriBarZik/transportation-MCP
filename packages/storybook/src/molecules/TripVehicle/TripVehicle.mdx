@@ -1,0 +1,92 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./TripVehicle.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# TripVehicle
+
+Where a vehicle is, between two stops of its line.
+
+## When to use it
+
+- **Use it** inside a [TripLine](?path=/docs/organisms-tripline--how-to-use), after the last stop it has passed.
+- **On its own trip,** say "The bus is here". There is only one.
+- **On the map of a line,** where there are several, it is a button that opens its trip.
+- **Don't draw one** that has not reported lately. A place it left ten minutes ago is not where it is.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### On its own trip, one of several, and one that opens nothing
+
+The last kind is for a chat app that lets the view open nothing.
+
+<Canvas of={Stories.Kinds} />
+
+## How to use it
+
+```astro
+---
+import TripVehicle from "@transit/brand/molecules/TripVehicle.astro";
+---
+
+<TripVehicle mode="bus" here="The bus is here" says="2 min late, updated just now" age="live" />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    bus: true,
+    train: null,
+    here: null,
+    opens: {
+      $click: openTrip,
+      ride: { $class: "live", kind: "Bus: ", says: "2 min late, updated just now" },
+    },
+    plain: null,
+  },
+});
+```
+
+| Part                   | What goes in it                                                  |
+| ---------------------- | ---------------------------------------------------------------- |
+| `data-part="vehicles"` | The whole row, for the line that holds it: one for a vehicle     |
+| `data-part="bus"`      | The drawing of a bus. Take it out for a train                    |
+| `data-part="train"`    | The drawing of a train. Take it out for a bus                    |
+| `data-part="here"`     | On its own trip: the words beside it                             |
+| `data-part="lead"`     | In `here`: "The bus is here"                                     |
+| `data-part="says"`     | How it runs, and how new that is                                 |
+| `data-part="opens"`    | One of several: the button that opens its trip                   |
+| `data-part="plain"`    | The same, where nothing opens                                    |
+| `data-part="ride"`     | In those two: all of the words. Its class is the age of the data |
+| `data-part="kind"`     | In `ride`: "Bus: ", only read out                                |
+
+| Word                     | What it says                                    |
+| ------------------------ | ----------------------------------------------- |
+| `data-word="followTrip"` | "Follow this trip", read after a button's words |
+
+Keep one of `here`, `opens` and `plain`, and take out the other two.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The drawing is hidden from screen readers, and the words say which kind it is.
+- The whole width of the row is the button, so a finger can't miss it.
+
+## Made of, and used in
+
+- **Made of:** [Icon](?path=/docs/atoms-icon--how-to-use).
+- **Used in:** a [TripLine](?path=/docs/organisms-tripline--how-to-use), on a trip and on the map of a line, in the views.
