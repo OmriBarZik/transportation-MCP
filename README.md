@@ -100,7 +100,7 @@ libraries (`packages/`):
   arguments. Every call to an outside service (curlbus, the relay, Stride, MOT GTFS, SIRI and alerts, the
   backup bucket) is counted in `upstream_calls_total`, by service, endpoint template (`/stops/:code`, never a
   URL with ids), outcome (`ok`, `http_error`, `timeout`, `network_error`) and status, with the time to the answer
-  in `upstream_duration_seconds_total`. A service that refuses us (403, 429) rests 5 minutes, doubling up to an hour or as long as its `Retry-After` asks; one that fails 3 times in a row (5xx, timeout, no answer) rests 1 minute, doubling up to 15. Calls held back while it rests are counted as `outcome="resting"`, and each rest logs one warning. Off until its three `GRAFANA_*` variables are set.
+  in `upstream_duration_seconds_total`. A service that refuses us (403, 429) rests 5 minutes, doubling up to an hour or as long as its `Retry-After` asks; one that fails 3 times in a row (5xx, timeout, no answer) rests 1 minute, and twice as long, up to 15, each time the first call after a rest fails. Calls held back while it rests are counted as `outcome="resting"`, and each rest logs one warning. Off until its three `GRAFANA_*` variables are set.
 - **`packages/lint`** (`@transit/lint`) – the project's own lint rules, as one plugin that `bun lint` loads. Not part
   of any server.
 
@@ -124,9 +124,10 @@ executable, and the Docker image contains only that file. The MCP server's build
   concurrent requests for the same key share one upstream call. Live arrivals: `REALTIME_CACHE_SECONDS` (20 s).
   For estimated arrivals, `get_trip` and `get_line_vehicles`, the newest position of each
   trip on the lines asked about lately is kept (30 minutes back, 2,000 lines; only the last 10 minutes are used for estimates) and read again in the
-  background once a minute for 15 minutes after the last ask; a request waits at most 2.5 s for newer positions
+  background once a minute, one call at a time, for 15 minutes after the last ask; a request waits at most 2.5 s for newer positions
   when it has older ones, and arrivals are always worked out again against the current time (Stride's line ids:
-  6 hours, then refreshed in the background). Stop searches, line lookups and planned schedules: until the GTFS feed or
+  6 hours, then refreshed in the background). When Stride
+  answers for only some of a stop's lines, those keep their estimates and the others are at their planned times. Stop searches, line lookups and planned schedules: until the GTFS feed or
   the timetable index changes (both are part of the key), 6 hours at most, 8 MB per cache. A stop's timetable
   calls: until the index is rebuilt, 32 MB in all. No Redis: there is one server process, so an external cache
   would add memory and a service to secure without sharing anything.

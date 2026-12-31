@@ -19,7 +19,7 @@ export type CurlbusVisit = {
 export type CurlbusResponse = {
   errors?: string[] | null;
   timestamp?: string;
-  visits?: Record<string, CurlbusVisit[]>;
+  visits?: Record<string, CurlbusVisit[]> | null;
 };
 
 export type ToStopVisitProps = { stopCode: string; visit: CurlbusVisit };

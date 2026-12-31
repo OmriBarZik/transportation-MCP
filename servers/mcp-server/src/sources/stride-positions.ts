@@ -78,7 +78,12 @@ export async function settleWithin({ promise, ms }: SettleWithinProps): Promise<
  *    positions when Stride answers in time, the ones it already has when not
  *    (Stride's answer still updates the store when it comes);
  *  - for a line it has never read, once Stride answers, or fails, or after
- *    5 seconds with `StrideSlowError` (the read goes on and fills the store).
+ *    5 seconds (the read goes on and fills the store). When Stride answers for
+ *    some lines only, those are the answer, and `unread` counts the others; it
+ *    throws only when it has nothing for any line.
+ *
+ * The background reads go to Stride one at a time, so a slow Stride never
+ * gets several from us at once while nobody is waiting.
  *
  * It holds positions, never finished arrivals: the caller works out every
  * estimate again against the current time, and each position keeps its own
@@ -94,6 +99,8 @@ export class StridePositions {
   /** Reads in progress, by line ref. */
   private readonly inFlight = new Map<string, Promise<void>>();
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** True during a background round, which sets the timer for the next one when it ends. */
+  private polling = false;
 
   constructor(options: StridePositionsProps) {
     this.options = options;
@@ -110,8 +117,8 @@ export class StridePositions {
 
   /**
    * The newest position of each trip on these lines, no older than ten
-   * minutes. Throws only when a line was never read and Stride fails or is
-   * slower than the cold wait.
+   * minutes. Throws only when none of them was ever read and Stride fails or
+   * is slower than the cold wait; `unread` says how many lines are missing.
    */
   async recent(lines: StrideLine[]): Promise<StrideVehicleLocation[]> {
     const asked = lines.filter((line) => line.siriRouteIds.length > 0);
@@ -123,16 +130,18 @@ export class StridePositions {
       (line) => (this.lines.get(line.lineRef)?.fetchedAt ?? 0) <= now - FRESH_MS,
     );
     if (stale.length > 0) {
-      const neverRead = stale.some((line) => this.lines.get(line.lineRef)?.fetchedAt === 0);
+      const cold = stale.some((line) => this.neverRead(line));
       const reading = this.read({ lines: stale, now });
-      if (neverRead) {
-        if (!(await settleWithin({ promise: reading, ms: this.coldWaitMs }))) {
+      const settled = await settleWithin({
+        promise: reading,
+        ms: cold ? this.coldWaitMs : this.waitMs,
+      });
+      if (asked.every((line) => this.neverRead(line))) {
+        if (!settled) {
           throw new StrideSlowError(this.coldWaitMs);
         }
         // Settled: rethrows when the read failed.
         await reading;
-      } else {
-        await settleWithin({ promise: reading, ms: this.waitMs });
       }
     }
     this.schedule();
@@ -172,8 +181,22 @@ export class StridePositions {
   }
 
   /**
+   * How many of these lines Stride has not answered for in the last ten
+   * minutes (or ever). That they have no position says nothing about whether
+   * a vehicle is running.
+   */
+  unread(lines: StrideLine[]): number {
+    const oldest = this.now().getTime() - MAX_POSITION_AGE_MS;
+    return lines.filter(
+      (line) =>
+        line.siriRouteIds.length > 0 && (this.lines.get(line.lineRef)?.fetchedAt ?? 0) <= oldest,
+    ).length;
+  }
+
+  /**
    * Read the lines asked about lately that were not read in the last
-   * interval, and forget the ones nobody asked about for 15 minutes.
+   * interval, one Stride call at a time, and forget the ones nobody asked
+   * about for 15 minutes.
    */
   async poll(): Promise<void> {
     const now = this.now().getTime();
@@ -185,13 +208,18 @@ export class StridePositions {
     const due = [...this.lines.entries()]
       .filter(([, state]) => state.fetchedAt <= now - this.pollIntervalMs / 2)
       .map(([lineRef, state]) => ({ lineRef, siriRouteIds: state.siriRouteIds }));
-    if (due.length > 0) {
+    for (let start = 0; start < due.length; start += LINES_PER_CALL) {
       try {
-        await this.read({ lines: due, now });
+        await this.read({ lines: due.slice(start, start + LINES_PER_CALL), now });
       } catch {
         // Counted by the outside-call metrics and rests; the next poll tries again.
       }
     }
+  }
+
+  /** True for a line Stride has never answered for. */
+  private neverRead(line: StrideLine): boolean {
+    return (this.lines.get(line.lineRef)?.fetchedAt ?? 0) === 0;
   }
 
   /** Note that a line was asked for (and its current Stride ids), making room if needed. */
@@ -221,7 +249,8 @@ export class StridePositions {
 
   /**
    * Read these lines from Stride, joining a read already in progress for a
-   * line rather than asking twice. Settles when every line's read did.
+   * line rather than asking twice. Settles when every line's read did, so one
+   * that fails doesn't hide the ones that answer; then fails if any failed.
    */
   private async read({ lines, now }: FetchLinesProps): Promise<void> {
     const waiting: Promise<void>[] = [];
@@ -242,6 +271,8 @@ export class StridePositions {
       }
       waiting.push(call);
     }
+    await Promise.allSettled(waiting);
+    // All settled: rethrows the first failure.
     await Promise.all(waiting);
   }
 
@@ -290,21 +321,32 @@ export class StridePositions {
   }
 
   /** Keep the background reads going while some line is still asked about. */
-  private schedule(): void {
-    if (this.pollIntervalMs <= 0 || this.timer || this.lines.size === 0) {
+  private schedule(delayMs = this.pollIntervalMs): void {
+    if (this.pollIntervalMs <= 0 || this.timer || this.polling || this.lines.size === 0) {
       return;
     }
     this.timer = setTimeout(() => {
       void this.tick();
-    }, this.pollIntervalMs);
+    }, delayMs);
     // Never keeps the process alive by itself (shutdown, tests).
     this.timer.unref();
   }
 
-  /** One background round, then the next one if anything is still asked about. */
+  /**
+   * One background round, then the next one if anything is still asked about.
+   * It starts an interval after this one began, so a slow Stride doesn't
+   * stretch the interval, but never without a pause.
+   */
   private async tick(): Promise<void> {
     this.timer = undefined;
-    await this.poll();
-    this.schedule();
+    this.polling = true;
+    const began = this.now().getTime();
+    try {
+      await this.poll();
+    } finally {
+      this.polling = false;
+    }
+    const took = this.now().getTime() - began;
+    this.schedule(Math.max(this.pollIntervalMs / 4, this.pollIntervalMs - took));
   }
 }

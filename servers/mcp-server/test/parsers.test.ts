@@ -65,6 +65,19 @@ test("parseCurlbus maps invalid stop errors", () => {
   ).toThrow(StopNotFoundError);
 });
 
+test.each([
+  ["a rate limit's body", { message: "Too many requests" }],
+  ["an empty object", {}],
+  ["null visits", { errors: null, visits: null }],
+])("parseCurlbus fails on %s instead of reading it as no arrivals", (_name, answer) => {
+  expect(() => parseCurlbus({ stopCode: "21472", body: answer })).toThrow("no visits");
+});
+
+test("parseCurlbus reads a stop with nothing coming as no arrivals", () => {
+  const answer = { errors: null, visits: { "21472": [] } };
+  expect(parseCurlbus({ stopCode: "21472", body: answer }).visits).toEqual([]);
+});
+
 const sample = {
   Siri: {
     ServiceDelivery: {

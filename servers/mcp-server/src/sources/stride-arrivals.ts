@@ -17,6 +17,7 @@ import type {
   MatchedCall,
   PlannedVisitsProps,
   StrideBehindNoteProps,
+  StridePartNoteProps,
   StrideArrivalsProps,
 } from "./stride-arrivals.types.ts";
 import type { StrideLine } from "./stride-positions.types.ts";
@@ -58,6 +59,11 @@ export function strideBehindNote({
     ? `Live data is behind: the newest vehicle position Open Bus Stride has for these lines is from ${toIsraelHHMM(newestPosition)}, ${Math.round((now.getTime() - newestPosition.getTime()) / 60_000)} minutes ago, too old to estimate from.`
     : "Live data is missing: no bus or train on these lines has reported a position to Open Bus Stride in the last 30 minutes.";
   return `${why} These are the planned timetable times (trust: planned), not live; buses and trains may run late or early, or not at all. Say so when answering.`;
+}
+
+/** The answer's note when Stride answered for some of the stop's lines and not for others. */
+export function stridePartNote({ unread, lines }: StridePartNoteProps): string {
+  return `${STRIDE_NOTE} Open Bus Stride did not answer for ${unread} of the ${lines} lines here, so those are at their planned times too, and may well be running late or early.`;
 }
 
 /** Newest position of each vehicle trip (rows come newest first). */
@@ -123,7 +129,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
   private readonly now: () => Date;
   private readonly siriRouteTtlMs: number;
   private readonly coldWaitMs: number;
-  private readonly positions: Pick<StridePositions, "recent" | "newest" | "held">;
+  private readonly positions: Pick<StridePositions, "recent" | "newest" | "held" | "unread">;
   private readonly siriRouteIds = new Map<string, CachedSiriRoute>();
   /** Line refs whose ids are being looked up again in the background. */
   private readonly refreshingSiriRoutes = new Set<string>();
@@ -175,7 +181,7 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       lines = await this.lookUpSiriRoutes([...callsByRoute.keys()]);
       rows = await this.positions.recent(lines);
     } catch {
-      // Stride is slow or failing for lines we have never read: the timetable, marked as such.
+      // Stride is slow or failing, and we have read none of these lines: the timetable, marked as such.
       const planned = this.plannedVisits({ stopCode, calls, now, previewMinutes });
       return {
         ...empty,
@@ -192,8 +198,20 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       now,
       previewMinutes,
     });
+    // Lines whose ids or positions Stride did not give us. That they have no vehicle proves nothing.
+    const unread = callsByRoute.size - lines.length + this.positions.unread(lines);
     if (rows.length === 0) {
       const newestPosition = this.positions.newest(lines);
+      const unknownToStride = lines.filter((line) => line.siriRouteIds.length === 0).length;
+      const nothingRead = unread > 0 && unread === callsByRoute.size - unknownToStride;
+      if (nothingRead || (unread > 0 && !newestPosition)) {
+        return {
+          ...empty,
+          visits: planned,
+          note: strideBehindNote({ now, unavailable: true }),
+          liveBehind: { unavailable: true },
+        };
+      }
       return {
         ...empty,
         visits: planned,
@@ -236,7 +254,12 @@ export class StrideArrivalsProvider implements RealtimeProvider {
       (first, second) =>
         (first.expectedArrival?.getTime() ?? 0) - (second.expectedArrival?.getTime() ?? 0),
     );
-    return { ...empty, visits, responseTime: newest ?? now, note: STRIDE_NOTE };
+    return {
+      ...empty,
+      visits,
+      responseTime: newest ?? now,
+      note: unread > 0 ? stridePartNote({ unread, lines: callsByRoute.size }) : STRIDE_NOTE,
+    };
   }
 
   /**
@@ -335,19 +358,24 @@ export class StrideArrivalsProvider implements RealtimeProvider {
   /**
    * The newest position of each trip on a line that the store holds, up to 30
    * minutes old. That is older than an arrival can be estimated from, so the
-   * caller looks at each one's age. Throws when Stride is slow or failing for
-   * a line never read.
+   * caller looks at each one's age. Throws when it holds none because Stride
+   * is slow or failing, so that never reads as a line with no vehicles.
    */
   async linePositions(lineRef: string): Promise<StrideVehicleLocation[]> {
     const lines = await this.lookUpSiriRoutes([lineRef]);
     await this.positions.recent(lines);
-    return latestPerTrip(this.positions.held(lines));
+    const held = this.positions.held(lines);
+    if (held.length === 0 && this.positions.unread(lines) > 0) {
+      throw new Error("Open Bus Stride has not answered for this line in the last 10 minutes");
+    }
+    return latestPerTrip(held);
   }
 
   /**
    * Stride's ids for these line refs. Ids we know are used at once, even after
    * they expire: an expired id is refreshed in the background, so only a line
-   * we have never looked up waits for Stride.
+   * we have never looked up waits for Stride. When that lookup fails, the
+   * lines we do know are returned without the others; it throws when we know none.
    */
   private async lookUpSiriRoutes(lineRefs: string[]): Promise<StrideLine[]> {
     const now = this.now().getTime();
@@ -363,15 +391,19 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     if (unknown.length > 0) {
       // A slow Stride doesn't hold the request past the cold wait; the lookup goes on and fills the cache.
       const loading = this.loadSiriRoutes(unknown);
-      if (!(await settleWithin({ promise: loading, ms: this.coldWaitMs }))) {
-        throw new StrideSlowError(this.coldWaitMs);
+      const settled = await settleWithin({ promise: loading, ms: this.coldWaitMs });
+      if (!lineRefs.some((ref) => this.siriRouteIds.has(ref))) {
+        if (!settled) {
+          throw new StrideSlowError(this.coldWaitMs);
+        }
+        // Settled: rethrows when the lookup failed.
+        await loading;
       }
-      await loading;
     }
-    return lineRefs.map((ref) => ({
-      lineRef: ref,
-      siriRouteIds: this.siriRouteIds.get(ref)?.ids ?? [],
-    }));
+    return lineRefs.flatMap((ref) => {
+      const known = this.siriRouteIds.get(ref);
+      return known ? [{ lineRef: ref, siriRouteIds: known.ids }] : [];
+    });
   }
 
   /** Look the ids of known lines up again; on failure keep the old ones and try again later. */
