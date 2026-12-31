@@ -1,0 +1,21 @@
+---
+/**
+ * When it comes: the minutes large, the clock beside or under them, and a time that has moved crossed out.
+ * The colour is how old the data is, never how late the vehicle is.
+ * @slot default - A last word, such as "live"
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { ArrivalTimeProps } from "./arrival-time.types.ts";
+import "./arrival-time.css";
+
+type Props = ArrivalTimeProps & Omit<HTMLAttributes<"td">, keyof ArrivalTimeProps>;
+
+const { as: Tag = "p", minutes, clock, planned, age, words, class: className, ...rest } = Astro.props;
+/** With no time it is blank: every part is there, for a script to fill or take out. */
+const blank = minutes === undefined && clock === undefined;
+---
+
+<Tag class:list={["time", age, className]} data-part="time" {...rest}>
+  {(blank || minutes !== undefined) && <Fragment><b data-part="minutes">{minutes}</b>{" "}<span class="unit" data-part="unit"><span aria-hidden="true" data-word="inMinutes">{words?.inMinutes}</span><span class="sr"><span data-word="minutes">{words?.minutes}</span>.{" "}</span></span>{" "}</Fragment>}
+  {(blank || clock) && <span class="clock" data-part="clock">{(blank || planned) && <span data-part="moved"><span class="sr"><span data-word="scheduledFor">{words?.scheduledFor}</span>{" "}</span><s data-part="planned">{planned}</s>{" "}<span class="sr"><span data-word="expectedAt">{words?.expectedAt}</span>{" "}</span></span>}<time data-part="expected">{clock}</time></span>}<slot />
+</Tag>

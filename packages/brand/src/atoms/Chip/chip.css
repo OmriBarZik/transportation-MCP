@@ -1,0 +1,47 @@
+/* A chip: a link that leads to one of several things, or a button that picks what a board shows. */
+.chip {
+  flex: none;
+  min-block-size: 2.75rem;
+  border: var(--edge) solid var(--text);
+  border-radius: var(--corner);
+}
+a.chip {
+  display: grid;
+  align-items: center;
+  padding: var(--space-6) var(--space-16);
+  text-decoration: none;
+}
+a.chip:hover {
+  text-decoration: underline;
+}
+a.chip:focus-visible {
+  outline-offset: 1px;
+}
+a.chip[aria-current] {
+  border-color: var(--stock-bus);
+  background: var(--stock-bus);
+  color: var(--ink);
+  font-weight: 700;
+}
+a.chip[aria-current]:focus-visible {
+  outline-color: var(--text);
+}
+button.chip {
+  min-inline-size: 2.75rem;
+  padding: var(--space-4) var(--space-12);
+  background: none;
+  color: var(--text);
+  font: 700 0.9375rem/1.25 var(--body);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+button.chip[aria-pressed="true"],
+button.chip:hover {
+  background: var(--text);
+  color: var(--page);
+}
+@media (forced-colors: active) {
+  a.chip[aria-current] {
+    border-color: Highlight;
+  }
+}

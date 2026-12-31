@@ -1,0 +1,44 @@
+/* One row that scrolls sideways. An edge fades while something hides past it (`more-before`, `more-after`). */
+.fading {
+  --before: 0px;
+  --after: 0px;
+  display: flex;
+  gap: var(--space-8);
+  padding-block: var(--space-6);
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    90deg,
+    #0000,
+    #000 var(--before),
+    #000 calc(100% - var(--after)),
+    #0000
+  );
+}
+[dir="rtl"] .fading {
+  mask-image: linear-gradient(
+    270deg,
+    #0000,
+    #000 var(--before),
+    #000 calc(100% - var(--after)),
+    #0000
+  );
+}
+.fading.more-before {
+  --before: 3.5rem;
+}
+.fading.more-after {
+  --after: 3.5rem;
+}
+.fading:focus-within {
+  mask-image: none;
+}
+.fading > * {
+  flex: none;
+}
+/* A mouse can't swipe: with a small or zoomed window it needs the bar. */
+@media (pointer: fine) {
+  .fading {
+    scrollbar-width: thin;
+  }
+}

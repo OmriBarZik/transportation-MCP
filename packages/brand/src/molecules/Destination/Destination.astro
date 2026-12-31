@@ -1,0 +1,16 @@
+---
+/**
+ * Where a line goes, with small words under it.
+ * @slot default - More under the notes, such as the arrivals after this one
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { DestinationProps } from "./destination.types.ts";
+import "./destination.css";
+
+type Props = DestinationProps & Omit<HTMLAttributes<"td">, keyof DestinationProps>;
+
+const { as: Tag = "p", to, notes = to === undefined ? [{ text: "" }] : [], class: className, ...rest } =
+  Astro.props;
+---
+
+<Tag class:list={["to", className]} data-part="to" {...rest}><strong dir="auto" data-part="name">{to}</strong>{notes.map(({ text, age }) => <>{" "}<span class={age} data-part="notes">{text}</span></>)}<slot /></Tag>

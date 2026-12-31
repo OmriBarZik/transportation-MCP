@@ -5,31 +5,36 @@ import { Meta } from "@storybook/addon-docs/blocks";
 # How it works
 
 The website and the views in chat apps draw the same things: a strip, a line number, a time. Each is
-written once, in `packages/brand`, and both use it. This Storybook shows that very code, so what you
-see here is what people see.
+written once, in `packages/brand`, as an Astro component with its styles beside it. This Storybook shows
+that very code, so what you see here is what people see.
 
-## Two kinds of pieces
+## Levels
 
-- **An element**, for a piece that has something to work out. `<transit-strip planned="1 7" live="2">`
-  turns minutes into marks. It is a web component without a shadow root.
-- **A class**, for a piece that is only a look: a button, a chip, a table cell. The browser's own
-  `<button>` and `<td>` already do the rest.
+- **Tokens:** colours, fonts, type sizes, spacing and edges.
+- **Atoms:** one thing that stops being useful if you split it. An atom holds no other component.
+- **Molecules:** a few atoms' worth of content that does one job. A molecule holds only atoms.
+- **Organisms:** a whole part of a screen, such as a board. There are none here yet.
 
-## Why no shadow root
+## Two ways to draw a component
+
+- **With data,** when the page is built: `<Strip planned={[1, 7]} live={[2]} />` is finished HTML, and
+  works without JavaScript. This is the website's way.
+- **Without data,** it is a blank: every part is there and nothing is in it. A script copies the blank and
+  fills its parts by their `data-part` names. This is the view's way, because its data comes later, in the
+  chat app.
+
+"Try it" is the second way, so its controls and the toolbar work. The other stories are the first way. They
+are finished drawings, so each shows all four looks at once.
+
+## Why the strip has no shadow root
+
+The strip and the scale have something to work out, so a script that has only their attributes can draw
+them too: they are web components without a shadow root.
 
 The website allows no inline style and no HTML from a script, and it works without JavaScript. A shadow
 root would need its styles inside it. The policy refuses a `<style>` there, and adding them from a
 script draws nothing when scripts are off. Without a shadow root the server sends the element already
 drawn, and one stylesheet covers everything, right to left included.
-
-## The two ways to draw an element
-
-- **On a server:** `stripHtml({ planned, live })` gives the element with its marks inside. The website
-  loads no script for it.
-- **In a view:** set the attributes, and the element draws itself. The view's build puts the element's
-  code and styles inside its one page.
-
-Both take their marks from the same function, `stripMarks`.
 
 ## Nothing changes by accident
 
@@ -40,7 +45,9 @@ the old and the new side by side in its files, and merging it approves them.
 
 ## Adding a piece
 
-1. Write its function, styles and element in `packages/brand/src/components`, and test the function.
-2. Add its stories here, one for each case people meet, the empty and the longest ones too.
+1. Give it a folder in its level, such as `packages/brand/src/atoms/Stub`, with its `.astro` file, styles
+   and types. If it works something out, that goes in a `.ts` file beside them, with a test.
+2. Add its stories here in a folder of the same name, one for each case people meet, the empty and the
+   longest ones too. For "Try it", add its blank to `blanks/src/pages/blanks.astro`.
 3. Run `bun run pictures --update` on Linux, or take the pictures from the check that fails.
 4. Use it in the website and the views, and delete what it replaces.

@@ -3,6 +3,8 @@ node_modules/
 *.log
 .env
 dist/
+# What Astro and its Storybook plugin write while they work.
+.astro/
 # Pictures that differ from the approved ones (packages/pictures).
 changed/
 

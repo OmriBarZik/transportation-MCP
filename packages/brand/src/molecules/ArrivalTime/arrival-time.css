@@ -1,0 +1,19 @@
+/* When it comes: the minutes large, the clock under them, a time that moved crossed out. */
+.time {
+  font-size: var(--type-small);
+  line-height: 1.35;
+  text-align: end;
+  white-space: nowrap;
+}
+.time b {
+  font-size: var(--type-number);
+  line-height: 1;
+}
+.time time {
+  font-weight: 700;
+}
+.time s,
+.to s {
+  color: var(--muted);
+  text-decoration-thickness: 2px;
+}

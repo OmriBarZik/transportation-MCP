@@ -1,0 +1,15 @@
+---
+/**
+ * Chips in one row. When they don't fit it scrolls sideways, and an edge fades while something hides past it.
+ * @slot default - The chips
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { ChipRowProps } from "./chip-row.types.ts";
+import "./chip-row.css";
+
+type Props = ChipRowProps & Omit<HTMLAttributes<"div">, keyof ChipRowProps>;
+
+const { moreBefore = false, moreAfter = false, class: className, ...rest } = Astro.props;
+---
+
+<div class:list={["fading", { "more-before": moreBefore, "more-after": moreAfter }, className]} {...rest}><slot /></div>

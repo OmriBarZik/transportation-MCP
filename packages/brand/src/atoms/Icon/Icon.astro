@@ -1,0 +1,30 @@
+---
+/**
+ * A small drawing in the colour of the text around it. It says nothing to a screen reader,
+ * so whatever holds it needs words of its own.
+ */
+import type { HTMLAttributes } from "astro/types";
+import Back from "../../icons/back.svg";
+import Bus from "../../icons/bus.svg";
+import Enlarge from "../../icons/enlarge.svg";
+import Forward from "../../icons/forward.svg";
+import Shrink from "../../icons/shrink.svg";
+import Train from "../../icons/train.svg";
+import type { IconProps } from "./icon.types.ts";
+
+type Props = IconProps & Omit<HTMLAttributes<"svg">, keyof IconProps>;
+
+const ICONS = {
+  back: Back,
+  bus: Bus,
+  enlarge: Enlarge,
+  forward: Forward,
+  shrink: Shrink,
+  train: Train,
+};
+
+const { name, ...rest } = Astro.props;
+const Drawing = ICONS[name];
+---
+
+<Drawing data-icon={name} aria-hidden="true" {...rest} />

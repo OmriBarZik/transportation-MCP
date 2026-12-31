@@ -1,0 +1,20 @@
+---
+/** Every component with no data in it, as a view's page holds them: a script copies one and fills it. */
+import Button from "@transit/brand/atoms/Button.astro";
+import Chip from "@transit/brand/atoms/Chip.astro";
+import Scale from "@transit/brand/atoms/Scale.astro";
+import Strip from "@transit/brand/atoms/Strip.astro";
+import Stub from "@transit/brand/atoms/Stub.astro";
+import ArrivalTime from "@transit/brand/molecules/ArrivalTime.astro";
+import Destination from "@transit/brand/molecules/Destination.astro";
+---
+
+<!-- The head takes the styles, so none lands inside a blank. -->
+<head><title>Blanks</title></head>
+<template id="blank-Button"><Button /></template>
+<template id="blank-Chip"><Chip /></template>
+<template id="blank-Scale"><Scale /></template>
+<template id="blank-Strip"><Strip /></template>
+<template id="blank-Stub"><Stub /></template>
+<template id="blank-ArrivalTime"><ArrivalTime /></template>
+<template id="blank-Destination"><Destination /></template>

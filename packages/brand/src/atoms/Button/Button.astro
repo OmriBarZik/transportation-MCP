@@ -1,0 +1,17 @@
+---
+/**
+ * Something to do: a button, or a link that looks like one. At least 44 pixels high, for a finger.
+ * @slot default - What it does, in a word or two
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { ButtonProps } from "./button.types.ts";
+import "./button.css";
+
+type Props = ButtonProps &
+  Omit<HTMLAttributes<"a"> & HTMLAttributes<"button">, keyof ButtonProps | "type">;
+
+const { look = "outlined", href, class: className, ...rest } = Astro.props;
+const Tag = href === undefined ? "button" : "a";
+---
+
+<Tag class:list={["button", look, className]} href={href} type={href === undefined ? "button" : undefined} {...rest}><slot /></Tag>

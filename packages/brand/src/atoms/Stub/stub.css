@@ -1,0 +1,8 @@
+/* A line's number on its ticket stub. How large it is depends on where it stands. */
+.stub {
+  border-radius: var(--corner);
+  background: var(--stock);
+  color: var(--ink);
+  font-weight: 700;
+  line-height: 1;
+}

@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "types": ["bun", "astro/client"] },
+  "include": ["src", "blanks/src", "scripts", ".storybook"]
+}
