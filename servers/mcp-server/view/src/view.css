@@ -118,10 +118,10 @@ h1:focus {
   }
 }
 body.fullscreen {
-  padding: calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-top, 0px))
-    calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-right, 0px))
-    calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-bottom, 0px))
-    calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-left, 0px));
+  padding: calc(clamp(var(--space-12), 3vw, var(--space-40)) + var(--inset-top, 0px))
+    calc(clamp(var(--space-12), 3vw, var(--space-40)) + var(--inset-right, 0px))
+    calc(clamp(var(--space-12), 3vw, var(--space-40)) + var(--inset-bottom, 0px))
+    calc(clamp(var(--space-12), 3vw, var(--space-40)) + var(--inset-left, 0px));
 }
 /* A trip or a map is still read from up close. */
 body.fullscreen #app:not(:has(.sign)) {

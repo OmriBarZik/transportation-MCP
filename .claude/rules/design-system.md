@@ -27,7 +27,8 @@ Under them are the **tokens** (`packages/brand/src/tokens`): colours, type sizes
    _(test: the same)_
 3. **Look for a component before you write one.** The Storybook has all of them (`bun run storybook`). A piece that is used
    once and has nothing to reuse stays in its template.
-4. **Take sizes, gaps and colours from the tokens.** A value of its own needs a reason in a comment.
+4. **Take sizes, gaps and colours from the tokens.** A size or a colour of its own needs a reason in a comment. A gap, a
+   margin or a padding is always one of the twelve steps. _(test: `packages/brand/test/tokens.test.ts`)_
 5. **Only a page asks how wide the window is,** by the name of a step: `@media (--sm)`. A component asks how wide its own
    place is, with one of the same five numbers: `@container (width >= 36rem)`. Write the phone layout first, and let the
    steps change it. _(test: `packages/brand/test/viewports.test.ts`)_

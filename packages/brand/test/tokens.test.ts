@@ -14,18 +14,31 @@ test("tokens name every font a rule loads, ours first and then its resized fallb
   expect([...new Set(families)].filter((family) => !TOKENS_CSS.includes(family))).toEqual([]);
 });
 
+// The view's stylesheet is in a folder of its own, beside the server's code.
+const PLACES = ["{packages,servers}/*/src/**/*.css", "servers/*/view/src/**/*.css"];
+const sheets = PLACES.flatMap((place) => [...new Glob(place).scanSync(ROOT)]);
+
 test("tokens are the only spacing, type, corner and edge names a stylesheet asks for", async () => {
-  // The view's stylesheet is in a folder of its own, beside the server's code.
-  const places = ["{packages,servers}/*/src/**/*.css", "servers/*/view/src/**/*.css"];
-  const sheets = places.flatMap((place) => [
-    ...new Glob(place).scanSync({ cwd: ROOT, absolute: true }),
-  ]);
-  const texts = await Promise.all(sheets.map(async (path) => await Bun.file(path).text()));
+  const texts = await Promise.all(sheets.map(async (path) => await Bun.file(ROOT + path).text()));
   const asked = texts.flatMap((text) =>
     [...text.matchAll(/var\((--(?:space|type|corner|edge)[a-z\d-]*)/g)].map((match) => match[1]),
   );
   expect(asked.length).toBeGreaterThan(100);
   expect([...new Set(asked)].filter((name) => !names.has(name))).toEqual([]);
+});
+
+test.each(sheets)("tokens hold every gap, margin and padding of %s", async (path) => {
+  const text = await Bun.file(ROOT + path).text();
+  const spaces = [
+    ...text.matchAll(
+      /(?<![\w-])(?:(?:row-|column-)?gap|(?:scroll-)?(?:margin|padding)[\w-]*): ([^;]+);/g,
+    ),
+  ];
+  // A length below zero centres a drawing on its place, by half of its own size.
+  const own = spaces.filter(([, value = ""]) =>
+    /(?<![\w.-])[\d.]+(?:rem|px)\b/.test(value.replaceAll(/\b0px/g, "")),
+  );
+  expect(own.map(([rule]) => rule)).toEqual([]);
 });
 
 const files = await svgFiles();

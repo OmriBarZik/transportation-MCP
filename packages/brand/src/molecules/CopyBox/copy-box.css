@@ -7,7 +7,7 @@
 }
 .copy-box pre {
   flex: 1 1 16rem;
-  padding: 0.625rem 0.875rem;
+  padding: var(--space-8) var(--space-12);
   border: var(--edge) solid var(--ink);
   border-radius: var(--corner);
   background: #ffffff;

@@ -122,7 +122,6 @@ h3:focus:not(:focus-visible) {
   .section {
     grid-template-columns: 18.75rem minmax(0, 1fr);
     gap: var(--space-40);
-    margin-block-start: 5.5rem;
   }
 }
 @media (forced-colors: active) {
