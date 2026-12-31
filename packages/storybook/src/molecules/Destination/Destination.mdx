@@ -1,0 +1,68 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Destination.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Destination
+
+Where a line goes, with small words under it. A rider checks it second, after the number: is it going my way?
+
+## When to use it
+
+- **Use it** in a row, beside the line's number.
+- **Don't use it** as a heading. The stop's or the trip's name is a heading of its own.
+- **Keep the notes short:** who runs the line, or how old its data is. A note is not a place for a warning about the whole board.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Short and long
+
+A long name takes a second line and is never cut. The second one also has a note on its data, in the colour of its time.
+
+<Canvas of={Stories.Names} />
+
+## How to use it
+
+```astro
+---
+import Destination from "@transit/brand/molecules/Destination.astro";
+---
+
+<Destination to="Tel Aviv, Central Station" notes={[{ text: "Egged" }, { text: "3 min old", age: "aging" }]} />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({ node, data: { name: "Tel Aviv, Central Station", notes: ["Egged"] } });
+```
+
+| Part                | What goes in it                                  |
+| ------------------- | ------------------------------------------------ |
+| `data-part="to"`    | The whole piece, for the row that holds it       |
+| `data-part="name"`  | Where it goes                                    |
+| `data-part="notes"` | One note. Give a list, and there is one for each |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The name is written in the direction of its own language (`dir="auto"`), so a Hebrew name reads right on an English page.
+- A colour on a note always comes with words that say the same: "3 min old".
+- The notes have a contrast of at least 4.5 to 1 on the page, and a test checks it.
+
+## Made of, and used in
+
+- **Made of:** tokens only for now. It is a molecule because it has two texts that do one job.
+- **Used in:** the website's sample board and every board of the views.
+- **Goes with:** [Stub](?path=/docs/atoms-stub--how-to-use) and [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use), as in a row.

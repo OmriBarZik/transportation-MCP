@@ -12,7 +12,9 @@ export default { title: "Atoms/Stub", component: Stub } satisfies AstroMeta;
 export const TryIt = tryIt({
   blank: "Stub",
   args: { mode: "bus", number: "5" },
-  argTypes: { mode: { control: "inline-radio", options: ["bus", "rail", "light_rail"] } },
+  argTypes: {
+    mode: { name: "mode", control: "inline-radio", options: ["bus", "rail", "light_rail"] },
+  },
   data: ({ args: { mode, number } }) => ({ $: { class: `stub ${SIZE} ${mode}` }, number }),
 });
 

@@ -7,10 +7,10 @@ function choice({ icon, description, items }) {
 }
 
 export default {
-  tags: ["autodocs"],
   parameters: {
     layout: "fullscreen",
-    options: { storySort: { order: ["How it works", "Tokens", "Atoms", "Molecules"] } },
+    // Each component's page says how to use it, so a story has no code under it.
+    docs: { story: { height: "auto" }, canvas: { sourceState: "none" } },
   },
   globalTypes: {
     language: choice({
@@ -38,5 +38,6 @@ export default {
       ],
     }),
   },
+  argTypesEnhancers: [({ parameters, argTypes }) => parameters.tryIt ?? argTypes],
   initialGlobals: { language: "he", theme: "light", looks: "one" },
 };

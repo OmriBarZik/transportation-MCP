@@ -1,0 +1,74 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Chip.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Chip
+
+One of several things to pick. It is a link that leads to one of them, or a button that filters by it.
+
+## When to use it
+
+- **Use the link** when each choice has a place of its own, such as the steps for each chat app.
+- **Use the button** when a choice changes what is shown here, such as one line on a stop's board.
+- **Don't use it** for something to do. For that, use a [Button](?path=/docs/atoms-button--how-to-use).
+- **Don't use it** alone: a chip is one of a few, in a [ChipRow](?path=/docs/molecules-chiprow--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Links
+
+The one on the page now has the pink of a card.
+
+<Canvas of={Stories.Links} />
+
+### Filters
+
+The one that is picked is filled in.
+
+<Canvas of={Stories.Filters} />
+
+## How to use it
+
+An address makes it a link, and then `current` marks it. Without one it is a button, and `pressed` marks it:
+
+```astro
+---
+import Chip from "@transit/brand/atoms/Chip.astro";
+---
+
+<Chip href="#claude" current>Claude</Chip>
+<Chip pressed>480</Chip>
+```
+
+In a view, a script copies the blank button and sets both:
+
+```js
+fill({ node, data: { $: { "aria-pressed": "true" }, $text: "480" } });
+```
+
+It has no parts: its words are its only content.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A screen reader says which link is the current one (`aria-current`) and which button is pressed (`aria-pressed`). The colour comes from the same attributes, so the two can't disagree.
+- It is at least 44 pixels high, for a finger.
+- When the system forces its own colours, the current link gets the system's own highlight on its border.
+
+## Made of, and used in
+
+- **Made of:** tokens only.
+- **Used in:** the website's list of chat apps, and the lines over a stop's board in the views.
+- **Goes in:** [ChipRow](?path=/docs/molecules-chiprow--how-to-use).

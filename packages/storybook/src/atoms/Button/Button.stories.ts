@@ -9,7 +9,7 @@ export default { title: "Atoms/Button", component: Button } satisfies AstroMeta;
 export const TryIt = tryIt({
   blank: "Button",
   args: { look: "filled" },
-  argTypes: { look: { control: "inline-radio", options: ["filled", "outlined"] } },
+  argTypes: { look: { name: "look", control: "inline-radio", options: ["filled", "outlined"] } },
   data: ({ args: { look }, words }) => ({ $: { class: `button ${look}` }, $text: words.showAll }),
 });
 

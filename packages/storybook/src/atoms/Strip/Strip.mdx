@@ -1,0 +1,88 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Strip.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Strip
+
+The next hour of one line, from now to 60 minutes. A printed mark is a time in the timetable: it is a promise. A
+punched hole is a real vehicle on its way: it is a fact. The gap between them is the delay.
+
+## When to use it
+
+- **Use it** under the words of a line, where the shape of the next hour helps: is there one bus, or one every five minutes?
+- **Don't use it** alone. It has no numbers, so a rider can't plan by it.
+- **Instead,** for one time, use [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### An ordinary hour
+
+A bus every 15 minutes, and two of them on their way.
+
+<Canvas of={Stories.AnHour} />
+
+### Every mode
+
+The colour is the kind of transport, as on the stub.
+
+<Canvas of={Stories.EveryMode} />
+
+### Only the timetable
+
+No vehicle is seen yet, so there is no hole.
+
+<Canvas of={Stories.TimetableOnly} />
+
+### The ends of the hour
+
+A vehicle that is here now, and one that comes in 60 minutes. Both stay whole.
+
+<Canvas of={Stories.Edges} />
+
+## How to use it
+
+On the website, give it the minutes from now, 0 to 60:
+
+```astro
+---
+import Strip from "@transit/brand/atoms/Strip.astro";
+---
+
+<Strip mode="bus" planned={[2, 17, 32, 47]} live={[5, 17]} />
+```
+
+In a view, set the two attributes. The element draws itself, and draws again when they change:
+
+```js
+fill({ node, data: { strip: { $: { planned: "2 17 32 47", live: "5 17" } } } });
+```
+
+| Part                | What goes in it                             |
+| ------------------- | ------------------------------------------- |
+| `data-part="strip"` | The strip itself, for the row that holds it |
+
+Which marks to draw is worked out in `strip.ts`, for both ways.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Screen readers skip it (`aria-hidden`). Everything it shows is said by the words beside it, so never put news only here.
+- When the system forces its own colours, the strip keeps its own, because they mean something.
+
+## Made of, and used in
+
+- **Made of:** tokens only. Round is kept for a hole, so nothing else on a page may be round.
+- **Used in:** the website's sample board and the live board of the views.
+- **Goes with:** [Scale](?path=/docs/atoms-scale--how-to-use), which stands over a column of strips.

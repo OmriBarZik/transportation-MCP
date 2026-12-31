@@ -1,0 +1,65 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Icon.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Icon
+
+A small drawing beside words, or in place of them on a button that has a name.
+
+## When to use it
+
+- **Use it** where a drawing is quicker than a word: which vehicle, which way, a larger board.
+- **Don't use it** as the only sign of anything. A label or the words beside it say the same.
+- **Don't use it** for a picture with more than one colour. That is an illustration, and it is loaded as a file.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Every icon
+
+Each is one file in `packages/brand/src/icons`, and its name is the name of the file.
+
+<Canvas of={Stories.EveryIcon} />
+
+## How to use it
+
+```astro
+---
+import Icon from "@transit/brand/atoms/Icon.astro";
+---
+
+<Icon name="bus" width="20" height="20" />
+```
+
+A view's page holds each icon once, and its script copies one by name:
+
+```js
+const bus = icons.content.querySelector('[data-icon="bus"]').cloneNode(true);
+```
+
+It has no parts. It takes the colour of the text around it, and what holds it sets its size.
+
+**To add one,** draw it on a grid of 24 by 24 in one colour (`currentColor`), save it in `src/icons`, run
+`bun run svg` and add its name to `icon.types.ts`. A test fails while the file could be smaller.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Screen readers skip it (`aria-hidden`). A button with only an icon needs an `aria-label`.
+- `back` and `forward` are drawn for English. On a page in Hebrew the page mirrors them, because forward is to the left there.
+
+## Made of, and used in
+
+- **Made of:** the files in `src/icons`.
+- **Used in:** the views: the vehicle on a trip and on the map, the steps to earlier and later hours, the way back, and the full screen button. The website has none.

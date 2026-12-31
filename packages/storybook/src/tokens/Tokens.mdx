@@ -1,0 +1,64 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Tokens.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Tokens
+
+The values that everything is drawn with. They are in one file, `packages/brand/src/tokens/tokens.css`, and both the
+website and the views start from it. If a value here has a name, use the name and not the number.
+
+## Colours
+
+A card colour is a kind of transport, and it is the same at night. Only the page and the words on it change. Each side
+says which theme is on with `color-scheme`, and `light-dark()` picks the colour.
+
+<Canvas of={Stories.Colours} />
+
+Someone who asks the system for more contrast gets the grey words and lines in the full text colour.
+
+## Fonts
+
+Karantina is for headlines, and never for a number. Miriam Libre is everything else.
+
+<Canvas of={Stories.Type} />
+
+Until these two arrive, the reader sees a font of their own device made as wide as ours (`FALLBACK_FACES` in
+`fonts.ts`), so the text hardly moves when ours come.
+
+## Type sizes
+
+They are named by what they are for, from small to headline. The headline grows with the window.
+
+<Canvas of={Stories.Sizes} />
+
+## Spacing
+
+Twelve steps, named by their size in pixels at the normal text size. They are written in `rem`, so they grow with the
+reader's text.
+
+<Canvas of={Stories.Spacing} />
+
+## Edges
+
+| Name       | Value | What it is for                              |
+| ---------- | ----- | ------------------------------------------- |
+| `--corner` | 3px   | Every corner. Only a hole is round          |
+| `--edge`   | 2px   | The border around a button, a chip or a box |
+
+There are no shadows, because the look is a flat printed card.
+
+## Viewports
+
+Five steps, the same as Bootstrap 6. They are names for `@media`, not variables, and they are in `viewports.css`. Below
+the first is the phone layout, which is the default and needs no name.
+
+| Name    | From    |
+| ------- | ------- |
+| `--sm`  | 576 px  |
+| `--md`  | 768 px  |
+| `--lg`  | 1024 px |
+| `--xl`  | 1280 px |
+| `--2xl` | 1536 px |
+
+Nothing uses them yet: the website and the views still have their own four widths.

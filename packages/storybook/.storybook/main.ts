@@ -1,5 +1,6 @@
 import type { StorybookConfig } from "@storybook-astro/framework";
 import { fileURLToPath } from "node:url";
+import remarkGfm from "remark-gfm";
 
 const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
 
@@ -18,7 +19,19 @@ const config: StorybookConfig = {
     options: { sanitization: { enabled: false } },
   },
   stories: ["../src/**/*.mdx", "../src/**/*.stories.ts"],
-  addons: ["@storybook/addon-docs"],
+  addons: [
+    {
+      name: "@storybook/addon-docs",
+      // Tables in the pages.
+      options: { mdxPluginOptions: { mdxCompileOptions: { remarkPlugins: [remarkGfm] } } },
+    },
+  ],
+  storySorts: [
+    {
+      method: "alphabetical",
+      order: ["Start here", "How it works", "Tokens", "Illustrations", "Atoms", "Molecules"],
+    },
+  ],
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   previewHead: async (head) => `${head}<style>${await output("print-brand-css.ts")}</style>`,
   previewBody: async (body) => `${body}${await output("print-blanks.ts")}`,

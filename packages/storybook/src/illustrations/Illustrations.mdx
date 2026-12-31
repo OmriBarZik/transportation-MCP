@@ -1,0 +1,32 @@
+import { Canvas, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Illustrations.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Illustrations
+
+Drawings with more than one colour, or more than one thing in them. A small drawing in the colour of the text is an
+[icon](?path=/docs/atoms-icon--how-to-use).
+
+## Bus stop
+
+The stop where the bus never came. It is on the website's page for an address that doesn't exist. Its lines are
+black, so it always stands on the colour of a card.
+
+<Canvas of={Stories.BusStop} />
+
+## Logo
+
+In the browser's tab and on a phone's home screen. The website also has it as `favicon.ico` and `apple-touch-icon.png`,
+drawn from this file: redo them when it changes.
+
+<Canvas of={Stories.Logo} />
+
+## How to use one
+
+- Load it as an image file, so the browser keeps it. Never put one inside a view's page, which has a size limit.
+- Its colours are the same in light and dark, so give a drawing with black lines a card to stand on.
+- When the words beside it say the same, its `alt` is empty.
+
+**To add one,** save it in `packages/brand/src/illustrations` and run `bun run svg`. A test fails while the file could
+be smaller.

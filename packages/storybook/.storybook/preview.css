@@ -76,3 +76,21 @@
   inline-size: 1.5rem;
   block-size: 1.5rem;
 }
+.in-display {
+  font-family: var(--display);
+  font-weight: 700;
+}
+.step {
+  block-size: var(--space-16);
+  background: var(--stock-bus);
+}
+.drawing {
+  display: block;
+  max-inline-size: 100%;
+}
+.example-card {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  padding: var(--space-16);
+  background: var(--stock);
+}
