@@ -67,7 +67,7 @@ export function judgeRequest({
   testCase,
   calls,
   answer,
-}: JudgeRequestProps): Anthropic.Beta.Messages.MessageCreateParamsNonStreaming {
+}: JudgeRequestProps): Anthropic.Messages.MessageCreateParamsNonStreaming {
   const caseClaims = testCase.expect.rubric ?? [];
   const claims = [
     ...Object.entries(JUDGE_CLAIMS).map(([name, text]) => `- ${name}: ${text}`),
@@ -174,7 +174,7 @@ export function readVerdict({
 }
 
 /** A verdict of 0 on every claim, for a run with no answer to judge. */
-function noAnswer(why: string): JudgeVerdict {
+export function noAnswer(why: string): JudgeVerdict {
   const scores: JudgeScores = {
     judge: 0,
     judge_answers: 0,

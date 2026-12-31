@@ -5,13 +5,13 @@ import type { ResponseUsage } from "./usage.types.ts";
 
 /** What the judge reads of a Messages API response. */
 export type JudgeResponse = Pick<
-  Anthropic.Beta.Messages.BetaMessage,
+  Anthropic.Messages.Message,
   "model" | "stop_reason" | "content"
 > & { usage: ResponseUsage };
 
 /** One Messages API call (with the runner's retries) and how many retries it took. */
 export type JudgeCreate = (
-  request: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming,
+  request: Anthropic.Messages.MessageCreateParamsNonStreaming,
 ) => Promise<{ response: JudgeResponse; retries: number }>;
 
 /** The judge's scores, each 1 (the claim holds) or 0. `judge` is all of them. */
