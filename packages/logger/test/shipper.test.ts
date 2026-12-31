@@ -161,7 +161,11 @@ test("log shipper never sends a visitor's details or a secret, at any depth", as
   expect(attributes.request).toBe('{"path":"/mcp"}');
   expect(attributes.upstream).toBe("https://moran.mot.gov.il/siri?[removed] failed");
   expect(String(attributes.note).length).toBeLessThan(2100);
-  expect(received[0]?.body).not.toMatch(/203\.0\.113\.7|SECRET|תחנה|21472|abc|a=b/);
+  // Not the whole request: its random instance id has an "abc" in it now and then.
+  const sent = JSON.stringify(
+    recordsIn(0).map(({ body, attributes: fields }) => ({ body, attributes: fields })),
+  );
+  expect(sent).not.toMatch(/203\.0\.113\.7|SECRET|תחנה|21472|abc|a=b/);
 });
 
 test("scrubText removes query strings and IPv4 addresses, and keeps the rest", () => {
