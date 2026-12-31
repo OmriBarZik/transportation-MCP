@@ -46,7 +46,6 @@
 }
 .board-table .to {
   padding: var(--space-4) var(--space-8);
-  padding-inline-start: 0.625rem;
 }
 .board-table .time {
   padding-block: var(--space-4);
@@ -75,12 +74,12 @@
 }
 .board-table .tap .time {
   position: relative;
-  padding-inline-end: 1.125rem;
+  padding-inline-end: var(--space-16);
 }
 .board-table .tap .side {
   position: absolute;
   inset-block: 0;
-  inset-inline-end: -0.125rem;
+  inset-inline-end: calc(-1 * var(--space-2));
   inline-size: 1rem;
   block-size: 1rem;
   margin-block: auto;
@@ -90,7 +89,7 @@
   transform: scaleX(-1);
 }
 .board-table:has(.tap) th:last-child {
-  padding-inline-end: 1.125rem;
+  padding-inline-end: var(--space-16);
 }
 @media (hover: hover) {
   .board-table .tap:hover .open-trip {

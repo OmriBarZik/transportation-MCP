@@ -4,7 +4,7 @@
   grid-template-columns: 4rem minmax(0, 1fr);
   align-items: center;
   column-gap: var(--space-20);
-  padding-block: 0.875rem;
+  padding-block: var(--space-12);
   border-block-end: 1px solid var(--rule);
 }
 .question:first-child {

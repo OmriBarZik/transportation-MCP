@@ -35,7 +35,8 @@ They are named by what they are for, from small to headline. The headline grows 
 ## Spacing
 
 Twelve steps, named by their size in pixels at the normal text size. They are written in `rem`, so they grow with the
-reader's text.
+reader's text. Every gap, margin and padding is one of them, and a test fails on any other. Only two things are not:
+a space that belongs to the text beside it is in `em`, and a small drawing is centred by half of its own size.
 
 <Canvas of={Stories.Spacing} />
 

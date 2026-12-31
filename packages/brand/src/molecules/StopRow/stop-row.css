@@ -4,7 +4,7 @@
   display: grid;
   flex: 1 0 auto;
   grid-template-columns: 34px minmax(0, 1fr);
-  column-gap: 0.875rem;
+  column-gap: var(--space-12);
   min-block-size: 3.5rem;
   font-size: 1.125rem;
   line-height: 1.4;
@@ -24,7 +24,7 @@
 .stop-row::after {
   content: "";
   position: absolute;
-  inset-block-start: calc(0.8125rem + 0.7em - 7px);
+  inset-block-start: calc(var(--space-12) + 0.7em - 7px);
   inset-inline-start: 10px;
   inline-size: 14px;
   block-size: 14px;
@@ -33,14 +33,14 @@
   background: var(--page);
 }
 .stop-row > div {
-  padding-block: 0.8125rem;
+  padding-block: var(--space-12);
 }
 .stop-row.here {
   min-block-size: 4rem;
   font-weight: 700;
 }
 .stop-row.here::after {
-  inset-block-start: calc(0.8125rem + 0.7em - 13px);
+  inset-block-start: calc(var(--space-12) + 0.7em - 13px);
   inset-inline-start: 4px;
   inline-size: 26px;
   block-size: 26px;

@@ -10,7 +10,7 @@
 }
 .panels {
   display: flex;
-  gap: 6rem;
+  gap: var(--space-64);
   margin-block-start: var(--space-20);
   padding-block: var(--space-4);
   overflow-x: auto;
@@ -42,7 +42,7 @@
   margin-block-start: var(--space-12);
 }
 .panel .note {
-  margin-block-start: 0.875rem;
+  margin-block-start: var(--space-12);
   min-block-size: 3em;
 }
 /* What copying did, in sight only when it failed. */
