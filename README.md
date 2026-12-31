@@ -78,7 +78,8 @@ libraries (`packages/`):
 - **`packages/brand`** (`@transit/brand`) – the look the website and the MCP server's views share: tokens (colours,
   type sizes, spacing, edges), fonts, icons, illustrations, and Astro components in the
   levels of [Atomic Design](https://atomicdesign.bradfrost.com): atoms, molecules and organisms. The website is
-  made of them. The views still draw with the same styles by hand, and move to the components one by one.
+  made of them. The views' page is built with Astro too; their script still draws with the same styles by hand, and
+  moves to the components screen by screen.
 - **`packages/storybook`** – that design system, to look at and try (`bun run storybook`), with its docs and an
   approved picture of every story. Not part of any server: once merged, a
   change to it goes online by itself on [GitHub Pages](https://omribarzik.github.io/transportation-MCP/).
@@ -109,7 +110,7 @@ libraries (`packages/`):
 Both servers run on **[Bun](https://bun.sh)**. For deployment each one is compiled to machine code with
 `bun compile --trim` (Bun 1.5's ahead-of-time compiler, still marked experimental) into a single self-contained
 executable, and the Docker image contains only that file. The MCP server's build options are a config in
-`servers/mcp-server/scripts/build.ts` (Bun's JS build API), which first minifies its view page:
+`servers/mcp-server/scripts/build.ts` (Bun's JS build API). Before that, Astro draws the page of its views, which the executable embeds:
 
 - **No source, no `node_modules`, no package manager** in the image: the dependency tree is frozen into the binary at
   build time, so nothing can be swapped or patched at runtime.

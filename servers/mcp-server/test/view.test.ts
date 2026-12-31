@@ -6,10 +6,11 @@ import { TOOLS } from "../src/tools/index.ts";
 import { readTransitView, transitViewHtml, transitViewResource } from "../src/ui/view.ts";
 import { ASSETS } from "../../website/src/assets.ts";
 import type { SiteOriginCase } from "./view.test.types.ts";
-import VIEW_SOURCE from "../src/ui/transit-view.html" with { type: "text" };
 
 const ICONS = new URL("../../../packages/brand/src/icons/", import.meta.url).pathname;
 const SITE = "https://transit.example.org";
+/** The code is read in the source: the page is sent minified, with short names. */
+const VIEW_SOURCE = await Bun.file(new URL("../view/src/view.client.js", import.meta.url)).text();
 
 /** The text of a website asset. */
 function websiteText(name: string): string {
@@ -69,20 +70,18 @@ test("view and website both start from the brand's tokens, and set none of them 
 
 test("view holds each of the brand's icons once, and draws no other", () => {
   const names = [
-    ...transitViewHtml(undefined).matchAll(/<svg data-icon="([a-z]+)" aria-hidden="true"/g),
+    ...transitViewHtml(undefined).matchAll(/<svg [^>]*data-icon="([a-z]+)" aria-hidden="true"/g),
   ].map((match) => match[1] ?? "");
   const files = [...new Glob("*.svg").scanSync(ICONS)].map((file) => file.replace(".svg", ""));
   expect(names).toEqual(files.toSorted());
-  expect(transitViewHtml(undefined)).not.toContain("@icons");
 });
 
 test("view speaks Hebrew right to left and English left to right", () => {
   const html = transitViewHtml(undefined);
   expect(html).toContain('<html lang="he" dir="rtl">');
-  // The code is read in the source: the page is sent minified, with short names.
   expect(VIEW_SOURCE).toContain('root.dir = lang === "he" ? "rtl" : "ltr";');
-  expect(html).toContain('live:"הגעות בזמן אמת"');
-  expect(html).toContain('live:"Live arrivals"');
+  expect(html).toContain("live:`הגעות בזמן אמת`");
+  expect(html).toContain("live:`Live arrivals`");
 });
 
 test.each(["show_stop_view", "show_line_map"])(
@@ -104,13 +103,15 @@ test("view asks only for the tools kept for it, and for all of them", () => {
 
 test("view tells the host it can be shown full screen, and asks for it in the host's own words", () => {
   const html = transitViewHtml(undefined);
-  expect(html).toContain('availableDisplayModes:["inline","fullscreen"]');
-  expect(html).toContain('"ui/request-display-mode"');
+  expect(html).toContain("availableDisplayModes:[`inline`,`fullscreen`]");
+  expect(html).toContain("`ui/request-display-mode`");
 });
 
-test("view page is sent minified, and its script still parses", () => {
+test("view page is sent minified, with its styles and its script inside", () => {
   const html = transitViewHtml(undefined);
-  const script = html.slice(html.indexOf("<script>") + 8, html.indexOf("</script>"));
+  const start = '<script type="module">';
+  const script = html.slice(html.indexOf(start) + start.length, html.indexOf("</script>"));
+  expect(html).not.toMatch(/<link|<script[^>]* src=/);
   expect(html).not.toContain("/**");
   expect(script.split("\n").length).toBeLessThan(5);
   expect(() => new Bun.Transpiler({ loader: "js" }).scan(script)).not.toThrow();

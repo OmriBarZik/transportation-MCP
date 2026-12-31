@@ -15,9 +15,11 @@ test("tokens name every font a rule loads, ours first and then its resized fallb
 });
 
 test("tokens are the only spacing, type, corner and edge names a stylesheet asks for", async () => {
-  const sheets = await Array.fromAsync(
-    new Glob("{packages,servers}/*/src/**/*.{css,html}").scan({ cwd: ROOT, absolute: true }),
-  );
+  // The view's stylesheet is in a folder of its own, beside the server's code.
+  const places = ["{packages,servers}/*/src/**/*.css", "servers/*/view/src/**/*.css"];
+  const sheets = places.flatMap((place) => [
+    ...new Glob(place).scanSync({ cwd: ROOT, absolute: true }),
+  ]);
   const texts = await Promise.all(sheets.map(async (path) => await Bun.file(path).text()));
   const asked = texts.flatMap((text) =>
     [...text.matchAll(/var\((--(?:space|type|corner|edge)[a-z\d-]*)/g)].map((match) => match[1]),

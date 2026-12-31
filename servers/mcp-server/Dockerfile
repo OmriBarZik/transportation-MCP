@@ -8,7 +8,7 @@
 # `bun compile` builds for the platform it runs on, so the image is built per arch.
 FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
 WORKDIR /repo
-COPY package.json bun.lock bunfig.toml ./
+COPY package.json bun.lock bunfig.toml tsconfig.json ./
 COPY packages/brand/package.json packages/brand/
 COPY packages/internal/package.json packages/internal/
 COPY packages/lint/package.json packages/lint/

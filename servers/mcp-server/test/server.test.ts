@@ -172,12 +172,12 @@ test("server serves the view as a self-contained MCP Apps resource that declares
     },
   });
   const html = "text" in view && typeof view.text === "string" ? view.text : "";
-  expect(html.startsWith("<!doctype html>")).toBe(true);
-  expect(html).toContain('"ui/initialize"');
-  expect(html).toContain('"ui/notifications/tool-result"');
+  expect(html.toLowerCase().startsWith("<!doctype html>")).toBe(true);
+  expect(html).toContain("`ui/initialize`");
+  expect(html).toContain("`ui/notifications/tool-result`");
   // No outside scripts or styles; the only outside requests are map tiles, from the declared domain.
   expect(html).not.toMatch(/<(script|link|img)[^>]+(src|href)=["']https?:/);
-  expect(html).toContain('"https://tile.openstreetmap.org"');
+  expect(html).toContain("https://tile.openstreetmap.org");
   expect(html).toContain("© OpenStreetMap contributors");
   expect(html).toContain("Show all (");
   // A guard against the page growing by accident, not a host limit: hosts read it once per

@@ -3,6 +3,7 @@ paths:
   - "**/test/**/*.ts"
   - "**/*.test.ts"
   - "servers/mcp-server/src/ui/**"
+  - "servers/mcp-server/view/**"
 ---
 
 # Tests
