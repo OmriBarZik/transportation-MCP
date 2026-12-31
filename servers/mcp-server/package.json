@@ -27,12 +27,12 @@
   },
   "dependencies": {
     "@transit/brand": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@transit/internal": "workspace:*",
     "@transit/logger": "workspace:*",
     "@transit/metrics": "workspace:*",
-    "arktype": "^3.0.10",
-    "lru-cache": "11.6.0"
+    "arktype": "^3.0.11",
+    "lru-cache": "11.6.6"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

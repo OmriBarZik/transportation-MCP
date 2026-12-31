@@ -13,7 +13,7 @@
   "dependencies": {
     "@transit/brand": "workspace:*",
     "@transit/logger": "workspace:*",
-    "arktype": "^3.0.10"
+    "arktype": "^3.0.11"
   },
   "devDependencies": {
     "@storybook/addon-docs": "^11.1.0",

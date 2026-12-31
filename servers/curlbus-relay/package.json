@@ -14,6 +14,6 @@
     "@transit/internal": "workspace:*",
     "@transit/logger": "workspace:*",
     "@transit/metrics": "workspace:*",
-    "arktype": "^3.0.10"
+    "arktype": "^3.0.11"
   }
 }
