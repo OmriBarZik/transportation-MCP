@@ -62,6 +62,13 @@ full screen, against `servers/mcp-server/test/pictures/`. When a look should cha
 pull request (`bun run pictures --update` on Linux, or the `pictures` download of the failed check): merging it
 approves them. `packages/pictures` takes and compares them, with the Chrome named in its `chrome.json`.
 
+A component is an `.astro` file in a folder of its own, with everything it needs beside it: `src/atoms/Stub/` holds
+`Stub.astro`, `stub.css` and `stub.types.ts`. Its level says what it may be made of: an atom holds no other component, a
+molecule holds only atoms, and an organism may hold anything. A test checks both. Drawn without data, a component is
+blank, with every part in it, and a view's script fills the parts by their `data-part` names
+(`src/client/fill.client.js`). `bun run check:astro` checks the types of these files and `bun run lint:astro` lints them.
+`bun fmt` skips them.
+
 Take a size, a gap or a colour from `packages/brand/src/tokens/tokens.css` when it has one. An SVG goes in `src/icons`
 (24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.
 

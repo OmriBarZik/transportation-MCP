@@ -1,0 +1,14 @@
+/* Where it goes: the destination, and small words under it. */
+.to strong,
+.to > span {
+  display: block;
+}
+.to strong {
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+.to > span {
+  color: var(--muted);
+  font-size: var(--type-small);
+  line-height: 1.35;
+}

@@ -1,0 +1,13 @@
+/* Colour is the age of the data, never how late the vehicle is; black is the timetable alone. */
+.live,
+.to .live {
+  color: var(--time-live);
+}
+.aging,
+.to .aging {
+  color: var(--time-aging);
+}
+.old,
+.to .old {
+  color: var(--time-old);
+}

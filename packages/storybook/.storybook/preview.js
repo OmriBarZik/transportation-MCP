@@ -1,44 +1,17 @@
-import { html } from "lit";
-import "virtual:brand.css";
+import "@transit/brand/client/elements.client.js";
 import "./preview.css";
-import "@transit/brand/elements.client.js";
 
-/** Every look a component has, in the order a picture shows them. */
-const LOOKS = [
-  { language: "he", theme: "light" },
-  { language: "he", theme: "dark" },
-  { language: "en", theme: "light" },
-  { language: "en", theme: "dark" },
-];
-
-/** A story in one look. */
-function surface({ look: { language, theme }, content }) {
-  return html`<div
-    class="surface"
-    lang=${language}
-    dir=${language === "he" ? "rtl" : "ltr"}
-    data-theme=${theme}
-  >
-    ${content}
-  </div>`;
-}
-
-/** A choice in the toolbar. */
+/** A choice in the toolbar, for the stories to play with. */
 function choice({ icon, description, items }) {
   return { description, toolbar: { icon, dynamicTitle: true, items } };
 }
 
 export default {
   tags: ["autodocs"],
-  decorators: [
-    // In the language and theme picked in the toolbar, or in all four looks at once.
-    (story, { globals }) =>
-      html`${(globals.looks === "all" ? LOOKS : [globals]).map((look) =>
-        // The story reads its language from the globals, for its words.
-        surface({ look, content: story({ globals: { ...globals, ...look } }) }),
-      )}`,
-  ],
-  parameters: { layout: "fullscreen" },
+  parameters: {
+    layout: "fullscreen",
+    options: { storySort: { order: ["How it works", "Tokens", "Atoms", "Molecules"] } },
+  },
   globalTypes: {
     language: choice({
       icon: "globe",

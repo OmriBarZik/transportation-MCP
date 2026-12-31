@@ -67,3 +67,12 @@
 .display {
   font: 700 var(--type-heading) / 0.95 var(--display);
 }
+.example-icon {
+  display: flex;
+  gap: var(--space-12);
+  align-items: center;
+}
+.example-icon svg {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+}

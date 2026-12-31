@@ -28,8 +28,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: bun check (type check)
         run: bun check
+      - name: astro check (type check of the .astro files)
+        run: bun run check:astro
       - name: bun lint (type-aware, warnings fail)
         run: bun lint --max-warnings=0
+      - name: ESLint (the .astro files, which bun lint skips)
+        run: bun run lint:astro
       - name: bun fmt --check
         run: bun fmt --check
       - name: bun test

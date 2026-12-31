@@ -1,0 +1,39 @@
+/* A button, or a link that looks like one. `filled` is the one thing to do; `outlined` is anything else. */
+.button {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: 2.75rem;
+  border: var(--edge) solid;
+  border-radius: var(--corner);
+  font: 700 var(--type-body) / 1.25 var(--body);
+  text-decoration: none;
+  cursor: pointer;
+}
+.button[hidden] {
+  display: none;
+}
+.filled {
+  padding: var(--space-8) var(--space-20);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #ffffff;
+}
+.filled:hover {
+  background: #ffffff;
+  color: #000000;
+}
+.outlined {
+  padding: var(--space-6) var(--space-16);
+  border-color: var(--text);
+  background: none;
+  color: var(--text);
+}
+.outlined:hover {
+  background: var(--text);
+  color: var(--page);
+}
+@media (forced-colors: active) {
+  .filled {
+    border-color: ButtonText;
+  }
+}

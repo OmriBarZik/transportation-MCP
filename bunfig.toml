@@ -12,7 +12,7 @@ linker = "isolated"
 [lint]
 typeAware = true
 plugins = ["typescript", "unicorn", "oxc", "import", "node", "promise", "@transit/lint"]
-ignorePatterns = ["node_modules", ".cache", "dist"]
+ignorePatterns = ["node_modules", ".cache", "dist", ".astro"]
 
 [lint.categories]
 correctness = "error"

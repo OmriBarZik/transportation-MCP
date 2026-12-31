@@ -1,0 +1,18 @@
+---
+/**
+ * One of several things to pick: a link to it, or a button that filters by it.
+ * @slot default - Its name, or a line's number
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { ChipProps } from "./chip.types.ts";
+import "./chip.css";
+
+type Props = ChipProps &
+  Omit<HTMLAttributes<"a"> & HTMLAttributes<"button">, keyof ChipProps | "type">;
+
+const { href, current = false, pressed = false, class: className, ...rest } = Astro.props;
+const link = href !== undefined;
+const Tag = link ? "a" : "button";
+---
+
+<Tag class:list={["chip", className]} href={href} aria-current={link && current ? "true" : undefined} type={link ? undefined : "button"} aria-pressed={link ? undefined : `${pressed}`} {...rest}><slot /></Tag>

@@ -1,0 +1,10 @@
+---
+/** What the website and the views both set around a component: the language, the direction and the theme. */
+import type { Look } from "./drawing.types.ts";
+
+type Props = Look;
+
+const { language, theme } = Astro.props;
+---
+
+<div class="surface" lang={language} dir={language === "he" ? "rtl" : "ltr"} data-theme={theme}><slot /></div>

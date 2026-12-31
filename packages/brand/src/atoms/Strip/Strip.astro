@@ -1,0 +1,18 @@
+---
+/**
+ * The next hour of a line. Printed marks are the timetable, and holes are real vehicles on their way.
+ * It only repeats what the words beside it say, so screen readers skip it.
+ */
+import type { HTMLAttributes } from "astro/types";
+import { stripMarks } from "./strip.ts";
+import type { StripAtomProps } from "./strip.types.ts";
+import "./strip.css";
+
+type Props = StripAtomProps & Omit<HTMLAttributes<"div">, keyof StripAtomProps>;
+
+const { planned, live, mode, class: className, ...rest } = Astro.props;
+/** With no times it is blank: the element draws itself when a script sets its attributes. */
+const marks = planned || live ? stripMarks({ planned: planned ?? [], live: live ?? [] }) : [];
+---
+
+<transit-strip class:list={[mode, className]} aria-hidden="true" data-part="strip" {...rest}>{marks.map(({ kind, minute }) => <i class={`${kind} m${minute}`} />)}</transit-strip>

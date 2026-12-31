@@ -1,16 +1,31 @@
-import type { StorybookConfig } from "@storybook/web-components-vite";
-import { brandCss } from "./brand-css.ts";
+import type { StorybookConfig } from "@storybook-astro/framework";
+import { fileURLToPath } from "node:url";
+
+const SCRIPTS = fileURLToPath(new URL("../scripts/", import.meta.url));
+
+/**
+ * What a script prints. It runs in a process of its own: the brand's main entry
+ * is made for Bun, and Storybook loads this file in its own way.
+ */
+async function output(script: string): Promise<string> {
+  return await Bun.$`${process.execPath} ${SCRIPTS}${script}`.text();
+}
 
 const config: StorybookConfig = {
-  framework: "@storybook/web-components-vite",
+  // Every story is ours, so there is no HTML from outside to clean.
+  framework: {
+    name: "@storybook-astro/framework",
+    options: { sanitization: { enabled: false } },
+  },
   stories: ["../src/**/*.mdx", "../src/**/*.stories.ts"],
   addons: ["@storybook/addon-docs"],
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
+  previewHead: async (head) => `${head}<style>${await output("print-brand-css.ts")}</style>`,
+  previewBody: async (body) => `${body}${await output("print-blanks.ts")}`,
   viteFinal: (vite) => ({
     ...vite,
     // The first browsers with `light-dark()`: for older ones Vite would rewrite it, and the themes would stop working.
     build: { ...vite.build, cssTarget: ["chrome123", "safari17.5", "firefox120"] },
-    plugins: [...(vite.plugins ?? []), brandCss],
   }),
 };
 

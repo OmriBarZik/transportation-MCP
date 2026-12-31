@@ -1,0 +1,18 @@
+---
+/**
+ * The hour over a column of strips: now, the quarters, and an hour from now.
+ * A picture like the strips, so screen readers skip it.
+ */
+import type { HTMLAttributes } from "astro/types";
+import { scaleLabels } from "./scale.ts";
+import type { ScaleProps } from "./scale.types.ts";
+import "./scale.css";
+
+type Props = Partial<ScaleProps> & Omit<HTMLAttributes<"div">, keyof ScaleProps>;
+
+const { now, hour, ...rest } = Astro.props;
+/** With no words it is blank: the element draws itself when a script sets its attributes. */
+const labels = now ? scaleLabels({ now, hour: hour ?? "" }) : [];
+---
+
+<transit-scale aria-hidden="true" data-part="scale" {...rest}>{labels.map(({ text, minute }) => <span class={`m${minute}`}>{text}</span>)}</transit-scale>
