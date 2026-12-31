@@ -6,8 +6,7 @@
   grid-template-columns: 34px minmax(0, 1fr);
   column-gap: var(--space-12);
   min-block-size: 3.5rem;
-  /* eslint-disable-next-line transit/use-tokens -- 18px, between the body and the title size */
-  font-size: 1.125rem;
+  font-size: var(--type-body);
   line-height: 1.4;
 }
 .stop-row::before {

@@ -14,8 +14,7 @@
 }
 .site-header .name {
   margin-inline-end: auto;
-  /* eslint-disable-next-line transit/use-tokens -- 30px, between the number and the heading size */
-  font: 700 1.875rem/1 var(--display);
+  font: 700 var(--type-number) / 1 var(--display);
 }
 .site-header ul {
   display: flex;

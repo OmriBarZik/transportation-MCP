@@ -18,6 +18,5 @@
 }
 /* Karantina only for a name with no number in it: its 8 and 0 look the same. */
 .board-name .display {
-  /* eslint-disable-next-line transit/use-tokens -- 36px, between the number and the heading size */
-  font: 700 2.25rem/0.95 var(--display);
+  font: 700 var(--type-number) / 0.95 var(--display);
 }

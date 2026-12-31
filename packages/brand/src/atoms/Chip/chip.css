@@ -31,8 +31,7 @@ button.chip {
   padding: var(--space-4) var(--space-12);
   background: none;
   color: var(--text);
-  /* eslint-disable-next-line transit/use-tokens -- 15px, between the small and the body size */
-  font: 700 0.9375rem/1.25 var(--body);
+  font: 700 var(--type-body) / 1.25 var(--body);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }

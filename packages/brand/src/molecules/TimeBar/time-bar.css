@@ -14,8 +14,7 @@
   text-align: center;
 }
 .time-bar .range {
-  /* eslint-disable-next-line transit/use-tokens -- 22px, between the title and the number size */
-  font: 700 1.375rem/1.2 var(--body);
+  font: 700 var(--type-title) / 1.2 var(--body);
   font-variant-numeric: tabular-nums;
 }
 .time-bar .day,
