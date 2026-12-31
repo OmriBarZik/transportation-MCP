@@ -16,11 +16,11 @@
   padding: var(--space-8) var(--space-20);
   border-color: var(--ink);
   background: var(--ink);
-  color: #ffffff;
+  color: var(--paper);
 }
 .filled:hover {
-  background: #ffffff;
-  color: #000000;
+  background: var(--paper);
+  color: var(--ink);
 }
 .outlined {
   padding: var(--space-6) var(--space-16);

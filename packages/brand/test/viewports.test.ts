@@ -32,17 +32,6 @@ test("viewports find the stylesheets", () => {
   expect(sheets.length).toBeGreaterThan(30);
 });
 
-test.each(sheets)("viewports: %s writes no width of its own in @media", async (path) => {
-  const asked = await conditions({ path, rule: "media" });
-  expect(asked.filter((condition) => /width|height/.test(condition))).toEqual([]);
-});
-
-test.each(sheets)("viewports: %s asks @container only about one of the steps", async (path) => {
-  const steps = Object.values(VIEWPORTS).map((pixels) => `(width >= ${pixels / 16}rem)`);
-  const asked = await conditions({ path, rule: "container" });
-  expect(asked.filter((condition) => !steps.includes(condition))).toEqual([]);
-});
-
 test("viewports: a component never asks how wide the window is", async () => {
   const parts = sheets.filter((path) => /\/(?:atoms|molecules|organisms)\//.test(path));
   const asked = await Promise.all(

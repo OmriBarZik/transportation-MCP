@@ -1,5 +1,6 @@
 /* The sign in a station: every size is counted from one unit, which grows with the screen. */
 .sign {
+  /* eslint-disable-next-line transit/use-tokens -- read from across a station, so it grows with the screen */
   --unit: clamp(1.75rem, 1rem + 3.2vmin, 3.5rem);
 }
 .sign-head {

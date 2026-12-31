@@ -1,4 +1,5 @@
 import { capturedBy, isFunction, isTopLevel, nameList } from "./closures.ts";
+import { isNode } from "./nodes.ts";
 import type {
   FunctionOfProps,
   HiddenCapturesProps,
@@ -78,11 +79,6 @@ function keptFunctions({ node, scopes }: FunctionOfProps): LintNode[] {
 /** The value as a node, when it is one. */
 function asNode(value: unknown): LintNode | undefined {
   return isNode(value) ? value : undefined;
-}
-
-/** True for a node of the syntax tree. */
-function isNode(value: unknown): value is LintNode {
-  return typeof value === "object" && value !== null && "type" in value;
 }
 
 /**

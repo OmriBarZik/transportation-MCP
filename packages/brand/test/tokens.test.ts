@@ -27,20 +27,6 @@ test("tokens are the only spacing, type, corner and edge names a stylesheet asks
   expect([...new Set(asked)].filter((name) => !names.has(name))).toEqual([]);
 });
 
-test.each(sheets)("tokens hold every gap, margin and padding of %s", async (path) => {
-  const text = await Bun.file(ROOT + path).text();
-  const spaces = [
-    ...text.matchAll(
-      /(?<![\w-])(?:(?:row-|column-)?gap|(?:scroll-)?(?:margin|padding)[\w-]*): ([^;]+);/g,
-    ),
-  ];
-  // A length below zero centres a drawing on its place, by half of its own size.
-  const own = spaces.filter(([, value = ""]) =>
-    /(?<![\w.-])[\d.]+(?:rem|px)\b/.test(value.replaceAll(/\b0px/g, "")),
-  );
-  expect(own.map(([rule]) => rule)).toEqual([]);
-});
-
 const files = await svgFiles();
 
 test("brand svg files are found", () => {

@@ -6,12 +6,13 @@ import * as Stories from "./Tokens.stories.ts";
 # Tokens
 
 The values that everything is drawn with. They are in one file, `packages/brand/src/tokens/tokens.css`, and both the
-website and the views start from it. If a value here has a name, use the name and not the number.
+website and the views start from it. If a value here has a name, use the name and not the number: the linter refuses the
+number (`transit/use-tokens`) and says which name to use.
 
 ## Colours
 
-A card colour is a kind of transport, and it is the same at night. Only the page and the words on it change. Each side
-says which theme is on with `color-scheme`, and `light-dark()` picks the colour.
+A card colour is a kind of transport, and it is the same at night. So are ink and paper, always black
+and white. Only the page and the words on it change. Each side says which theme is on with `color-scheme`, and `light-dark()` picks the colour.
 
 <Canvas of={Stories.Colours} />
 
@@ -35,17 +36,19 @@ They are named by what they are for, from small to headline. The headline grows 
 ## Spacing
 
 Twelve steps, named by their size in pixels at the normal text size. They are written in `rem`, so they grow with the
-reader's text. Every gap, margin and padding is one of them, and a test fails on any other. Only two things are not:
+reader's text. Every gap, margin and padding is one of them, and the linter refuses any other. Only two things are not:
 a space that belongs to the text beside it is in `em`, and a small drawing is centred by half of its own size.
 
 <Canvas of={Stories.Spacing} />
 
 ## Edges
 
-| Name       | Value | What it is for                              |
-| ---------- | ----- | ------------------------------------------- |
-| `--corner` | 3px   | Every corner. Only a hole is round          |
-| `--edge`   | 2px   | The border around a button, a chip or a box |
+| Name           | Value | What it is for                                                     |
+| -------------- | ----- | ------------------------------------------------------------------ |
+| `--corner`     | 3px   | Every corner. Only a hole is round                                 |
+| `--edge`       | 2px   | The border around a button, a chip or a box                        |
+| `--edge-thin`  | 1px   | A line between things, such as two questions                       |
+| `--edge-thick` | 3px   | Where a ticket is torn off, and the ring of a stop that stands out |
 
 There are no shadows, because the look is a flat printed card.
 
@@ -68,7 +71,7 @@ A page and a component ask in two ways:
   the number in, because no browser knows these names yet.
 - **A component asks how wide its place is:** `@container (width >= 36rem)`. A wide window doesn't always mean a wide
   component. On a computer, the board on the home page stands in a column of 416 px, so it keeps its compact layout.
-  The names don't work here, so a test checks that the number is one of the five.
+  The names don't work here, so the linter checks that the number is one of the five.
 
 The place is the page itself, unless something nearer says `container-type: inline-size`, as the board's side of the
 ticket card does. The steps are in rem, so someone who reads with larger text gets the phone layout sooner.

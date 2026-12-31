@@ -37,11 +37,13 @@
   inline-size: var(--stub);
   block-size: 3.25rem;
   background-clip: padding-box;
+  /* eslint-disable-next-line transit/use-tokens -- 22px, the number on a stub */
   font-size: 1.375rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .board-table .stub.long {
+  /* eslint-disable-next-line transit/use-tokens -- 17px, a long number on the same stub */
   font-size: 1.0625rem;
 }
 .board-table .to {
@@ -51,6 +53,7 @@
   padding-block: var(--space-4);
 }
 .board-table .time b {
+  /* eslint-disable-next-line transit/use-tokens -- 24px, between the title and the number size */
   font-size: 1.5rem;
 }
 .board-table .time b,
@@ -102,6 +105,7 @@
     --stub: 4rem;
   }
   .board-table .stub {
+    /* eslint-disable-next-line transit/use-tokens -- 26px, the number on a wide stub */
     font-size: 1.625rem;
   }
   .board-table .stub.long {

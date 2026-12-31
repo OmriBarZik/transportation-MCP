@@ -8,6 +8,8 @@
   --stock-rail: #94c5ec;
   --stock-light-rail: #9fd8ac;
   --ink: #000000;
+  /* Always white too: words on ink, a slip of paper, the inside of a hole. */
+  --paper: #ffffff;
   /* In the dark only the page changes, and the words on it. */
   --page: light-dark(#ffffff, #1b1b1b);
   --text: light-dark(#000000, #f7f7f7);
@@ -48,6 +50,8 @@
   /* Edges: the look is a flat printed card, so there are no shadows. Only a hole is round. */
   --corner: 3px;
   --edge: 2px;
+  --edge-thin: 1px; /* a line between things, not around one */
+  --edge-thick: 3px; /* where a ticket is torn off */
 }
 @media (prefers-contrast: more) {
   :root {

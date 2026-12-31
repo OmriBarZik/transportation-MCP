@@ -7,7 +7,7 @@
   gap: var(--space-8) var(--space-32);
   margin-block-start: var(--space-64);
   padding-block-start: var(--space-20);
-  border-block-start: 3px dotted var(--text);
+  border-block-start: var(--edge-thick) dotted var(--text);
 }
 .site-footer ul {
   display: flex;

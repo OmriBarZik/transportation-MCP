@@ -6,6 +6,7 @@
   grid-template-columns: 34px minmax(0, 1fr);
   column-gap: var(--space-12);
   min-block-size: 3.5rem;
+  /* eslint-disable-next-line transit/use-tokens -- 18px, between the body and the title size */
   font-size: 1.125rem;
   line-height: 1.4;
 }
@@ -28,7 +29,7 @@
   inset-inline-start: 10px;
   inline-size: 14px;
   block-size: 14px;
-  border: 2px solid var(--ink);
+  border: var(--edge) solid var(--ink);
   border-radius: 50%;
   background: var(--page);
 }
@@ -44,7 +45,7 @@
   inset-inline-start: 4px;
   inline-size: 26px;
   block-size: 26px;
-  border-width: 3px;
+  border-width: var(--edge-thick);
 }
 @container (width >= 36rem) {
   .stop-row {
@@ -58,6 +59,6 @@
     forced-color-adjust: none;
   }
   .stop-row::after {
-    background: #ffffff;
+    background: var(--paper);
   }
 }

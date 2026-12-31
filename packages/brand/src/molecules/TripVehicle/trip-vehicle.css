@@ -5,8 +5,8 @@
   inline-size: 28px;
   block-size: 28px;
   border-radius: var(--corner);
-  background: #000000;
-  color: #ffffff;
+  background: var(--ink);
+  color: var(--paper);
 }
 .wagon svg {
   inline-size: 18px;

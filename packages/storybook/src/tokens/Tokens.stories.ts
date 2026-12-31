@@ -62,6 +62,7 @@ export const Sizes = looks(({ words }) =>
         component: Box,
         props: {
           as: "p",
+          // eslint-disable-next-line transit/use-tokens -- the headline stops growing where it leaves the picture
           style: `font-size: min(var(--${name}), 4.5rem); line-height: 1.2`,
           class: name?.startsWith("type-head") ? "in-display" : undefined,
         },

@@ -16,9 +16,10 @@
   "scripts": {
     "start": "bun --filter './servers/*' start",
     "build": "bun --filter './servers/*' build",
-    "verify": "bun check && bun run check:astro && bun lint --max-warnings=0 && bun run lint:astro && bun fmt --check && bun test",
+    "verify": "bun check && bun run check:astro && bun lint --max-warnings=0 && bun run lint:astro && bun run lint:css && bun fmt --check && bun test",
     "check:astro": "bun --filter '*' check:astro",
     "lint:astro": "bunx --bun eslint --max-warnings=0 -c astro.eslint.config.js \"**/*.astro\"",
+    "lint:css": "bunx --bun eslint --max-warnings=0 -c css.eslint.config.js \"**/*.css\"",
     "a11y": "bun --filter website a11y && bun --filter israel-transit-mcp a11y",
     "test:ui": "bun --filter israel-transit-mcp test:ui",
     "storybook": "bun --filter @transit/storybook dev",
@@ -28,6 +29,7 @@
     "evals": "bun --filter israel-transit-mcp evals"
   },
   "devDependencies": {
+    "@eslint/css": "^2.0.1",
     "@transit/lint": "workspace:*",
     "@types/bun": "^1.5.0",
     "@typescript-eslint/parser": "^8.77.0",

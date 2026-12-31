@@ -1986,7 +1986,7 @@ function drawMap({ map, data, vehicles, frame, state }) {
   // The line in its stock, edged in ink, like the strips on the website.
   const stockColor = color(`--stock-${stock(data.line.mode).replace("_", "-")}`);
   svg.append(
-    shape({ tag: "polyline", ...path, stroke: "#000", "stroke-width": 9 }),
+    shape({ tag: "polyline", ...path, stroke: "var(--ink)", "stroke-width": 9 }),
     shape({ tag: "polyline", ...path, stroke: stockColor, "stroke-width": 6 }),
   );
   spots.forEach(([cx, cy], index) => {
@@ -1998,8 +1998,8 @@ function drawMap({ map, data, vehicles, frame, state }) {
         cx,
         cy,
         r: picked ? 8 : strong ? 6 : 3.25,
-        fill: strong ? "#000" : "#fff",
-        stroke: strong ? "#fff" : "#000",
+        fill: strong ? "var(--ink)" : "var(--paper)",
+        stroke: strong ? "var(--paper)" : "var(--ink)",
         "stroke-width": picked ? 3 : 1.75,
       }),
     );
@@ -2019,14 +2019,14 @@ function drawMap({ map, data, vehicles, frame, state }) {
         width: size,
         height: size,
         rx: 3,
-        fill: "#000",
-        stroke: "#fff",
+        fill: "var(--ink)",
+        stroke: "var(--paper)",
         "stroke-width": picked ? 3 : 2,
       }),
       shape({
         tag: "path",
         d: vehiclePath,
-        fill: "#fff",
+        fill: "var(--paper)",
         transform: `translate(${centerX - 9} ${centerY - 9}) scale(0.75)`,
       }),
     );
