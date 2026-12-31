@@ -1,0 +1,37 @@
+---
+paths:
+  - "packages/brand/**"
+  - "packages/storybook/**"
+  - "servers/website/src/**"
+  - "servers/mcp-server/view/**"
+---
+
+# The design system: five levels
+
+The website and the MCP views are made of the same pieces, in the five levels of
+[Atomic Design](https://atomicdesign.bradfrost.com). Use these names, and no others, in code, docs and pull requests.
+
+| Level        | What it is                                                 | May be made of                       | Where it lives                                                    |
+| ------------ | ---------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------- |
+| **Atom**     | One thing that stops being useful if you split it          | No other component                   | `packages/brand/src/atoms`                                        |
+| **Molecule** | A few atoms that do one job                                | Atoms                                | `packages/brand/src/molecules`                                    |
+| **Organism** | A whole part of a screen, such as a board                  | Atoms, molecules and other organisms | `packages/brand/src/organisms`                                    |
+| **Template** | The layout of a page or a screen, with no words of its own | All three                            | `src/templates` of the website, `view/src/templates` of the views |
+| **Page**     | A template with real words, at an address                  | Templates                            | `src/pages` of the website, `view/src/pages` of the views         |
+
+Under them are the **tokens** (`packages/brand/src/tokens`): colours, type sizes, spacing, shadows, viewports.
+
+1. **The first three levels live only in `packages/brand`,** and templates and pages only in the website and the views.
+   The brand never imports from a server. _(test: `packages/brand/test/levels.test.ts`)_
+2. **Each component has a folder of its own,** named after it, with its `.astro` file, its styles and its types.
+   _(test: the same)_
+3. **Look for a component before you write one.** The Storybook has all of them (`bun run storybook`). A piece that is used
+   once and has nothing to reuse stays in its template.
+4. **Take sizes, gaps and colours from the tokens.** A value of its own needs a reason in a comment.
+5. **A component works without JavaScript** when it is drawn with data. Drawn without data it is blank, with every part
+   in it, for a script to fill (`packages/brand/src/client/fill.client.js`).
+6. **The views' script writes no tags.** It says what goes in each part of a blank: `draw({ id: "trip", data })`. The one
+   thing it draws by itself is what is on the map. _(test: `servers/mcp-server/test/view.test.ts`)_ It follows
+   `code-style.md`, like the TypeScript around it. _(lint)_
+7. **A new component comes with its page in the Storybook,** its stories and their pictures.
+   _(test: `packages/storybook/test/docs.test.ts`)_

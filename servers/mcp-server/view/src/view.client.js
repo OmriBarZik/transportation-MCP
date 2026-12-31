@@ -20,6 +20,8 @@ const STOP_LIMIT = 8;
 /** How near a tap on the map must be to a vehicle or a stop, in pixels: about a finger. */
 const TAP_REACH = 30;
 const TILE_URL = "https://tile.openstreetmap.org";
+/** How wide and high a map tile is, in pixels at its own zoom. */
+const TILE_SIZE = 256;
 /** A live board asks for fresh times every 30 s, waits longer after failures, and stops after 15 min. */
 const REFRESH_MS = 30_000;
 const LIVE_FOR_MS = 15 * 60_000;
@@ -78,7 +80,7 @@ function post(message) {
 }
 
 /** Send a request to the host and wait for its result. */
-function request(method, params) {
+function request({ method, params }) {
   const id = nextId++;
   post({ id, method, params });
   return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
@@ -119,14 +121,14 @@ function setTheme() {
 }
 
 /** The text in the view's language: English when there is one and the view is in English. */
-function local(hebrew, english) {
+function local({ hebrew, english }) {
   return lang === "en" && english ? english : (hebrew ?? "");
 }
 
 /** "דן (Dan)" → "דן" in Hebrew, "Dan" in English. */
 function operatorName(operator) {
   const match = /^(.*?)\s*\((.+)\)$/.exec(operator ?? "");
-  return match ? local(match[1], match[2]) : (operator ?? "");
+  return match ? local({ hebrew: match[1], english: match[2] }) : (operator ?? "");
 }
 
 /** The ticket stock of a mode. */
@@ -144,7 +146,7 @@ function ltr(text) {
 
 /** A stop's display name in the view's language. */
 function stopName(stop) {
-  return stop ? local(stop.name, stop.name_en) : "";
+  return stop ? local({ hebrew: stop.name, english: stop.name_en }) : "";
 }
 
 /** Minutes since midnight of "HH:MM". */
@@ -154,7 +156,7 @@ function minutesOf(clock) {
 }
 
 /** Minutes from `from` to `to` ("HH:MM"), across midnight. */
-function minutesBetween(from, to) {
+function minutesBetween({ from, to }) {
   const start = minutesOf(from);
   const end = minutesOf(to);
   return start === undefined || end === undefined ? undefined : (end - start + 1440) % 1440;
@@ -202,7 +204,7 @@ function stubOf(item) {
  * vehicle seen), from the server's trust and data age; older results
  * without them are read from the vehicle and the times.
  */
-function freshness(arrival, data) {
+function freshness({ arrival, data }) {
   const estimated = arrival.trust === "estimated";
   if (arrival.trust === "planned" || (!arrival.trust && !arrival.vehicle && !arrival.recorded_at)) {
     return { kind: "planned", estimated };
@@ -212,7 +214,7 @@ function freshness(arrival, data) {
     minutes = Math.floor(arrival.data_age_seconds / 60);
   } else {
     const seen = arrival.recorded_at ?? clockOf(data.source_timestamp);
-    const age = minutesBetween(seen, clockOf(data.now)) ?? 0;
+    const age = minutesBetween({ from: seen, to: clockOf(data.now) }) ?? 0;
     // A clock a minute ahead of "now" is the same minute, not a day old.
     minutes = age > 720 ? 0 : age;
   }
@@ -226,15 +228,23 @@ function freshness(arrival, data) {
   return { kind: "old", minutes, estimated };
 }
 
+/** Whether a minute is in the coming hour, which is what a strip shows. */
+function isInHour(minute) {
+  return minute !== undefined && minute <= 60;
+}
+
 /** What a line's strip shows: its planned times and real vehicles in the coming hour. */
-function stripOf(group, data) {
+function stripOf({ group, data }) {
   const now = clockOf(data.now);
-  const planned = group.arrivals.map((arrival) => minutesBetween(now, arrival.planned));
+  const planned = group.arrivals.map((arrival) =>
+    minutesBetween({ from: now, to: arrival.planned }),
+  );
   const seen = group.arrivals
     .filter((arrival) => !arrival.cancelled && arrival.vehicle)
     .map((arrival) => Math.max(0, arrival.minutes));
-  const soon = (minute) => minute !== undefined && minute <= 60;
-  return { $: { planned: planned.filter(soon).join(" "), live: seen.filter(soon).join(" ") } };
+  return {
+    $: { planned: planned.filter(isInHour).join(" "), live: seen.filter(isInHour).join(" ") },
+  };
 }
 
 /** How sure a time is, in words: what its colour means. */
@@ -275,7 +285,7 @@ function timeOf({ arrival, group, age, opens }) {
 }
 
 /** One line on the live board: its next arrival, the ones after it, and the strip. */
-function liveRow(group, data) {
+function liveRow({ group, data }) {
   const [first, ...rest] = group.arrivals;
   const trip = arrivalTrip({ group, arrival: first, data });
   const opens = opensTrip(trip);
@@ -289,15 +299,19 @@ function liveRow(group, data) {
     ...rowOf({ trip, opens, className: stock(group.mode) + cancelled }),
     stub: stubOf(group),
     to: {
-      name: nameOf({ name: local(group.destination, group.destination_en), trip, opens }),
+      name: nameOf({
+        name: local({ hebrew: group.destination, english: group.destination_en }),
+        trip,
+        opens,
+      }),
       notes: [
         operatorName(group.operator),
         ...(first.arrives_at_to_stop ? [words.there(first.arrives_at_to_stop)] : []),
       ],
       after: rest.length ? { times: after } : null,
     },
-    time: timeOf({ arrival: first, group, age: freshness(first, data), opens }),
-    strip: stripOf(group, data),
+    time: timeOf({ arrival: first, group, age: freshness({ arrival: first, data }), opens }),
+    strip: stripOf({ group, data }),
   };
 }
 
@@ -340,7 +354,7 @@ function nameOf({ name, trip, opens }) {
 }
 
 /** What is over a board: the stop, its code and where to, with a way to the full screen where there is one. */
-function headOf(data, hasFull = false) {
+function headOf({ data, hasFull }) {
   const name = stopName(data.stop);
   return {
     name: { $class: /\d/.test(name) ? "" : "display", $text: name },
@@ -359,7 +373,7 @@ async function requestMode(mode) {
   try {
     const result = window.openai?.requestDisplayMode
       ? await window.openai.requestDisplayMode({ mode })
-      : await request("ui/request-display-mode", { mode });
+      : await request({ method: "ui/request-display-mode", params: { mode } });
     setMode(result?.mode ?? display.mode);
   } catch {
     // The host said no: the board stays as it is.
@@ -375,7 +389,7 @@ function setMode(mode) {
   document.body.classList.toggle("fullscreen", mode === "fullscreen");
   if (lastResult) {
     live.since = Date.now();
-    render(lastResult, true);
+    redraw();
     app.querySelector(".icon-button")?.focus();
   }
 }
@@ -391,12 +405,13 @@ function clockNow(data) {
 /** One arrival on the full screen: its line, where it goes, and how soon. */
 function signRow({ group, arrival, data }) {
   const trip = arrivalTrip({ group, arrival, data });
-  const age = freshness(arrival, data);
+  const age = freshness({ arrival, data });
   const isPlanned = age.kind === "planned";
   const isNow = !isPlanned && arrival.minutes <= 0;
   const stub = stubOf(group);
   // A long name may break after its slash, before any word is cut.
-  const name = shortPlace(local(group.destination, group.destination_en)) ?? "";
+  const name =
+    shortPlace(local({ hebrew: group.destination, english: group.destination_en })) ?? "";
   const row = {
     stub: { ...stub, $class: stub.number.length > 2 ? "long" : "" },
     to: name.replaceAll("/", "/\u200b"),
@@ -458,17 +473,17 @@ function nowOf(data) {
 }
 
 /** "HH:MM–HH:MM", kept left to right in Hebrew. */
-function rangeText(start, end) {
+function rangeText({ start, end }) {
   return ltr(`${clockText(start)}–${clockText(end)}`);
 }
 
-/** A planned board's page: a date and a start minute (back into yesterday when negative). */
-function page(date, start) {
+/** Where a planned board starts: a date and a minute of it (back into yesterday when negative). */
+function startAt({ date, start }) {
   if (start < 0) {
-    return { date: dayAfter(date, -1), start: start + 1440 };
+    return { date: dayAfter({ date, days: -1 }), start: start + 1440 };
   }
   if (start >= 1440) {
-    return { date: dayAfter(date, 1), start: start - 1440 };
+    return { date: dayAfter({ date, days: 1 }), start: start - 1440 };
   }
   return { date, start };
 }
@@ -477,19 +492,19 @@ function page(date, start) {
 function tripTimes(data) {
   if (Array.isArray(data.departures)) {
     return data.departures.map((departure) => ({
-      date: departure.next_day ? dayAfter(data.date, 1) : data.date,
+      date: departure.next_day ? dayAfter({ date: data.date, days: 1 }) : data.date,
       time: departure.time,
     }));
   }
   const { date } = nowOf(data);
-  const live = (data.lines ?? []).flatMap((group) =>
+  const arriving = (data.lines ?? []).flatMap((group) =>
     (group.arrivals ?? []).map((arrival) => ({ date, time: arrival.planned ?? arrival.eta })),
   );
   const later = (data.upcoming ?? []).map((trip) => ({
     date: trip.date ?? date,
     time: trip.time,
   }));
-  return [...live, ...later];
+  return [...arriving, ...later];
 }
 
 /**
@@ -503,7 +518,9 @@ function frameOf(data) {
   const lineText = data.filter?.line ? words.lineName(data.filter.line) : "";
   const times = tripTimes(data);
   const last = times.at(-1);
-  const afterLast = last ? page(last.date, minutesOf(last.time) + 1) : undefined;
+  const afterLast = last
+    ? startAt({ date: last.date, start: minutesOf(last.time) + 1 })
+    : undefined;
   if (isLive) {
     const now = nowOf(data);
     if (now.minutes === undefined) {
@@ -514,11 +531,14 @@ function frameOf(data) {
       sub: (trips ? [words.nextTrips(trips), lineText] : [words.nextHour, words.liveWord])
         .filter(Boolean)
         .join(" · "),
-      earlier: { ...page(now.date, now.minutes - 120), length: 120 },
+      earlier: { ...startAt({ date: now.date, start: now.minutes - 120 }), length: 120 },
       later:
         trips && afterLast
           ? { ...afterLast, trips }
-          : { ...page(now.date, now.minutes + (data.window_minutes ?? 60)), length: 120 },
+          : {
+              ...startAt({ date: now.date, start: now.minutes + (data.window_minutes ?? 60) }),
+              length: 120,
+            },
     };
   }
   const start = minutesOf(data.from);
@@ -532,17 +552,17 @@ function frameOf(data) {
   return {
     center:
       trips && times.length
-        ? rangeText(minutesOf(times[0].time), minutesOf(last.time))
-        : rangeText(start, shownEnd),
+        ? rangeText({ start: minutesOf(times[0].time), end: minutesOf(last.time) })
+        : rangeText({ start, end: shownEnd }),
     sub: [dateText(data.date), trips ? words.nextTrips(trips) : "", trips ? lineText : ""]
       .filter(Boolean)
       .join(" · "),
-    earlier: { ...page(data.date, start - 120), length: 120 },
+    earlier: { ...startAt({ date: data.date, start: start - 120 }), length: 120 },
     later: trips
       ? afterLast
         ? { ...afterLast, trips }
         : undefined
-      : { ...page(data.date, cut ? shownEnd + 1 : start + length), length },
+      : { ...startAt({ date: data.date, start: cut ? shownEnd + 1 : start + length }), length },
   };
 }
 
@@ -560,7 +580,7 @@ function stepOf({ data, label, step }) {
     caption: [label, other].filter(Boolean).join(" · "),
     hours: step.trips
       ? words.fromTime(clockText(step.start))
-      : rangeText(step.start, (step.start + step.length) % 1440),
+      : rangeText({ start: step.start, end: (step.start + step.length) % 1440 }),
     $click: pressing(() => showBoard(args)),
   };
 }
@@ -606,7 +626,7 @@ function liveBoardStatus(data) {
   const planned = groups.filter((group) => group.arrivals[0].trust === "planned").length;
   if (planned && planned < groups.length) {
     const [lead, rest] = words.status.partly;
-    return { lead: lead(groups.length - planned, planned), rest: rest(), kind: "live" };
+    return { lead: lead({ live: groups.length - planned, planned }), rest: rest(), kind: "live" };
   }
   const [lead, rest] = data.estimated ? words.status.estimated : words.status.live;
   return { lead, rest: rest(clockOf(data.source_timestamp ?? data.now) ?? ""), kind: "live" };
@@ -629,7 +649,7 @@ function nothingOf(data) {
     ? words.when.day
     : isLive
       ? words.when.hour
-      : words.when.range(data.from, data.to);
+      : words.when.range({ from: data.from, to: data.to });
   const next = data.next_departure;
   // A live board can be empty while the timetable has a trip within its hour: then live times are what is missing.
   const now = isLive ? nowOf(data) : undefined;
@@ -656,7 +676,7 @@ function nothingOf(data) {
           when,
         }),
     next: next?.time
-      ? words.nextTrip(next.time, next.date === today ? "" : dateText(next.date))
+      ? words.nextTrip({ time: next.time, day: next.date === today ? "" : dateText(next.date) })
       : next === null && words.noneInDay,
     actions: buttons.length > 0 && { buttons },
   };
@@ -698,7 +718,7 @@ function stopScreen({ data, hasFull, status: rests, live: liveTable, planned, so
     id: "stop",
     data: {
       back: backOf(),
-      head: headOf(data, hasFull),
+      head: headOf({ data, hasFull }),
       chips: chipsOf(data),
       failed: controls.failed,
       timeBar: timeBarOf(data),
@@ -735,23 +755,23 @@ function liveBoard(data) {
       caption: words.live,
       headers: [words.line, words.to, words.arrives],
       scale: { $: { now: words.scaleNow, hour: words.scaleHour } },
-      rows: groups.map((group) => liveRow(group, data)),
+      rows: groups.map((group) => liveRow({ group, data })),
     },
-    planned: later.length > 0 && plannedTable(later, data),
+    planned: later.length > 0 && plannedTable({ departures: later, data }),
     source: (groups.length > 0 || later.length > 0) && source && `${words.source}: ${ltr(source)}.`,
     ending: endingOf(),
   });
 }
 
 /** One planned departure: line, destination, time and platform. */
-function plannedRow(departure, data) {
+function plannedRow({ departure, data }) {
   const day = departure.date ?? data.date;
   const trip = {
     args: defined({
       line_ref: departure.line_ref,
       stop_code: data.stop?.stop_code,
       time: departure.time,
-      date: departure.next_day && day ? dayAfter(day, 1) : day,
+      date: departure.next_day && day ? dayAfter({ date: day, days: 1 }) : day,
     }),
     line: departure,
     stop: data.stop,
@@ -771,7 +791,11 @@ function plannedRow(departure, data) {
     ...rowOf({ trip, opens, className: stock(departure.mode) }),
     stub: stubOf(departure),
     to: {
-      name: nameOf({ name: local(departure.to, departure.to_en), trip, opens }),
+      name: nameOf({
+        name: local({ hebrew: departure.to, english: departure.to_en }),
+        trip,
+        opens,
+      }),
       notes: [operatorName(departure.operator), ...(notes.length ? [notes.join(" · ")] : [])],
     },
     time: { minutes: departure.time, unit: null, clock: null, states, sure: null, side: opens },
@@ -779,11 +803,11 @@ function plannedRow(departure, data) {
 }
 
 /** The planned departures of a board, in a table. */
-function plannedTable(departures, data) {
+function plannedTable({ departures, data }) {
   return {
     caption: words.planned,
     headers: [words.line, words.to, words.departs],
-    rows: departures.map((departure) => plannedRow(departure, data)),
+    rows: departures.map((departure) => plannedRow({ departure, data })),
   };
 }
 
@@ -797,8 +821,8 @@ function plannedBoard(data) {
     hasFull: false,
     status: plannedStatus(),
     live: null,
-    planned: departures.length > 0 && plannedTable(departures, data),
-    source: isCut && words.shown(departures.length, total),
+    planned: departures.length > 0 && plannedTable({ departures, data }),
+    source: isCut && words.shown({ count: departures.length, total }),
     ending: NO_ENDING,
   });
 }
@@ -830,7 +854,7 @@ function goBack() {
     controls.failed = false;
   }
   startLive();
-  render(lastResult, true);
+  redraw();
   window.scrollTo(0, page.scroll);
   const opener = [...app.querySelectorAll("[data-opens]")].find(
     (button) => button.dataset.opens === page.opener,
@@ -893,36 +917,36 @@ async function openPage(page) {
 async function loadPage(page) {
   page.failed = false;
   startLive();
-  render(lastResult, true);
+  redraw();
   showTop();
   status.textContent = words.loading;
   try {
-    const data = resultData(await callTool(page.tool, page.args));
+    const data = resultData(await callTool({ name: page.tool, args: page.args }));
     if (!Array.isArray(data?.stops)) {
       throw new Error("load failed");
     }
-    keepPage(page, data);
+    keepPage({ page, data });
   } catch {
     page.failed = true;
   }
   status.textContent = "";
   if (topPage() === page) {
     startLive();
-    render(lastResult, true);
+    redraw();
   }
 }
 
 /** Keep a page's fresh data. */
-function keepPage(page, data) {
+function keepPage({ page, data }) {
   if (page.kind === "trip") {
-    keepTrip(page, data);
+    keepTrip({ page, data });
   } else {
     page.data = data;
   }
 }
 
 /** Keep a trip's fresh data, and ask from now on for exactly that run: by its start, not a stop's time. */
-function keepTrip(page, data) {
+function keepTrip({ page, data }) {
   // The server has the timetable, not the cancellation the board showed: only planned times then.
   page.data = page.cancelled
     ? {
@@ -952,10 +976,10 @@ async function openStop(code) {
   app.setAttribute("aria-busy", "true");
   status.textContent = words.loading;
   try {
-    const result = await callTool(
-      "refresh_stop_board",
-      defined({ stop_code: code, language: controls.args?.language }),
-    );
+    const result = await callTool({
+      name: "refresh_stop_board",
+      args: defined({ stop_code: code, language: controls.args?.language }),
+    });
     if (!result || result.isError || !argsOf(resultData(result))) {
       throw new Error("load failed");
     }
@@ -966,12 +990,12 @@ async function openStop(code) {
         under: { result: lastResult, allLines: controls.allLines },
       });
       controls.allLines = [];
-      render(result, false, true);
+      render({ result, fromControls: true });
       showTop();
     }
   } catch {
     stopFailed = true;
-    render(lastResult, true);
+    redraw();
     stopFailed = false;
   } finally {
     controls.busy = false;
@@ -1012,7 +1036,10 @@ function runOf(page) {
     // Without a recent position the times are the timetable's, in black.
     kind:
       data.trust === "estimated"
-        ? freshness({ trust: "estimated", data_age_seconds: data.data_age_seconds }, data).kind
+        ? freshness({
+            arrival: { trust: "estimated", data_age_seconds: data.data_age_seconds },
+            data,
+          }).kind
         : "planned",
     mine: yourStopIndex(page),
   };
@@ -1027,7 +1054,7 @@ function yourStopIndex(page) {
 }
 
 /** When a run is at a stop: the time, and the planned one struck through when it moved. */
-function timeAtStop(stop, run) {
+function timeAtStop({ stop, run }) {
   const time = stop.expected ?? stop.planned;
   const moved = Math.abs(((minutesOf(time) - minutesOf(stop.planned) + 2160) % 1440) - 720);
   const tells = moved > 2 || (moved > 0 && run.mode === "rail");
@@ -1049,7 +1076,10 @@ function yourStopOf(run) {
     return { name: stopName(stop), when: { $class: kind, $text: words.passedAt(stop.planned) } };
   }
   const now = nowOf(run.data);
-  const left = minutesBetween(clockText(now.minutes ?? 0), stop.expected ?? stop.planned);
+  const left = minutesBetween({
+    from: clockText(now.minutes ?? 0),
+    to: stop.expected ?? stop.planned,
+  });
   // Minutes only for a trip of the coming hour: a planned one may be of another day.
   const isSoon = run.data.date === now.date && left <= 60;
   return {
@@ -1058,13 +1088,13 @@ function yourStopOf(run) {
       $class: kind,
       minutes: isSoon && (left === 0 ? words.now : String(left)),
       unit: isSoon && left > 0,
-      time: timeAtStop(stop, run),
+      time: timeAtStop({ stop, run }),
     },
   };
 }
 
 /** What a trip's times rest on, over its stops. */
-function tripStatus(run, cancelled) {
+function tripStatus({ run, cancelled }) {
   if (run.data.trust === "estimated" && run.seen) {
     const place = run.seen.at_stop ?? run.seen.after_stop;
     return {
@@ -1097,7 +1127,7 @@ function runStop({ stop, index, run }) {
       notes: notes.length > 0 && notes.join(" · "),
     },
     plain: null,
-    time: !stop.passed && timeAtStop(stop, run),
+    time: !stop.passed && timeAtStop({ stop, run }),
     was: stop.passed && stop.planned,
   };
 }
@@ -1111,7 +1141,10 @@ function wagonOf(mode) {
 /** Where the vehicle was when it last reported, between the stops. */
 function vehicleRow(run) {
   const { data_age_seconds: age, delay_minutes: delay } = run.seen;
-  const { kind } = freshness({ trust: "estimated", data_age_seconds: age }, run.data);
+  const { kind } = freshness({
+    arrival: { trust: "estimated", data_age_seconds: age },
+    data: run.data,
+  });
   return {
     ...wagonOf(run.mode),
     here: {
@@ -1127,7 +1160,7 @@ function vehicleRow(run) {
 function foldedRow({ label, open, name }) {
   const unfold = () => {
     open.add(name);
-    render(lastResult, true);
+    redraw();
   };
   return ["folds", { unfold: { $text: label, $click: unfold } }];
 }
@@ -1136,7 +1169,7 @@ function foldedRow({ label, open, name }) {
  * Which stops of a run to fold: the ones long passed, and the ones far
  * past the reader's stop (or past the next ones, without it).
  */
-function foldsOf(run, open) {
+function foldsOf({ run, open }) {
   const stops = run.data.stops;
   const last = stops.length - 1;
   const next = stops.findIndex((stop) => !stop.passed);
@@ -1153,10 +1186,10 @@ function foldsOf(run, open) {
 }
 
 /** A run's stops, standing on its strip, with the vehicle where it was last seen. */
-function runList(run, page) {
+function runList({ run, page }) {
   const { stops } = run.data;
   const last = stops.length - 1;
-  const folds = foldsOf(run, page.open);
+  const folds = foldsOf({ run, open: page.open });
   const rows = [];
   if (folds.before) {
     const label = run.seen ? words.passedStops(folds.before) : words.moreStops(folds.before);
@@ -1183,11 +1216,11 @@ function shortPlace(name) {
 }
 
 /** The line's stub, where it goes, and a line of details under that. */
-function lineHead(line, details) {
+function lineHead({ line, details }) {
   return {
     $class: stock(line.mode),
     stub: stubOf(line),
-    to: shortPlace(local(line.to, line.to_en)),
+    to: shortPlace(local({ hebrew: line.to, english: line.to_en })),
     about: details.filter(Boolean).join(" · "),
   };
 }
@@ -1212,7 +1245,7 @@ function allStopsOf({ state, folds, count }) {
     $text: all ? words.fewerStops : words.allStops(count),
     $click: () => {
       state.open = new Set(all ? [] : folds);
-      render(lastResult, true);
+      redraw();
     },
   };
 }
@@ -1245,7 +1278,10 @@ function tripPage(page) {
     data && (data.state !== "not_started" && !page.cancelled ? words.leftAt : words.leavesAt);
   const top = {
     back: backOf(),
-    head: lineHead(line, [operatorName(line.operator), left ? left(data.departs) : ""]),
+    head: lineHead({
+      line,
+      details: [operatorName(line.operator), left ? left(data.departs) : ""],
+    }),
   };
   if (!data) {
     return draw({
@@ -1254,7 +1290,7 @@ function tripPage(page) {
     });
   }
   const run = runOf(page);
-  const folds = foldsOf(run, new Set());
+  const folds = foldsOf({ run, open: new Set() });
   const hasFolds = folds.before > 0 || folds.after < data.stops.length - 1;
   // Back leads to the line's map when the trip was opened from it.
   const under = pages.at(-2) ?? { data: resultData(lastResult) };
@@ -1267,8 +1303,8 @@ function tripPage(page) {
       failed: null,
       coming: null,
       yourStop: yourStopOf(run),
-      status: statusOf(tripStatus(run, page.cancelled)),
-      line: runList(run, page),
+      status: statusOf(tripStatus({ run, cancelled: page.cancelled })),
+      line: runList({ run, page }),
       actions: {
         allStops:
           hasFolds &&
@@ -1300,8 +1336,8 @@ function vehiclesOf(data) {
     const seconds = (vehicle.age_minutes ?? 0) * 60;
     return {
       ...vehicle,
-      index: exact >= 0 ? exact : nearestStop(data.stops, vehicle),
-      kind: freshness({ trust: "estimated", data_age_seconds: seconds }, data).kind,
+      index: exact >= 0 ? exact : nearestStop({ stops: data.stops, vehicle }),
+      kind: freshness({ arrival: { trust: "estimated", data_age_seconds: seconds }, data }).kind,
       trip: `${vehicle.trip_date} ${vehicle.trip_scheduled_start}`,
       says: [
         vehicle.delay_minutes === undefined ? "" : lateWords(vehicle.delay_minutes),
@@ -1314,7 +1350,7 @@ function vehiclesOf(data) {
 }
 
 /** Index of the stop nearest to a vehicle whose place on its run is not known. */
-function nearestStop(stops, vehicle) {
+function nearestStop({ stops, vehicle }) {
   const east = Math.cos((vehicle.lat * Math.PI) / 180);
   const away = stops.map((stop) =>
     Math.hypot(stop.lat - vehicle.lat, (stop.lon - vehicle.lon) * east),
@@ -1323,7 +1359,7 @@ function nearestStop(stops, vehicle) {
 }
 
 /** Open the trip a vehicle is on. */
-function openVehicle(vehicle, line) {
+function openVehicle({ vehicle, line }) {
   void openTrip({
     args: {
       line_ref: line.line_ref,
@@ -1374,7 +1410,7 @@ function lineVehicle({ vehicle, line, picked }) {
     here: null,
     opens: opens && {
       $: { "data-opens": `${line.line_ref} ${vehicle.trip_scheduled_start}` },
-      $click: () => openVehicle(vehicle, line),
+      $click: () => openVehicle({ vehicle, line }),
       ride,
     },
     plain: !opens && { ride },
@@ -1434,21 +1470,24 @@ function lineList({ data, vehicles, state }) {
 }
 
 /** A line: where it goes, the map with its vehicles, and its stops with the vehicles between them. */
-function lineView(data, state) {
+function lineView({ data, state }) {
   const { line, stops } = data;
   const vehicles = vehiclesOf(data);
   const hasMap = data.map?.features?.length > 1;
-  const frame = hasMap && mapFrame(data.map.bbox, mapWidth());
+  const frame = hasMap && mapFrame({ box: data.map.bbox, width: mapWidth() });
   const screen = draw({
     id: "line",
     data: {
       back: backOf(),
-      head: lineHead(line, [
-        operatorName(line.operator),
-        data.vehicles ? words.onWay(vehicles.length, stock(line.mode)) : "",
-        words.stops(stops.length),
-        data.vehicles || data.live_data_unavailable ? "" : dateText(data.date),
-      ]),
+      head: lineHead({
+        line,
+        details: [
+          operatorName(line.operator),
+          data.vehicles ? words.onWay({ count: vehicles.length, mode: stock(line.mode) }) : "",
+          words.stops(stops.length),
+          data.vehicles || data.live_data_unavailable ? "" : dateText(data.date),
+        ],
+      }),
       failed: null,
       coming: null,
       map: hasMap && mapOf({ data, vehicles, frame, picked: state.picked }),
@@ -1470,13 +1509,13 @@ function lineView(data, state) {
 /** A line's map opened from one of its trips. */
 function linePage(page) {
   if (page.data) {
-    return lineView(page.data, page);
+    return lineView({ data: page.data, state: page });
   }
   return draw({
     id: "line",
     data: {
       back: backOf(),
-      head: lineHead(page.line, [operatorName(page.line.operator)]),
+      head: lineHead({ line: page.line, details: [operatorName(page.line.operator)] }),
       map: null,
       noVehicles: null,
       ...waitingFor(page),
@@ -1489,23 +1528,22 @@ function boardArgs(data) {
   if (!data || !Array.isArray(data.lines) || !data.stop?.stop_code) {
     return undefined;
   }
-  const args = {
+  return defined({
     stop_code: data.stop.stop_code,
     line: data.filter?.line,
     line_ref: data.filter?.line_ref,
     to_stop: data.filter?.to_stop,
     trips: data.trips,
     language: data.view_language,
-  };
-  return Object.fromEntries(Object.entries(args).filter(([, value]) => value !== undefined));
+  });
 }
 
 /** Call one of the server's tools: through the Apps SDK, else through the host (MCP Apps). */
-async function callTool(name, args) {
+async function callTool({ name, args }) {
   if (typeof window.openai?.callTool === "function") {
     return await window.openai.callTool(name, args);
   }
-  return await request("tools/call", { name, arguments: args });
+  return await request({ method: "tools/call", params: { name, arguments: args } });
 }
 
 /** Drop the arguments that are not set. */
@@ -1538,7 +1576,7 @@ function linesOf(data) {
 }
 
 /** Keep the controls in step with a board just drawn; a new board from the model starts them over. */
-function updateControls(data, keep) {
+function updateControls({ data, keep }) {
   controls.args = canCallTools ? argsOf(data) : undefined;
   controls.failed = false;
   const lines = linesOf(data);
@@ -1565,16 +1603,16 @@ async function showBoard(args) {
     });
   }
   try {
-    const result = await callTool("refresh_stop_board", defined(args));
+    const result = await callTool({ name: "refresh_stop_board", args: defined(args) });
     if (!result || result.isError || !argsOf(resultData(result))) {
       throw new Error("load failed");
     }
     controls.busy = false;
-    render(result, false, true);
+    render({ result, fromControls: true });
   } catch {
     controls.busy = false;
     controls.failed = true;
-    render(lastResult, true);
+    redraw();
   } finally {
     app.removeAttribute("aria-busy");
     status.textContent = "";
@@ -1603,7 +1641,7 @@ function clockText(minutes) {
 }
 
 /** The date (YYYY-MM-DD) some days after another. */
-function dayAfter(date, days) {
+function dayAfter({ date, days }) {
   const day = new Date(`${date}T12:00:00Z`);
   day.setUTCDate(day.getUTCDate() + days);
   return day.toISOString().slice(0, 10);
@@ -1639,6 +1677,15 @@ function showChips({ row, scrollLeft }) {
   new ResizeObserver(() => fadeChips(row)).observe(row);
 }
 
+/** A chip that shows a board of its own when it is pressed. */
+function chipOf({ label, isPicked, next }) {
+  return {
+    $: { "aria-pressed": String(isPicked) },
+    $text: label,
+    $click: pressing(() => showBoard(next)),
+  };
+}
+
 /** A chip for each line at the stop, and one for all of them. */
 function chipsOf(data) {
   const { args } = controls;
@@ -1654,18 +1701,13 @@ function chipsOf(data) {
     language: args.language,
     ...keep,
   };
-  const chip = ({ label, isPicked, next }) => ({
-    $: { "aria-pressed": String(isPicked) },
-    $text: label,
-    $click: pressing(() => showBoard(next)),
-  });
   return {
     $: { "aria-label": words.lines },
     lines: [
-      chip({ label: words.allLines, isPicked: !args.line && !args.line_ref, next: base }),
+      chipOf({ label: words.allLines, isPicked: !args.line && !args.line_ref, next: base }),
       // A picked line shows its next trips, whatever the hour; all lines show the hour.
       ...lines.map((line) =>
-        chip({
+        chipOf({
           label: line,
           isPicked: args.line === line,
           next: { ...base, line, trips: LINE_TRIPS },
@@ -1730,7 +1772,7 @@ function scheduleRefresh() {
   if (Date.now() - live.since >= until) {
     live.paused = true;
     live.pausedAfterMs = until;
-    render(lastResult, true);
+    redraw();
     return;
   }
   const wait = Math.min(REFRESH_MS * 2 ** live.failures, MAX_WAIT_MS);
@@ -1747,7 +1789,7 @@ async function refresh() {
   const { turn, tool, args } = live;
   const page = topPage();
   try {
-    const result = await callTool(tool, args);
+    const result = await callTool({ name: tool, args });
     if (turn !== live.turn) {
       return;
     }
@@ -1762,18 +1804,18 @@ async function refresh() {
     }
     live.failures = 0;
     if (isPage) {
-      keepPage(page, data);
+      keepPage({ page, data });
       if (page.kind === "trip" && !isMoving(data)) {
         live.args = undefined;
       }
     }
-    render(isPage ? lastResult : result, true);
+    render({ result: isPage ? lastResult : result, again: true });
   } catch {
     if (turn !== live.turn) {
       return;
     }
     live.failures += 1;
-    render(lastResult, true);
+    redraw();
   }
   scheduleRefresh();
 }
@@ -1793,18 +1835,17 @@ function renderData(data) {
     return display.mode === "fullscreen" ? signBoard(data) : liveBoard(data);
   }
   if (data.line && Array.isArray(data.stops)) {
-    return lineView(data, lineState);
+    return lineView({ data, state: lineState });
   }
   return draw({ id: "message", data: { text: words.noData } });
 }
 
-/** Web Mercator pixel position of a [lon, lat] at a zoom level (256 px tiles). */
-function mercator([lon, lat], zoom) {
-  const world = 256 * 2 ** zoom;
+/** Web Mercator pixel position of a [lon, lat] on a world of one tile, 256 px wide. */
+function mercator([lon, lat]) {
   const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
   return [
-    ((lon + 180) / 360) * world,
-    (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * world,
+    ((lon + 180) / 360) * TILE_SIZE,
+    (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * TILE_SIZE,
   ];
 }
 
@@ -1812,11 +1853,10 @@ function mercator([lon, lat], zoom) {
  * Where a map's places go in a picture of this width: as tall as the line
  * needs, and at the closest zoom that fits it (any zoom, not only the tiles' whole ones).
  */
-function mapFrame(bbox, width) {
-  const [west, south, east, north] = bbox;
+function mapFrame({ box: [west, south, east, north], width }) {
   const pad = 40;
-  const [left, bottom] = mercator([west, south], 0);
-  const [right, top] = mercator([east, north], 0);
+  const [left, bottom] = mercator([west, south]);
+  const [right, top] = mercator([east, north]);
   const spanX = Math.max(right - left, 1e-9);
   const spanY = Math.max(bottom - top, 1e-9);
   const height = Math.round(
@@ -1832,16 +1872,16 @@ function mapFrame(bbox, width) {
     originX,
     originY,
     place: (position) => {
-      const [x, y] = mercator(position, 0);
-      return [x * scale - originX, y * scale - originY];
+      const [worldX, worldY] = mercator(position);
+      return [worldX * scale - originX, worldY * scale - originY];
     },
   };
 }
 
 /** The map's OpenStreetMap tiles; `onFail` when the host blocks them or the reader is offline. */
-function mapTiles({ width, height, scale, originX, originY }, onFail) {
+function mapTiles({ frame: { width, height, scale, originX, originY }, onFail }) {
   const zoom = Math.min(16, Math.max(0, Math.round(Math.log2(scale))));
-  const size = (256 * scale) / 2 ** zoom;
+  const size = (TILE_SIZE * scale) / 2 ** zoom;
   const lastTile = 2 ** zoom - 1;
   const images = [];
   for (let tileX = Math.floor(originX / size); tileX * size < originX + width; tileX++) {
@@ -1849,7 +1889,8 @@ function mapTiles({ width, height, scale, originX, originY }, onFail) {
       if (tileX < 0 || tileY < 0 || tileX > lastTile || tileY > lastTile) {
         continue;
       }
-      const image = shape("image", {
+      const image = shape({
+        tag: "image",
         href: `${TILE_URL}/${zoom}/${tileX}/${tileY}.png`,
         x: tileX * size - originX,
         y: tileY * size - originY,
@@ -1865,28 +1906,27 @@ function mapTiles({ width, height, scale, originX, originY }, onFail) {
 }
 
 /** An SVG element with its attributes. */
-function shape(tag, attributes, text) {
+function shape({ tag, ...attributes }) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [key, value] of Object.entries(attributes)) {
     node.setAttribute(key, String(value));
-  }
-  if (text) {
-    node.textContent = text;
   }
   return node;
 }
 
 /** Where a vehicle is drawn: where it reported, but on the line when it is on its way between two stops. */
-function vehicleSpot(vehicle, spots) {
-  const [x, y] = vehicle.spot;
-  const from = spots[vehicle.index];
-  const to = spots[vehicle.index + 1];
+function vehicleSpot({ index, reported, spots }) {
+  const from = spots[index];
+  const to = spots[index + 1];
   if (!from || !to) {
-    return from ?? [x, y];
+    return from ?? reported;
   }
   const [spanX, spanY] = [to[0] - from[0], to[1] - from[1]];
   const length = spanX ** 2 + spanY ** 2 || 1;
-  const along = Math.min(1, Math.max(0, ((x - from[0]) * spanX + (y - from[1]) * spanY) / length));
+  const along = Math.min(
+    1,
+    Math.max(0, ((reported[0] - from[0]) * spanX + (reported[1] - from[1]) * spanY) / length),
+  );
   return [from[0] + spanX * along, from[1] + spanY * along];
 }
 
@@ -1907,7 +1947,7 @@ function mapOf({ data, vehicles, frame, picked }) {
     },
     picked: card,
     hint: !card && canCallTools,
-    place: { $: { href: mapLink(data.map.bbox, frame.scale) } },
+    place: { $: { href: mapLink({ box: data.map.bbox, scale: frame.scale }) } },
   };
 }
 
@@ -1915,12 +1955,15 @@ function mapOf({ data, vehicles, frame, picked }) {
 function drawMap({ map, data, vehicles, frame, state }) {
   const svg = map.querySelector('[data-part="drawing"]');
   const { width } = frame;
-  const tiles = shape("g", {});
+  const tiles = shape({ tag: "g" });
   tiles.append(
-    ...mapTiles(frame, () => {
+    ...mapTiles({
+      frame,
       // Blocked by the host or offline: keep the plain map, drop the credit.
-      tiles.replaceChildren();
-      map.querySelector('[data-part="credit"]').hidden = true;
+      onFail: () => {
+        tiles.replaceChildren();
+        map.querySelector('[data-part="credit"]').hidden = true;
+      },
     }),
   );
   svg.append(tiles);
@@ -1943,14 +1986,15 @@ function drawMap({ map, data, vehicles, frame, state }) {
   // The line in its stock, edged in ink, like the strips on the website.
   const stockColor = color(`--stock-${stock(data.line.mode).replace("_", "-")}`);
   svg.append(
-    shape("polyline", { ...path, stroke: "#000", "stroke-width": 9 }),
-    shape("polyline", { ...path, stroke: stockColor, "stroke-width": 6 }),
+    shape({ tag: "polyline", ...path, stroke: "#000", "stroke-width": 9 }),
+    shape({ tag: "polyline", ...path, stroke: stockColor, "stroke-width": 6 }),
   );
   spots.forEach(([cx, cy], index) => {
     const picked = index === state.picked?.stop;
     const strong = picked || index === 0 || index === spots.length - 1;
     svg.append(
-      shape("circle", {
+      shape({
+        tag: "circle",
         cx,
         cy,
         r: picked ? 8 : strong ? 6 : 3.25,
@@ -1960,20 +2004,18 @@ function drawMap({ map, data, vehicles, frame, state }) {
       }),
     );
   });
-  const drawn = vehicles.map((vehicle) => {
-    const [x, y] = vehicleSpot(
-      { ...vehicle, spot: frame.place([vehicle.lon, vehicle.lat]) },
-      spots,
-    );
-    return { vehicle, x, y };
-  });
-  for (const { vehicle, x, y } of drawn) {
+  const vehicleSpots = vehicles.map(({ index, lon, lat }) =>
+    vehicleSpot({ index, reported: frame.place([lon, lat]), spots }),
+  );
+  vehicles.forEach((vehicle, index) => {
+    const [centerX, centerY] = vehicleSpots[index];
     const picked = state.picked?.trip === vehicle.trip;
     const size = picked ? 34 : 28;
     svg.append(
-      shape("rect", {
-        x: x - size / 2,
-        y: y - size / 2,
+      shape({
+        tag: "rect",
+        x: centerX - size / 2,
+        y: centerY - size / 2,
         width: size,
         height: size,
         rx: 3,
@@ -1981,33 +2023,34 @@ function drawMap({ map, data, vehicles, frame, state }) {
         stroke: "#fff",
         "stroke-width": picked ? 3 : 2,
       }),
-      shape("path", {
+      shape({
+        tag: "path",
         d: vehiclePath,
         fill: "#fff",
-        transform: `translate(${x - 9} ${y - 9}) scale(0.75)`,
+        transform: `translate(${centerX - 9} ${centerY - 9}) scale(0.75)`,
       }),
     );
-  }
+  });
   // Stops stand closer together than a finger is wide: a tap takes the nearest vehicle, else the nearest stop.
   svg.addEventListener("click", (event) => {
     const box = svg.getBoundingClientRect();
     const tapX = ((event.clientX - box.left) * width) / box.width;
     const tapY = ((event.clientY - box.top) * frame.height) / box.height;
     const nearest = (places) => {
-      const away = places.map(([x, y]) => Math.hypot(x - tapX, y - tapY));
+      const away = places.map(([placeX, placeY]) => Math.hypot(placeX - tapX, placeY - tapY));
       const least = Math.min(...away);
       return least <= TAP_REACH ? away.indexOf(least) : -1;
     };
-    const vehicle = nearest(drawn.map(({ x, y }) => [x, y]));
+    const vehicle = nearest(vehicleSpots);
     const stop = nearest(spots);
     state.picked =
-      vehicle >= 0 ? { trip: drawn[vehicle].vehicle.trip } : stop >= 0 ? { stop } : undefined;
-    render(lastResult, true);
+      vehicle >= 0 ? { trip: vehicles[vehicle].trip } : stop >= 0 ? { stop } : undefined;
+    redraw();
   });
 }
 
 /** The address of the same place on OpenStreetMap's own site. */
-function mapLink([west, south, east, north], scale) {
+function mapLink({ box: [west, south, east, north], scale }) {
   const lat = ((south + north) / 2).toFixed(5);
   const lon = ((west + east) / 2).toFixed(5);
   return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=${Math.floor(Math.log2(scale))}/${lat}/${lon}`;
@@ -2022,7 +2065,7 @@ function pickedOf({ data, vehicles, picked }) {
       says: { $class: vehicle.kind, $text: vehicle.says },
       action: canOpen(vehicle) && {
         $text: words.openTrip,
-        $click: () => openVehicle(vehicle, data.line),
+        $click: () => openVehicle({ vehicle, line: data.line }),
       },
     };
   }
@@ -2050,7 +2093,7 @@ async function openLink(url) {
     if (window.parent === window) {
       throw new Error("no host");
     }
-    const result = await request("ui/open-link", { url });
+    const result = await request({ method: "ui/open-link", params: { url } });
     if (result && result.isError) {
       throw new Error("host refused");
     }
@@ -2080,18 +2123,22 @@ function resultData(result) {
   }
 }
 
+/** A stop as the model reads it: its name in English, with its code to ask about. */
+function stopForModel(place) {
+  return `${place.name_en ?? place.name} (stop ${place.stop_code})`;
+}
+
 /** The trip on screen, in words the model reads (English, whatever the view's language). */
 function tripSummary(data) {
-  const name = (place) => `${place.name_en ?? place.name} (stop ${place.stop_code})`;
   const line = data.line ?? {};
   const next = data.next_stop;
   const place = data.last_seen?.at_stop ?? data.last_seen?.after_stop;
   const seen =
     data.trust === "estimated" && place
-      ? ` It was last seen near ${name(place)}, ${data.delay_minutes ?? 0} minutes behind its timetable.`
+      ? ` It was last seen near ${stopForModel(place)}, ${data.delay_minutes ?? 0} minutes behind its timetable.`
       : " Its times are from the timetable, with no recent position.";
   const ahead = next
-    ? ` Next stop: ${name(next)} at ${next.expected ?? next.planned}.`
+    ? ` Next stop: ${stopForModel(next)} at ${next.expected ?? next.planned}.`
     : " It has made its last stop.";
   const text = `The user opened one trip in the view: line ${line.line_number} to ${line.to_en ?? line.to}, line_ref ${line.line_ref}, which leaves its first stop at ${data.departs} on ${data.date} (${data.state}).${seen}${ahead} This is what the user is looking at now, in place of the stop board. For its stops, call get_trip with the same line_ref, time and date.`;
   return {
@@ -2138,7 +2185,6 @@ function boardSummary(data) {
     return undefined;
   }
   const planned = Array.isArray(data.departures);
-  const name = (place) => `${place.name_en ?? place.name} (stop ${place.stop_code})`;
   const rows = planned
     ? data.departures.map(
         (trip) =>
@@ -2168,7 +2214,7 @@ function boardSummary(data) {
   }
   const filters = [
     data.filter?.line ? `line ${data.filter.line}` : "",
-    data.to_stop ? `to ${name(data.to_stop)}` : "",
+    data.to_stop ? `to ${stopForModel(data.to_stop)}` : "",
   ].filter(Boolean);
   let state = "";
   if (!planned && data.live_data_unavailable) {
@@ -2180,7 +2226,7 @@ function boardSummary(data) {
   const listed = rows.length
     ? ` Rows: ${rows.slice(0, 10).join("; ")}${rows.length > 10 ? `; and ${rows.length - 10} more` : ""}.`
     : ` It shows no trips${next?.time ? `; the next one leaves at ${next.time} on ${next.date}` : ""}.`;
-  const text = `The stop board the user sees now shows ${shows} at ${name(data.stop)}${filters.length ? `, ${filters.join(", ")}` : ""}.${state}${listed} This is what the user is looking at, which may differ from the tool result you got.`;
+  const text = `The stop board the user sees now shows ${shows} at ${stopForModel(data.stop)}${filters.length ? `, ${filters.join(", ")}` : ""}.${state}${listed} This is what the user is looking at, which may differ from the tool result you got.`;
   const board = defined({
     stop_code: data.stop.stop_code,
     board: planned ? "planned" : "live",
@@ -2197,12 +2243,21 @@ function boardSummary(data) {
   return { text, board };
 }
 
+/** Wait for something the host may refuse, when the view goes on the same without it. */
+async function unlessRefused(answer) {
+  try {
+    await answer;
+  } catch {
+    // The model then answers from the result it already has.
+  }
+}
+
 /**
  * Tell the host what the board shows now, after the reader or a refresh
  * changed it, so the model answers about the board on screen (MCP Apps
  * ui/update-model-context; the Apps SDK's widget state).
  */
-function tellModel(data, changed) {
+function tellModel({ data, changed }) {
   const summary = screenSummary(data);
   if (!summary || summary.text === toldModel) {
     return;
@@ -2212,13 +2267,18 @@ function tellModel(data, changed) {
     return;
   }
   if (hostCapabilities.updateModelContext) {
-    request("ui/update-model-context", {
-      content: [{ type: "text", text: summary.text }],
-      structuredContent: summary.board,
-    }).catch(() => {});
+    void unlessRefused(
+      request({
+        method: "ui/update-model-context",
+        params: {
+          content: [{ type: "text", text: summary.text }],
+          structuredContent: summary.board,
+        },
+      }),
+    );
   }
   if (typeof window.openai?.setWidgetState === "function") {
-    void Promise.resolve(window.openai.setWidgetState({ board: summary.board })).catch(() => {});
+    void unlessRefused(window.openai.setWidgetState({ board: summary.board }));
   }
 }
 
@@ -2226,7 +2286,7 @@ function tellModel(data, changed) {
  * Show a tool result. A new result from the model starts the live
  * updates again; `again` redraws (an update, a new language or theme).
  */
-function render(result, again = false, fromControls = false) {
+function render({ result, again = false, fromControls = false }) {
   if (result !== lastResult) {
     receivedAt = Date.now();
   }
@@ -2243,7 +2303,7 @@ function render(result, again = false, fromControls = false) {
       pages.length = 0;
       lineState = { picked: undefined, open: new Set() };
     }
-    updateControls(data, fromControls);
+    updateControls({ data, keep: fromControls });
     startLive();
   }
   const page = topPage();
@@ -2256,7 +2316,7 @@ function render(result, again = false, fromControls = false) {
   }
   if (page && page.kind !== "board") {
     app.append(page.kind === "trip" ? tripPage(page) : linePage(page));
-    tellModel(page.data, true);
+    tellModel({ data: page.data, changed: true });
   } else if (result?.isError || !data || data.error) {
     const text =
       (result?.content ?? []).map((block) => block.text ?? "").join("\n") ||
@@ -2266,7 +2326,7 @@ function render(result, again = false, fromControls = false) {
   } else {
     app.append(renderData(data));
     // A redraw from the model's own result tells it nothing new.
-    tellModel(data, again || fromControls);
+    tellModel({ data, changed: again || fromControls });
     document.title = app.querySelector("h1")?.textContent || document.title;
     const chips = app.querySelector(".chips");
     if (chips) {
@@ -2289,6 +2349,11 @@ function render(result, again = false, fromControls = false) {
     (same ?? similar)?.focus();
   }
   reportSize();
+}
+
+/** Draw what shows again: something about it changed, and not the model's result. */
+function redraw() {
+  render({ result: lastResult, again: true });
 }
 
 /** Apply the host's theme, language and font. */
@@ -2316,7 +2381,7 @@ function applyContext(context) {
   }
   setMode(context.displayMode);
   if (lastResult) {
-    render(lastResult, true);
+    redraw();
   }
 }
 
@@ -2359,7 +2424,7 @@ window.addEventListener("message", (event) => {
     return;
   }
   if (message.method === "ui/notifications/tool-result") {
-    render(message.params);
+    render({ result: message.params });
   } else if (message.method === "ui/notifications/host-context-changed") {
     applyContext(message.params);
     reportSize();
@@ -2383,7 +2448,7 @@ new ResizeObserver(() => {
   if (app.clientWidth !== drawnWidth) {
     drawnWidth = app.clientWidth;
     if (app.querySelector(".map")) {
-      render(lastResult, true);
+      redraw();
     }
   }
 }).observe(app);
@@ -2401,7 +2466,7 @@ document.addEventListener("keydown", (event) => {
 });
 window.addEventListener("resize", () => {
   if (app.querySelector(".sign")) {
-    render(lastResult, true);
+    redraw();
   }
 });
 setInterval(() => {
@@ -2411,6 +2476,26 @@ setInterval(() => {
   }
 }, CLOCK_MS);
 
+/** Say hello to the host (MCP Apps), and learn what it offers and how it looks. */
+async function meetHost() {
+  try {
+    const result = await request({
+      method: "ui/initialize",
+      params: {
+        appInfo: { name: "israel-transit-view", version: "1.0.0" },
+        appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
+        protocolVersion: "2026-01-26",
+      },
+    });
+    hostCapabilities = result?.hostCapabilities ?? {};
+    canCallTools = Boolean(hostCapabilities.serverTools);
+    applyContext(result?.hostContext);
+    post({ method: "ui/notifications/initialized", params: {} });
+  } catch {
+    showMessage(words.needsHost);
+  }
+}
+
 if (window.openai && window.openai.toolOutput) {
   canCallTools = typeof window.openai.callTool === "function";
   display.modes = window.openai.requestDisplayMode ? ["inline", "fullscreen"] : [];
@@ -2419,22 +2504,9 @@ if (window.openai && window.openai.toolOutput) {
     setMode(event.detail?.globals?.displayMode),
   );
   setMode(window.openai.displayMode);
-  render({ structuredContent: window.openai.toolOutput });
+  render({ result: { structuredContent: window.openai.toolOutput } });
 } else if (window.parent !== window) {
-  request("ui/initialize", {
-    appInfo: { name: "israel-transit-view", version: "1.0.0" },
-    appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] },
-    protocolVersion: "2026-01-26",
-  })
-    .then((result) => {
-      canCallTools = Boolean(result?.hostCapabilities?.serverTools);
-      hostCapabilities = result?.hostCapabilities ?? {};
-      applyContext(result?.hostContext);
-      post({ method: "ui/notifications/initialized", params: {} });
-    })
-    .catch(() => {
-      showMessage(words.needsHost);
-    });
+  void meetHost();
 } else {
   showMessage(words.needsHost);
 }

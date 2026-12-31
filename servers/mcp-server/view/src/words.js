@@ -37,7 +37,7 @@ export const WORDS = {
         (time) => `לפי המיקום האחרון של כל רכב, עודכן ב־${time}. מתעדכן כל 30 שניות.`,
       ],
       partly: [
-        (live, planned) => `${live} בזמן אמת, ${planned} לפי הלוח`,
+        ({ live, planned }) => `${live} בזמן אמת, ${planned} לפי הלוח`,
         () => "לרכבים של השאר אין מיקום ב־10 הדקות האחרונות.",
       ],
       behind: [
@@ -58,11 +58,11 @@ export const WORDS = {
     when: {
       hour: "בשעה הקרובה",
       day: "ביממה הקרובה",
-      range: (from, to) => `בין ${from} ל־${to}`,
+      range: ({ from, to }) => `בין ${from} ל־${to}`,
     },
     noTrips: ({ line, toStop, when }) =>
       `אין ${line ? `נסיעות בקו ${line}` : "נסיעות"}${toStop ? ` שמגיעות ל${toStop}` : ""} ${when}.`,
-    nextTrip: (time, day) => `הנסיעה הבאה לפי הלוח: ${time}${day ? `, ${day}` : ""}.`,
+    nextTrip: ({ time, day }) => `הנסיעה הבאה לפי הלוח: ${time}${day ? `, ${day}` : ""}.`,
     noneInDay: "גם ביממה הקרובה אין נסיעות כאלה.",
     noLiveTimes: "אין כרגע זמנים בזמן אמת לנסיעות האלה.",
     showFrom: (time) => `להציג מ־${time}`,
@@ -83,7 +83,7 @@ export const WORDS = {
     stops: (count) => `${count} תחנות`,
     showAll: (count) => `הצג הכל (${count})`,
     showFewer: "הצג פחות",
-    shown: (shown, total) => `מוצגות ${shown} מתוך ${total}.`,
+    shown: ({ count, total }) => `מוצגות ${count} מתוך ${total}.`,
     source: "מקור",
     map: (count) => `מפת הקו עם ${count} תחנות. הרשימה שמתחת אומרת מה שיש בה.`,
     openMap: "לפתוח ב־OpenStreetMap",
@@ -121,7 +121,7 @@ export const WORDS = {
     leaveFull: "לצאת ממסך מלא",
     keepsUp: "מתעדכן כל 30 שניות.",
     onMap: (line) => `קו ${line} על המפה`,
-    onWay: (count, mode) => {
+    onWay: ({ count, mode }) => {
       if (mode === "bus") {
         return count === 1 ? "אוטובוס אחד בדרך" : `${count} אוטובוסים בדרך`;
       }
@@ -182,7 +182,7 @@ export const WORDS = {
           `From where each vehicle last reported, updated at ${time}. Updates every 30 seconds.`,
       ],
       partly: [
-        (live, planned) => `${live} live, ${planned} from the timetable`,
+        ({ live, planned }) => `${live} live, ${planned} from the timetable`,
         () => "The others have no vehicle position in the last 10 minutes.",
       ],
       behind: [
@@ -202,11 +202,11 @@ export const WORDS = {
     when: {
       hour: "in the next hour",
       day: "in the next 24 hours",
-      range: (from, to) => `between ${from} and ${to}`,
+      range: ({ from, to }) => `between ${from} and ${to}`,
     },
     noTrips: ({ line, toStop, when }) =>
       `No ${line ? `line ${line} ` : ""}trips${toStop ? ` to ${toStop}` : ""} ${when}.`,
-    nextTrip: (time, day) => `The next one by the timetable: ${time}${day ? `, ${day}` : ""}.`,
+    nextTrip: ({ time, day }) => `The next one by the timetable: ${time}${day ? `, ${day}` : ""}.`,
     noneInDay: "None in the next 24 hours either.",
     noLiveTimes: "No live times for these trips right now.",
     showFrom: (time) => `Show from ${time}`,
@@ -227,7 +227,7 @@ export const WORDS = {
     stops: (count) => `${count} stops`,
     showAll: (count) => `Show all (${count})`,
     showFewer: "Show fewer",
-    shown: (shown, total) => `Showing ${shown} of ${total}.`,
+    shown: ({ count, total }) => `Showing ${count} of ${total}.`,
     source: "Source",
     map: (count) => `Map of the line with ${count} stops. The list under it says what it shows.`,
     openMap: "Open in OpenStreetMap",
@@ -269,7 +269,7 @@ export const WORDS = {
     leaveFull: "Leave full screen",
     keepsUp: "Updates every 30 seconds.",
     onMap: (line) => `Line ${line} on the map`,
-    onWay: (count, mode) =>
+    onWay: ({ count, mode }) =>
       `${count} ${mode === "bus" ? "bus" : "train"}${count === 1 ? "" : mode === "bus" ? "es" : "s"} on the way`,
     noVehicles: "No live positions for this line right now.",
     tapMap: "Tap a vehicle or a stop.",
