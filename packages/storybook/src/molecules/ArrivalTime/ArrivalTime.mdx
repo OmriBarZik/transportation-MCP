@@ -12,6 +12,7 @@ colour says how much to rely on it.
 
 - **Use it** for the next arrival of one line.
 - **Leave `age` out** for a time that comes from the timetable alone. Then it has no colour.
+- **Give a word as `minutes`** when there is no number to count: "Now", or the time itself on a timetable.
 - **Give `planned`** only when the time has moved. It is crossed out, so a rider sees both and can judge the change.
 - **Don't use a colour to say "late".** A bus can be late and its time still be trusted.
 - **Instead,** for the shape of the whole hour, use a [Strip](?path=/docs/atoms-strip--how-to-use).
@@ -59,15 +60,17 @@ fill({
 });
 ```
 
-| Part                   | What goes in it                                                             |
-| ---------------------- | --------------------------------------------------------------------------- |
-| `data-part="time"`     | The whole piece, for the row that holds it                                  |
-| `data-part="minutes"`  | Minutes until it comes                                                      |
-| `data-part="unit"`     | "min", to take out when there is a word such as "now" in place of a number  |
-| `data-part="clock"`    | The planned and the expected time                                           |
-| `data-part="moved"`    | The planned time and the words around it, to take out when it has not moved |
-| `data-part="planned"`  | The planned time, crossed out                                               |
-| `data-part="expected"` | The time it comes at                                                        |
+| Part                   | What goes in it                                                                         |
+| ---------------------- | --------------------------------------------------------------------------------------- |
+| `data-part="time"`     | The whole piece, for the row that holds it                                              |
+| `data-part="minutes"`  | Minutes until it comes                                                                  |
+| `data-part="unit"`     | "min", to take out when there is a word such as "now" in place of a number              |
+| `data-part="clock"`    | The planned and the expected time                                                       |
+| `data-part="moved"`    | The planned time and the words around it, to take out when it has not moved             |
+| `data-part="planned"`  | The planned time, crossed out                                                           |
+| `data-part="expected"` | The time it comes at                                                                    |
+| `data-part="states"`   | Small words under it, such as "Platform 3". Give a list, and there is one line for each |
+| `data-part="sure"`     | What the colour says, in words that are only read out                                   |
 
 | Word                       | What it says                                  |
 | -------------------------- | --------------------------------------------- |
@@ -83,10 +86,10 @@ fill({
 ## Accessibility
 
 - A screen reader says "12 minutes. scheduled for 17:09 expected at 17:12". A line through a time can't be heard, so the words around it say what it means.
-- The colours have a contrast of at least 4.5 to 1 on the page, in light and dark, and a test checks them. How old the data is must also be said in words near the time, as the notes of a destination do.
+- The colours have a contrast of at least 4.5 to 1 on the page, in light and dark, and a test checks them. How old the data is must also be said in words: as `sure`, which is only read out, or in the notes of a destination.
 
 ## Made of, and used in
 
 - **Made of:** tokens only for now. It is a molecule because its parts do one job together.
-- **Used in:** [LiveRow](?path=/docs/organisms-liverow--how-to-use) and every board of the views.
+- **Used in:** [LiveRow](?path=/docs/organisms-liverow--how-to-use), [LiveTableRow](?path=/docs/organisms-livetablerow--how-to-use) and [PlannedRow](?path=/docs/organisms-plannedrow--how-to-use).
 - **Goes with:** [Stub](?path=/docs/atoms-stub--how-to-use) and [Destination](?path=/docs/molecules-destination--how-to-use), as in a row.

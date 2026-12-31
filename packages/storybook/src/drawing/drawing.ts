@@ -44,6 +44,11 @@ export function looks<Args = object>(draw: (props: DrawProps<Args>) => Piece): A
   };
 }
 
+/** Hours kept from left to right on a Hebrew page, as the views write them. */
+export function ltr(hours: string): string {
+  return `\u2066${hours}\u2069`;
+}
+
 /** The controls of a story to play with: one for each of its args, by what it holds. */
 function controlsOf(args: object): ControlTypes {
   return Object.fromEntries(

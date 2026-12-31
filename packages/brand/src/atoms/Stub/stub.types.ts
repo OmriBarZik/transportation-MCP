@@ -7,6 +7,8 @@ export type StubProps = {
   number?: string | number;
   /** The word "line" in the reader's language, for screen readers only. */
   line?: string;
+  /** The kind of transport in words, for whoever can't see the colour: "Bus". */
+  kind?: string;
   /** The kind of transport, which is the colour. Leave it out when something around the stub sets it. */
   mode?: Mode;
 };

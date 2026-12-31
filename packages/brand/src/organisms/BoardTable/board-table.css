@@ -1,0 +1,127 @@
+/* The rows of a board in a table: one for each line (live) or each departure (planned). */
+.board-table {
+  --stub: 4rem;
+  inline-size: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.board-table th {
+  padding: 0 var(--space-12) var(--space-6);
+  color: var(--muted);
+  font-size: var(--type-small);
+  font-weight: 400;
+  text-align: start;
+}
+.board-table th:first-child {
+  padding-inline: 0;
+  inline-size: var(--stub);
+  text-align: center;
+}
+.board-table th:last-child {
+  text-align: end;
+  padding-inline-end: 0;
+}
+.board-table td {
+  padding: 0;
+  vertical-align: middle;
+}
+.board-table .scale-cell {
+  padding-block-end: var(--space-6);
+}
+/* A gap between rows, drawn as a clear border so the stub's colour stops at it. */
+.board-table tbody + tbody tr:first-child td,
+.board-table .planned-row + .planned-row td {
+  border-block-start: var(--space-12) solid transparent;
+}
+.board-table .stub {
+  inline-size: var(--stub);
+  block-size: 3.25rem;
+  background-clip: padding-box;
+  font-size: 1.625rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.board-table .stub.long {
+  font-size: var(--type-title);
+}
+.board-table .to {
+  padding: var(--space-4) var(--space-12);
+}
+.board-table .time {
+  padding-block: var(--space-4);
+}
+.board-table .time b,
+.board-table .clock {
+  font-variant-numeric: tabular-nums;
+}
+.board-table .clock {
+  display: block;
+}
+.board-table .cancelled .to strong,
+.board-table .cancelled .time {
+  color: var(--muted);
+}
+.board-table .cancelled .time b {
+  text-decoration: line-through;
+  text-decoration-thickness: 3px;
+}
+/* A row that opens its trip: a finger presses all of it, and an arrow says so. */
+.board-table .tap {
+  cursor: pointer;
+}
+.board-table .tap .time {
+  position: relative;
+  padding-inline-end: var(--space-24);
+}
+.board-table .tap .side {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: -0.125rem;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  margin-block: auto;
+  color: var(--text);
+}
+[dir="rtl"] .board-table .side {
+  transform: scaleX(-1);
+}
+.board-table:has(.tap) th:last-child {
+  padding-inline-end: var(--space-24);
+}
+@media (hover: hover) {
+  .board-table .tap:hover .open-trip {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+}
+@media (max-width: 30rem) {
+  .board-table {
+    --stub: 3.25rem;
+  }
+  .board-table .stub {
+    font-size: 1.375rem;
+  }
+  .board-table .stub.long {
+    font-size: 1.0625rem;
+  }
+  .board-table .to {
+    padding-inline: 0.625rem var(--space-8);
+  }
+  .board-table .time b {
+    font-size: 1.5rem;
+  }
+  .board-table .tap .time,
+  .board-table:has(.tap) th:last-child {
+    padding-inline-end: 1.125rem;
+  }
+  .board-table .tap .side {
+    inline-size: 1rem;
+    block-size: 1rem;
+  }
+}
+/* The stock means something by its colour, so keep it; the rest follows the system. */
+@media (forced-colors: active) {
+  .board-table .stub {
+    forced-color-adjust: none;
+  }
+}

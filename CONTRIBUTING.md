@@ -82,6 +82,10 @@ script (`view.client.js`) and that script's words in Hebrew and English (`words.
 one HTML file, `dist/view/transit-view.html`, before the server starts, is compiled or is tested
 (`scripts/build-view.ts`): a chat app gets the view as one text, and loads nothing else from us but fonts.
 
+Each screen of the view is a template (`view/src/templates`), and Astro puts it in the page blank, in a `<template>` of its
+own. When a tool answers, the script copies the blank, puts in the reader's words and the data, and takes out what isn't
+needed: `draw({ id: "stop", data })`. So the script says what goes in each part, and never writes a tag.
+
 Take a size, a gap or a colour from `packages/brand/src/tokens/tokens.css` when it has one. An SVG goes in `src/icons`
 (24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.
 

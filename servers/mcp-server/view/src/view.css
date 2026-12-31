@@ -31,176 +31,26 @@ a {
 [hidden] {
   display: none !important;
 }
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4) var(--space-12);
-  margin-block-end: var(--space-12);
-}
 h1 {
   font-size: var(--type-title);
   font-weight: 700;
   line-height: 1.25;
   text-wrap: balance;
 }
-/* Karantina only for a headline with no digits: its 8 and 0 look the same. */
-h1.display {
-  font: 700 2.25rem/0.95 var(--display);
-}
-.head p,
 .note,
 .empty {
   color: var(--muted);
   font-size: var(--type-small);
   line-height: 1.4;
 }
-.note {
+#app > .note,
+.coming .note {
   margin-block-start: var(--space-12);
 }
-/* The board: one table, a row for each line (live) or each departure (planned). */
-table {
-  inline-size: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-th {
-  padding: 0 var(--space-12) var(--space-6);
-  color: var(--muted);
-  font-size: var(--type-small);
-  font-weight: 400;
-  text-align: start;
-}
-th:first-child {
-  padding-inline: 0;
-  inline-size: var(--stub);
-  text-align: center;
-}
-th:last-child {
-  text-align: end;
-  padding-inline-end: 0;
-}
-td {
-  padding: 0;
-  vertical-align: middle;
-}
-/* A gap between rows, drawn as a clear border so the stub's colour stops at it. */
-tbody + tbody tr:first-child td,
-.plain + .plain td {
-  border-block-start: var(--space-12) solid transparent;
-}
-.stub {
-  inline-size: var(--stub);
-  block-size: 3.25rem;
-  background-clip: padding-box;
-  font-size: 1.625rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.stub.long {
-  font-size: var(--type-title);
-}
-.with-strip .stub {
-  border-end-end-radius: 0;
-}
-.to {
-  padding: var(--space-4) var(--space-12);
-}
-.time {
-  padding-block: var(--space-4);
-}
-.time b {
-  font-variant-numeric: tabular-nums;
-}
-.time .clock {
-  display: block;
-  font-variant-numeric: tabular-nums;
-}
-.time .state {
-  display: block;
-}
-.cancelled .to strong,
-.cancelled .time {
-  color: var(--muted);
-}
-.cancelled .time b {
-  text-decoration: line-through;
-  text-decoration-thickness: 3px;
-}
-.scale-cell {
-  padding-block-end: var(--space-6);
-}
-/* The hours (or trips) a board shows, with steps to earlier and later ones. */
-.frame {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr) max-content;
-  align-items: center;
-  gap: var(--space-4);
+.time-bar,
+.status-note,
+.empty-note {
   margin-block-start: var(--space-12);
-  padding: var(--space-4);
-  border: var(--edge) solid var(--text);
-  border-radius: var(--corner);
-}
-.frame .shown {
-  display: grid;
-  grid-column: 2;
-  text-align: center;
-}
-.frame .range {
-  font: 700 1.375rem/1.2 var(--body);
-  font-variant-numeric: tabular-nums;
-}
-.frame .day,
-.step .caption {
-  color: var(--muted);
-  font-size: var(--type-small);
-  line-height: 1.3;
-}
-.step {
-  grid-column: 1;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  justify-self: start;
-  min-block-size: 2.75rem;
-  padding: var(--space-4) var(--space-2);
-  border: none;
-  border-radius: var(--corner);
-  background: none;
-  color: var(--text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.step.later {
-  grid-column: 3;
-  justify-self: end;
-  text-align: end;
-}
-.step .words {
-  display: grid;
-  white-space: nowrap;
-}
-.step .time {
-  font-weight: 700;
-  font-size: var(--type-small);
-  font-variant-numeric: tabular-nums;
-}
-.step svg {
-  flex: none;
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-[dir="rtl"] .step svg {
-  transform: scaleX(-1);
-}
-.step:hover {
-  background: var(--text);
-  color: var(--page);
-}
-.step:hover .caption {
-  color: inherit;
 }
 /* What the board is showing, and why, over its rows. */
 .status {
@@ -225,29 +75,9 @@ tbody + tbody tr:first-child td,
   color: var(--text);
 }
 /* While a new board loads, the old one stays, dimmed. */
-#app[aria-busy="true"] table,
-#app[aria-busy="true"] .nothing {
+#app[aria-busy="true"] .board-table,
+#app[aria-busy="true"] .empty-note {
   opacity: 0.45;
-}
-/* A board with nothing in its hours: why, and what to do. */
-.nothing {
-  display: grid;
-  gap: var(--space-8);
-  margin-block-start: var(--space-12);
-  padding: var(--space-12);
-  border: var(--edge) dashed var(--rule, currentColor);
-  border-radius: var(--corner);
-}
-.nothing .why {
-  font-weight: 700;
-}
-.nothing .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-8);
-}
-.nothing .more {
-  margin: 0;
 }
 .later-title {
   margin-block-start: var(--space-16);
@@ -295,11 +125,7 @@ button.loading::before {
     opacity: 0.6;
   }
 }
-/* A row that opens its trip, and the plain buttons of the trip page. */
-.tap {
-  cursor: pointer;
-}
-.open-trip,
+/* The plain buttons of the trip page. */
 .link,
 .run .name {
   padding: 0;
@@ -310,31 +136,13 @@ button.loading::before {
   text-align: start;
   cursor: pointer;
 }
-.open-trip {
-  inline-size: 100%;
-  line-height: 1.25;
-  text-wrap: pretty;
-}
-.tap .time {
-  position: relative;
-  padding-inline-end: var(--space-24);
-}
 .side {
   inline-size: 1.25rem;
   block-size: 1.25rem;
   color: var(--text);
 }
-.tap .side {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: -0.125rem;
-  margin-block: auto;
-}
 [dir="rtl"] .side {
   transform: scaleX(-1);
-}
-table:has(.tap) th:last-child {
-  padding-inline-end: var(--space-24);
 }
 .link {
   display: inline-flex;
@@ -349,7 +157,6 @@ table:has(.tap) th:last-child {
   text-underline-offset: 0.3em;
 }
 @media (hover: hover) {
-  .tap:hover .open-trip,
   .rides:hover span,
   .link:hover,
   .run .name:hover {
@@ -368,6 +175,13 @@ table:has(.tap) th:last-child {
   display: grid;
   flex: none;
   place-items: center;
+  inline-size: var(--stub);
+  block-size: 3.25rem;
+  font-size: 1.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.trip-head .stub.long {
+  font-size: var(--type-title);
 }
 h1:focus {
   outline: none;
@@ -740,25 +554,11 @@ body.fullscreen #app:not(:has(.sign)) {
   :root {
     --stub: 3.25rem;
   }
-  .stub {
+  .trip-head .stub {
     font-size: 1.375rem;
   }
-  .stub.long {
+  .trip-head .stub.long {
     font-size: 1.0625rem;
-  }
-  .to {
-    padding-inline: 0.625rem var(--space-8);
-  }
-  .time b {
-    font-size: 1.5rem;
-  }
-  .tap .time,
-  table:has(.tap) th:last-child {
-    padding-inline-end: 1.125rem;
-  }
-  .tap .side {
-    inline-size: 1rem;
-    block-size: 1rem;
   }
 }
 /* The stock means something by its colour, so keep it; the rest follows the system. */

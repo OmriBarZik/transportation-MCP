@@ -9,8 +9,15 @@ import "./destination.css";
 
 type Props = DestinationProps & Omit<HTMLAttributes<"td">, keyof DestinationProps>;
 
-const { as: Tag = "p", to, notes = to === undefined ? [{ text: "" }] : [], class: className, ...rest } =
-  Astro.props;
+const {
+  as: Tag = "p",
+  to,
+  notes = to === undefined ? [{ text: "" }] : [],
+  opens = false,
+  words,
+  class: className,
+  ...rest
+} = Astro.props;
 ---
 
-<Tag class:list={["to", className]} data-part="to" {...rest}><strong dir="auto" data-part="name">{to}</strong>{notes.map(({ text, age }) => <>{" "}<span class={age} data-part="notes">{text}</span></>)}<slot /></Tag>
+<Tag class:list={["to", className]} data-part="to" {...rest}><strong dir="auto" data-part="name">{opens ? <button type="button" class="open-trip" data-part="open"><span data-part="place">{to}</span><span class="sr">. <span data-word="followTrip">{words?.followTrip}</span></span></button> : to}</strong>{notes.map(({ text, age }) => <>{" "}<span class={age} data-part="notes">{text}</span></>)}<slot /></Tag>

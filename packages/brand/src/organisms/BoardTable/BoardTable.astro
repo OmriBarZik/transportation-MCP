@@ -1,0 +1,16 @@
+---
+/**
+ * The rows of a board in a table, with a word over each column. With an hour across the top it is a live board.
+ * @slot default - A LiveTableRow for each line, or a `tbody` with a PlannedRow for each departure
+ */
+import type { HTMLAttributes } from "astro/types";
+import Scale from "../../atoms/Scale/Scale.astro";
+import type { BoardTableProps } from "./board-table.types.ts";
+import "./board-table.css";
+
+type Props = BoardTableProps & Omit<HTMLAttributes<"table">, keyof BoardTableProps>;
+
+const { caption, headers = [""], hour = false, scale, "data-part": part = "board", class: className, ...rest } = Astro.props;
+---
+
+<table class:list={["board-table", className]} data-part={part} {...rest}><caption><span class="sr" data-part="caption">{caption}</span></caption><thead><tr>{headers.map((header) => <th scope="col" data-part="headers">{header}</th>)}</tr>{(hour || scale) && <tr aria-hidden="true"><td /><td class="scale-cell" colspan="2"><Scale now={scale?.now} hour={scale?.hour} /></td></tr>}</thead><slot /></table>

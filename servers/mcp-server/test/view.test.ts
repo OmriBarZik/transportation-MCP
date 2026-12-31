@@ -68,12 +68,14 @@ test("view and website both start from the brand's tokens, and set none of them 
   expect(times(view)).toEqual(times(TOKENS_CSS));
 });
 
-test("view holds each of the brand's icons once, and draws no other", () => {
-  const names = [
-    ...transitViewHtml(undefined).matchAll(/<svg [^>]*data-icon="([a-z]+)" aria-hidden="true"/g),
-  ].map((match) => match[1] ?? "");
+test("view draws the brand's icons, every one of them, and no drawing of its own", () => {
+  const html = transitViewHtml(undefined);
+  const names = [...html.matchAll(/<svg [^>]*data-icon="([a-z]+)" aria-hidden="true"/g)].map(
+    (match) => match[1] ?? "",
+  );
   const files = [...new Glob("*.svg").scanSync(ICONS)].map((file) => file.replace(".svg", ""));
-  expect(names).toEqual(files.toSorted());
+  expect([...new Set(names)].toSorted()).toEqual(files.toSorted());
+  expect(html.match(/<svg/g)).toHaveLength(names.length);
 });
 
 test("view speaks Hebrew right to left and English left to right", () => {

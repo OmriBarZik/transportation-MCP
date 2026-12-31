@@ -1,0 +1,21 @@
+---
+/**
+ * What a board is about: the stop's name, and its number under or beside it.
+ * @slot default - A button beside it, such as the one for the full screen
+ */
+import type { HTMLAttributes } from "astro/types";
+import Heading from "../../atoms/Heading/Heading.astro";
+import Note from "../../atoms/Note/Note.astro";
+import type { BoardHeadProps } from "./board-head.types.ts";
+import "./board-head.css";
+
+type Props = BoardHeadProps & Omit<HTMLAttributes<"div">, keyof BoardHeadProps>;
+
+const { name, about, "data-part": part = "head", class: className, ...rest } = Astro.props;
+/** With no name it is blank: every part is there, for a script to fill or take out. */
+const blank = name === undefined;
+/** Karantina's 8 and 0 look the same, so a name with a number in it is set in the other font. */
+const display = !blank && !/\d/.test(name);
+---
+
+<div class:list={["board-top", className]} data-part={part} {...rest}><div class="board-name"><Heading level={1} look="title" class={display ? "display" : undefined} dir="auto" data-part="name">{name}</Heading>{(blank || about) && <Note data-part="about">{about}</Note>}</div><slot /></div>

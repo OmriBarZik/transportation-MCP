@@ -6,9 +6,9 @@ import "./stub.css";
 
 type Props = StubProps & Omit<HTMLAttributes<"td">, keyof StubProps>;
 
-const { as: Tag = "p", number, line, mode, class: className, ...rest } = Astro.props;
+const { as: Tag = "p", number, line, kind, mode, class: className, ...rest } = Astro.props;
 /** A number this long needs smaller letters. */
 const long = String(number ?? "").length > 3;
 ---
 
-<Tag class:list={["stub", mode, { long }, className]} data-part="stub" {...rest}><span class="sr"><span data-word="line">{line}</span>{" "}</span><span data-part="number">{number}</span></Tag>
+<Tag class:list={["stub", mode, { long }, className]} data-part="stub" {...rest}><span class="sr">{(number === undefined || kind) && <span data-part="kind">{kind && `${kind}, `}</span>}<span data-word="line">{line}</span>{" "}</span><span data-part="number">{number}</span></Tag>

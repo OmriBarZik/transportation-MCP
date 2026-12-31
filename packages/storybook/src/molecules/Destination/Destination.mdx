@@ -11,6 +11,7 @@ Where a line goes, with small words under it. A rider checks it second, after th
 
 - **Use it** in a row, beside the line's number.
 - **Don't use it** as a heading. The stop's or the trip's name is a heading of its own.
+- **Give `opens`** when its row opens the trip. A finger presses the whole row, and a keyboard needs a button.
 - **Keep the notes short:** who runs the line, or how old its data is. A note is not a place for a warning about the whole board.
 
 ## Try it
@@ -51,6 +52,17 @@ fill({ node, data: { name: "Tel Aviv, Central Station", notes: ["Egged"] } });
 | `data-part="name"`  | Where it goes                                    |
 | `data-part="notes"` | One note. Give a list, and there is one for each |
 
+With `opens`, the name is a button that opens the trip, and `data-part="name"` holds it:
+
+| Part                | What goes in it                   |
+| ------------------- | --------------------------------- |
+| `data-part="open"`  | The button, for what a press does |
+| `data-part="place"` | Where it goes                     |
+
+| Word                     | What it says                            |
+| ------------------------ | --------------------------------------- |
+| `data-word="followTrip"` | "Follow this trip", read after the name |
+
 ### Props
 
 <ArgTypes of={Stories} />
@@ -64,5 +76,5 @@ fill({ node, data: { name: "Tel Aviv, Central Station", notes: ["Egged"] } });
 ## Made of, and used in
 
 - **Made of:** tokens only for now. It is a molecule because it has two texts that do one job.
-- **Used in:** [LiveRow](?path=/docs/organisms-liverow--how-to-use) and every board of the views.
+- **Used in:** [LiveRow](?path=/docs/organisms-liverow--how-to-use), [LiveTableRow](?path=/docs/organisms-livetablerow--how-to-use) and [PlannedRow](?path=/docs/organisms-plannedrow--how-to-use).
 - **Goes with:** [Stub](?path=/docs/atoms-stub--how-to-use) and [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use), as in a row.

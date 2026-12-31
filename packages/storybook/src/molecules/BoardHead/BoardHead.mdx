@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./BoardHead.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# BoardHead
+
+What a board is about: the stop's name, and its number beside it or under it.
+
+## When to use it
+
+- **Use it** once, at the top of a board. It is the heading of the whole view.
+- **Don't put a status in it.** Whether the times are live is said by a [StatusNote](?path=/docs/molecules-statusnote--how-to-use).
+- **Leave the name as the sign at the stop has it,** however long. It takes a second line and is never cut.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### With and without a number
+
+A name of words alone is set large, in Karantina. One with a number in it is set in Miriam Libre, because Karantina's 8 and 0 look the same. The last one has a button beside it.
+
+<Canvas of={Stories.Names} />
+
+## How to use it
+
+```astro
+---
+import BoardHead from "@transit/brand/molecules/BoardHead.astro";
+---
+
+<BoardHead name="Dizengoff Center" about="20292 · to Savidor Center">
+  <IconButton icon="enlarge" label="Full screen" />
+</BoardHead>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: { name: { $class: "display", $text: "Dizengoff Center" }, about: "20292" },
+});
+```
+
+| Part                | What goes in it                                                      |
+| ------------------- | -------------------------------------------------------------------- |
+| `data-part="head"`  | The whole piece, for the screen that holds it                        |
+| `data-part="name"`  | The stop's name. Add the class `display` when it has no number in it |
+| `data-part="about"` | Its number, and where the board looks                                |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The name is a heading of level 1, because a view is a page of its own.
+- It is written in the direction of its own language (`dir="auto"`).
+
+## Made of, and used in
+
+- **Made of:** [Heading](?path=/docs/atoms-heading--how-to-use) and [Note](?path=/docs/atoms-note--how-to-use).
+- **Used in:** both boards of a stop, in the views.
+- **Goes with:** [IconButton](?path=/docs/molecules-iconbutton--how-to-use), beside the name.

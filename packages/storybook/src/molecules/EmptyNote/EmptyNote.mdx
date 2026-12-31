@@ -1,0 +1,80 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./EmptyNote.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# EmptyNote
+
+What stands in place of the rows when there are none: why, what comes next, and what to press.
+
+## When to use it
+
+- **Use it** whenever a board or a page has nothing to show. An empty table looks broken.
+- **Say when the next one is.** At night that is the whole answer.
+- **Give the likeliest button first.** Two are enough.
+- **Don't use it** for a board that has rows but no live times. A [StatusNote](?path=/docs/molecules-statusnote--how-to-use) says that.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### With a next one, without, and after a failure
+
+The first has a next trip to show. The second has none in a day. The third did not load.
+
+<Canvas of={Stories.Reasons} />
+
+## How to use it
+
+```astro
+---
+import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
+---
+
+<EmptyNote
+  why="No trips in the next hour."
+  next="The next one by the timetable: 14:00."
+  actions={["Show from 14:00"]}
+/>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    why: "No trips in the next hour.",
+    next: "The next one by the timetable: 14:00.",
+    actions: { buttons: [{ $text: "Show from 14:00", $click: showNext }] },
+  },
+});
+```
+
+| Part                  | What goes in it                                                |
+| --------------------- | -------------------------------------------------------------- |
+| `data-part="nothing"` | The whole piece, for the screen that holds it                  |
+| `data-part="why"`     | Why there is nothing                                           |
+| `data-part="next"`    | What comes next. Take it out when it isn't known               |
+| `data-part="actions"` | The row of buttons. Take it out when there is nothing to press |
+| `data-part="buttons"` | One button. Give a list, and there is one for each             |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The reason is text and not a drawing, so everybody gets it.
+- Its dashed edge is only a look. Nothing depends on seeing it.
+
+## Made of, and used in
+
+- **Made of:** [Note](?path=/docs/atoms-note--how-to-use) and [Button](?path=/docs/atoms-button--how-to-use).
+- **Used in:** both boards of a stop, the full screen, and every page of the views that did not load.

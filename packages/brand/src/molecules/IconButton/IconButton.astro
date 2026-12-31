@@ -1,0 +1,13 @@
+---
+/** A button that is only a picture. Its name is for a screen reader, and shows when a mouse rests on it. */
+import type { HTMLAttributes } from "astro/types";
+import Icon from "../../atoms/Icon/Icon.astro";
+import type { IconButtonProps } from "./icon-button.types.ts";
+import "./icon-button.css";
+
+type Props = IconButtonProps & Omit<HTMLAttributes<"button">, keyof IconButtonProps | "type">;
+
+const { icon, label, "data-part": part = "button", class: className, ...rest } = Astro.props;
+---
+
+<button type="button" class:list={["icon-button", className]} aria-label={label} title={label} data-part={part} {...rest}><Icon name={icon} /></button>

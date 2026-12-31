@@ -17,3 +17,6 @@
   color: var(--muted);
   text-decoration-thickness: 2px;
 }
+.time .state {
+  display: block;
+}

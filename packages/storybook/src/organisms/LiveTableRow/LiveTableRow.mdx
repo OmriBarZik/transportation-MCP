@@ -1,0 +1,103 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./LiveTableRow.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# LiveTableRow
+
+One line on a live board that is a table: its next arrival, the ones after it, and its next hour on a strip.
+
+## When to use it
+
+- **Use it** inside a [BoardTable](?path=/docs/organisms-boardtable--how-to-use), one for each line at the stop.
+- **Don't use it** outside a table. For a list, a [LiveRow](?path=/docs/organisms-liverow--how-to-use) is the same row.
+- **Say the later times too.** Someone who misses this one needs the next.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Every row there is
+
+The first opens its trip, so it ends in an arrow, and one of its later buses was cancelled. The second has moved. The third was cancelled itself. The last is from the timetable alone.
+
+<Canvas of={Stories.EveryState} />
+
+## How to use it
+
+```astro
+---
+import LiveTableRow from "@transit/brand/organisms/LiveTableRow.astro";
+---
+
+<LiveTableRow
+  number="5"
+  mode="bus"
+  to="Tel Aviv, Central Station"
+  notes={[{ text: "Egged" }]}
+  time={{ minutes: 7, clock: "17:07", age: "live", sure: "Up to date" }}
+  after={[{ clock: "17:22" }, { clock: "17:37", cancelled: true }]}
+  strip={{ planned: [7, 22, 37], live: [7, 24] }}
+  words={words}
+  opens
+/>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    $class: "bus tap",
+    $click: openTrip,
+    stub: { kind: "Bus, ", number: "5" },
+    to: {
+      name: { open: { place: "Tel Aviv, Central Station" } },
+      notes: ["Egged"],
+      after: { times: [{ comma: null, clock: "17:22", gone: null }] },
+    },
+    time: { $class: "live", minutes: 7, clock: { moved: null, expected: "17:07" }, states: null },
+    strip: { $: { planned: "7 22 37", live: "7 24" } },
+  },
+});
+```
+
+| Part                  | What goes in it                                              |
+| --------------------- | ------------------------------------------------------------ |
+| `data-part="rows"`    | The whole row, for the table that holds it: one for a line   |
+| `data-part="after"`   | The arrivals after this one, to take out when there are none |
+| `data-part="times"`   | One of them. Give a list, and there is one for each          |
+| `data-part="comma"`   | The comma before it. Take it out of the first                |
+| `data-part="clock"`   | When it comes                                                |
+| `data-part="gone"`    | In its place when it was cancelled                           |
+| `data-part="planned"` | The time it was cancelled from, crossed out                  |
+| `data-part="side"`    | In the time: the arrow that says the row opens something     |
+
+| Word                    | What it says                               |
+| ----------------------- | ------------------------------------------ |
+| `data-word="after"`     | "Then", before the later times             |
+| `data-word="cancelled"` | "Cancelled", read after a crossed-out time |
+
+The class `tap` says that the row opens its trip, and `cancelled` makes it grey.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A finger can press the whole row, and a keyboard finds the button in its name. Both open the same trip.
+- A crossed-out time is followed by the word "Cancelled", because a line through it can't be heard.
+- The strip has a row of its own that screen readers skip.
+
+## Made of, and used in
+
+- **Made of:** [Stub](?path=/docs/atoms-stub--how-to-use), [Strip](?path=/docs/atoms-strip--how-to-use), [Icon](?path=/docs/atoms-icon--how-to-use), [Destination](?path=/docs/molecules-destination--how-to-use) and [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use).
+- **Used in:** a [BoardTable](?path=/docs/organisms-boardtable--how-to-use), in the views.

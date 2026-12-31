@@ -128,7 +128,7 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
           problems.push(name + ": shows " + now + ", not " + expected);
         }
       };
-      await step("tap a row", ".tap .time", "trip with a way back");
+      await step("tap a row", ".board-table .time", "trip with a way back");
       if (document.activeElement?.tagName !== "H1") {
         problems.push("tap a row: focus is not on the trip's title");
       }
@@ -162,7 +162,7 @@ async function checkFlow({ origin, language }: CheckFlowProps): Promise<number> 
       await step("back to the map", ".back", "map with a way back");
       await step("back to the trip", ".back", "trip with a way back");
       await step("back to the board", ".back", "board");
-      await step("open the full screen", ".full", "full screen");
+      await step("open the full screen", ".icon-button", "full screen");
       if (document.documentElement.scrollHeight > innerHeight) {
         problems.push("open the full screen: it scrolls");
       }
