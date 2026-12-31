@@ -1,3 +1,5 @@
+@import "@transit/brand/tokens/viewports.css";
+
 /* The website's look (its tokens, above, from @transit/brand): ticket stubs and strips, black ink. */
 :root {
   color-scheme: light;
@@ -12,7 +14,7 @@
 }
 body {
   margin: 0;
-  padding: var(--space-16);
+  padding: var(--space-12);
   background: var(--page);
   color: var(--text);
   font: 400 var(--type-body) / 1.5 var(--body);
@@ -110,6 +112,11 @@ h1:focus {
 .map {
   margin-block-start: var(--space-16);
 }
+@media (--sm) {
+  body {
+    padding: var(--space-16);
+  }
+}
 body.fullscreen {
   padding: calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-top, 0px))
     calc(clamp(0.75rem, 3vw, 2.25rem) + var(--inset-right, 0px))
@@ -136,9 +143,4 @@ body.fullscreen #app:not(:has(.sign)) {
 }
 .coming i:nth-child(odd) {
   inline-size: 70%;
-}
-@media (max-width: 30rem) {
-  body {
-    padding: var(--space-12);
-  }
 }

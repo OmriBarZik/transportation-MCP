@@ -1,4 +1,10 @@
-/* What every page starts from: the keyboard's ring, and words only screen readers read. */
+/* What every page starts from: the width its components ask for, the keyboard's ring, and words only screen readers read. */
+/* A component's `@container` finds the page here, unless something nearer holds it, such as a column of a card. */
+html {
+  container-type: inline-size;
+  /* With that, the body's colour no longer reaches past the body, so the page has one of its own. */
+  background: var(--page);
+}
 :focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 3px;

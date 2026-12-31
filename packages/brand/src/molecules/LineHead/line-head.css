@@ -1,6 +1,6 @@
 /* The line's stub beside where it goes, over a trip or a map. */
 .line-head {
-  --stub: 4rem;
+  --stub: 3.25rem;
   display: flex;
   align-items: center;
   gap: var(--space-12);
@@ -12,24 +12,24 @@
   place-items: center;
   inline-size: var(--stub);
   block-size: 3.25rem;
-  font-size: 1.625rem;
+  font-size: 1.375rem;
   font-variant-numeric: tabular-nums;
 }
 .line-head .stub.long {
-  font-size: var(--type-title);
+  font-size: 1.0625rem;
 }
 .line-head .title {
   text-wrap: balance;
 }
-@media (max-width: 30rem) {
+@container (width >= 36rem) {
   .line-head {
-    --stub: 3.25rem;
+    --stub: 4rem;
   }
   .line-head .stub {
-    font-size: 1.375rem;
+    font-size: 1.625rem;
   }
   .line-head .stub.long {
-    font-size: 1.0625rem;
+    font-size: var(--type-title);
   }
 }
 @media (forced-colors: active) {

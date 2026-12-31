@@ -50,15 +50,24 @@ There are no shadows, because the look is a flat printed card.
 
 ## Viewports
 
-Five steps, the same as Bootstrap 6. They are names for `@media`, not variables, and they are in `viewports.css`. Below
-the first is the phone layout, which is the default and needs no name.
+Five steps, the same as Bootstrap 6, in `viewports.css`. Below the first is the phone layout, which is the default and
+needs no name.
 
-| Name    | From    |
-| ------- | ------- |
-| `--sm`  | 576 px  |
-| `--md`  | 768 px  |
-| `--lg`  | 1024 px |
-| `--xl`  | 1280 px |
-| `--2xl` | 1536 px |
+| Name    | From    | What changes there                                                                             |
+| ------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `--sm`  | 576 px  | Boards, trips and the ticket card leave their phone layout                                     |
+| `--md`  | 768 px  | The website's links stand beside its name, and the full screen's stop name stands by the clock |
+| `--lg`  | 1024 px | The website goes from one column to two                                                        |
+| `--xl`  | 1280 px | Nothing yet                                                                                    |
+| `--2xl` | 1536 px | Nothing yet                                                                                    |
 
-Nothing uses them yet: the website and the views still have their own four widths.
+A page and a component ask in two ways:
+
+- **A page asks about the window,** by the name of a step: `@media (--sm)`. It does so for its own margins. The build puts
+  the number in, because no browser knows these names yet.
+- **A component asks how wide its place is:** `@container (width >= 36rem)`. A wide window doesn't always mean a wide
+  component. On a computer, the board on the home page stands in a column of 416 px, so it keeps its compact layout.
+  The names don't work here, so a test checks that the number is one of the five.
+
+The place is the page itself, unless something nearer says `container-type: inline-size`, as the board's side of the
+ticket card does. The steps are in rem, so someone who reads with larger text gets the phone layout sooner.

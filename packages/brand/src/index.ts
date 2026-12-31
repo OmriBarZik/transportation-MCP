@@ -4,6 +4,7 @@ export { FALLBACK_FACES, FONT_FACES, assetHash, fontFaceCss, loadFonts } from ".
 export { escapeHtml } from "./html.ts";
 export { MINUTE_CSS } from "./styles.ts";
 export { TOKENS_CSS } from "./tokens/index.ts";
+export { VIEWPORTS } from "./tokens/viewports.ts";
 export type { ScaleLabel, ScaleProps } from "./atoms/Scale/scale.types.ts";
 export type { StripMark, StripProps } from "./atoms/Strip/strip.types.ts";
 export type { FontAsset, FallbackFace, FontFace, FontFaceCssProps } from "./fonts.types.ts";

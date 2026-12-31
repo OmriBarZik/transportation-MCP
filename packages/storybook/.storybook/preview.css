@@ -1,5 +1,7 @@
 /* What the website and the views both set around the components. */
 .surface {
+  /* A component asks for the width it has here, not for the window's. */
+  container-type: inline-size;
   padding: var(--space-16);
   background: var(--page);
   color: var(--text);

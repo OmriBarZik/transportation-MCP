@@ -13,7 +13,7 @@
   place-content: center;
   min-block-size: 3.25rem;
   border-end-end-radius: 0;
-  font-size: var(--type-number);
+  font-size: 1.5rem;
 }
 .row .to {
   align-self: center;
@@ -34,9 +34,9 @@
 .row transit-strip {
   grid-column: 2 / 4;
 }
-@media (max-width: 37.5rem) {
+@container (width >= 36rem) {
   .row .stub {
-    font-size: 1.5rem;
+    font-size: var(--type-number);
   }
 }
 /* The ticket's colour is the kind of transport, so it stays. */

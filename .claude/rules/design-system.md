@@ -28,10 +28,13 @@ Under them are the **tokens** (`packages/brand/src/tokens`): colours, type sizes
 3. **Look for a component before you write one.** The Storybook has all of them (`bun run storybook`). A piece that is used
    once and has nothing to reuse stays in its template.
 4. **Take sizes, gaps and colours from the tokens.** A value of its own needs a reason in a comment.
-5. **A component works without JavaScript** when it is drawn with data. Drawn without data it is blank, with every part
+5. **Only a page asks how wide the window is,** by the name of a step: `@media (--sm)`. A component asks how wide its own
+   place is, with one of the same five numbers: `@container (width >= 36rem)`. Write the phone layout first, and let the
+   steps change it. _(test: `packages/brand/test/viewports.test.ts`)_
+6. **A component works without JavaScript** when it is drawn with data. Drawn without data it is blank, with every part
    in it, for a script to fill (`packages/brand/src/client/fill.client.js`).
-6. **The views' script writes no tags.** It says what goes in each part of a blank: `draw({ id: "trip", data })`. The one
+7. **The views' script writes no tags.** It says what goes in each part of a blank: `draw({ id: "trip", data })`. The one
    thing it draws by itself is what is on the map. _(test: `servers/mcp-server/test/view.test.ts`)_ It follows
    `code-style.md`, like the TypeScript around it. _(lint)_
-7. **A new component comes with its page in the Storybook,** its stories and their pictures.
+8. **A new component comes with its page in the Storybook,** its stories and their pictures.
    _(test: `packages/storybook/test/docs.test.ts`)_

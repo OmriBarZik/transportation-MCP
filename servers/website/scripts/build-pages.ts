@@ -18,6 +18,8 @@ await build({
   // Its policy allows no inline style and no inline script.
   build: { format: "preserve", inlineStylesheets: "never" },
   vite: {
+    // The names of the viewports (`@media (--sm)`) are still a draft of CSS: the build puts the numbers in.
+    css: { lightningcss: { drafts: { customMedia: true } } },
     build: {
       assetsInlineLimit: 0,
       cssCodeSplit: false,
