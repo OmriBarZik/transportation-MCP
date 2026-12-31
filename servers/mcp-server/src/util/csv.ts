@@ -53,9 +53,9 @@ export function parseCsv(input: string): Record<string, string>[] {
   const keys = header.map((name) => name.trim());
   return data.map((values) => {
     const record: Record<string, string> = {};
-    keys.forEach((key, column) => {
-      record[key] = (values[column] ?? "").trim();
-    });
+    for (let column = 0; column < keys.length; column++) {
+      record[keys[column]] = (values[column] ?? "").trim();
+    }
     return record;
   });
 }

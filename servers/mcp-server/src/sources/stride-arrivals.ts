@@ -13,6 +13,7 @@ import type {
   CachedSiriRoute,
   EstimateVisitProps,
   MatchCallProps,
+  PatternIndexProps,
   MatchedCall,
   PlannedVisitsProps,
   StrideBehindNoteProps,
@@ -72,6 +73,16 @@ function latestPerTrip(rows: StrideVehicleLocation[]): StrideVehicleLocation[] {
   return [...latest.values()];
 }
 
+/** Where in a line's sample trip the stop with this number is; -1 when it isn't there. */
+function patternIndexOf({ pattern, stopSequence }: PatternIndexProps): number {
+  for (let index = 0; index < pattern.length; index++) {
+    if (pattern[index].stopSequence === stopSequence) {
+      return index;
+    }
+  }
+  return -1;
+}
+
 /**
  * The planned call at the stop that a trip starting at `start` makes: the
  * call nearest to where the line's sample trip puts it.
@@ -80,7 +91,7 @@ export function matchCall({ calls, pattern, start }: MatchCallProps): MatchedCal
   let best: MatchedCall | undefined;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const call of calls) {
-    const patternIndex = pattern.findIndex((stop) => stop.stopSequence === call.stopSequence);
+    const patternIndex = patternIndexOf({ pattern, stopSequence: call.stopSequence });
     if (patternIndex < 0) {
       continue;
     }
@@ -393,8 +404,9 @@ export class StrideArrivalsProvider implements RealtimeProvider {
     if (this.siriRouteIds.size + lineRefs.length > MAX_SIRI_ROUTES) {
       this.siriRouteIds.clear();
     }
+    const idsByRef = Map.groupBy(rows, (row) => String(row.line_ref));
     for (const ref of lineRefs) {
-      const ids = rows.filter((row) => String(row.line_ref) === ref).map((row) => row.id);
+      const ids = (idsByRef.get(ref) ?? []).map((row) => row.id);
       this.siriRouteIds.set(ref, { ids, expires: now + this.siriRouteTtlMs });
     }
   }

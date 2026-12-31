@@ -105,4 +105,6 @@ export type TextScoreProps = {
 
 export type MatchesCityProps = { stop: Stop; normalizedCity: string };
 
+export type IncludesEveryProps = { text: string; words: string[] };
+
 export type MatchesOperatorProps = { route: Route; operator: string };

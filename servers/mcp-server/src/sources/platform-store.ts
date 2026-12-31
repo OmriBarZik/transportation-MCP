@@ -133,6 +133,7 @@ export class PlatformStore {
         await timed({
           recorder: upstreamRecorder(),
           target: { service: "backup-bucket", endpoint: "PUT object" },
+          // eslint-disable-next-line closures/no-closure-per-row -- two uploads, once a day
           run: async () => await client.write(key, file),
         });
       }
