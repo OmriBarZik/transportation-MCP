@@ -89,6 +89,10 @@ own. When a tool answers, the script copies the blank, puts in the reader's word
 needed: `draw({ id: "stop", data })`. So the script says what goes in each part, and never writes a tag. Only what is on
 the map is its own drawing, because that depends on the data and on how wide the chat is.
 
+A page names a width of the window (`@media (--sm)`), and a component asks how wide its place is
+(`@container (width >= 36rem)`), both with the five steps in `packages/brand/src/tokens/viewports.css`. Three pictures of
+the views are taken on both sides of a step, so CI sees one that moved.
+
 Take a size, a gap or a colour from `packages/brand/src/tokens/tokens.css` when it has one. An SVG goes in `src/icons`
 (24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.
 

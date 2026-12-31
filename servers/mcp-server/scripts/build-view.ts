@@ -18,6 +18,8 @@ await build({
   // A chat app shows the view from its text alone, so nothing may be in a file beside it.
   build: { format: "file", inlineStylesheets: "always" },
   vite: {
+    // The names of the viewports (`@media (--sm)`) are still a draft of CSS: the build puts the numbers in.
+    css: { lightningcss: { drafts: { customMedia: true } } },
     build: {
       assetsInlineLimit: Number.MAX_SAFE_INTEGER,
       // The first browsers with `light-dark()`: for older ones Vite would rewrite it, and the themes would stop working.

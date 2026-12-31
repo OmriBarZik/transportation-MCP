@@ -4,7 +4,7 @@
   display: grid;
   flex: 1 0 auto;
   grid-template-columns: 34px minmax(0, 1fr);
-  column-gap: var(--space-20);
+  column-gap: 0.875rem;
   min-block-size: 3.5rem;
   font-size: 1.125rem;
   line-height: 1.4;
@@ -46,9 +46,9 @@
   block-size: 26px;
   border-width: 3px;
 }
-@media (max-width: 37.5rem) {
+@container (width >= 36rem) {
   .stop-row {
-    column-gap: 0.875rem;
+    column-gap: var(--space-20);
   }
 }
 /* The line and its stops mean something by their colour, so they keep it. */

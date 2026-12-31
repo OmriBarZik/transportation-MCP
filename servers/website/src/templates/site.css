@@ -1,8 +1,10 @@
 /* What is the website's own: its page, and how a page lays out its parts. The parts' styles are in packages/brand. */
 
+@import "@transit/brand/tokens/viewports.css";
+
 :root {
   color-scheme: light dark;
-  --margin: var(--space-40);
+  --margin: var(--space-16);
 }
 
 *,
@@ -53,9 +55,9 @@ h3:focus:not(:focus-visible) {
 
 .section {
   display: grid;
-  grid-template-columns: 18.75rem minmax(0, 1fr);
-  gap: var(--space-40);
-  margin-block-start: 5.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-24);
+  margin-block-start: var(--space-64);
 }
 .section .heading + p {
   margin-block-start: var(--space-16);
@@ -110,16 +112,17 @@ h3:focus:not(:focus-visible) {
   margin-block-end: var(--space-20);
 }
 
-@media (max-width: 58.75rem) {
-  .section {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-24);
-    margin-block-start: var(--space-64);
+@media (--sm) {
+  :root {
+    --margin: var(--space-40);
   }
 }
-@media (max-width: 37.5rem) {
-  :root {
-    --margin: var(--space-16);
+/* As the card over it does, it asks how wide the page is without its scroll bar. */
+@container (width >= 64rem) {
+  .section {
+    grid-template-columns: 18.75rem minmax(0, 1fr);
+    gap: var(--space-40);
+    margin-block-start: 5.5rem;
   }
 }
 @media (forced-colors: active) {

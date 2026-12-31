@@ -1,7 +1,7 @@
-import { loadFonts } from "@transit/brand";
+import { VIEWPORTS, loadFonts } from "@transit/brand";
 import { checkPictures } from "@transit/pictures";
 import { BOARDS, TAPPED, showView } from "./view-page.ts";
-import type { LooksPageProps } from "./pictures.types.ts";
+import type { FrameLook, LooksPageProps } from "./pictures.types.ts";
 
 const ROOT = new URL("../test/", import.meta.url);
 const HEBREW = { language: "he", scheme: "light" };
@@ -20,11 +20,38 @@ const SIZES = [
   },
   { size: "wide", width: 768, looks: [HEBREW, DARK_ENGLISH] },
 ] as const;
+/**
+ * Pages that change shape at a step, each drawn a pixel before it and right on it, side by side. The other
+ * pictures are all taken far from a step, so none of them would show one that moved.
+ */
+const STEPS = [
+  { name: "stop-live", step: "sm" },
+  { name: "trip-live", step: "sm" },
+  { name: "full-screen", step: "md" },
+] as const;
 /** The full screen fills its window, so it needs a height of its own. */
 const SCREEN_HEIGHT = 800;
 const GAP = 16;
 /** Every stop of a trip or a line draws the same rows once more, in the largest pictures of all. */
 const PAGES = [...BOARDS, ...TAPPED].filter(({ name }) => !name.endsWith("all-stops"));
+/** Every picture there should be: which page, and the frames in it. */
+const PICTURES = [
+  ...PAGES.flatMap((page) =>
+    SIZES.map(({ size, width, looks }) => ({
+      name: `${page.name}.${size}`,
+      page,
+      looks: looks.map((look) => ({ ...look, width })),
+    })),
+  ),
+  ...STEPS.flatMap(({ name, step }) => {
+    const start = VIEWPORTS[step] ?? 0;
+    return PAGES.filter((page) => page.name === name).map((page) => ({
+      name: `${name}.${step}-step`,
+      page,
+      looks: [start - 1, start].map((width) => ({ ...HEBREW, width })),
+    }));
+  }),
+];
 
 /**
  * In the page: tap what a reader taps in each frame, then make the frame as tall
@@ -69,10 +96,15 @@ const DRAW = `
   });
 `;
 
+/** How wide a picture is, with its frames beside each other. */
+function pictureWidth(looks: readonly FrameLook[]): number {
+  return looks.reduce((total, { width }) => total + width + GAP, -GAP);
+}
+
 /** One page of the view in every look, each in a frame, as a chat app shows it. */
-function looksPage({ page, size: { width, looks } }: LooksPageProps): Response {
+function looksPage({ page, looks }: LooksPageProps): Response {
   const frames = looks.map(
-    ({ language, scheme }) =>
+    ({ language, scheme, width }) =>
       `<iframe width="${width}" height="${SCREEN_HEIGHT}" src="/view/${page.fixture}/${page.trip}/${language}/${scheme}"></iframe>`,
   );
   const props = JSON.stringify({ taps: page.taps, screenHeight: SCREEN_HEIGHT });
@@ -90,10 +122,9 @@ async function main(): Promise<number> {
     hostname: "127.0.0.1",
     port: 0,
     routes: {
-      "/looks/:name/:size": ({ params }) => {
-        const page = PAGES.find(({ name }) => name === params.name);
-        const found = SIZES.find(({ size }) => size === params.size);
-        return page && found ? looksPage({ page, size: found }) : new Response("", { status: 404 });
+      "/looks/:name": ({ params }) => {
+        const found = PICTURES.find(({ name }) => name === params.name);
+        return found ? looksPage(found) : new Response("", { status: 404 });
       },
       "/view/:fixture/:trip/:language/:scheme": async ({ params, url }) =>
         await showView({ ...params, siteOrigin: new URL(url).origin }),
@@ -107,13 +138,11 @@ async function main(): Promise<number> {
   const status = await checkPictures({
     root: ROOT,
     origin: server.url.origin,
-    pictures: PAGES.flatMap(({ name }) =>
-      SIZES.map(({ size, width, looks }) => ({
-        file: `${name}.${size}.png`,
-        path: `/looks/${name}/${size}`,
-        width: looks.length * width + (looks.length - 1) * GAP,
-      })),
-    ),
+    pictures: PICTURES.map(({ name, looks }) => ({
+      file: `${name}.png`,
+      path: `/looks/${name}`,
+      width: pictureWidth(looks),
+    })),
     ready: "window.drawn",
     scale: 1,
   });

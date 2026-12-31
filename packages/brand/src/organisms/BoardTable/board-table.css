@@ -1,6 +1,6 @@
 /* The rows of a board in a table: one for each line (live) or each departure (planned). */
 .board-table {
-  --stub: 4rem;
+  --stub: 3.25rem;
   inline-size: 100%;
   border-collapse: separate;
   border-spacing: 0;
@@ -37,18 +37,22 @@
   inline-size: var(--stub);
   block-size: 3.25rem;
   background-clip: padding-box;
-  font-size: 1.625rem;
+  font-size: 1.375rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .board-table .stub.long {
-  font-size: var(--type-title);
+  font-size: 1.0625rem;
 }
 .board-table .to {
-  padding: var(--space-4) var(--space-12);
+  padding: var(--space-4) var(--space-8);
+  padding-inline-start: 0.625rem;
 }
 .board-table .time {
   padding-block: var(--space-4);
+}
+.board-table .time b {
+  font-size: 1.5rem;
 }
 .board-table .time b,
 .board-table .clock {
@@ -71,14 +75,14 @@
 }
 .board-table .tap .time {
   position: relative;
-  padding-inline-end: var(--space-24);
+  padding-inline-end: 1.125rem;
 }
 .board-table .tap .side {
   position: absolute;
   inset-block: 0;
   inset-inline-end: -0.125rem;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
+  inline-size: 1rem;
+  block-size: 1rem;
   margin-block: auto;
   color: var(--text);
 }
@@ -86,7 +90,7 @@
   transform: scaleX(-1);
 }
 .board-table:has(.tap) th:last-child {
-  padding-inline-end: var(--space-24);
+  padding-inline-end: 1.125rem;
 }
 @media (hover: hover) {
   .board-table .tap:hover .open-trip {
@@ -94,29 +98,29 @@
     text-underline-offset: 0.25em;
   }
 }
-@media (max-width: 30rem) {
+@container (width >= 36rem) {
   .board-table {
-    --stub: 3.25rem;
+    --stub: 4rem;
   }
   .board-table .stub {
-    font-size: 1.375rem;
+    font-size: 1.625rem;
   }
   .board-table .stub.long {
-    font-size: 1.0625rem;
+    font-size: var(--type-title);
   }
   .board-table .to {
-    padding-inline: 0.625rem var(--space-8);
+    padding-inline: var(--space-12);
   }
   .board-table .time b {
-    font-size: 1.5rem;
+    font-size: var(--type-number);
   }
   .board-table .tap .time,
   .board-table:has(.tap) th:last-child {
-    padding-inline-end: 1.125rem;
+    padding-inline-end: var(--space-24);
   }
   .board-table .tap .side {
-    inline-size: 1rem;
-    block-size: 1rem;
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
   }
 }
 /* The stock means something by its colour, so keep it; the rest follows the system. */

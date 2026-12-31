@@ -11,7 +11,8 @@
   margin-block-end: calc(var(--unit) * 0.6);
 }
 .sign-head h1 {
-  flex: 1 1 14rem;
+  flex: 1 1 100%;
+  order: 3;
   font: 700 calc(var(--unit) * 0.78) / 1.2 var(--body);
   text-wrap: balance;
 }
@@ -23,7 +24,7 @@
   font-weight: 400;
 }
 .sign-head .clock {
-  font-size: calc(var(--unit) * 1.35);
+  font-size: calc(var(--unit) * 1.6);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -79,13 +80,13 @@
   color: var(--muted);
   font-weight: 400;
 }
-@media (max-width: 40rem) {
+@container (width >= 48rem) {
   .sign-head h1 {
-    flex-basis: 100%;
-    order: 3;
+    flex-basis: 14rem;
+    order: 0;
   }
   .sign-head .clock {
-    font-size: calc(var(--unit) * 1.6);
+    font-size: calc(var(--unit) * 1.35);
   }
 }
 @media (forced-colors: active) {
