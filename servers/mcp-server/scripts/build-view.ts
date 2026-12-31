@@ -1,5 +1,5 @@
 import { mkdir } from "node:fs/promises";
-import { COMPONENT_CSS } from "@transit/brand";
+import { COMPONENT_CSS, TOKENS_CSS } from "@transit/brand";
 import type { BunMinifyProps } from "./build-view.types.ts";
 
 /**
@@ -12,18 +12,38 @@ import type { BunMinifyProps } from "./build-view.types.ts";
 
 const SOURCE = new URL("../src/ui/transit-view.html", import.meta.url);
 const OUTPUT = new URL("../dist/transit-view.html", import.meta.url);
-/** Where the source wants the shared components' styles. */
+/** Where the source wants the brand's tokens, its shared components' styles and its icons. */
+const TOKENS_MARK = "/* @tokens */";
 const COMPONENTS_MARK = "/* @components */";
+const ICONS_MARK = "<!-- @icons -->";
+/** The icons the view draws, from packages/brand/src/icons. */
+const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"];
 /** The script in the source: a module, to import the shared components. Sent bundled, as a plain script. */
 const SCRIPT_TAG = '<script type="module">';
 /** Names the script as if it stood beside the page, so its imports are found from there. */
 const SCRIPT_NAME = new URL("../src/ui/view.js", import.meta.url).pathname;
-/** Where view.ts puts the website's fonts and colours: kept, the styles are minified around them. */
-const MARKS = /(\/\* @font-face \*\/|\/\* @colors \*\/)/;
+/** Where view.ts puts the website's fonts: kept, the styles are minified around it. */
+const MARKS = /(\/\* @font-face \*\/)/;
 
 /** HTML without its indentation. */
 function outdent(text: string): string {
   return text.replace(/\n\s+/g, "\n");
+}
+
+/** Every icon once, named, for the script to copy. Inside HTML an `<svg>` needs no namespace. */
+async function iconsHtml(): Promise<string> {
+  const icons = await Promise.all(
+    ICONS.map(async (name) => {
+      const svg = await Bun.file(
+        new URL(import.meta.resolve(`@transit/brand/icons/${name}.svg`)),
+      ).text();
+      return svg.replace(
+        '<svg xmlns="http://www.w3.org/2000/svg"',
+        `<svg data-icon="${name}" aria-hidden="true"`,
+      );
+    }),
+  );
+  return icons.join("");
 }
 
 /** Bun's own minifier, on text in memory. */
@@ -48,6 +68,7 @@ async function minifyPage(html: string): Promise<string> {
   const style = await Promise.all(
     html
       .slice(styleStart, styleEnd)
+      .replace(TOKENS_MARK, TOKENS_CSS)
       .replace(COMPONENTS_MARK, COMPONENT_CSS)
       .split(MARKS)
       .map((piece) =>
@@ -60,7 +81,7 @@ async function minifyPage(html: string): Promise<string> {
   return [
     outdent(html.slice(0, styleStart)),
     style.join(""),
-    outdent(html.slice(styleEnd, scriptTag)),
+    outdent(html.slice(styleEnd, scriptTag)).replace(ICONS_MARK, await iconsHtml()),
     "<script>",
     script,
     outdent(html.slice(scriptEnd)),

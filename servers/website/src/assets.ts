@@ -1,14 +1,14 @@
 import APPLE_ICON from "./assets/apple-touch-icon.png" with { type: "file" };
 import FAVICON from "./assets/favicon.ico" with { type: "file" };
-import BUS_STOP from "./assets/bus-stop.svg" with { type: "text" };
-import ICON from "./assets/icon.svg" with { type: "text" };
+import BUS_STOP from "@transit/brand/illustrations/bus-stop.svg" with { type: "text" };
+import LOGO from "@transit/brand/illustrations/logo.svg" with { type: "text" };
 import CSS from "./assets/site.css" with { type: "text" };
 import SCRIPT from "./assets/site.client.js" with { type: "text" };
 import {
   COMPONENT_CSS,
   MINUTE_CSS,
+  TOKENS_CSS,
   assetHash,
-  colorCss,
   fontFaceCss,
   loadFonts,
 } from "@transit/brand";
@@ -31,7 +31,7 @@ const fonts = new Map<string, Asset>(
 
 /**
  * Icons at the fixed addresses that browsers, phones and favicon services ask
- * for without reading the page. Drawn from `icon.svg`: redo them when it changes.
+ * for without reading the page. Drawn from the brand's `logo.svg`: redo them when it changes.
  */
 export const ICONS = {
   favicon: { body: await Bun.file(FAVICON).bytes(), type: "image/x-icon" },
@@ -41,17 +41,17 @@ export const ICONS = {
 /** Every file the pages load, by name. All of them are inside the executable. */
 export const ASSETS: ReadonlyMap<string, Asset> = new Map([
   ...fonts,
-  // The fonts' rules, the colours and the shared components come first, shared with the MCP server's view.
+  // The fonts' rules, the tokens and the shared components come first, shared with the MCP server's view.
   [
     "site.css",
     textAsset({
-      body: `${fontFaceCss({ origin: "", fonts: fontFiles })}\n${colorCss({ dark: "media" })}\n${COMPONENT_CSS}\n${MINUTE_CSS}\n${CSS}`,
+      body: `${fontFaceCss({ origin: "", fonts: fontFiles })}\n${TOKENS_CSS}\n${COMPONENT_CSS}\n${MINUTE_CSS}\n${CSS}`,
       type: "text/css; charset=utf-8",
     }),
   ],
   ["site.js", textAsset({ body: SCRIPT, type: "text/javascript; charset=utf-8" })],
   ["bus-stop.svg", textAsset({ body: BUS_STOP, type: "image/svg+xml" })],
-  ["icon.svg", textAsset({ body: ICON, type: "image/svg+xml" })],
+  ["icon.svg", textAsset({ body: LOGO, type: "image/svg+xml" })],
 ]);
 
 /** The address of a file: its hash is part of it, so a changed file is a new address. */

@@ -1,5 +1,6 @@
+import { Glob } from "bun";
 import { expect, test } from "bun:test";
-import { DARK, LIGHT, colorCss } from "@transit/brand";
+import { TOKENS_CSS } from "@transit/brand";
 import { readConfig } from "../src/config.ts";
 import { TOOLS } from "../src/tools/index.ts";
 import { readTransitView, transitViewHtml, transitViewResource } from "../src/ui/view.ts";
@@ -7,6 +8,7 @@ import { ASSETS } from "../../website/src/assets.ts";
 import type { SiteOriginCase } from "./view.test.types.ts";
 import VIEW_SOURCE from "../src/ui/transit-view.html" with { type: "text" };
 
+const ICONS = new URL("../../../packages/brand/src/icons/", import.meta.url).pathname;
 const SITE = "https://transit.example.org";
 
 /** The text of a website asset. */
@@ -55,19 +57,24 @@ test("view loads the website's own font files, at the website's addresses, and d
   });
 });
 
-test("view and website take their colours from the same palette, light and dark", () => {
-  const view = transitViewHtml(undefined);
+test("view and website both start from the brand's tokens, and set none of them again", () => {
+  const view = transitViewHtml(SITE);
   const site = websiteText("site.css");
-  expect(view).toContain(colorCss({ dark: "attribute" }));
-  expect(site).toContain(colorCss({ dark: "media" }));
-  // Neither sets a colour of its own on top of the palette.
-  const own = [...Object.keys(LIGHT), ...Object.keys(DARK)].map((name) => `--${name}:`);
-  const count = (css: string): number =>
-    own.reduce((total, name) => total + css.split(name).length - 1, 0);
-  expect([count(view), count(site)]).toEqual([
-    count(colorCss({ dark: "attribute" })),
-    count(colorCss({ dark: "media" })),
-  ]);
+  const names = [...TOKENS_CSS.matchAll(/(--[a-z\d-]+):/g)].map((match) => `${match[1]}:`);
+  const times = (css: string): number[] => names.map((name) => css.split(name).length - 1);
+  expect(site).toContain(TOKENS_CSS);
+  expect(times(site)).toEqual(times(TOKENS_CSS));
+  // The view's styles are minified, so only the names are the same text.
+  expect(times(view)).toEqual(times(TOKENS_CSS));
+});
+
+test("view holds each of the brand's icons once, and draws no other", () => {
+  const names = [
+    ...transitViewHtml(undefined).matchAll(/<svg data-icon="([a-z]+)" aria-hidden="true"/g),
+  ].map((match) => match[1] ?? "");
+  const files = [...new Glob("*.svg").scanSync(ICONS)].map((file) => file.replace(".svg", ""));
+  expect(names).toEqual(files.toSorted());
+  expect(transitViewHtml(undefined)).not.toContain("@icons");
 });
 
 test("view speaks Hebrew right to left and English left to right", () => {

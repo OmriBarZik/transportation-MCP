@@ -2,17 +2,23 @@
   "name": "@transit/brand",
   "version": "0.1.0",
   "private": true,
-  "description": "The project's look, shared by the website and the MCP server's view: its fonts and the @font-face rules that load them from the website",
+  "description": "The project's look, shared by the website and the MCP server's view: its tokens, fonts, icons, illustrations and shared components",
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./colors.ts": "./src/colors.ts",
+    "./tokens/*": "./src/tokens/*",
+    "./icons/*": "./src/icons/*",
+    "./illustrations/*": "./src/illustrations/*",
     "./strip.ts": "./src/components/strip.ts",
     "./scale.ts": "./src/components/scale.ts",
     "./elements.client.js": "./src/components/elements.client.js"
   },
   "scripts": {
+    "svg": "bun scripts/svg.ts",
     "test": "bun test"
+  },
+  "devDependencies": {
+    "svgo": "^4.1.0"
   }
 }

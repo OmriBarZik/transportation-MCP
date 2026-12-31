@@ -1,5 +1,5 @@
 import TRANSIT_VIEW_HTML from "../../dist/transit-view.html" with { type: "text" };
-import { colorCss, fontFaceCss, loadFonts } from "@transit/brand";
+import { fontFaceCss, loadFonts } from "@transit/brand";
 import type { ReadResourceResult, Resource } from "@modelcontextprotocol/sdk/types.js";
 
 /** MIME type of an MCP Apps view (SEP-1865, `io.modelcontextprotocol/ui`). */
@@ -8,8 +8,6 @@ export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 const TILES = "https://tile.openstreetmap.org";
 /** Where the page keeps its `@font-face` rules: filled in when the website's address is known. */
 const FONTS_MARK = "/* @font-face */";
-/** Where the page keeps the website's colours, light and dark (by the host's theme). */
-const COLORS_MARK = "/* @colors */";
 const fonts = await loadFonts();
 
 /**
@@ -54,7 +52,7 @@ export function transitViewResource(siteOrigin: string | undefined): Resource {
  */
 export function transitViewHtml(siteOrigin: string | undefined): string {
   const faces = siteOrigin === undefined ? "" : fontFaceCss({ origin: siteOrigin, fonts });
-  return PAGE.replace(FONTS_MARK, faces).replace(COLORS_MARK, colorCss({ dark: "attribute" }));
+  return PAGE.replace(FONTS_MARK, faces);
 }
 
 /** `resources/read` for the view. */

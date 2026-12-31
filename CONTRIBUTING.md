@@ -54,13 +54,16 @@ are ours: `packages/lint` is one plugin with all of them. To add one, give it a 
 
 ## The design system
 
-What the website and the MCP views both draw lives in `packages/brand` (colours, fonts, components), and
+What the website and the MCP views both draw lives in `packages/brand` (tokens, fonts, icons, illustrations, components), and
 `packages/storybook` shows it: `bun run storybook`, page "How it works". CI compares a picture of every story, in Hebrew
 and English, light and dark, phone and wide, with the approved ones in `packages/storybook/pictures/`. It does the same
 with the MCP views, drawn from the tool results in `servers/mcp-server/test/fixtures/views`: every board, trip, map and
 full screen, against `servers/mcp-server/test/pictures/`. When a look should change, put the new pictures in the same
 pull request (`bun run pictures --update` on Linux, or the `pictures` download of the failed check): merging it
 approves them. `packages/pictures` takes and compares them, with the Chrome named in its `chrome.json`.
+
+Take a size, a gap or a colour from `packages/brand/src/tokens/tokens.css` when it has one. An SVG goes in `src/icons`
+(24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.
 
 A new server uses `@transit/logger` for logs and `@transit/metrics` for metrics. For metrics:
 

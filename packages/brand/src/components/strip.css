@@ -7,8 +7,8 @@ transit-strip {
   position: relative;
   display: block;
   block-size: 22px;
-  border-start-end-radius: 3px;
-  border-end-end-radius: 3px;
+  border-start-end-radius: var(--corner);
+  border-end-end-radius: var(--corner);
   border-inline-start: 2px dotted var(--ink);
   background: var(--stock);
   color: var(--ink);

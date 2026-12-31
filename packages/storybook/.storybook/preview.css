@@ -1,10 +1,6 @@
 /* What the website and the views both set around the components. */
-:root {
-  --display: Karantina, "Arial Narrow", Arial, sans-serif;
-  --body: "Miriam Libre", Arial, sans-serif;
-}
 .surface {
-  padding: 1rem;
+  padding: var(--space-16);
   background: var(--page);
   color: var(--text);
   color-scheme: light;
@@ -30,7 +26,7 @@
 /* How the stories lay pieces out. The pieces themselves never depend on it. */
 .stack {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-12);
   justify-items: start;
 }
 .stack.wide {
@@ -39,7 +35,7 @@
 .beside {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem;
+  gap: var(--space-12);
   align-items: center;
 }
 .example-stub {
@@ -47,7 +43,7 @@
   place-content: center;
   inline-size: 4rem;
   block-size: 3.25rem;
-  font-size: 1.75rem;
+  font-size: var(--type-number);
 }
 .example-row {
   display: grid;
@@ -55,19 +51,19 @@
   align-items: center;
 }
 .example-row .to {
-  padding-inline: 0.75rem 0.5rem;
+  padding-inline: var(--space-12) var(--space-8);
 }
 .swatch {
   display: grid;
   grid-template-columns: 4rem auto;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-12);
 }
 .swatch i {
   block-size: 2.75rem;
   border: 1px solid var(--rule);
-  border-radius: 3px;
+  border-radius: var(--corner);
 }
 .display {
-  font: 700 3rem/0.95 var(--display);
+  font: 700 var(--type-heading) / 0.95 var(--display);
 }

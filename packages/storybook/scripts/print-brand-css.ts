@@ -1,4 +1,4 @@
-import { COMPONENT_CSS, FONT_FACES, MINUTE_CSS, colorCss, loadFonts } from "@transit/brand";
+import { COMPONENT_CSS, FONT_FACES, MINUTE_CSS, TOKENS_CSS, loadFonts } from "@transit/brand";
 
 /** The brand's fonts, inside the stylesheet: a picture never waits for a font, or misses one. */
 async function fontCss(): Promise<string> {
@@ -9,7 +9,5 @@ async function fontCss(): Promise<string> {
   }).join("\n");
 }
 
-// The very colours, fonts and component styles the website and the views are built with.
-process.stdout.write(
-  [await fontCss(), colorCss({ dark: "attribute" }), COMPONENT_CSS, MINUTE_CSS].join("\n"),
-);
+// The very tokens, fonts and component styles the website and the views are built with.
+process.stdout.write([await fontCss(), TOKENS_CSS, COMPONENT_CSS, MINUTE_CSS].join("\n"));

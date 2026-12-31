@@ -6,13 +6,11 @@
     <title>Israel Transit</title>
     <style>
       /* @font-face */
-      /* @colors */
+      /* @tokens */
       /* @components */
-      /* The website's look: its palette (above, from @transit/brand), ticket stubs and strips, black ink. */
+      /* The website's look (its tokens, above, from @transit/brand): ticket stubs and strips, black ink. */
       :root {
         color-scheme: light;
-        --display: Karantina, "Arial Narrow", Arial, sans-serif;
-        --body: "Miriam Libre", var(--font-sans, Arial), sans-serif;
         --stub: 4rem;
       }
       [data-theme="dark"] {
@@ -25,10 +23,10 @@
       }
       body {
         margin: 0;
-        padding: 1rem;
+        padding: var(--space-16);
         background: var(--page);
         color: var(--text);
-        font: 400 1rem/1.5 var(--body);
+        font: 400 var(--type-body) / 1.5 var(--body);
       }
       h1,
       p,
@@ -48,11 +46,11 @@
         flex-wrap: wrap;
         align-items: baseline;
         justify-content: space-between;
-        gap: 0.25rem 0.75rem;
-        margin-block-end: 0.75rem;
+        gap: var(--space-4) var(--space-12);
+        margin-block-end: var(--space-12);
       }
       h1 {
-        font-size: 1.25rem;
+        font-size: var(--type-title);
         font-weight: 700;
         line-height: 1.25;
         text-wrap: balance;
@@ -65,11 +63,11 @@
       .note,
       .empty {
         color: var(--muted);
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
         line-height: 1.4;
       }
       .note {
-        margin-block-start: 0.75rem;
+        margin-block-start: var(--space-12);
       }
       /* The board: one table, a row for each line (live) or each departure (planned). */
       table {
@@ -78,9 +76,9 @@
         border-spacing: 0;
       }
       th {
-        padding: 0 0.75rem 0.375rem;
+        padding: 0 var(--space-12) var(--space-6);
         color: var(--muted);
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
         font-weight: 400;
         text-align: start;
       }
@@ -100,7 +98,7 @@
       /* A gap between rows, drawn as a clear border so the stub's colour stops at it. */
       tbody + tbody tr:first-child td,
       .plain + .plain td {
-        border-block-start: 0.75rem solid transparent;
+        border-block-start: var(--space-12) solid transparent;
       }
       .stub {
         inline-size: var(--stub);
@@ -111,16 +109,16 @@
         font-variant-numeric: tabular-nums;
       }
       .stub.long {
-        font-size: 1.25rem;
+        font-size: var(--type-title);
       }
       .with-strip .stub {
         border-end-end-radius: 0;
       }
       .to {
-        padding: 0.25rem 0.75rem;
+        padding: var(--space-4) var(--space-12);
       }
       .time {
-        padding-block: 0.25rem;
+        padding-block: var(--space-4);
       }
       .time b {
         font-variant-numeric: tabular-nums;
@@ -141,18 +139,18 @@
         text-decoration-thickness: 3px;
       }
       .scale-cell {
-        padding-block-end: 0.375rem;
+        padding-block-end: var(--space-6);
       }
       /* The hours (or trips) a board shows, with steps to earlier and later ones. */
       .frame {
         display: grid;
         grid-template-columns: max-content minmax(0, 1fr) max-content;
         align-items: center;
-        gap: 0.25rem;
-        margin-block-start: 0.75rem;
-        padding: 0.25rem;
-        border: 2px solid var(--text);
-        border-radius: 3px;
+        gap: var(--space-4);
+        margin-block-start: var(--space-12);
+        padding: var(--space-4);
+        border: var(--edge) solid var(--text);
+        border-radius: var(--corner);
       }
       .frame .shown {
         display: grid;
@@ -166,19 +164,19 @@
       .frame .day,
       .step .caption {
         color: var(--muted);
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
         line-height: 1.3;
       }
       .step {
         grid-column: 1;
         display: flex;
         align-items: center;
-        gap: 0.125rem;
+        gap: var(--space-2);
         justify-self: start;
         min-block-size: 2.75rem;
-        padding: 0.25rem 0.125rem;
+        padding: var(--space-4) var(--space-2);
         border: none;
-        border-radius: 3px;
+        border-radius: var(--corner);
         background: none;
         color: var(--text);
         font: inherit;
@@ -196,7 +194,7 @@
       }
       .step .time {
         font-weight: 700;
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
         font-variant-numeric: tabular-nums;
       }
       .step svg {
@@ -219,12 +217,12 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.5rem 0.75rem;
-        margin-block-start: 0.75rem;
-        padding: 0.5rem 0.75rem;
-        border: 2px solid var(--rule, currentColor);
-        border-radius: 3px;
-        font-size: 0.8125rem;
+        gap: var(--space-8) var(--space-12);
+        margin-block-start: var(--space-12);
+        padding: var(--space-8) var(--space-12);
+        border: var(--edge) solid var(--rule, currentColor);
+        border-radius: var(--corner);
+        font-size: var(--type-small);
         line-height: 1.45;
       }
       .status p {
@@ -244,11 +242,11 @@
       /* A board with nothing in its hours: why, and what to do. */
       .nothing {
         display: grid;
-        gap: 0.5rem;
-        margin-block-start: 0.75rem;
-        padding: 0.75rem;
-        border: 2px dashed var(--rule, currentColor);
-        border-radius: 3px;
+        gap: var(--space-8);
+        margin-block-start: var(--space-12);
+        padding: var(--space-12);
+        border: var(--edge) dashed var(--rule, currentColor);
+        border-radius: var(--corner);
       }
       .nothing .why {
         font-weight: 700;
@@ -256,22 +254,22 @@
       .nothing .actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        gap: var(--space-8);
       }
       .nothing .more {
         margin: 0;
       }
       .later-title {
-        margin-block-start: 1rem;
-        font-size: 0.8125rem;
+        margin-block-start: var(--space-16);
+        font-size: var(--type-small);
         color: var(--muted);
       }
       .more {
-        margin-block-start: 0.75rem;
+        margin-block-start: var(--space-12);
       }
       /* Line chips: one row that scrolls, as on the website. */
       .chips {
-        margin-block-end: 0.375rem;
+        margin-block-end: var(--space-6);
         overscroll-behavior-x: contain;
       }
       [aria-busy="true"] button {
@@ -329,7 +327,7 @@
       }
       .tap .time {
         position: relative;
-        padding-inline-end: 1.5rem;
+        padding-inline-end: var(--space-24);
       }
       .side {
         inline-size: 1.25rem;
@@ -346,17 +344,17 @@
         transform: scaleX(-1);
       }
       table:has(.tap) th:last-child {
-        padding-inline-end: 1.5rem;
+        padding-inline-end: var(--space-24);
       }
       .link {
         display: inline-flex;
         align-items: center;
-        gap: 0.25rem;
+        gap: var(--space-4);
         min-block-size: 2.75rem;
         font-weight: 700;
       }
       .link.under {
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
         text-decoration: underline;
         text-underline-offset: 0.3em;
       }
@@ -373,8 +371,8 @@
       .trip-head {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
-        margin-block: 0.25rem 0.75rem;
+        gap: var(--space-12);
+        margin-block: var(--space-4) var(--space-12);
       }
       .trip-head .stub {
         display: grid;
@@ -389,28 +387,28 @@
       .run .was,
       .mine .your {
         color: var(--muted);
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
         line-height: 1.4;
       }
       .mine {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: end;
-        gap: 0.75rem;
-        padding: 0.625rem 0.75rem;
-        border: 2px solid var(--text);
-        border-radius: 3px;
+        gap: var(--space-12);
+        padding: 0.625rem var(--space-12);
+        border: var(--edge) solid var(--text);
+        border-radius: var(--corner);
       }
       .mine strong {
         line-height: 1.3;
       }
       .mine .when {
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
         text-align: end;
         white-space: nowrap;
       }
       .mine .when b {
-        font-size: 1.75rem;
+        font-size: var(--type-number);
         line-height: 1;
         font-variant-numeric: tabular-nums;
       }
@@ -421,22 +419,22 @@
       .at {
         display: inline-flex;
         align-items: baseline;
-        gap: 0.375rem;
+        gap: var(--space-6);
         font-variant-numeric: tabular-nums;
         font-weight: 700;
         white-space: nowrap;
       }
       .at s {
         color: var(--muted);
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
         font-weight: 400;
         text-decoration-thickness: 2px;
       }
       .actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-block-start: 0.75rem;
+        gap: var(--space-8);
+        margin-block-start: var(--space-12);
       }
       .actions .more {
         margin: 0;
@@ -444,12 +442,12 @@
       /* A hole is a stop the vehicle was at; a printed mark is one still ahead, or known only from the timetable. */
       .run {
         list-style: none;
-        margin-block-start: 0.75rem;
+        margin-block-start: var(--space-12);
       }
       .run li {
         display: grid;
         grid-template-columns: 28px minmax(0, 1fr) auto;
-        column-gap: 0.75rem;
+        column-gap: var(--space-12);
         min-block-size: 2.75rem;
       }
       .run li > * {
@@ -463,12 +461,12 @@
         color: var(--ink);
       }
       .run li:first-child .bar {
-        border-start-start-radius: 3px;
-        border-start-end-radius: 3px;
+        border-start-start-radius: var(--corner);
+        border-start-end-radius: var(--corner);
       }
       .run li:last-child .bar {
-        border-end-start-radius: 3px;
-        border-end-end-radius: 3px;
+        border-end-start-radius: var(--corner);
+        border-end-end-radius: var(--corner);
       }
       .run .bar .hole {
         margin: 0;
@@ -492,7 +490,7 @@
         place-items: center;
         inline-size: 28px;
         block-size: 28px;
-        border-radius: 3px;
+        border-radius: var(--corner);
         background: #000;
         color: #fff;
       }
@@ -504,7 +502,7 @@
         display: block;
         inline-size: 100%;
         min-block-size: 2.75rem;
-        padding-block: 0.25rem;
+        padding-block: var(--space-4);
         line-height: 1.3;
       }
       .run small {
@@ -514,16 +512,16 @@
         color: var(--muted);
       }
       .run .yours {
-        border-radius: 3px;
+        border-radius: var(--corner);
         outline: 2px solid var(--text);
         outline-offset: -1px;
-        padding-inline-end: 0.5rem;
+        padding-inline-end: var(--space-8);
       }
       .run .yours .name {
         font-weight: 700;
       }
       .run .here {
-        padding-block: 0.375rem;
+        padding-block: var(--space-6);
         line-height: 1.3;
       }
       .run .here .aging {
@@ -544,13 +542,13 @@
         grid-column: 2 / -1;
         align-items: center;
         justify-content: space-between;
-        gap: 0.5rem;
+        gap: var(--space-8);
         inline-size: 100%;
         min-block-size: 2.75rem;
-        padding: 0.25rem 0;
+        padding: var(--space-4) 0;
         border: none;
         background: none;
-        font: 700 1rem/1.3 var(--body);
+        font: 700 var(--type-body) / 1.3 var(--body);
         text-align: start;
         cursor: pointer;
       }
@@ -562,14 +560,14 @@
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
-        gap: 0.75rem;
-        padding: 0.625rem 0.75rem;
-        border-block-start: 2px solid var(--text);
+        gap: var(--space-12);
+        padding: 0.625rem var(--space-12);
+        border-block-start: var(--edge) solid var(--text);
         line-height: 1.35;
       }
       .picked-card small {
         display: block;
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
       }
       .picked-card .more {
         margin: 0;
@@ -579,7 +577,7 @@
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: start;
-        gap: 0.75rem;
+        gap: var(--space-12);
       }
       .full {
         display: grid;
@@ -587,8 +585,8 @@
         inline-size: 2.75rem;
         block-size: 2.75rem;
         padding: 0;
-        border: 2px solid var(--text);
-        border-radius: 3px;
+        border: var(--edge) solid var(--text);
+        border-radius: var(--corner);
         background: none;
         color: var(--text);
         cursor: pointer;
@@ -616,7 +614,7 @@
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.5rem 1.25rem;
+        gap: var(--space-8) var(--space-20);
         margin-block-end: calc(var(--unit) * 0.6);
       }
       .sign h1 {
@@ -625,9 +623,9 @@
       }
       .sign-head small {
         display: block;
-        margin-block-start: 0.25rem;
+        margin-block-start: var(--space-4);
         color: var(--muted);
-        font-size: max(0.8125rem, 0.5em);
+        font-size: max(var(--type-small), 0.5em);
         font-weight: 400;
       }
       .sign .clock {
@@ -664,7 +662,7 @@
         display: grid;
         place-items: center;
         block-size: calc(var(--unit) * 1.7);
-        border-radius: 3px;
+        border-radius: var(--corner);
         background: var(--stock);
         color: var(--ink);
         font-size: calc(var(--unit) * 0.95);
@@ -681,11 +679,11 @@
         white-space: nowrap;
       }
       .sign .soon small {
-        font-size: max(0.8125rem, 0.4em);
+        font-size: max(var(--type-small), 0.4em);
       }
       .sign .soon .by {
         display: block;
-        margin-block-start: 0.25rem;
+        margin-block-start: var(--space-4);
         color: var(--muted);
         font-weight: 400;
       }
@@ -701,13 +699,13 @@
       /* While a page loads: the shape of what is coming, without motion. */
       .coming {
         display: grid;
-        gap: 0.75rem;
-        margin-block-start: 0.75rem;
+        gap: var(--space-12);
+        margin-block-start: var(--space-12);
       }
       .coming i {
         inline-size: 48%;
         block-size: 1.25rem;
-        border-radius: 3px;
+        border-radius: var(--corner);
         background: var(--rule);
         opacity: 0.6;
       }
@@ -715,9 +713,9 @@
         inline-size: 70%;
       }
       .map {
-        margin-block-start: 1rem;
-        border: 2px solid var(--text);
-        border-radius: 3px;
+        margin-block-start: var(--space-16);
+        border: var(--edge) solid var(--text);
+        border-radius: var(--corner);
         overflow: hidden;
       }
       .map > svg {
@@ -733,11 +731,11 @@
         flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
-        gap: 0 1rem;
-        padding: 0 0.75rem;
-        border-block-start: 2px solid var(--text);
+        gap: 0 var(--space-16);
+        padding: 0 var(--space-12);
+        border-block-start: var(--edge) solid var(--text);
         color: var(--muted);
-        font-size: 0.8125rem;
+        font-size: var(--type-small);
       }
       .map .bar a {
         display: inline-grid;
@@ -747,7 +745,7 @@
       }
       @media (max-width: 30rem) {
         body {
-          padding: 0.75rem;
+          padding: var(--space-12);
         }
         :root {
           --stub: 3.25rem;
@@ -759,7 +757,7 @@
           font-size: 1.0625rem;
         }
         .to {
-          padding-inline: 0.625rem 0.5rem;
+          padding-inline: 0.625rem var(--space-8);
         }
         .time b {
           font-size: 1.5rem;
@@ -787,6 +785,7 @@
   <body>
     <main id="app"><p class="empty">…</p></main>
     <p id="status" class="sr" role="status"></p>
+    <template id="icons"><!-- @icons --></template>
     <script type="module">
       import "@transit/brand/elements.client.js";
       const app = document.getElementById("app");
@@ -822,11 +821,6 @@
       let stopFailed = false;
       /** Whether the host lets the view call the server's tools (MCP Apps serverTools, or the Apps SDK). */
       let canCallTools = false;
-      /** The vehicles' shapes, on a 24 by 24 grid: seen from the front, with their windows cut out. */
-      const BUS_SHAPE =
-        "M5 3h14a2 2 0 0 1 2 2v12a1 1 0 0 1-1 1h-1v2h-3v-2H8v2H5v-2H4a1 1 0 0 1-1-1V5a2 2 0 0 1 2-2zm0 3v6h14V6zm1 8v2h3v-2zm9 0v2h3v-2z";
-      const TRAIN_SHAPE =
-        "M11 1h2v2h4a2 2 0 0 1 2 2v11a3 3 0 0 1-2 2.8L19 22h-2.6l-1.6-3H9.2l-1.6 3H5l2-3.2A3 3 0 0 1 5 16V5a2 2 0 0 1 2-2h4zM7 6v5h10V6zm1 7.5v2h2.5v-2zm5.5 0v2H16v-2z";
       /** What the host offers the view (MCP Apps), from its answer to ui/initialize. */
       let hostCapabilities = {};
       /** How the host shows the view, and the ways it can (MCP Apps display modes, or the Apps SDK's). */
@@ -1532,7 +1526,7 @@
         const name = row.querySelector(".to strong");
         button.append(...name.childNodes, sr(`. ${words.followTrip}`));
         name.append(button);
-        const side = arrow(false);
+        const side = icon("forward");
         side.classList.add("side");
         row.querySelector(".time").append(side);
         row.addEventListener("click", () => {
@@ -1553,17 +1547,9 @@
       }
 
       /** A button that is only a picture, with its name for screen readers and on hover. */
-      function iconButton({ path, label, onClick }) {
+      function iconButton({ name, label, onClick }) {
         const button = plainButton({ className: "full", onClick });
-        const svg = shape("svg", {
-          viewBox: "0 0 24 24",
-          "aria-hidden": "true",
-          fill: "none",
-          stroke: "currentColor",
-          "stroke-width": 2.5,
-        });
-        svg.append(shape("path", { d: path }));
-        button.append(svg);
+        button.append(icon(name));
         button.setAttribute("aria-label", label);
         button.title = label;
         return button;
@@ -1604,7 +1590,7 @@
         node.append(
           boardHeader(data),
           iconButton({
-            path: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+            name: "enlarge",
             label: words.fullScreen,
             onClick: () => void requestMode("fullscreen"),
           }),
@@ -1665,7 +1651,7 @@
             : (data.estimated ? words.status.estimated : words.status.live)[0];
         title.append(el("small", "", `${lead.replace(/\.$/, "")}. ${words.keepsUp}`));
         const leave = iconButton({
-          path: "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",
+          name: "shrink",
           label: words.leaveFull,
           onClick: () => void requestMode("inline"),
         });
@@ -1783,18 +1769,12 @@
         };
       }
 
-      /** An arrow drawn in the reading direction, for a step. */
-      function arrow(back) {
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        svg.setAttribute("aria-hidden", "true");
-        svg.setAttribute("fill", "none");
-        svg.setAttribute("stroke", "currentColor");
-        svg.setAttribute("stroke-width", "2.5");
-        const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-        line.setAttribute("points", back ? "15 6 9 12 15 18" : "9 6 15 12 9 18");
-        svg.append(line);
-        return svg;
+      /** A copy of an icon from packages/brand/src/icons, which the build puts in the page once. */
+      function icon(name) {
+        return document
+          .getElementById("icons")
+          .content.querySelector(`[data-icon="${name}"]`)
+          .cloneNode(true);
       }
 
       /** A step to the hours (or trips) before or after: what it would show, and the planned board it asks for. */
@@ -1813,7 +1793,7 @@
             " ",
             el("span", "time", hours),
           );
-          return back ? [arrow(true), text] : [text, arrow(false)];
+          return back ? [icon("back"), text] : [text, icon("forward")];
         };
         const button = controlButton({
           label,
@@ -2105,14 +2085,7 @@
       /** A small filled picture of a vehicle: a bus, or a train. */
       function wagon(mode) {
         const node = el("span", "wagon");
-        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        svg.setAttribute("aria-hidden", "true");
-        svg.setAttribute("fill", "currentColor");
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        path.setAttribute("d", stock(mode) === "bus" ? BUS_SHAPE : TRAIN_SHAPE);
-        svg.append(path);
-        node.append(svg);
+        node.append(icon(stock(mode) === "bus" ? "bus" : "train"));
         return node;
       }
 
@@ -2127,7 +2100,7 @@
         const under = pages.at(-2)?.kind ?? (isLine(resultData(beneath)) ? "line" : "board");
         const label = { trip: words.back, line: words.backToMap, board: words.backToBoard }[under];
         const button = plainButton({ className: "link back", onClick: goBack });
-        const side = arrow(true);
+        const side = icon("back");
         side.classList.add("side");
         button.append(side, label);
         return button;
@@ -2721,7 +2694,7 @@
         text.prepend(sr(`${words.modes[line.mode] ?? words.modes.bus}: `));
         row.append(text);
         if (canOpen(vehicle)) {
-          const side = arrow(false);
+          const side = icon("forward");
           side.classList.add("side");
           row.append(side);
         }
@@ -3351,7 +3324,9 @@
               "stroke-width": picked ? 3 : 2,
             }),
             shape("path", {
-              d: stock(data.line.mode) === "bus" ? BUS_SHAPE : TRAIN_SHAPE,
+              d: icon(
+                stock(data.line.mode) === "bus" ? "bus" : "train",
+              ).firstElementChild.getAttribute("d"),
               fill: "#fff",
               transform: `translate(${x - 9} ${y - 9}) scale(0.75)`,
             }),
