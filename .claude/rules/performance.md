@@ -11,11 +11,11 @@ it takes up to about 60 ns in Bun 1.5, against 1 to 8 ns for a function outside 
 what it captures stays in memory for as long as the function does.
 
 Neither matters for most functions, so this is not a ban. It matters in the two places below. Rules marked _(lint)_
-are enforced by `lint/closures.ts` (loaded by `bunfig.toml`); the rest is checked in review.
+are enforced by our own rules in `packages/lint`; the rest is checked in review.
 
 1. **No capturing function per row.** In code that runs for every row of the feed, of the timetable or of Stride's
    positions, don't write a function inside the loop, or inside a `map` or `filter` over the rows. Use a plain loop,
-   or a function outside that takes what it needs as props. _(lint: `closures/no-closure-per-row`, in
+   or a function outside that takes what it needs as props. _(lint: `transit/no-closure-per-row`, in
    `servers/mcp-server/src/sources/` and `util/csv.ts`)_
 
    ```ts
@@ -33,7 +33,7 @@ are enforced by `lint/closures.ts` (loaded by `bunfig.toml`); the rest is checke
 2. **A function that is kept holds only small values.** A function is kept when it outlives the call that made it: a
    timer, a listener, a function that is returned, or one stored in a field or a list. All functions made in one
    scope share it, so a kept function also holds what only its neighbours use. Make it in a function of its own, and
-   pass that the values it needs. _(lint: `closures/no-hidden-capture`, for what only a neighbour uses)_
+   pass that the values it needs. _(lint: `transit/no-hidden-capture`, for what only a neighbour uses)_
 
    ```ts
    // Bad: the timer never uses `rows`, but `total` does, so all of them stay in memory.
@@ -65,4 +65,4 @@ as long as the process and holds only what the process needs anyway, a tool's or
 about 0.3 µs), a cache's `loader`, and callbacks over short lists. There, write whatever reads best.
 
 To keep a function that the linter refuses, say why:
-`// eslint-disable-next-line closures/no-closure-per-row -- two uploads, once a day`.
+`// eslint-disable-next-line transit/no-closure-per-row -- two uploads, once a day`.

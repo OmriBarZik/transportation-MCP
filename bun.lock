@@ -5,6 +5,7 @@
     "": {
       "name": "transportation-mcp",
       "devDependencies": {
+        "@transit/lint": "workspace:*",
         "@types/bun": "^1.5.0",
       },
     },
@@ -19,6 +20,10 @@
         "@transit/logger": "workspace:*",
         "@transit/metrics": "workspace:*",
       },
+    },
+    "packages/lint": {
+      "name": "@transit/lint",
+      "version": "0.1.0",
     },
     "packages/logger": {
       "name": "@transit/logger",
@@ -90,6 +95,7 @@
       },
     },
   },
+  "trustedDependencies": [],
   "packages": {
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@1.25.0", "", { "dependencies": { "@opentelemetry/api": "^1.4.1", "json-schema-to-ts": "^3.1.1", "standardwebhooks": ">=1.0.0 <1.4.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-+PBRxK7amKUKyBpP32pyTOZlStogmvBf36RBeBK5osjWmpCupq9Z6FrdN+UiIR6+KdwbCR6196UWH9YOJAiuQQ=="],
 
@@ -322,6 +328,8 @@
     "@transit/brand": ["@transit/brand@workspace:packages/brand"],
 
     "@transit/internal": ["@transit/internal@workspace:packages/internal"],
+
+    "@transit/lint": ["@transit/lint@workspace:packages/lint"],
 
     "@transit/logger": ["@transit/logger@workspace:packages/logger"],
 

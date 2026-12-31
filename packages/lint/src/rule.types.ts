@@ -1,4 +1,4 @@
-/** A node of the syntax tree, with the fields the closure rules read (of ESTree's, as ESLint gives them). */
+/** A node of the syntax tree, with the fields our rules read (of ESTree's, as ESLint gives them). */
 export type LintNode = {
   type: string;
   parent?: LintNode;
@@ -60,16 +60,4 @@ export type LintVisitor = Record<string, (node: LintNode) => void>;
 export type LintRule = {
   meta: { type: "suggestion"; schema: []; messages: Record<string, string> };
   create: (context: LintContext) => LintVisitor;
-};
-
-export type CapturedByProps = { fn: LintNode; scopes: ScopeManager };
-
-export type UsedByProps = { fns: LintNode[]; scopes: ScopeManager };
-
-export type FunctionOfProps = { node: LintNode | undefined; scopes: ScopeManager };
-
-export type HiddenCapturesProps = {
-  fns: LintNode[];
-  captured: ReadonlySet<LintVariable>;
-  scopes: ScopeManager;
 };

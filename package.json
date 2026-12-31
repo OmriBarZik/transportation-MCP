@@ -25,6 +25,7 @@
     "evals": "bun --filter israel-transit-mcp evals"
   },
   "devDependencies": {
+    "@transit/lint": "workspace:*",
     "@types/bun": "^1.5.0"
   },
   "engines": {

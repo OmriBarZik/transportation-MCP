@@ -11,7 +11,7 @@ linker = "isolated"
 # `bun lint`: the rules that keep the code style in .claude/rules/code-style.md.
 [lint]
 typeAware = true
-plugins = ["typescript", "unicorn", "oxc", "import", "node", "promise", "./lint/closures.ts"]
+plugins = ["typescript", "unicorn", "oxc", "import", "node", "promise", "@transit/lint"]
 ignorePatterns = ["node_modules", ".cache", "dist"]
 
 [lint.categories]
@@ -45,8 +45,8 @@ suspicious = "warn"
   { selector = 'TSTypeAliasDeclaration[id.name=/Props$/]', message = "Move this type to the `*.types.ts` file next to the code (rule 18 in .claude/rules/code-style.md)." },
 ]
 "typescript/no-floating-promises" = "error"
-# Functions that capture variables (.claude/rules/performance.md): ours, in lint/closures.ts.
-"closures/no-hidden-capture" = "error"
+# Functions that capture variables (.claude/rules/performance.md): one of our own rules, from packages/lint.
+"transit/no-hidden-capture" = "error"
 "no-restricted-imports" = [
   "error",
   { paths = [
@@ -133,12 +133,12 @@ files = ["servers/mcp-server/src/**/*.ts"]
 # (rule 1 in .claude/rules/performance.md).
 [[lint.overrides]]
 files = ["servers/mcp-server/src/sources/**/*.ts", "servers/mcp-server/src/util/csv.ts"]
-rules = { "closures/no-closure-per-row" = "error" }
+rules = { "transit/no-closure-per-row" = "error" }
 
 # What a test keeps is gone when the test ends.
 [[lint.overrides]]
 files = ["**/test/**"]
-rules = { "closures/no-hidden-capture" = "off" }
+rules = { "transit/no-hidden-capture" = "off" }
 
 # The storybook's preview loads its stylesheets by importing them.
 [[lint.overrides]]

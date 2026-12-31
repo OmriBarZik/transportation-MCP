@@ -43,8 +43,9 @@ humans follow the same files:
 - [`.claude/rules/configuration.md`](.claude/rules/configuration.md) – where variables live: on the production
   server, every one comes from Bitwarden.
 
-Rules that a linter can check are enforced by `bunfig.toml` (`[lint]`) and fail CI. The ones no built-in lint rule
-covers are ours, in `lint/`.
+Rules that a linter can check are enforced by `bunfig.toml` (`[lint]`) and fail CI. The ones no built-in rule covers
+are ours: `packages/lint` is one plugin with all of them. To add one, give it a file there and a line in
+`src/index.ts`, and turn it on in `bunfig.toml` as `transit/<rule>`.
 
 ## Layout
 

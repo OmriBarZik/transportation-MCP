@@ -11,6 +11,7 @@ WORKDIR /repo
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/brand/package.json packages/brand/
 COPY packages/internal/package.json packages/internal/
+COPY packages/lint/package.json packages/lint/
 COPY packages/logger/package.json packages/logger/
 COPY packages/metrics/package.json packages/metrics/
 COPY packages/storybook/package.json packages/storybook/

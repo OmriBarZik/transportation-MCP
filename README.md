@@ -96,6 +96,8 @@ libraries (`packages/`):
   backup bucket) is counted in `upstream_calls_total`, by service, endpoint template (`/stops/:code`, never a
   URL with ids), outcome (`ok`, `http_error`, `timeout`, `network_error`) and status, with the time to the answer
   in `upstream_duration_seconds_total`. A service that refuses us (403, 429) rests 5 minutes, doubling up to an hour or as long as its `Retry-After` asks; one that fails 3 times in a row (5xx, timeout, no answer) rests 1 minute, doubling up to 15. Calls held back while it rests are counted as `outcome="resting"`, and each rest logs one warning. Off until its three `GRAFANA_*` variables are set.
+- **`packages/lint`** (`@transit/lint`) – the project's own lint rules, as one plugin that `bun lint` loads. Not part
+  of any server.
 
 ### Runtime and security model
 

@@ -1,69 +1,20 @@
+import { capturedBy, isFunction, isTopLevel, nameList } from "./closures.ts";
 import type {
-  CapturedByProps,
   FunctionOfProps,
   HiddenCapturesProps,
+  UsedByProps,
+} from "./no-hidden-capture.types.ts";
+import type {
   LintContext,
   LintNode,
   LintRule,
   LintScope,
   LintVariable,
   LintVisitor,
-  UsedByProps,
-} from "./closures.types.ts";
-
-const LOOPS = new Set([
-  "ForStatement",
-  "ForInStatement",
-  "ForOfStatement",
-  "WhileStatement",
-  "DoWhileStatement",
-]);
-
-/** Array methods that call the function they are given once per item. */
-const PER_ITEM_METHODS = new Set([
-  "every",
-  "filter",
-  "find",
-  "findIndex",
-  "findLast",
-  "findLastIndex",
-  "flatMap",
-  "forEach",
-  "map",
-  "reduce",
-  "reduceRight",
-  "some",
-  "sort",
-  "toSorted",
-]);
+} from "./rule.types.ts";
 
 /** Methods that keep the function they are given: listeners, and the collections' own. */
 const KEEPING_METHODS = new Set(["add", "on", "once", "push", "set", "unshift"]);
-
-/** True for a function that runs (and not a type, or a declaration without a body). */
-function isFunction(node: LintNode): boolean {
-  return (
-    node.type === "FunctionDeclaration" ||
-    node.type === "FunctionExpression" ||
-    node.type === "ArrowFunctionExpression"
-  );
-}
-
-/** True for a variable that lives as long as the file: module level, an import or a global. */
-function isTopLevel(scope: LintScope): boolean {
-  return scope.type === "module" || scope.type === "global";
-}
-
-/** The variables of the functions around it that a function reads or writes itself. */
-function capturedBy({ fn, scopes }: CapturedByProps): Set<LintVariable> {
-  const captured = new Set<LintVariable>();
-  for (const { resolved, isValueReference } of scopes.acquire(fn)?.through ?? []) {
-    if (resolved && isValueReference !== false && !isTopLevel(resolved.scope)) {
-      captured.add(resolved);
-    }
-  }
-  return captured;
-}
 
 /** The function a variable was declared as, if it was. */
 function declaredFunction(variable: LintVariable): LintNode | undefined {
@@ -163,59 +114,8 @@ function hiddenCaptures({ fns, captured, scopes }: HiddenCapturesProps): LintVar
   return [...captured].filter((variable) => around.has(variable.scope) && !used.has(variable));
 }
 
-/** True for a function made again for every item: in a loop, or in a function an array calls per item. */
-function isPerRow(fn: LintNode): boolean {
-  let child = fn;
-  for (let node = fn.parent; node; node = node.parent) {
-    if (
-      LOOPS.has(node.type) &&
-      (child === node.body || child === node.test || child === node.update)
-    ) {
-      return true;
-    }
-    if (isFunction(node)) {
-      const call = node.parent;
-      return (
-        call?.type === "CallExpression" &&
-        call.callee !== node &&
-        PER_ITEM_METHODS.has(call.callee?.property?.name ?? "")
-      );
-    }
-    child = node;
-  }
-  return false;
-}
-
-/** Names for a message: `first`, `second`. */
-function nameList(variables: Iterable<LintVariable>): string {
-  return [...variables].map((variable) => `\`${variable.name}\``).join(", ");
-}
-
-/** Refuses a function that captures variables and is made again for every row. */
-const noClosurePerRow: LintRule = {
-  meta: {
-    type: "suggestion",
-    schema: [],
-    messages: {
-      perRow:
-        "This function is made again for every row, to capture {{names}}. Use a plain loop, or a function outside that takes them as props (rule 1 in .claude/rules/performance.md).",
-    },
-  },
-  create(context: LintContext): LintVisitor {
-    const scopes = context.sourceCode.scopeManager;
-    return {
-      ":function": (fn) => {
-        const captured = capturedBy({ fn, scopes });
-        if (captured.size > 0 && isPerRow(fn)) {
-          context.report({ node: fn, messageId: "perRow", data: { names: nameList(captured) } });
-        }
-      },
-    };
-  },
-};
-
 /** Refuses a function that is kept and holds a variable only another function uses. */
-const noHiddenCapture: LintRule = {
+export const noHiddenCapture: LintRule = {
   meta: {
     type: "suggestion",
     schema: [],
@@ -254,10 +154,4 @@ const noHiddenCapture: LintRule = {
       },
     };
   },
-};
-
-/** The lint plugin for the closure rules in .claude/rules/performance.md, loaded by bunfig.toml. */
-export default {
-  meta: { name: "closures" },
-  rules: { "no-closure-per-row": noClosurePerRow, "no-hidden-capture": noHiddenCapture },
 };
