@@ -1,0 +1,83 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./YourStop.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# YourStop
+
+The rider's own stop on a trip, over all of its stops: how long until the vehicle is there.
+
+## When to use it
+
+- **Use it** when the trip was opened from a stop. Then this is the answer, and the rest is detail.
+- **Count minutes** only for a trip of the coming hour. For a later one, the time alone says more.
+- **Say so when it has passed,** and when. A rider who missed it looks for exactly that.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Coming, now, later and passed
+
+Minutes for the coming hour, a word when it is there, a time alone for a later trip, and words when it was there.
+
+<Canvas of={Stories.EveryState} />
+
+## How to use it
+
+```astro
+---
+import YourStop from "@transit/brand/organisms/YourStop.astro";
+---
+
+<YourStop name="Dizengoff Center" minutes={7} time={{ clock: "17:12", planned: "17:09", age: "live" }} words={words} />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    name: "Dizengoff Center",
+    when: {
+      $class: "live",
+      minutes: 7,
+      time: { $class: "live", moved: { planned: "17:09" }, clock: "17:12" },
+    },
+  },
+});
+```
+
+| Part                   | What goes in it                                                                    |
+| ---------------------- | ---------------------------------------------------------------------------------- |
+| `data-part="yourStop"` | The whole piece, for the screen that holds it                                      |
+| `data-part="name"`     | The stop                                                                           |
+| `data-part="when"`     | All that is said of the time. Give it a text of its own for a stop that was passed |
+| `data-part="minutes"`  | How long until the vehicle is there, or a word such as "Now"                       |
+| `data-part="unit"`     | "min" after the number. Take it out after a word                                   |
+
+| Word                    | What it says               |
+| ----------------------- | -------------------------- |
+| `data-word="yourStop"`  | "Your stop", over the name |
+| `data-word="inMinutes"` | The unit of the minutes    |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It comes before the stops, so a screen reader says the answer first.
+- The same stop is marked in the [TripLine](?path=/docs/organisms-tripline--how-to-use) too, in words and with a frame.
+
+## Made of, and used in
+
+- **Made of:** [StopTime](?path=/docs/molecules-stoptime--how-to-use).
+- **Used in:** a trip, in the views.

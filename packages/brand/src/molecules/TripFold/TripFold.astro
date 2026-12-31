@@ -1,0 +1,13 @@
+---
+/** Stops folded into one row, for a line too long to read. Pressing it brings them back. */
+import type { HTMLAttributes } from "astro/types";
+import TextButton from "../../atoms/TextButton/TextButton.astro";
+import type { TripFoldProps } from "./trip-fold.types.ts";
+import "./trip-fold.css";
+
+type Props = TripFoldProps & Omit<HTMLAttributes<"li">, keyof TripFoldProps>;
+
+const { text, "data-part": part = "folds", class: className, ...rest } = Astro.props;
+---
+
+<li class={className} data-part={part} {...rest}><span class="bar"><i class="folded" /></span><TextButton small data-part="unfold">{text}</TextButton></li>

@@ -1,0 +1,86 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./LineMap.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# LineMap
+
+A line on a map: a frame for the drawing, what was pressed on it, and where the map comes from.
+
+## When to use it
+
+- **Use it** only when someone asked for the map. For "when does it come", a board is the answer.
+- **Put a [TripLine](?path=/docs/organisms-tripline--how-to-use) under it** with the same stops and vehicles. The map alone leaves out whoever can't see it.
+- **Keep the credit.** OpenStreetMap asks for it, on every map.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Before a press, and after one
+
+The hint gives way to what was picked.
+
+<Canvas of={Stories.Pressed} />
+
+## How to use it
+
+```astro
+---
+import LineMap from "@transit/brand/organisms/LineMap.astro";
+---
+
+<LineMap label="Map of the line, with 5 stops." viewBox="0 0 390 200" words={words}>
+  <!-- the drawing -->
+</LineMap>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+const map = fill({
+  node,
+  data: {
+    drawing: { $: { viewBox: "0 0 390 200", "aria-label": "Map of the line, with 5 stops." } },
+    picked: null,
+    place: { $: { href: samePlace } },
+  },
+});
+drawStops(map.querySelector("svg"));
+```
+
+| Part                  | What goes in it                                                       |
+| --------------------- | --------------------------------------------------------------------- |
+| `data-part="map"`     | The whole piece, for the screen that holds it                         |
+| `data-part="drawing"` | The `svg`, for a script to draw in                                    |
+| `data-part="hint"`    | What can be pressed. Take it out once something is                    |
+| `data-part="credit"`  | Who made the map. Take it out only when no map loaded behind the line |
+| `data-part="place"`   | The link to the same place on OpenStreetMap                           |
+
+| Word                  | What it says |
+| --------------------- | ------------ |
+| `data-word="tapMap"`  | The hint     |
+| `data-word="openMap"` | The link     |
+
+The drawing depends on the data and on the width of the chat, so a script draws it each time.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The drawing is one picture to a screen reader, and its name says that the list under it has the same.
+- It is drawn from left to right in Hebrew too, because east is on the right everywhere.
+- Nothing on it is a button. The list under it has a real one for each stop and vehicle.
+
+## Made of, and used in
+
+- **Made of:** [PickedCard](?path=/docs/molecules-pickedcard--how-to-use).
+- **Used in:** the map of a line, in the views.

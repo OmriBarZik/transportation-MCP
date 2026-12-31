@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./StopTime.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# StopTime
+
+When a trip is at one stop. When the time has moved, the planned one stands before it, crossed out.
+
+## When to use it
+
+- **Use it** for each stop of a trip.
+- **Cross out the planned time** only when it moved by more than two minutes, or by one for a train. Less than that is noise.
+- **Instead,** for how long until a vehicle comes, use an [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use). It counts minutes in large numbers.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### By the timetable, live, and moved
+
+Black is the timetable alone. A colour says how old the live data is.
+
+<Canvas of={Stories.Times} />
+
+## How to use it
+
+```astro
+---
+import StopTime from "@transit/brand/molecules/StopTime.astro";
+---
+
+<StopTime clock="17:12" planned="17:09" age="aging" words={words} />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({ node, data: { $class: "aging", moved: { planned: "17:09" }, clock: "17:12" } });
+```
+
+| Part                  | What goes in it                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| `data-part="time"`    | The whole piece, for the stop that holds it                                        |
+| `data-part="moved"`   | The planned time with the words around it. Take it out when the time has not moved |
+| `data-part="planned"` | The planned time                                                                   |
+| `data-part="clock"`   | When the vehicle is there                                                          |
+
+| Word                       | What it says                                  |
+| -------------------------- | --------------------------------------------- |
+| `data-word="scheduledFor"` | "Scheduled for", read before the planned time |
+| `data-word="expectedAt"`   | "Expected at", read before the new one        |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Two times beside each other say nothing to a screen reader, so words between them say which is which.
+- The colour repeats what the page says above the stops, so nobody has to see it.
+
+## Made of, and used in
+
+- **Made of:** nothing smaller. It is text.
+- **Used in:** [TripStop](?path=/docs/organisms-tripstop--how-to-use) and [YourStop](?path=/docs/organisms-yourstop--how-to-use).

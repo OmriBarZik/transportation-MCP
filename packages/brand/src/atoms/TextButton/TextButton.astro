@@ -1,0 +1,15 @@
+---
+/**
+ * A button that looks like the words around it: a way back, or one more thing to see. Still 44 pixels high.
+ * @slot default - What it does, with an icon beside it if one helps
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { TextButtonProps } from "./text-button.types.ts";
+import "./text-button.css";
+
+type Props = TextButtonProps & Omit<HTMLAttributes<"button">, keyof TextButtonProps | "type">;
+
+const { small = false, class: className, ...rest } = Astro.props;
+---
+
+<button type="button" class:list={["text-button", { small }, className]} {...rest}><slot /></button>

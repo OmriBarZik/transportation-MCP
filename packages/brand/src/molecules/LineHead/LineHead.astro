@@ -1,0 +1,15 @@
+---
+/** What a trip or a map is about: the line's number on its stub, where it goes, and small words under that. */
+import type { HTMLAttributes } from "astro/types";
+import Heading from "../../atoms/Heading/Heading.astro";
+import Note from "../../atoms/Note/Note.astro";
+import Stub from "../../atoms/Stub/Stub.astro";
+import type { LineHeadProps } from "./line-head.types.ts";
+import "./line-head.css";
+
+type Props = LineHeadProps & Omit<HTMLAttributes<"div">, keyof LineHeadProps>;
+
+const { number, line, kind, mode, to, about, "data-part": part = "head", class: className, ...rest } = Astro.props;
+---
+
+<div class:list={["line-head", mode, className]} data-part={part} {...rest}><Stub as="span" number={number} line={line} kind={kind} /><div><Heading level={1} look="title" dir="auto" data-part="to">{to}</Heading><Note data-part="about">{about}</Note></div></div>

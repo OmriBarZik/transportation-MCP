@@ -1,0 +1,15 @@
+---
+/** What was pressed on a map, and the one thing to do about it. */
+import type { HTMLAttributes } from "astro/types";
+import Button from "../../atoms/Button/Button.astro";
+import type { PickedCardProps } from "./picked-card.types.ts";
+import "./picked-card.css";
+
+type Props = PickedCardProps & Omit<HTMLAttributes<"div">, keyof PickedCardProps>;
+
+const { name, says, age, action, "data-part": part = "picked", class: className, ...rest } = Astro.props;
+/** With no name it is blank: every part is there, for a script to fill or take out. */
+const blank = name === undefined;
+---
+
+<div class:list={["picked-card", className]} role="status" data-part={part} {...rest}><p><strong data-part="name">{name}</strong><small class={age} data-part="says">{says}</small></p>{(blank || action) && <Button data-part="action">{action}</Button>}</div>

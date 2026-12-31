@@ -1,0 +1,48 @@
+/* A line standing up: its strip down the side, and a row for each stop and each vehicle beside it. */
+.trip-line {
+  list-style: none;
+}
+.trip-line li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  column-gap: var(--space-12);
+  min-block-size: 2.75rem;
+}
+.trip-line li > * {
+  align-self: center;
+}
+.trip-line .bar {
+  display: grid;
+  align-self: stretch;
+  place-items: center;
+  background: var(--stock);
+  color: var(--ink);
+}
+.trip-line li:first-child .bar {
+  border-start-start-radius: var(--corner);
+  border-start-end-radius: var(--corner);
+}
+.trip-line li:last-child .bar {
+  border-end-start-radius: var(--corner);
+  border-end-end-radius: var(--corner);
+}
+.trip-line small,
+.trip-line .was {
+  color: var(--muted);
+  font-size: var(--type-small);
+  line-height: 1.4;
+}
+.trip-line small {
+  display: block;
+}
+/* What was pressed on the map. */
+.trip-line .picked {
+  background: color-mix(in srgb, var(--stock) 28%, var(--page));
+}
+/* The strip means something by its colour, so keep it. */
+@media (forced-colors: active) {
+  .trip-line .bar,
+  .trip-line .bar i {
+    forced-color-adjust: none;
+  }
+}

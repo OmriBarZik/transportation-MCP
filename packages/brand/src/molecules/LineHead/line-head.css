@@ -1,0 +1,39 @@
+/* The line's stub beside where it goes, over a trip or a map. */
+.line-head {
+  --stub: 4rem;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-block: var(--space-4) var(--space-12);
+}
+.line-head .stub {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: var(--stub);
+  block-size: 3.25rem;
+  font-size: 1.625rem;
+  font-variant-numeric: tabular-nums;
+}
+.line-head .stub.long {
+  font-size: var(--type-title);
+}
+.line-head .title {
+  text-wrap: balance;
+}
+@media (max-width: 30rem) {
+  .line-head {
+    --stub: 3.25rem;
+  }
+  .line-head .stub {
+    font-size: 1.375rem;
+  }
+  .line-head .stub.long {
+    font-size: 1.0625rem;
+  }
+}
+@media (forced-colors: active) {
+  .line-head .stub {
+    forced-color-adjust: none;
+  }
+}

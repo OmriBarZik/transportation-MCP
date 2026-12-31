@@ -1,0 +1,15 @@
+---
+/**
+ * The stops of a trip or a line, standing on its strip in the order it reaches them.
+ * @slot default - A TripStop for each stop, a TripVehicle where one is, and a TripFold for the stops left out
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { TripLineProps } from "./trip-line.types.ts";
+import "./trip-line.css";
+
+type Props = TripLineProps & Omit<HTMLAttributes<"ol">, keyof TripLineProps>;
+
+const { mode, "data-part": part = "line", class: className, ...rest } = Astro.props;
+---
+
+<ol class:list={["trip-line", mode, className]} data-part={part} {...rest}><slot /></ol>

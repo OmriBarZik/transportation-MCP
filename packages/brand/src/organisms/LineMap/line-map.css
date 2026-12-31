@@ -1,0 +1,31 @@
+/* A map in a frame, with a line of small words under it. */
+.map {
+  border: var(--edge) solid var(--text);
+  border-radius: var(--corner);
+  overflow: hidden;
+}
+.map > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  background: color-mix(in srgb, var(--text) 5%, var(--page));
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 var(--space-16);
+  padding: 0 var(--space-12);
+  border-block-start: var(--edge) solid var(--text);
+  color: var(--muted);
+  font-size: var(--type-small);
+}
+.map-foot a {
+  display: inline-grid;
+  align-items: center;
+  min-block-size: 2.75rem;
+  color: var(--text);
+}

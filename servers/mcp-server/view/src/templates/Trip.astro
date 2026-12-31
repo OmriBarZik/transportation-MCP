@@ -1,0 +1,21 @@
+---
+/** One trip of a line, stop by stop, over the board it was opened from. */
+import Button from "@transit/brand/atoms/Button.astro";
+import Note from "@transit/brand/atoms/Note.astro";
+import StatusNote from "@transit/brand/molecules/StatusNote.astro";
+import TripFold from "@transit/brand/molecules/TripFold.astro";
+import TripVehicle from "@transit/brand/molecules/TripVehicle.astro";
+import TripLine from "@transit/brand/organisms/TripLine.astro";
+import TripStop from "@transit/brand/organisms/TripStop.astro";
+import YourStop from "@transit/brand/organisms/YourStop.astro";
+import Ending from "./Ending.astro";
+import LineTop from "./LineTop.astro";
+---
+
+<LineTop />
+<YourStop />
+<StatusNote />
+<TripLine><TripStop /><TripVehicle /><TripFold /></TripLine>
+<div class="actions" data-part="actions"><Button data-part="allStops" /><Button data-part="onMap" /></div>
+<Note data-part="notLoaded" data-word="loadFailed" />
+<Ending />

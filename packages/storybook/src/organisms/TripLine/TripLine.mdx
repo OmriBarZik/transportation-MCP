@@ -1,0 +1,83 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./TripLine.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# TripLine
+
+The stops of a trip or a line, standing on its strip in the order it reaches them.
+
+## When to use it
+
+- **Use it** for one line, from its first stop to its last.
+- **Don't show every stop** of a long one. A [TripFold](?path=/docs/molecules-tripfold--how-to-use) keeps the vehicle and the rider's stop on one screen.
+- **Instead,** for an example of a few stops that never changes, use a [StopLine](?path=/docs/organisms-stopline--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### A trip on its way
+
+Passed stops folded, the vehicle where it was last seen, and the stops still ahead.
+
+<Canvas of={Stories.OnItsWay} />
+
+## How to use it
+
+```astro
+---
+import TripLine from "@transit/brand/organisms/TripLine.astro";
+---
+
+<TripLine mode="bus">
+  <TripFold text="5 stops passed" />
+  <TripStop name="Azrieli Mall" was="17:04" punched look="gone" opens />
+  <TripVehicle mode="bus" here="The bus is here" says="On time, updated just now" age="live" />
+  <TripStop name="Dizengoff Center" time={{ clock: "17:12", age: "live" }} opens />
+</TripLine>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    $class: "bus",
+    // Rows of three kinds, in their order: each is the name of its blank, and its data.
+    $rows: [
+      ["folds", { unfold: "5 stops passed" }],
+      ["stops", passedStop],
+      ["vehicles", bus],
+      ["stops", nextStop],
+    ],
+  },
+});
+```
+
+| Part               | What goes in it                              |
+| ------------------ | -------------------------------------------- |
+| `data-part="line"` | The whole list, for the screen that holds it |
+
+Its blank holds one blank of each kind of row. `$rows` copies them in any order, and takes the blanks out.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It is an ordered list, so a screen reader says how many rows there are and which one it is at.
+- The strip keeps its colour in forced colours, because the colour is the kind of transport.
+
+## Made of, and used in
+
+- **Holds:** [TripStop](?path=/docs/organisms-tripstop--how-to-use), [TripVehicle](?path=/docs/molecules-tripvehicle--how-to-use) and [TripFold](?path=/docs/molecules-tripfold--how-to-use). It sets the size of their strip, so none of them stands alone.
+- **Used in:** a trip and the map of a line, in the views.

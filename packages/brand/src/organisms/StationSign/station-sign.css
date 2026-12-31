@@ -1,0 +1,95 @@
+/* The sign in a station: every size is counted from one unit, which grows with the screen. */
+.sign {
+  --unit: clamp(1.75rem, 1rem + 3.2vmin, 3.5rem);
+}
+.sign-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-20);
+  margin-block-end: calc(var(--unit) * 0.6);
+}
+.sign-head h1 {
+  flex: 1 1 14rem;
+  font: 700 calc(var(--unit) * 0.78) / 1.2 var(--body);
+  text-wrap: balance;
+}
+.sign-head small {
+  display: block;
+  margin-block-start: var(--space-4);
+  color: var(--muted);
+  font-size: max(var(--type-small), 0.5em);
+  font-weight: 400;
+}
+.sign-head .clock {
+  font-size: calc(var(--unit) * 1.35);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.sign ol {
+  display: grid;
+  gap: calc(var(--unit) * 0.36);
+  list-style: none;
+}
+.sign .leaves {
+  display: grid;
+  grid-template-columns: calc(var(--unit) * 2.5) minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: calc(var(--unit) * 0.45);
+  inline-size: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: 700 calc(var(--unit) * 0.72) / 1.15 var(--body);
+  text-align: start;
+}
+.sign .leaves > span {
+  overflow-wrap: anywhere;
+}
+.sign button.leaves {
+  cursor: pointer;
+}
+.sign .stub {
+  display: grid;
+  place-items: center;
+  block-size: calc(var(--unit) * 1.7);
+  font-size: calc(var(--unit) * 0.95);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.sign .stub.long {
+  font-size: calc(var(--unit) * 0.72);
+}
+.sign .soon {
+  font-size: var(--unit);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: end;
+  white-space: nowrap;
+}
+.sign .soon small {
+  font-size: max(var(--type-small), 0.4em);
+}
+.sign .soon .by {
+  display: block;
+  margin-block-start: var(--space-4);
+  color: var(--muted);
+  font-weight: 400;
+}
+@media (max-width: 40rem) {
+  .sign-head h1 {
+    flex-basis: 100%;
+    order: 3;
+  }
+  .sign-head .clock {
+    font-size: calc(var(--unit) * 1.6);
+  }
+}
+@media (forced-colors: active) {
+  .sign .stub {
+    forced-color-adjust: none;
+  }
+}

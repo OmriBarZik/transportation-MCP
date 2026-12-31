@@ -77,9 +77,9 @@ libraries (`packages/`):
   [Website privacy](#website-privacy).
 - **`packages/brand`** (`@transit/brand`) – the look the website and the MCP server's views share: tokens (colours,
   type sizes, spacing, edges), fonts, icons, illustrations, and Astro components in the
-  levels of [Atomic Design](https://atomicdesign.bradfrost.com): atoms, molecules and organisms. The website is
-  made of them. The views' page is built with Astro too; their script still draws with the same styles by hand, and
-  moves to the components screen by screen.
+  levels of [Atomic Design](https://atomicdesign.bradfrost.com): atoms, molecules and organisms. The website and
+  the views are both made of them: Astro draws the website finished, and gives the views blank screens that a small
+  script fills with live data.
 - **`packages/storybook`** – that design system, to look at and try (`bun run storybook`), with its docs and an
   approved picture of every story. Not part of any server: once merged, a
   change to it goes online by itself on [GitHub Pages](https://omribarzik.github.io/transportation-MCP/).

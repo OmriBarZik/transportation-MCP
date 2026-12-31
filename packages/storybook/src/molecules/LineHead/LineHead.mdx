@@ -1,0 +1,73 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./LineHead.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# LineHead
+
+What a trip or a map is about: the line's number, where it goes, and who runs it.
+
+## When to use it
+
+- **Use it** once, at the top of a page about one line. It is the heading of that page.
+- **Don't use it** for a stop. A [BoardHead](?path=/docs/molecules-boardhead--how-to-use) starts with a name, because a stop is found by its name and a line by its number.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Every kind, and a long number
+
+The number gets smaller when it has more than two digits, so that the stub keeps its size.
+
+<Canvas of={Stories.Kinds} />
+
+## How to use it
+
+```astro
+---
+import LineHead from "@transit/brand/molecules/LineHead.astro";
+---
+
+<LineHead number="5" line="Line" kind="Bus" mode="bus" to="Tel Aviv, Central Station" about="Egged · left at 17:00" />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    $class: "bus",
+    stub: { kind: "Bus, ", number: "5" },
+    to: "Tel Aviv, Central Station",
+    about: "Egged · left at 17:00",
+  },
+});
+```
+
+| Part                | What goes in it                               |
+| ------------------- | --------------------------------------------- |
+| `data-part="head"`  | The whole piece, for the screen that holds it |
+| `data-part="to"`    | Where the line goes                           |
+| `data-part="about"` | Small words under it                          |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Where it goes is a heading of level 1, because the page is about this line.
+- The number is read as "Bus, line 5", because the colour of the stub can't be heard.
+
+## Made of, and used in
+
+- **Made of:** [Stub](?path=/docs/atoms-stub--how-to-use), [Heading](?path=/docs/atoms-heading--how-to-use) and [Note](?path=/docs/atoms-note--how-to-use).
+- **Used in:** a trip and the map of a line, in the views.

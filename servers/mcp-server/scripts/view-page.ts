@@ -30,7 +30,7 @@ export const TAPPED: readonly ViewPage[] = [
   {
     name: "trip-live-all-stops",
     fixture: "stop-live-trips",
-    taps: [".open-trip", ".run + .actions .more"],
+    taps: [".open-trip", ".trip-line + .actions button"],
     trip: "trip-live",
   },
   { name: "trip-planned", fixture: "stop-planned-bus", taps: [".open-trip"], trip: "trip-planned" },
@@ -53,7 +53,7 @@ export const TAPPED: readonly ViewPage[] = [
   {
     name: "line-all-stops",
     fixture: "line-live",
-    taps: [".link.under", ".run + .actions .more"],
+    taps: [".text-button.small", ".trip-line + .actions button"],
     trip: "trip-live",
   },
   { name: "trip-failed", fixture: "stop-live-trips", taps: [".open-trip"], trip: "none" },

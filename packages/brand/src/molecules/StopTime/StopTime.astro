@@ -1,0 +1,14 @@
+---
+/** When a trip is at one stop: the time, and the planned one crossed out before it when it moved. */
+import type { HTMLAttributes } from "astro/types";
+import type { StopTimeProps } from "./stop-time.types.ts";
+import "./stop-time.css";
+
+type Props = StopTimeProps & Omit<HTMLAttributes<"span">, keyof StopTimeProps>;
+
+const { clock, planned, age, words, "data-part": part = "time", class: className, ...rest } = Astro.props;
+/** With no time it is blank: every part is there, for a script to fill or take out. */
+const blank = clock === undefined;
+---
+
+<span class:list={["stop-time", age, className]} data-part={part} {...rest}>{(blank || planned) && <span class="moved" data-part="moved"><span class="sr"><span data-word="scheduledFor">{words?.scheduledFor}</span>{" "}</span><s data-part="planned">{planned}</s><span class="sr">{" "}<span data-word="expectedAt">{words?.expectedAt}</span>{" "}</span></span>}<time data-part="clock">{clock}</time></span>

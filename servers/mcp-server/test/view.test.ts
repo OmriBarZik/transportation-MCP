@@ -75,7 +75,8 @@ test("view draws the brand's icons, every one of them, and no drawing of its own
   );
   const files = [...new Glob("*.svg").scanSync(ICONS)].map((file) => file.replace(".svg", ""));
   expect([...new Set(names)].toSorted()).toEqual(files.toSorted());
-  expect(html.match(/<svg/g)).toHaveLength(names.length);
+  // The one other drawing is the map, which is empty until a script draws a line in it.
+  expect(html.match(/<svg(?! role="img")/g)).toHaveLength(names.length);
 });
 
 test("view speaks Hebrew right to left and English left to right", () => {

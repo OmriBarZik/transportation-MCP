@@ -8,6 +8,7 @@ import Note from "@transit/brand/atoms/Note.astro";
 import Scale from "@transit/brand/atoms/Scale.astro";
 import Strip from "@transit/brand/atoms/Strip.astro";
 import Stub from "@transit/brand/atoms/Stub.astro";
+import TextButton from "@transit/brand/atoms/TextButton.astro";
 import ArrivalTime from "@transit/brand/molecules/ArrivalTime.astro";
 import BoardHead from "@transit/brand/molecules/BoardHead.astro";
 import ChipRow from "@transit/brand/molecules/ChipRow.astro";
@@ -15,20 +16,31 @@ import CopyBox from "@transit/brand/molecules/CopyBox.astro";
 import Destination from "@transit/brand/molecules/Destination.astro";
 import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
 import IconButton from "@transit/brand/molecules/IconButton.astro";
+import LineHead from "@transit/brand/molecules/LineHead.astro";
+import PickedCard from "@transit/brand/molecules/PickedCard.astro";
 import Question from "@transit/brand/molecules/Question.astro";
 import StatusNote from "@transit/brand/molecules/StatusNote.astro";
 import StopRow from "@transit/brand/molecules/StopRow.astro";
+import StopTime from "@transit/brand/molecules/StopTime.astro";
 import TimeBar from "@transit/brand/molecules/TimeBar.astro";
+import TripFold from "@transit/brand/molecules/TripFold.astro";
+import TripVehicle from "@transit/brand/molecules/TripVehicle.astro";
 import AppGuide from "@transit/brand/organisms/AppGuide.astro";
 import BoardTable from "@transit/brand/organisms/BoardTable.astro";
+import LineMap from "@transit/brand/organisms/LineMap.astro";
 import LiveBoard from "@transit/brand/organisms/LiveBoard.astro";
 import LiveRow from "@transit/brand/organisms/LiveRow.astro";
 import LiveTableRow from "@transit/brand/organisms/LiveTableRow.astro";
 import PlannedRow from "@transit/brand/organisms/PlannedRow.astro";
 import SiteFooter from "@transit/brand/organisms/SiteFooter.astro";
 import SiteHeader from "@transit/brand/organisms/SiteHeader.astro";
+import StationSign from "@transit/brand/organisms/StationSign.astro";
 import StopLine from "@transit/brand/organisms/StopLine.astro";
 import TicketCard from "@transit/brand/organisms/TicketCard.astro";
+import TripLine from "@transit/brand/organisms/TripLine.astro";
+import TripStop from "@transit/brand/organisms/TripStop.astro";
+import YourStop from "@transit/brand/organisms/YourStop.astro";
+import MapDrawing from "../../../src/drawing/MapDrawing.astro";
 
 /** An icon is never empty, so each has a blank of its own. */
 const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"] as const;
@@ -66,3 +78,16 @@ const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"] as const;
 <template id="blank-SiteHeader"><div><SiteHeader /></div></template>
 <template id="blank-StopLine"><StopLine><StopRow /><StopRow here data-part="last" /></StopLine></template>
 <template id="blank-TicketCard"><TicketCard /></template>
+<template id="blank-TextButton"><TextButton /></template>
+<template id="blank-LineHead"><LineHead /></template>
+<template id="blank-StopTime"><StopTime /></template>
+<template id="blank-PickedCard"><PickedCard /></template>
+<template id="blank-YourStop"><YourStop /></template>
+<!-- A row of a trip stands on its line, which draws the strip and sets its size. -->
+<template id="blank-TripVehicle"><TripLine mode="bus"><TripVehicle /></TripLine></template>
+<template id="blank-TripFold"><TripLine mode="bus"><TripFold /></TripLine></template>
+<template id="blank-TripStop"><TripLine mode="bus"><TripStop /></TripLine></template>
+<template id="blank-TripLine"><TripLine><TripStop /><TripVehicle /><TripFold /></TripLine></template>
+<!-- The views' script draws the map, and here a drawing that never changes stands in for it. -->
+<template id="blank-LineMap"><LineMap viewBox="0 0 390 200"><MapDrawing /></LineMap></template>
+<template id="blank-StationSign"><StationSign /></template>

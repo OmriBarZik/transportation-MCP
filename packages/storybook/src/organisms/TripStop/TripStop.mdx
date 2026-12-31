@@ -1,0 +1,88 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./TripStop.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# TripStop
+
+One stop of a trip or a line, standing on its strip.
+
+## When to use it
+
+- **Use it** inside a [TripLine](?path=/docs/organisms-tripline--how-to-use), one for each stop.
+- **A hole** is a stop where the vehicle was. **A printed mark** is one where it was not yet, or a line with no vehicle in mind. It is the same idea as on the strip of a board.
+- **Make the name a button** wherever the stop has a board to open.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### A trip in the middle
+
+A passed stop is quiet and has the time it was passed. Yours has a frame. The last one says so.
+
+<Canvas of={Stories.OnATrip} />
+
+### A line on the map
+
+The ends are in bold, the picked one has a tint, and a quiet number says how far along each stop is.
+
+<Canvas of={Stories.OnALine} />
+
+## How to use it
+
+```astro
+---
+import TripStop from "@transit/brand/organisms/TripStop.astro";
+---
+
+<TripStop name="Dizengoff Center" about="Your stop" look="yours" time={{ clock: "17:12", age: "live" }} words={words} opens />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    $class: "yours",
+    mark: { $: { class: "ahead" } },
+    opens: { $click: openStop, about: "Your stop", name: "Dizengoff Center", notes: null },
+    plain: null,
+    time: { $class: "live", moved: null, clock: "17:12" },
+    was: null,
+  },
+});
+```
+
+| Part                | What goes in it                                           |
+| ------------------- | --------------------------------------------------------- |
+| `data-part="stops"` | The whole row, for the line that holds it: one for a stop |
+| `data-part="mark"`  | What is on the strip. Its class is `hole` or `ahead`      |
+| `data-part="about"` | Small words over the name                                 |
+| `data-part="name"`  | The name                                                  |
+| `data-part="notes"` | Small words under it, such as the platform                |
+| `data-part="was"`   | In place of a time, in quiet words                        |
+
+The name has two parts, `opens` for a button and `plain` for words alone. Keep one of them.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The name is a real button, as wide as the row lets it be.
+- What a frame, a tint or grey says is also said in words, or is only a repeat of the page above.
+- The strip is only a look, so it has no words.
+
+## Made of, and used in
+
+- **Made of:** [StopTime](?path=/docs/molecules-stoptime--how-to-use).
+- **Used in:** a [TripLine](?path=/docs/organisms-tripline--how-to-use), on a trip and on the map of a line, in the views.

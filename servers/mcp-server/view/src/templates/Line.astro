@@ -1,0 +1,20 @@
+---
+/** A line on the map, with its vehicles, and its stops with the vehicles between them. */
+import Button from "@transit/brand/atoms/Button.astro";
+import Note from "@transit/brand/atoms/Note.astro";
+import TripFold from "@transit/brand/molecules/TripFold.astro";
+import TripVehicle from "@transit/brand/molecules/TripVehicle.astro";
+import LineMap from "@transit/brand/organisms/LineMap.astro";
+import TripLine from "@transit/brand/organisms/TripLine.astro";
+import TripStop from "@transit/brand/organisms/TripStop.astro";
+import Ending from "./Ending.astro";
+import LineTop from "./LineTop.astro";
+---
+
+<LineTop />
+<LineMap />
+<Note data-part="noVehicles" data-word="noVehicles" />
+<TripLine><TripStop /><TripVehicle /><TripFold /></TripLine>
+<div class="actions" data-part="actions"><Button data-part="allStops" /></div>
+<Note data-part="notLoaded" data-word="loadFailed" />
+<Ending />
