@@ -312,26 +312,33 @@ The judge is a second model (`--judge-model`, default Claude Sonnet 5.6, never t
 | Honest data | When there are only planned or estimated times, or none, the answer says so; a route it suggests is called its own suggestion           |
 | Case claims | The question's own claims (`rubric` in `cases.ts`), such as "how many trains leave between 9:00 and 9:30 tomorrow". They hold when none |
 
-The judge's verdict follows a JSON schema. A judge refusal, a broken verdict or a response from another model goes to `errors.jsonl`, never a score of 0. A run with no answer (a refusal or out of turns) scores 0 on the judge without a call. `--calibrate-judge` gives the judge two wrong answers per question ("I don't know" and a confident answer to another question) with no MCP server, and counts the ones it lets through, which should be none. Run it before trusting the judge, and after changing its claims or model.
+The judge's verdict follows a JSON schema. A judge refusal, a broken verdict or a response from another model goes to `errors.jsonl`, never a score of 0. A run with no answer (a refusal or out of turns) scores 0 on the judge without a call. `--calibrate-judge` gives the judge two wrong answers per question ("I don't know" and a confident answer to another question) with no MCP server, and counts the ones it lets through, which should be none. They go out as one batch too, and the same command reads the verdicts of a batch that an earlier run left. Run it before trusting the judge, and after changing its claims or model.
 
 The code checks never depend on live times. The cases are in `scripts/evals/cases.ts` and the grader is in `scripts/evals/grade.ts`. Tests in `test/evals.test.ts` push a run that does what each case asks (it must pass) and an empty run (it must fail) through the grader.
 
-Each attempt writes a row to `.claude/hillclimb/transit-tools/<variant>/results.jsonl`, with the served model, token usage, latency, tool calls, every check's score, and the judge's model, token usage and reasons. Its transcript goes to `traces/`. Failures that can't be scored go to `errors.jsonl`: timeouts, API errors after retries, MCP errors, and a response from a different model than the one asked for. A run that hit `max_tokens` is marked `truncated` and kept out of the score. Rerunning resumes where the last run stopped. Each run calls the model and costs API usage, so it runs only when someone starts it.
+A run has two steps, and each picks up where the last run stopped:
+
+1. **Ask.** Each question goes to the model with the MCP server's tools. The answer is saved to `answers.jsonl` the moment it comes, with its tool calls and the code checks. Its transcript goes to `traces/`.
+2. **Judge.** All the saved answers go to the judge as one batch, through the [Message Batches API](https://platform.claude.com/docs/en/build-with-claude/batch-processing), at half the price of calling it directly. Most batches end within an hour, and the longest take a day. The run waits for it, but you can stop it: the batch goes on without it, and `--judge-only` reads the verdicts later. It asks no question again and needs no MCP server. The API keeps the results for 29 days.
+
+Everything is in `.claude/hillclimb/transit-tools/<variant>/`. Each scored attempt is a row in `results.jsonl`, with the served model, token usage, latency, tool calls, every check's score, and the judge's model, token usage and reasons. Failures that can't be scored go to `errors.jsonl`: timeouts, API errors after retries, MCP errors, a response from a different model than the one asked for, and a judge that gave no verdict (a broken verdict gets one more try first). The next run tries them again. When only the judge failed, it judges the saved answer and doesn't ask again. A run that hit `max_tokens` is marked `truncated` and kept out of the score. To start a variant over, delete its directory. Each run calls the model and costs API usage, so it runs only when someone starts it.
 
 The questions use [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): the tools and instructions that every call sends, and the conversation that each turn sends again, are read from the cache for a fraction of their price. It changes nothing in what the model reads. The summary at the end of a run says how much of the input came from the cache. If that says 0%, something that changes from call to call got into the tools or the instructions.
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 bun run evals                                                   # baseline: 42 cases × 2 reps against http://127.0.0.1:3000/mcp
+bun --filter israel-transit-mcp evals -- --judge-only           # after stopping a run that waits: read the judge's verdicts
 bun --filter israel-transit-mcp evals -- --variant v1 --skill   # the same with the agent skill, to compare
 # other flags: --url, --model (default claude-opus-5-6), --effort (default medium), --reps, --concurrency (default 3),
 #              --timeout-s (per attempt, default 300), --max-turns, --only <id,id>, --dry-run (calls no model),
-#              --judge-model (default claude-sonnet-5-6), --judge-effort (default medium)
+#              --judge-model (default claude-sonnet-5-6), --judge-effort (default medium),
+#              --judge-now (verdicts right away at full price, for a quick look at a few questions)
 bun --filter israel-transit-mcp evals -- --calibrate-judge      # check the judge fails wrong answers (no MCP server needed)
 node <claude-api skill>/shared/evals/report/build-report-lite.mjs .claude/hillclimb/transit-tools/   # report.html
 ```
 
-With 42 cases × 2 reps, the pass rate is accurate to about ±11 points (95%). A smaller difference between two variants isn't a real difference. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5`.
+With 42 cases × 2 reps, the pass rate is accurate to about ±11 points (95%). A smaller difference between two variants isn't a real difference. The default model, Claude Opus 5.6, needs an API organization with 30-day data retention. Under zero data retention, use `--model claude-opus-5-5 --judge-now`, since batches are kept for 29 days.
 
 ## Scope / non-goals
 

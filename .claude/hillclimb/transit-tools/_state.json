@@ -1,6 +1,6 @@
 {
   "flow": "transit-tools",
-  "description": "How well a model answers rider questions through the israel-transit MCP tools. Code checks plus a model judge (a second model checks each answer against fixed claims); pass needs both. Runs by hand, never in CI.",
+  "description": "How well a model answers rider questions through the israel-transit MCP tools. Code checks plus a model judge (a second model checks each answer against fixed claims); pass needs both. The answers are saved first and judged together through the Batch API, at half the token price (a row's meta.judge_tier says which price its judge_usage has). Runs by hand, never in CI.",
   "metrics": [
     {
       "id": "pass",

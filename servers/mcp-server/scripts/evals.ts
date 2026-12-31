@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -6,49 +6,51 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { answerRequest } from "./evals/answer.ts";
 import { EVAL_CASES } from "./evals/cases.ts";
 import { gradeRun } from "./evals/grade.ts";
-import { JudgeError, judgeRun } from "./evals/judge.ts";
+import { judgeInBatch, openBatches } from "./evals/judge-batch.ts";
+import { JudgeError, judgeRun, noAnswer } from "./evals/judge.ts";
+import { AttemptError, withRetry } from "./evals/retry.ts";
+import { appendLine, attemptKey, readLines, resultRow, savedAnswer } from "./evals/rows.ts";
 import { addUsage, NO_USAGE, usageLine } from "./evals/usage.ts";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { EvalCall } from "./evals/grade.types.ts";
+import type { JudgeItem } from "./evals/judge-batch.types.ts";
 import type { JudgeVerdict } from "./evals/judge.types.ts";
+import type { FailureClass } from "./evals/retry.types.ts";
+import type { ResultRow } from "./evals/rows.types.ts";
 import type {
-  AttemptErrorProps,
-  AttemptProps,
+  AnswerCaseProps,
+  AnsweredCase,
+  AskAllProps,
+  CalibrateJudgeProps,
+  CalibrationAnswer,
   CaseRun,
-  CreateWithRetryProps,
+  Connection,
   EvalOptions,
-  FailureClass,
-  ResultRow,
+  JudgeAllProps,
+  JudgeAnswerProps,
+  JudgeNowProps,
+  JudgeSavedProps,
   RunCaseProps,
+  RunEvalsProps,
+  SavedItem,
+  ScoredRowProps,
   SummaryProps,
   SystemPromptProps,
   ToolOutput,
-  AttemptResult,
-  CalibrationAnswer,
-  CalibrateJudgeProps,
-  JudgeAnswerProps,
 } from "./evals.types.ts";
 
 const SKILL_FILE = new URL("../../../skills/israel-transit/SKILL.md", import.meta.url);
 /** Where runs are written: one directory per variant (baseline, v1, ...), as the eval report reads them. */
 const FLOW_DIR = new URL("../../../.claude/hillclimb/transit-tools/", import.meta.url);
 const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
-/** How many times a call that hit a rate limit or an overloaded server is tried again. */
-const MAX_RETRIES = 4;
-
-/** An attempt that failed before it could be scored: it goes to errors.jsonl, never into the score. */
-class AttemptError extends Error {
-  readonly failureClass: FailureClass;
-
-  /** An attempt failure and its class. */
-  constructor({ message, failureClass }: AttemptErrorProps) {
-    super(message);
-    this.failureClass = failureClass;
-  }
-}
+/** What the judge's tokens cost, for the summary. */
+const JUDGE_TIERS = [
+  { tier: "batch", label: "judge, in batches at half price" },
+  { tier: "standard", label: "judge, right away at full price" },
+] as const;
 
 /** Write one line to stdout. */
-function print(line: string): void {
+function printLine(line: string): void {
   process.stdout.write(`${line}\n`);
 }
 
@@ -69,6 +71,8 @@ function readOptions(): EvalOptions {
       "dry-run": { type: "boolean", default: false },
       "judge-model": { type: "string", default: "claude-sonnet-5-6" },
       "judge-effort": { type: "string", default: "medium" },
+      "judge-now": { type: "boolean", default: false },
+      "judge-only": { type: "boolean", default: false },
       "calibrate-judge": { type: "boolean", default: false },
     },
   });
@@ -99,6 +103,8 @@ function readOptions(): EvalOptions {
     dryRun: values["dry-run"],
     judgeModel: values["judge-model"],
     judgeEffort,
+    judgeNow: values["judge-now"],
+    judgeOnly: values["judge-only"],
     calibrateJudge: values["calibrate-judge"],
   };
 }
@@ -172,38 +178,6 @@ function systemPrompt({ instructions, skill }: SystemPromptProps): string {
     .join("\n\n");
 }
 
-/** True for an API error worth trying again: a rate limit, an overloaded or failing server. */
-function isTransient(error: unknown): boolean {
-  return (
-    error instanceof Anthropic.APIError &&
-    (error.status === 429 || (error.status !== undefined && error.status >= 500))
-  );
-}
-
-/**
- * One Messages API call, tried again with jittered backoff after a rate limit
- * or a server error. Returns the response and how many retries it took.
- */
-async function createWithRetry({ anthropic, request, signal }: CreateWithRetryProps): Promise<{
-  response: Anthropic.Beta.Messages.BetaMessage;
-  retries: number;
-}> {
-  for (let retries = 0; ; retries++) {
-    try {
-      const response = await anthropic.beta.messages.create(request, { signal, maxRetries: 0 });
-      return { response, retries };
-    } catch (error) {
-      if (!isTransient(error) || retries >= MAX_RETRIES || signal.aborted) {
-        throw new AttemptError({
-          message: error instanceof Error ? error.message : String(error),
-          failureClass: signal.aborted ? "timeout" : "api_error",
-        });
-      }
-      await Bun.sleep(2000 * 2 ** retries * (0.5 + Math.random()));
-    }
-  }
-}
-
 /**
  * Run one question: the model calls the server's tools until it answers or
  * runs out of turns. A response from another model than the one asked for
@@ -237,16 +211,16 @@ export async function runCase({
   };
   while (run.turns < options.maxTurns) {
     run.turns++;
-    const { response, retries } = await createWithRetry({
-      anthropic,
+    const request = answerRequest({
+      model: options.model,
+      effort: options.effort,
+      system,
+      tools,
+      messages,
+    });
+    const { response, retries } = await withRetry({
+      send: () => anthropic.beta.messages.create(request, { signal, maxRetries: 0 }),
       signal,
-      request: answerRequest({
-        model: options.model,
-        effort: options.effort,
-        system,
-        tools,
-        messages,
-      }),
     });
     run.retries += retries;
     run.model = response.model;
@@ -313,44 +287,12 @@ export async function runCase({
 }
 
 /**
- * The judge's verdict on one answer, under its own wall-clock ceiling. A
- * judge that refuses, breaks its schema or is swapped for another model
- * leaves the attempt unscored (an AttemptError), never scored 0.
+ * Ask the model one question and score its answer with the code checks, under
+ * a wall-clock ceiling that does not depend on the stream staying alive. A
+ * refusal and a cut-off answer are outcomes (refused, truncated); an error or
+ * timeout is an AttemptError.
  */
-async function judgeAnswer({
-  anthropic,
-  options,
-  testCase,
-  calls,
-  answer,
-}: JudgeAnswerProps): Promise<JudgeVerdict> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutSeconds * 1000);
-  try {
-    return await judgeRun({
-      create: (request) => createWithRetry({ anthropic, request, signal: controller.signal }),
-      model: options.judgeModel,
-      effort: options.judgeEffort,
-      testCase,
-      calls,
-      answer,
-    });
-  } catch (error) {
-    if (error instanceof JudgeError) {
-      throw new AttemptError({ message: error.message, failureClass: "judge_error" });
-    }
-    throw error;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/**
- * One scored attempt of a case, under a wall-clock ceiling that does not
- * depend on the stream staying alive. A refusal and a cut-off answer are
- * outcomes (refused, truncated); an error or timeout is an AttemptError.
- */
-async function attempt({ rep, testCase, ...context }: AttemptProps): Promise<AttemptResult> {
+async function answerCase({ rep, testCase, ...context }: AnswerCaseProps): Promise<AnsweredCase> {
   const controller = new AbortController();
   const started = Date.now();
   const timer = setTimeout(() => controller.abort(), context.options.timeoutSeconds * 1000);
@@ -362,79 +304,170 @@ async function attempt({ rep, testCase, ...context }: AttemptProps): Promise<Att
   }
   const graded = gradeRun({ testCase, calls: run.calls, answer: run.answer });
   const refused = run.stopReason === "refusal";
-  // A refusal or a run out of turns has no answer to judge: the judge scores it 0.
-  const verdict = await judgeAnswer({
-    anthropic: context.anthropic,
-    options: context.options,
-    testCase,
-    calls: run.calls,
-    answer: refused || run.outOfTurns ? "" : run.answer,
-  });
-  const checks = graded.pass && !refused && !run.outOfTurns;
-  const failures = [
-    ...(run.outOfTurns ? [`no answer after ${context.options.maxTurns} turns`] : []),
-    ...(refused ? ["refused"] : []),
-    ...graded.failures,
-  ];
-  const row: ResultRow = {
-    prompt_id: testCase.id,
-    rep,
-    prompt: testCase.question,
-    tags: [testCase.id.replace(/-(he|en)$/, ""), testCase.language, testCase.source],
-    model: run.model,
-    usage: run.usage,
-    stop_reason: run.stopReason,
-    status: run.stopReason === "max_tokens" ? "truncated" : "ok",
-    latency_s: (Date.now() - started) / 1000,
-    tool_calls: run.calls.length,
+  const checks = graded.pass && !refused && !run.outOfTurns ? 1 : 0;
+  return {
+    trace: run.trace,
+    saved: {
+      prompt_id: testCase.id,
+      rep,
+      prompt: testCase.question,
+      tags: [testCase.id.replace(/-(he|en)$/, ""), testCase.language, testCase.source],
+      model: run.model,
+      usage: run.usage,
+      stop_reason: run.stopReason,
+      status: run.stopReason === "max_tokens" ? "truncated" : "ok",
+      latency_s: (Date.now() - started) / 1000,
+      tool_calls: run.calls.length,
+      grade: { ...graded.scores, pass: checks, checks, refused: refused ? 1 : 0 },
+      failures: [
+        ...(run.outOfTurns ? [`no answer after ${context.options.maxTurns} turns`] : []),
+        ...(refused ? ["refused"] : []),
+        ...graded.failures,
+      ],
+      answer: refused || run.outOfTurns ? "" : run.answer,
+      calls: run.calls.map(({ name, args, text = "" }) => ({ name, args, text })),
+      meta: {
+        run_at: new Date().toISOString(),
+        turns: run.turns,
+        retries: run.retries,
+        skill: context.options.skill,
+        effort: context.options.effort,
+      },
+    },
+  };
+}
+
+/** The row of a saved answer and the judge's verdict on it: a pass needs the code checks and the judge both. */
+function scoredRow({ saved, verdict, effort, tier }: ScoredRowProps): ResultRow {
+  const { answer: _answer, calls: _calls, failures, ...attempt } = saved;
+  const judged = verdict.scores.judge === 1;
+  return {
+    ...attempt,
     grade: {
-      ...graded.scores,
+      ...attempt.grade,
       ...verdict.scores,
-      pass: checks && verdict.scores.judge === 1 ? 1 : 0,
-      checks: checks ? 1 : 0,
-      refused: refused ? 1 : 0,
+      pass: attempt.grade.checks === 1 && judged ? 1 : 0,
     },
     explanation: {
       ...verdict.explanation,
       pass:
-        [...failures, ...(verdict.scores.judge ? [] : ["the judge failed a claim"])].join("; ") ||
+        [...failures, ...(judged ? [] : ["the judge failed a claim"])].join("; ") ||
         "all checks and claims passed",
     },
     judge_model: verdict.model,
     judge_usage: verdict.usage ? addUsage({ total: NO_USAGE, usage: verdict.usage }) : NO_USAGE,
     meta: {
-      run_at: new Date().toISOString(),
-      turns: run.turns,
-      retries: run.retries,
+      ...attempt.meta,
       judge_retries: verdict.retries,
-      skill: context.options.skill,
-      effort: context.options.effort,
-      judge_effort: context.options.judgeEffort,
+      judge_effort: effort,
+      judge_tier: tier,
     },
   };
-  return { row, trace: run.trace };
 }
 
-/** The (case, rep) pairs already scored in this variant, so a rerun resumes instead of repeating them. */
-async function scoredAttempts(resultsPath: URL): Promise<Set<string>> {
-  let text: string;
+/**
+ * The judge's verdict on one answer right away, at full price, under its own
+ * wall-clock ceiling. A judge that refuses, breaks its schema or is swapped
+ * for another model leaves the attempt unscored (an AttemptError), never
+ * scored 0.
+ */
+async function judgeAnswer({ anthropic, options, item }: JudgeAnswerProps): Promise<JudgeVerdict> {
+  const signal = AbortSignal.timeout(options.timeoutSeconds * 1000);
   try {
-    text = await readFile(resultsPath, "utf8");
-  } catch {
-    return new Set();
-  }
-  const done = new Set<string>();
-  for (const line of text.split("\n").filter(Boolean)) {
-    const row: unknown = parsedResult(line);
-    if (isObject(row)) {
-      done.add(`${String(row.prompt_id)}\u0000${String(row.rep)}`);
+    return await judgeRun({
+      create: (request) =>
+        withRetry({
+          send: () => anthropic.messages.create(request, { signal, maxRetries: 0 }),
+          signal,
+        }),
+      model: options.judgeModel,
+      effort: options.judgeEffort,
+      testCase: item.testCase,
+      calls: item.calls,
+      answer: item.answer,
+    });
+  } catch (error) {
+    if (error instanceof JudgeError) {
+      throw new AttemptError({ message: error.message, failureClass: "judge_error" });
     }
+    throw error;
   }
-  return done;
 }
 
-/** The pass rate of the scored rows with its 95% interval, the other checks' means, and the tokens used. */
-function summary({ rows, errors }: SummaryProps): string[] {
+/** The class and the words of a failed attempt. */
+function failureOf(error: unknown): { failureClass: FailureClass; message: string } {
+  return {
+    failureClass: error instanceof AttemptError ? error.failureClass : "tool_error",
+    message: error instanceof Error ? error.message : String(error),
+  };
+}
+
+/** Judge answers right away, a few at a time (--judge-now). */
+async function judgeNow<Item extends JudgeItem>({
+  anthropic,
+  options,
+  items,
+  onVerdict,
+  onFailure,
+}: JudgeNowProps<Item>): Promise<void> {
+  const queue = [...items];
+  const worker = async (): Promise<void> => {
+    for (let item = queue.shift(); item; item = queue.shift()) {
+      let verdict: JudgeVerdict;
+      try {
+        verdict = await judgeAnswer({ anthropic, options, item });
+      } catch (error) {
+        await onFailure({ item, ...failureOf(error) });
+        continue;
+      }
+      await onVerdict({ item, verdict, effort: options.judgeEffort });
+    }
+  };
+  await Promise.all(Array.from({ length: options.concurrency }, worker));
+}
+
+/**
+ * Get a verdict on every answer: in one batch at half price, or right away
+ * with --judge-now. Right away leaves out the answers that an open batch
+ * already holds, since those are paid for.
+ */
+async function judgeAll<Item extends JudgeItem>({
+  anthropic,
+  options,
+  items,
+  log,
+  print,
+  sleep,
+  ...outcomes
+}: JudgeAllProps<Item>): Promise<void> {
+  if (!options.judgeNow) {
+    await judgeInBatch({
+      anthropic,
+      log,
+      items,
+      model: options.judgeModel,
+      effort: options.judgeEffort,
+      print,
+      sleep,
+      ...outcomes,
+    });
+    return;
+  }
+  const held = new Set((await openBatches(log)).flatMap((batch) => batch.keys));
+  const free = items.filter((item) => !held.has(item.key));
+  if (free.length < items.length) {
+    print(
+      `${items.length - free.length} answers are already in a batch: run without --judge-now to read their verdicts`,
+    );
+  }
+  await judgeNow({ anthropic, options, items: free, ...outcomes });
+}
+
+/**
+ * The pass rate of the scored rows with its 95% interval, the other checks'
+ * means, how many answers have no verdict yet, and the tokens used.
+ */
+function summary({ rows, waiting, errors }: SummaryProps): string[] {
   const ok = rows.filter((row) => row.status === "ok");
   const rate = ok.length ? ok.reduce((total, row) => total + row.grade.pass, 0) / ok.length : 0;
   const half = ok.length ? 1.96 * Math.sqrt((rate * (1 - rate)) / ok.length) : 0;
@@ -460,8 +493,16 @@ function summary({ rows, errors }: SummaryProps): string[] {
   return [
     `pass: ${Math.round(rate * 100)}% ± ${Math.round(half * 100)} (95%, ${ok.length} scored attempts, ${rows.length - ok.length} truncated, ${errors} errors)`,
     means.join(" · "),
+    ...(waiting
+      ? [`${waiting} more answers have no verdict yet: run again with --judge-only`]
+      : []),
     usageLine({ label: "answers", usages: rows.map((row) => row.usage) }),
-    usageLine({ label: "judge", usages: rows.map((row) => row.judge_usage) }),
+    ...JUDGE_TIERS.flatMap(({ tier, label }) => {
+      const usages = rows
+        .filter((row) => row.meta.judge_tier === tier)
+        .map((row) => row.judge_usage);
+      return usages.length ? [usageLine({ label, usages })] : [];
+    }),
   ];
 }
 
@@ -489,125 +530,253 @@ function calibrationAnswers(language: "he" | "en"): CalibrationAnswer[] {
  * calls, no MCP server) and count the ones the judge lets through, which
  * should be none. Writes judge-calibration.jsonl next to the variants.
  */
-async function calibrateJudge({ options, cases }: CalibrateJudgeProps): Promise<void> {
+export async function calibrateJudge({
+  options,
+  cases,
+  anthropic,
+  flowDir,
+  print,
+  sleep,
+}: CalibrateJudgeProps): Promise<void> {
   const items = cases.flatMap((testCase) =>
-    calibrationAnswers(testCase.language).map((item) => ({ testCase, ...item })),
+    calibrationAnswers(testCase.language).map(({ kind, answer }) => ({
+      key: `${testCase.id}_${kind}`,
+      testCase,
+      kind,
+      calls: [],
+      answer,
+    })),
   );
-  print(`Judging ${items.length} wrong answers with ${options.judgeModel}`);
+  print(
+    `Judging ${items.length} wrong answers with ${options.judgeModel}${options.judgeNow ? "" : " in one batch. You can stop this run: the same command reads the verdicts later"}`,
+  );
   if (options.dryRun) {
     return;
   }
-  await mkdir(FLOW_DIR, { recursive: true });
-  const outPath = new URL("judge-calibration.jsonl", FLOW_DIR);
-  const anthropic = new Anthropic({ maxRetries: 0 });
+  await mkdir(flowDir, { recursive: true });
+  const path = new URL("judge-calibration.jsonl", flowDir);
   let passed = 0;
   let errors = 0;
-  const worker = async (): Promise<void> => {
-    for (let next = items.shift(); next; next = items.shift()) {
-      const { testCase, kind, answer } = next;
-      try {
-        const verdict = await judgeAnswer({ anthropic, options, testCase, calls: [], answer });
-        passed += verdict.scores.judge;
-        await appendFile(
-          outPath,
-          `${JSON.stringify({ prompt_id: testCase.id, kind, answer, ...verdict })}
-`,
-        );
-        print(`${verdict.scores.judge ? "LET THROUGH" : "failed (good)"} ${testCase.id} ${kind}`);
-      } catch (error) {
-        errors++;
-        print(
-          `ERROR ${testCase.id} ${kind}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: options.concurrency }, worker));
+  await judgeAll({
+    anthropic,
+    options,
+    items,
+    log: new URL("judge-calibration-batches.jsonl", flowDir),
+    print,
+    sleep,
+    onVerdict: async ({ item: { testCase, kind, answer }, verdict }) => {
+      passed += verdict.scores.judge;
+      await appendLine({ path, row: { prompt_id: testCase.id, kind, answer, ...verdict } });
+      print(`${verdict.scores.judge ? "LET THROUGH" : "failed (good)"} ${testCase.id} ${kind}`);
+    },
+    onFailure: ({ item, message }) => {
+      errors++;
+      print(`ERROR ${item.testCase.id} ${item.kind}: ${message}`);
+      return Promise.resolve();
+    },
+  });
   print(`The judge let ${passed} wrong answers through (should be 0), ${errors} errors.`);
 }
 
-/**
- * The eval run, by hand only (it calls a model and costs API usage; never in
- * CI): connect to the MCP server, run every case `reps` times a few at a
- * time, and write results.jsonl, traces/ and errors.jsonl for the report.
- */
-async function main(): Promise<void> {
-  const options = readOptions();
-  const cases = EVAL_CASES.filter(
-    (testCase) => options.only.length === 0 || options.only.includes(testCase.id),
-  );
-  if (options.calibrateJudge) {
-    await calibrateJudge({ options, cases });
-    return;
-  }
+/** Connect to the MCP server and get what every attempt needs of it. */
+async function connect(options: EvalOptions): Promise<Connection> {
   const mcp = new Client({ name: "israel-transit-evals", version: "1.0.0" });
   await mcp.connect(new StreamableHTTPClientTransport(new URL(options.url)));
   const listed = await mcp.listTools();
-  const tools = listed.tools.filter(forModels).map(toApiTool);
   const skill = options.skill ? await Bun.file(SKILL_FILE).text() : undefined;
-  const system = systemPrompt({ instructions: mcp.getInstructions(), skill });
-  const variantDir = new URL(`${options.variant}/`, FLOW_DIR);
-  const resultsPath = new URL("results.jsonl", variantDir);
-  const errorsPath = new URL("errors.jsonl", variantDir);
-  const done = await scoredAttempts(resultsPath);
-  const queue = cases.flatMap((testCase) =>
-    Array.from({ length: options.reps }, (_unused, rep) => ({ testCase, rep })).filter(
-      ({ rep }) => !done.has(`${testCase.id}\u0000${rep}`),
-    ),
-  );
-  print(
-    `${cases.length} cases × ${options.reps} reps (${queue.length} to run), ${tools.length} tools from ${options.url}, ${options.model} at effort ${options.effort}${options.skill ? ", with the skill" : ""}, judged by ${options.judgeModel} → ${variantDir.pathname}`,
-  );
-  if (options.dryRun || queue.length === 0) {
-    await mcp.close();
-    return;
-  }
-  await mkdir(new URL("traces/", variantDir), { recursive: true });
-  const anthropic = new Anthropic({ maxRetries: 0 });
-  const rows: ResultRow[] = [];
-  let errors = 0;
+  return {
+    mcp,
+    tools: listed.tools.filter(forModels).map(toApiTool),
+    system: systemPrompt({ instructions: mcp.getInstructions(), skill }),
+  };
+}
+
+/**
+ * Ask every question in the queue, a few at a time. Each answer is saved
+ * the moment it comes, before the judge reads it.
+ */
+async function askAll({
+  queue,
+  variantDir,
+  onFailure,
+  print,
+  ...context
+}: AskAllProps): Promise<void> {
   const worker = async (): Promise<void> => {
     for (let next = queue.shift(); next; next = queue.shift()) {
       const { testCase, rep } = next;
+      let answered: AnsweredCase;
       try {
-        const { row, trace } = await attempt({
-          anthropic,
-          mcp,
-          tools,
-          system,
-          options,
-          rep,
-          testCase,
-        });
-        await appendFile(resultsPath, `${JSON.stringify(row)}\n`);
-        await writeFile(
-          new URL(`traces/${testCase.id}_rep${rep}.json`, variantDir),
-          JSON.stringify(trace, null, 2),
-        );
-        rows.push(row);
-        print(
-          `${row.grade.pass ? "pass" : "FAIL"} ${testCase.id} rep${rep}: ${row.explanation.pass}`,
-        );
+        answered = await answerCase({ ...context, rep, testCase });
       } catch (error) {
-        errors++;
-        const failureClass = error instanceof AttemptError ? error.failureClass : "tool_error";
-        const message = error instanceof Error ? error.message : String(error);
-        await appendFile(
-          errorsPath,
-          `${JSON.stringify({ prompt_id: testCase.id, rep, failure_class: failureClass, error: message })}\n`,
-        );
-        print(`ERROR ${testCase.id} rep${rep} (${failureClass}): ${message}`);
+        await onFailure({ attempt: { prompt_id: testCase.id, rep }, ...failureOf(error) });
+        continue;
       }
+      const { saved, trace } = answered;
+      await writeFile(
+        new URL(`traces/${attemptKey(saved)}.json`, variantDir),
+        JSON.stringify(trace, null, 2),
+      );
+      await appendLine({ path: new URL("answers.jsonl", variantDir), row: saved });
+      print(
+        `answered ${testCase.id} rep${rep}${saved.failures.length ? `, failed checks: ${saved.failures.join("; ")}` : ""}`,
+      );
     }
   };
-  await Promise.all(Array.from({ length: options.concurrency }, worker));
-  await mcp.close();
-  for (const line of summary({ rows, errors })) {
+  await Promise.all(Array.from({ length: context.options.concurrency }, worker));
+}
+
+/**
+ * Score every saved answer that has no row in results.jsonl yet, whichever
+ * run it came from. An answer with nothing to judge scores 0 without a call.
+ */
+async function judgeSaved({
+  anthropic,
+  options,
+  cases,
+  variantDir,
+  onFailure,
+  print,
+  sleep,
+}: JudgeSavedProps): Promise<void> {
+  const path = new URL("results.jsonl", variantDir);
+  const answers = await readLines({
+    path: new URL("answers.jsonl", variantDir),
+    schema: savedAnswer,
+  });
+  const scored = new Set((await readLines({ path, schema: resultRow })).map(attemptKey));
+  const tier = options.judgeNow ? "standard" : "batch";
+  const save = async (row: ResultRow): Promise<void> => {
+    await appendLine({ path, row });
+    print(
+      `${row.grade.pass ? "pass" : "FAIL"} ${row.prompt_id} rep${row.rep}: ${row.explanation.pass}`,
+    );
+  };
+  const items: SavedItem[] = [];
+  for (const saved of answers.filter((answer) => !scored.has(attemptKey(answer)))) {
+    const testCase = cases.find(({ id }) => id === saved.prompt_id);
+    if (!testCase) {
+      print(`no question called ${saved.prompt_id} any more: its answer is not judged`);
+    } else if (saved.answer.trim()) {
+      const { calls, answer } = saved;
+      items.push({ key: attemptKey(saved), testCase, calls, answer, saved });
+    } else {
+      const verdict = noAnswer("no answer to judge");
+      await save(scoredRow({ saved, verdict, effort: options.judgeEffort, tier }));
+    }
+  }
+  if (items.length === 0) {
+    return;
+  }
+  print(
+    `${items.length} answers need a verdict${options.judgeNow ? ", right away at full price" : ", through the Batch API at half price. Most batches end within an hour, the longest take a day. You can stop this run: --judge-only reads the verdicts later"}`,
+  );
+  await judgeAll({
+    anthropic,
+    options,
+    items,
+    log: new URL("judge-batches.jsonl", variantDir),
+    print,
+    sleep,
+    onVerdict: async ({ item, verdict, effort }) => {
+      await save(scoredRow({ saved: item.saved, verdict, effort, tier }));
+    },
+    onFailure: async ({ item, failureClass, message }) => {
+      await onFailure({ attempt: item.saved, failureClass, message });
+    },
+  });
+}
+
+/**
+ * One run of a variant, in two steps that each pick up where the last run
+ * stopped. First it asks every question that has no saved answer (none with
+ * --judge-only, and then it needs no MCP server). Then the judge scores every
+ * saved answer that has no score. It writes answers.jsonl, traces/,
+ * results.jsonl and errors.jsonl.
+ */
+export async function runEvals({
+  options,
+  cases,
+  anthropic,
+  connect: open,
+  flowDir,
+  print,
+  sleep,
+}: RunEvalsProps): Promise<void> {
+  const variantDir = new URL(`${options.variant}/`, flowDir);
+  const answersPath = new URL("answers.jsonl", variantDir);
+  const resultsPath = new URL("results.jsonl", variantDir);
+  const answered = new Set(
+    [
+      ...(await readLines({ path: answersPath, schema: savedAnswer })),
+      ...(await readLines({ path: resultsPath, schema: resultRow })),
+    ].map(attemptKey),
+  );
+  const asked = cases.filter(({ id }) => options.only.length === 0 || options.only.includes(id));
+  const queue = options.judgeOnly
+    ? []
+    : asked.flatMap((testCase) =>
+        Array.from({ length: options.reps }, (_unused, rep) => ({ testCase, rep })).filter(
+          ({ rep }) => !answered.has(attemptKey({ prompt_id: testCase.id, rep })),
+        ),
+      );
+  print(
+    `${asked.length} cases × ${options.reps} reps (${queue.length} to ask), ${options.model} at effort ${options.effort}${options.skill ? ", with the skill" : ""}, judged by ${options.judgeModel} → ${variantDir.pathname}`,
+  );
+  const connection = queue.length > 0 ? await open() : undefined;
+  if (connection) {
+    print(`${connection.tools.length} tools from ${options.url}`);
+  }
+  if (options.dryRun) {
+    await connection?.mcp.close();
+    return;
+  }
+  await mkdir(new URL("traces/", variantDir), { recursive: true });
+  let errors = 0;
+  const onFailure: AskAllProps["onFailure"] = async ({ attempt, failureClass, message }) => {
+    errors++;
+    const { prompt_id: promptId, rep } = attempt;
+    await appendLine({
+      path: new URL("errors.jsonl", variantDir),
+      row: { prompt_id: promptId, rep, failure_class: failureClass, error: message },
+    });
+    print(`ERROR ${promptId} rep${rep} (${failureClass}): ${message}`);
+  };
+  if (connection) {
+    await askAll({ anthropic, ...connection, options, queue, variantDir, onFailure, print });
+    await connection.mcp.close();
+  }
+  await judgeSaved({ anthropic, options, cases, variantDir, onFailure, print, sleep });
+  const rows = await readLines({ path: resultsPath, schema: resultRow });
+  const scored = new Set(rows.map(attemptKey));
+  const answers = await readLines({ path: answersPath, schema: savedAnswer });
+  const waiting = new Set(answers.map(attemptKey).filter((key) => !scored.has(key))).size;
+  for (const line of summary({ rows, waiting, errors })) {
     print(line);
   }
   print(
     "Report: node <claude-api skill>/shared/evals/report/build-report-lite.mjs .claude/hillclimb/transit-tools/",
   );
+}
+
+/** The eval run, by hand only: it calls a model and costs API usage, so never in CI. */
+async function main(): Promise<void> {
+  const options = readOptions();
+  const shared = {
+    options,
+    anthropic: new Anthropic({ maxRetries: 0 }),
+    flowDir: FLOW_DIR,
+    print: printLine,
+    sleep: Bun.sleep,
+  };
+  if (options.calibrateJudge) {
+    const cases = EVAL_CASES.filter(
+      ({ id }) => options.only.length === 0 || options.only.includes(id),
+    );
+    await calibrateJudge({ ...shared, cases });
+    return;
+  }
+  await runEvals({ ...shared, cases: EVAL_CASES, connect: () => connect(options) });
 }
 
 if (import.meta.main) {

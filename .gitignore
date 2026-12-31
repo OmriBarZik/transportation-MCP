@@ -4,10 +4,13 @@ node_modules/
 .env
 dist/
 
-# Eval runs (scripts/evals.ts): results are kept, transcripts and built reports are not.
+# Eval runs (scripts/evals.ts): results are kept; transcripts, answers waiting for the judge and built reports are not.
 .claude/hillclimb/**/traces/
+.claude/hillclimb/**/answers.jsonl
+.claude/hillclimb/**/judge-batches.jsonl
 .claude/hillclimb/**/report.html
 .claude/hillclimb/**/state.json
 .claude/hillclimb/**/trajectory/
 .claude/hillclimb/**/progress.txt
 .claude/hillclimb/**/judge-calibration.jsonl
+.claude/hillclimb/**/judge-calibration-batches.jsonl
