@@ -140,6 +140,20 @@ rules = { "transit/no-closure-per-row" = "error" }
 files = ["**/test/**"]
 rules = { "transit/no-hidden-capture" = "off" }
 
+# The view's script was inside its page until it got files of its own, so these rules are new to it.
+# It gets there as its markup moves into components (PRs 7 to 9 of the move to Astro).
+[[lint.overrides]]
+files = ["servers/mcp-server/view/src/*.js"]
+[lint.overrides.rules]
+"no-restricted-syntax" = "off"
+"no-shadow" = "off"
+"id-length" = "off"
+"promise/prefer-await-to-then" = "off"
+"promise/always-return" = "off"
+"unicorn/consistent-function-scoping" = "off"
+"unicorn/no-thenable" = "off"
+"import/no-unassigned-import" = "off"
+
 # The storybook's preview loads its stylesheets by importing them.
 [[lint.overrides]]
 files = ["packages/storybook/.storybook/preview.js"]

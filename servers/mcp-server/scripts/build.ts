@@ -1,10 +1,9 @@
-import { buildViewPage } from "./build-view.ts";
 import type { CompileConfig } from "./build.types.ts";
 
 /**
  * `bun run build`: the MCP server as one executable, built with Bun's JS API
- * from the config below instead of command-line flags. First the minified view
- * page (scripts/build-view.ts), which the executable embeds.
+ * from the config below instead of command-line flags. It embeds the view page,
+ * so scripts/build-view.ts runs first (see package.json).
  */
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -25,7 +24,6 @@ const COMPILE: CompileConfig = {
 /** The server and the worker that builds the timetable index, bundled into the one executable. */
 const ENTRYPOINTS = [`${ROOT}src/index.ts`, `${ROOT}src/sources/timetable-worker.ts`];
 
-await buildViewPage();
 const result = await Bun.build({ entrypoints: ENTRYPOINTS, minify: true, compile: COMPILE });
 if (!result.success) {
   throw new Error(`build failed: ${result.logs.map((log) => log.message).join("; ")}`);

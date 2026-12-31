@@ -1,4 +1,4 @@
-import TRANSIT_VIEW_HTML from "../../dist/transit-view.html" with { type: "text" };
+import TRANSIT_VIEW_HTML from "../../dist/view/transit-view.html" with { type: "text" };
 import { fontFaceCss, loadFonts } from "@transit/brand";
 import type { ReadResourceResult, Resource } from "@modelcontextprotocol/sdk/types.js";
 
@@ -11,7 +11,7 @@ const FONTS_MARK = "/* @font-face */";
 const fonts = await loadFonts();
 
 /**
- * The page as sent: src/ui/transit-view.html minified by Bun's minifier in a
+ * The page as sent: Astro draws it from view/src/pages/transit-view.astro in a
  * build step (scripts/build-view.ts, run before start, build and the tests).
  * The server only embeds the result.
  */

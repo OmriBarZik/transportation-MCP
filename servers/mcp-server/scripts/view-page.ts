@@ -90,9 +90,10 @@ export async function showView({
     "\\u003c",
   );
   const html = transitViewHtml(siteOrigin).replace(
-    "<script>",
+    "<head>",
     // callTool lets a live board draw its "updates every 30 seconds" line, which axe checks too.
-    `<script>window.openai = ${host}; window.openai.callTool = async (name) => { const data = window.openai.answers[name]; return data ? { structuredContent: data } : { isError: true, content: [] }; }; window.openai.requestDisplayMode = async (wanted) => wanted;</script>\n<script>`,
+    () =>
+      `<head><script>window.openai = ${host}; window.openai.callTool = async (name) => { const data = window.openai.answers[name]; return data ? { structuredContent: data } : { isError: true, content: [] }; }; window.openai.requestDisplayMode = async (wanted) => wanted;</script>`,
   );
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }

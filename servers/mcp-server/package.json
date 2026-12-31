@@ -18,12 +18,13 @@
   "scripts": {
     "view": "bun scripts/build-view.ts",
     "start": "bun scripts/build-view.ts && bun src/index.ts",
-    "build": "bun scripts/build.ts",
+    "build": "bun scripts/build-view.ts && bun scripts/build.ts",
     "test": "bun scripts/build-view.ts && bun --filter website pages && bun test --path-ignore-patterns='**/test/ui/**'",
     "test:ui": "bun scripts/build-view.ts && bun test --timeout=20000 ./test/ui",
     "smoke": "bun scripts/build-view.ts && bun scripts/smoke.ts",
     "a11y": "bun scripts/build-view.ts && bun scripts/a11y.ts",
     "pictures": "bun scripts/build-view.ts && FONTCONFIG_FILE=$PWD/../../packages/pictures/fonts.conf bun scripts/pictures.ts",
+    "check:astro": "cd view && ASTRO_TELEMETRY_DISABLED=1 bunx --bun astro check --minimumFailingSeverity warning",
     "evals": "bun scripts/evals.ts"
   },
   "dependencies": {
@@ -33,12 +34,15 @@
     "@transit/logger": "workspace:*",
     "@transit/metrics": "workspace:*",
     "arktype": "^3.0.11",
+    "astro": "^7.5.3",
     "lru-cache": "11.6.6"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
+    "@astrojs/check": "^0.9.12",
     "@transit/pictures": "workspace:*",
     "axe-core": "^4.14.1",
-    "msw": "^3.0.13"
+    "msw": "^3.0.13",
+    "typescript": "^6.0.0"
   }
 }

@@ -77,6 +77,11 @@ website starts, is compiled or is tested (`scripts/build-pages.ts`), into `dist/
 only the running website knows: the MCP address, and the hash in the address of each file. A new page needs its file
 there, a line in `src/pages.ts` and one in `src/built-pages.ts`.
 
+The MCP views are one page, `servers/mcp-server/view/src/pages/transit-view.astro`, with its styles (`view.css`), its
+script (`view.client.js`) and that script's words in Hebrew and English (`words.js`) beside it. Astro puts them all inside
+one HTML file, `dist/view/transit-view.html`, before the server starts, is compiled or is tested
+(`scripts/build-view.ts`): a chat app gets the view as one text, and loads nothing else from us but fonts.
+
 Take a size, a gap or a colour from `packages/brand/src/tokens/tokens.css` when it has one. An SVG goes in `src/icons`
 (24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.
 

@@ -1,0 +1,41 @@
+---
+/**
+ * The view, as a chat app gets it: one page with its styles and its script inside. The server puts
+ * the website's fonts in when it starts (src/ui/view.ts), and the script draws what a tool answered.
+ */
+import "@transit/brand/tokens/tokens.css";
+import "@transit/brand/tokens/base.css";
+import "@transit/brand/tokens/stock.css";
+import "@transit/brand/atoms/Strip/strip.css";
+import "@transit/brand/atoms/Scale/scale.css";
+import "@transit/brand/atoms/Stub/stub.css";
+import "@transit/brand/molecules/Destination/destination.css";
+import "@transit/brand/molecules/ArrivalTime/arrival-time.css";
+import "@transit/brand/tokens/age.css";
+import "@transit/brand/atoms/Button/button.css";
+import "@transit/brand/atoms/Chip/chip.css";
+import "@transit/brand/molecules/ChipRow/chip-row.css";
+import "../view.css";
+import Icon from "@transit/brand/atoms/Icon.astro";
+
+/** Every icon the script draws, once each, for it to copy. */
+const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"] as const;
+---
+
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Israel Transit</title>
+    <style is:inline>/* @font-face */</style>
+  </head>
+  <body>
+    <main id="app"><p class="empty">…</p></main>
+    <p id="status" class="sr" role="status"></p>
+    <template id="icons">{ICONS.map((name) => <Icon name={name} />)}</template>
+    <script>
+      import "../view.client.js";
+    </script>
+  </body>
+</html>
