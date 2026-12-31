@@ -40,6 +40,8 @@ humans follow the same files:
   top-level `test()` calls to minimise merge conflicts).
 - [`.claude/rules/performance.md`](.claude/rules/performance.md) – when a function that captures variables costs
   something: one made per row, and one that is kept after the call.
+- [`.claude/rules/design-system.md`](.claude/rules/design-system.md) – the five levels of the design system (atom,
+  molecule, organism, template, page), what each may be made of and where it lives.
 - [`.claude/rules/configuration.md`](.claude/rules/configuration.md) – where variables live: on the production
   server, every one comes from Bitwarden.
 
@@ -84,7 +86,8 @@ one HTML file, `dist/view/transit-view.html`, before the server starts, is compi
 
 Each screen of the view is a template (`view/src/templates`), and Astro puts it in the page blank, in a `<template>` of its
 own. When a tool answers, the script copies the blank, puts in the reader's words and the data, and takes out what isn't
-needed: `draw({ id: "stop", data })`. So the script says what goes in each part, and never writes a tag.
+needed: `draw({ id: "stop", data })`. So the script says what goes in each part, and never writes a tag. Only what is on
+the map is its own drawing, because that depends on the data and on how wide the chat is.
 
 Take a size, a gap or a colour from `packages/brand/src/tokens/tokens.css` when it has one. An SVG goes in `src/icons`
 (24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.

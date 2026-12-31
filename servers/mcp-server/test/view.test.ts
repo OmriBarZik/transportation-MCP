@@ -119,3 +119,8 @@ test("view page is sent minified, with its styles and its script inside", () => 
   expect(script.split("\n").length).toBeLessThan(5);
   expect(() => new Bun.Transpiler({ loader: "js" }).scan(script)).not.toThrow();
 });
+
+test("view has a script that fills Astro's blanks, and writes no tags of its own", () => {
+  expect(VIEW_SOURCE).toContain("fill({");
+  expect(VIEW_SOURCE).not.toMatch(/createElement\(|innerHTML|insertAdjacentHTML|setHTMLUnsafe/);
+});
