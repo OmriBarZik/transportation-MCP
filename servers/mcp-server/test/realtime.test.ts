@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from "bun:test";
 import { readConfig } from "../src/config.ts";
 import { RealtimeService } from "../src/realtime.ts";
+import { StopNotFoundError } from "../src/sources/realtime-errors.ts";
 import { ProviderRests, REFUSED_REST_MS, useProviderRests } from "../src/util/rest.ts";
 import type { RealtimeProvider } from "../src/sources/realtime.types.ts";
 import type { FakeFallback } from "./realtime.test.types.ts";
@@ -18,9 +19,21 @@ const relay = Bun.serve({
   },
 });
 
+// A relay that passes on JSON failures: a rate limit for every stop but 1, which doesn't exist.
+const jsonRelay = Bun.serve({
+  port: 0,
+  routes: {
+    "/stops/1": Response.json({ errors: ["Invalid stop code 1\n"] }, { status: 404 }),
+    "/stops/:code": Response.json(
+      { message: "Too many requests" },
+      { status: 429, headers: { "Retry-After": "10" } },
+    ),
+  },
+});
+
 afterAll(async () => {
   useProviderRests(new ProviderRests());
-  await relay.stop(true);
+  await Promise.all([relay.stop(true), jsonRelay.stop(true)]);
 });
 
 /** A fallback provider that answers every stop with no visits, counting its calls. */
@@ -96,4 +109,31 @@ test("RealtimeService uses only Stride in stride mode", () => {
     fallback: fakeFallback({ calls: 0 }),
   });
   expect(realtime.providerNames).toEqual(["stride"]);
+});
+
+test("RealtimeService asks the fallback when curlbus answers 429 with JSON, not an empty board", async () => {
+  useProviderRests(new ProviderRests());
+  const counter: FakeFallback = { calls: 0 };
+  const realtime = new RealtimeService({
+    config: readConfig({ CURLBUS_RELAY_URL: jsonRelay.url.href, REALTIME_CACHE_SECONDS: "0" }),
+    fallback: fakeFallback(counter),
+  });
+  const result = await realtime.getStopVisits({ stopCode: "17038", previewMinutes: 60 });
+  expect([result.provider, counter.calls]).toEqual(["fake stride", 1]);
+});
+
+test("RealtimeService still takes curlbus's word that a stop doesn't exist", async () => {
+  useProviderRests(new ProviderRests());
+  const counter: FakeFallback = { calls: 0 };
+  const realtime = new RealtimeService({
+    config: readConfig({ CURLBUS_RELAY_URL: jsonRelay.url.href, REALTIME_CACHE_SECONDS: "0" }),
+    fallback: fakeFallback(counter),
+  });
+  let error: unknown;
+  try {
+    await realtime.getStopVisits({ stopCode: "1", previewMinutes: 60 });
+  } catch (caught) {
+    error = caught;
+  }
+  expect([error instanceof StopNotFoundError, counter.calls]).toEqual([true, 0]);
 });

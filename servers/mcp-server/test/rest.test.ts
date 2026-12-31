@@ -7,7 +7,7 @@ import {
   REFUSED_REST_MS,
   retryAfterMs,
 } from "../src/util/rest.ts";
-import type { Clock, RestingProps } from "./rest.test.types.ts";
+import type { Clock, FailTogetherProps, RestingProps } from "./rest.test.types.ts";
 
 /** Rests on a clock the test moves. */
 function makeRests(): { rests: ProviderRests; clock: Clock } {
@@ -22,6 +22,13 @@ function resting({ rests, service }: RestingProps): boolean {
     return false;
   } catch (error) {
     return error instanceof ProviderRestingError;
+  }
+}
+
+/** Calls sent at the same time that all get no answer. */
+function failTogether({ rests, service, calls }: FailTogetherProps): void {
+  for (let call = 0; call < calls; call++) {
+    rests.observe({ service });
   }
 }
 
@@ -101,4 +108,35 @@ test("retryAfterMs reads seconds and HTTP dates, and nothing else", () => {
   expect(retryAfterMs({ value: "Fri, 25 Dec 2026 10:02:00 GMT", now })).toBe(120_000);
   expect(retryAfterMs({ value: "later", now })).toBeUndefined();
   expect(retryAfterMs({ value: null, now })).toBeUndefined();
+});
+
+test("ProviderRests counts calls that fail together as one trouble, not a longer rest for each", () => {
+  const { rests, clock } = makeRests();
+  // Seven calls sent at once all time out: the third starts the rest, the others were already out.
+  failTogether({ rests, service: "stride", calls: 7 });
+  clock.now += FAILING_REST_MS + 1;
+  expect(resting({ rests, service: "stride" })).toBe(false);
+});
+
+test("ProviderRests rests again, twice as long, when the first call after a rest fails", () => {
+  const { rests, clock } = makeRests();
+  rests.observe({ service: "stride" });
+  rests.observe({ service: "stride" });
+  rests.observe({ service: "stride" });
+  clock.now += FAILING_REST_MS + 1;
+  rests.observe({ service: "stride", status: 500 });
+  clock.now += FAILING_REST_MS + 1;
+  expect(resting({ rests, service: "stride" })).toBe(true);
+  clock.now += FAILING_REST_MS;
+  expect(resting({ rests, service: "stride" })).toBe(false);
+});
+
+test("ProviderRests is not cut short by a call that was already out when the rest began", () => {
+  const { rests, clock } = makeRests();
+  rests.observe({ service: "curlbus-relay", status: 403 });
+  rests.observe({ service: "curlbus-relay", status: 429, retryAfter: "10" });
+  clock.now += 11_000;
+  expect(resting({ rests, service: "curlbus-relay" })).toBe(true);
+  clock.now += REFUSED_REST_MS;
+  expect(resting({ rests, service: "curlbus-relay" })).toBe(false);
 });

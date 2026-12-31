@@ -64,7 +64,10 @@ export function retryAfterMs({ value, now }: RetryAfterMsProps): number | undefi
  * - Any other answer (2xx, 3xx, a 404 or other 4xx) ends the streak.
  *
  * When a rest ends, the next call goes out as a probe: if it fails the same
- * way, the next rest is twice as long.
+ * way, even once, the next rest is twice as long.
+ *
+ * Calls sent before a rest began may still fail during it. They belong to the
+ * trouble that started it, so they never double it or cut it short.
  */
 export class ProviderRests {
   private readonly services = new Map<string, ServiceRest>();
@@ -89,8 +92,11 @@ export class ProviderRests {
     const now = this.now();
     const rest = this.services.get(service) ?? { until: 0, streak: 0, failures: 0 };
     const asked = retryAfterMs({ value: retryAfter, now });
+    const resting = rest.until > now ? rest.reason : undefined;
     if (status !== undefined && REFUSED_STATUSES.has(status)) {
-      this.start({ service, rest, reason: "refused", now, asked });
+      if (resting !== "refused") {
+        this.start({ service, rest, reason: "refused", now, asked });
+      }
       return;
     }
     const failed = status === undefined || status >= 500;
@@ -101,8 +107,13 @@ export class ProviderRests {
       this.services.delete(service);
       return;
     }
+    if (resting) {
+      return;
+    }
     rest.failures++;
-    if (rest.failures >= FAILURES_BEFORE_REST || (status === 503 && asked !== undefined)) {
+    // Still "failing" here: its rest ended and nothing has answered since, so this was the probe.
+    const probe = rest.reason === "failing";
+    if (probe || rest.failures >= FAILURES_BEFORE_REST || (status === 503 && asked !== undefined)) {
       this.start({ service, rest, reason: "failing", now, asked });
     } else {
       this.services.set(service, rest);
@@ -116,11 +127,12 @@ export class ProviderRests {
     const cap = reason === "refused" ? MAX_REST_MS : MAX_FAILING_REST_MS;
     const grown = Math.min(cap, base * 2 ** (streak - 1));
     const length = asked === undefined ? grown : Math.min(MAX_REST_MS, Math.max(asked, 1000));
-    this.services.set(service, { until: now + length, reason, streak, failures: 0 });
+    const until = Math.max(rest.until, now + length);
+    this.services.set(service, { until, reason, streak, failures: 0 });
     this.logger.warn("outside service resting", {
       service,
       reason,
-      seconds: Math.round(length / 1000),
+      seconds: Math.round((until - now) / 1000),
       retryAfter: asked !== undefined,
     });
   }

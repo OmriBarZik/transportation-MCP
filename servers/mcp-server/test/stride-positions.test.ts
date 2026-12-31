@@ -40,6 +40,26 @@ function fakeStride(answer: () => Promise<StrideVehicleLocation[]>): FakeStride 
   };
 }
 
+/** Twenty-five lines, read in two Stride calls: ids 0 to 19, then 20 to 24. */
+const TWO_CALLS: StrideLine[] = Array.from({ length: 25 }, (_entry, index) => ({
+  lineRef: String(index),
+  siriRouteIds: [index],
+}));
+
+/** A store over a Stride that answers for the first twenty of `TWO_CALLS` and does `second` for the rest. */
+function halfAnswered(second: () => Promise<StrideVehicleLocation[]>): StridePositions {
+  const fresh = row({ vehicle: "a", recordedAt: NOW, lineRef: 3 });
+  return new StridePositions({
+    stride: {
+      recentLocations: async ({ siriRouteIds }) =>
+        siriRouteIds.includes(3) ? await Promise.resolve([fresh]) : await second(),
+    },
+    now: () => NOW,
+    pollIntervalMs: 0,
+    coldWaitMs: 5,
+  });
+}
+
 /** Stride's answer when no vehicle is on the line. */
 async function noRows(): Promise<StrideVehicleLocation[]> {
   return await Promise.resolve([]);
@@ -261,4 +281,73 @@ test("StridePositions stops waiting for a line it has never read after the cold 
     [fresh],
     1,
   ]);
+});
+
+test.each([
+  ["fails", async () => await Promise.reject(new Error("HTTP 500"))],
+  ["is slow", never],
+])(
+  "StridePositions answers with the lines it could read when Stride %s for the others",
+  async (_name, second) => {
+    const positions = halfAnswered(second);
+    const recent = await positions.recent(TWO_CALLS);
+    expect(recent.map((position) => position.siri_ride__vehicle_ref)).toEqual(["a"]);
+    expect(positions.unread(TWO_CALLS)).toBe(5);
+  },
+);
+
+test("StridePositions counts a line as unread once Stride has not answered for ten minutes", async () => {
+  let now = NOW;
+  let failing = false;
+  const { stride } = fakeStride(async () =>
+    failing ? await Promise.reject(new Error("HTTP 500")) : await noRows(),
+  );
+  const positions = new StridePositions({ stride, now: () => now, pollIntervalMs: 0 });
+  await positions.recent([LINE]);
+  failing = true;
+  now = new Date(NOW.getTime() + 9 * MINUTE);
+  await positions.recent([LINE]);
+  const before = positions.unread([LINE]);
+  now = new Date(NOW.getTime() + 10 * MINUTE);
+  await positions.recent([LINE]);
+  expect([before, positions.unread([LINE])]).toEqual([0, 1]);
+});
+
+test("StridePositions sends its background reads one at a time, and goes on after one fails", async () => {
+  let now = NOW;
+  let failing = false;
+  let open = 0;
+  let mostOpen = 0;
+  const { stride, calls } = fakeStride(async () => {
+    open++;
+    mostOpen = Math.max(mostOpen, open);
+    await Bun.sleep(0);
+    open--;
+    return failing ? await Promise.reject(new Error("HTTP 500")) : [];
+  });
+  const positions = new StridePositions({ stride, now: () => now, pollIntervalMs: 0 });
+  await positions.recent(TWO_CALLS);
+  mostOpen = 0;
+  calls.length = 0;
+  failing = true;
+  now = new Date(NOW.getTime() + MINUTE);
+  await positions.poll();
+  expect([calls.map((ids) => ids.length), mostOpen]).toEqual([[20, 5], 1]);
+});
+
+test("StridePositions keeps reading in the background after a failed round", async () => {
+  let deliver: () => void = ignore;
+  const thirdCall = new Promise<void>((resolve) => {
+    deliver = resolve;
+  });
+  const { stride, calls } = fakeStride(async () => {
+    if (calls.length === 3) {
+      deliver();
+    }
+    return calls.length === 2 ? await Promise.reject(new Error("HTTP 500")) : [];
+  });
+  const positions = new StridePositions({ stride, pollIntervalMs: 4 });
+  await positions.recent([LINE]);
+  await thirdCall;
+  expect(calls.length).toBeGreaterThanOrEqual(3);
 });

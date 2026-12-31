@@ -18,6 +18,8 @@ export type MakeProviderProps = {
   clock?: () => Date;
   /** Stride's line list for this call; undefined answers line 100's id at once. */
   siriRoutes?: () => Promise<StrideSiriRoute[]> | undefined;
+  /** Stride's positions for this call; undefined answers `rows` at once. */
+  locations?: () => Promise<StrideVehicleLocation[]> | undefined;
   /** More planned calls, of other lines. */
   extraCalls?: StopCall[];
   /** The provider's cold wait for line ids (5 seconds by default). */

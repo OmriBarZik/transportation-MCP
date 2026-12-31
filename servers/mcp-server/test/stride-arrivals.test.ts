@@ -5,6 +5,7 @@ import {
   StrideArrivalsProvider,
   matchCall,
   strideBehindNote,
+  stridePartNote,
 } from "../src/sources/stride-arrivals.ts";
 import { StridePositions } from "../src/sources/stride-positions.ts";
 import type { Stop } from "../src/sources/gtfs-static.types.ts";
@@ -73,6 +74,27 @@ function location({ vehicle, lat, lon, recordedAt, start }: LocationProps): Stri
   };
 }
 
+/** A planned call of line 200 (a train, say) at C. */
+const TRAIN: StopCall = {
+  stopId: "C",
+  routeId: "200",
+  trip: 99,
+  serviceDate: "2026-12-25",
+  time: new Date("2026-12-25T09:20:00Z"),
+  stopSequence: 4,
+  pickupType: 0,
+  dropOffType: 0,
+};
+
+/** A bus of line 100 at B two minutes ago, five planned minutes from C. */
+const LATE_BUS = location({
+  vehicle: "late",
+  lat: 32.0101,
+  lon: 34.8,
+  recordedAt: new Date(NOW.getTime() - 2 * MINUTE),
+  start: new Date("2026-12-25T08:50:00Z"),
+});
+
 /** A provider over fakes for the GTFS, the timetable and Stride, counting the Stride calls. */
 function makeProvider({
   rows,
@@ -81,6 +103,7 @@ function makeProvider({
   siriRoutes,
   extraCalls = [],
   coldWaitMs,
+  locations,
 }: MakeProviderProps): {
   provider: StrideArrivalsProvider;
   strideCalls: StrideCalls;
@@ -94,7 +117,7 @@ function makeProvider({
     },
     recentLocations: async (): Promise<StrideVehicleLocation[]> => {
       strideCalls.locations++;
-      return await Promise.resolve(rows);
+      return await (locations?.() ?? Promise.resolve(rows));
     },
   };
   const provider = new StrideArrivalsProvider({
@@ -403,18 +426,8 @@ test("StrideArrivalsProvider lists a line with no recent position at its planned
       start: new Date("2026-12-25T08:50:00Z"),
     }),
   ];
-  // Line 200 (a train, say) has no position Stride could give.
-  const train: StopCall = {
-    stopId: "C",
-    routeId: "200",
-    trip: 99,
-    serviceDate: "2026-12-25",
-    time: new Date("2026-12-25T09:20:00Z"),
-    stopSequence: 4,
-    pickupType: 0,
-    dropOffType: 0,
-  };
-  const { provider } = makeProvider({ rows, now: NOW, extraCalls: [train] });
+  // Line 200 has no position Stride could give.
+  const { provider } = makeProvider({ rows, now: NOW, extraCalls: [TRAIN] });
   const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
   expect(
     result.visits.map((visit) => [
@@ -462,4 +475,67 @@ test("strideBehindNote speaks of vehicles, not only buses, since trains are list
     STRIDE_NOTE,
   ];
   expect(notes.filter((note) => /\bbus position|buses may|bus's/.test(note))).toEqual([]);
+});
+
+test("StrideArrivalsProvider keeps the live estimates when Stride fails only for a line it never looked up", async () => {
+  let failing = false;
+  const { provider } = makeProvider({
+    rows: [LATE_BUS],
+    now: NOW,
+    extraCalls: [TRAIN],
+    siriRoutes: () => (failing ? Promise.reject(new Error("HTTP 500")) : undefined),
+  });
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 90, lineRefs: ["100"] });
+  failing = true;
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect(result.visits.map((visit) => [visit.lineRef, visit.vehicleRef])).toEqual([
+    ["100", "late"],
+    ["200", undefined],
+  ]);
+  expect([result.note, result.liveBehind]).toEqual([
+    stridePartNote({ unread: 1, lines: 2 }),
+    undefined,
+  ]);
+});
+
+test("StrideArrivalsProvider says live data is unavailable, not that no vehicle reported, once Stride stops answering", async () => {
+  let now = NOW;
+  let failing = false;
+  const { provider } = makeProvider({
+    rows: [],
+    now: NOW,
+    clock: () => now,
+    locations: () => (failing ? Promise.reject(new Error("HTTP 500")) : undefined),
+  });
+  now = new Date(NOW.getTime() - 11 * MINUTE);
+  await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  failing = true;
+  now = NOW;
+  const result = await provider.getStopVisits({ stopCode: "C", previewMinutes: 90 });
+  expect([result.visits.length, result.liveBehind, result.note]).toEqual([
+    2,
+    { unavailable: true },
+    strideBehindNote({ now: NOW, unavailable: true }),
+  ]);
+});
+
+test("StrideArrivalsProvider.linePositions fails, rather than give no vehicles, once Stride stops answering", async () => {
+  let now = NOW;
+  let failing = false;
+  const { provider } = makeProvider({
+    rows: [],
+    now: NOW,
+    clock: () => now,
+    locations: () => (failing ? Promise.reject(new Error("HTTP 500")) : undefined),
+  });
+  expect(await provider.linePositions("100")).toEqual([]);
+  failing = true;
+  now = new Date(NOW.getTime() + 11 * MINUTE);
+  let error: unknown;
+  try {
+    await provider.linePositions("100");
+  } catch (caught) {
+    error = caught;
+  }
+  expect(error instanceof Error ? error.message : "").toContain("has not answered for this line");
 });
