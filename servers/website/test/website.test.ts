@@ -142,18 +142,17 @@ function contrast({ text, background }: ContrastProps): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** The colours a block of CSS defines, by name. */
-function colours(block: string): Record<string, string> {
-  return Object.fromEntries(
-    [...block.matchAll(/--([a-z-]+):\s*(#[0-9a-f]{6})/g)].map((match) => [match[1], match[2]]),
-  );
-}
-
-/** The stylesheet's colours, for light and dark. */
+/** The stylesheet's colours by name, for light and dark: a plain one is the same in both. */
 function themes(): Record<string, string>[] {
-  const css = assetText("site.css");
-  const [, light = "", dark = ""] = css.split(":root {");
-  return [colours(light), { ...colours(light), ...colours(dark) }];
+  const colours = [
+    ...assetText("site.css").matchAll(
+      /--([a-z-]+): (?:light-dark\()?(#[\da-f]{6})(?:, (#[\da-f]{6})\))?;/g,
+    ),
+  ];
+  return [
+    Object.fromEntries(colours.map(([, name = "", light = ""]) => [name, light])),
+    Object.fromEntries(colours.map(([, name = "", light = "", dark = light]) => [name, dark])),
+  ];
 }
 
 test.each([...A11Y_PATHS, "/internal/health", "/assets/x/site.css"])(

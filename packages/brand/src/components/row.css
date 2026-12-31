@@ -1,6 +1,6 @@
 /* A line's number on its ticket stub. How large it is depends on where it stands. */
 .stub {
-  border-radius: 3px;
+  border-radius: var(--corner);
   background: var(--stock);
   color: var(--ink);
   font-weight: 700;
@@ -17,18 +17,18 @@
 }
 .to span {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   line-height: 1.35;
 }
 /* When it comes: the minutes large, the clock under them, a time that moved crossed out. */
 .time {
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   line-height: 1.35;
   text-align: end;
   white-space: nowrap;
 }
 .time b {
-  font-size: 1.75rem;
+  font-size: var(--type-number);
   line-height: 1;
 }
 .time time {

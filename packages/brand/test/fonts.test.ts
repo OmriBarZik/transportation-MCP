@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { FONT_FACES, assetHash, fontFaceCss, loadFonts } from "../src/index.ts";
+import { FALLBACK_FACES, FONT_FACES, assetHash, fontFaceCss, loadFonts } from "../src/index.ts";
 
 const fonts = await loadFonts();
 
@@ -19,3 +19,20 @@ test.each(["", "https://transit.example.org"])(
     );
   },
 );
+
+test("brand gives every font a fallback for each script, from Arial and from Android's fonts", () => {
+  const ours = FONT_FACES.flatMap(({ family, weight, range }) =>
+    ["Arial", "Roboto"].map((from) => `${family.split(" ")[0]} ${from} ${weight} ${range}`),
+  );
+  const fallbacks = FALLBACK_FACES.map(
+    ({ family, from, weight, range }) => `${family} ${from} ${weight} ${range}`,
+  );
+  expect(fallbacks.toSorted()).toEqual(ours.toSorted());
+});
+
+test("brand fallbacks are fonts of the device: they load nothing", () => {
+  const rules = fontFaceCss({ origin: "", fonts }).split("@font-face").slice(1);
+  const resized = rules.filter((rule) => rule.includes("size-adjust"));
+  expect(resized).toHaveLength(FALLBACK_FACES.length);
+  expect(resized.filter((rule) => rule.includes("url("))).toEqual([]);
+});

@@ -1,7 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/web-components-vite";
 import { html } from "lit";
-import { LIGHT } from "@transit/brand/colors.ts";
+import TOKENS from "@transit/brand/tokens/tokens.css?raw";
 import { wordsOf } from "./words.ts";
+
+/** The names of the colours, read from the stylesheet itself. */
+const COLOURS = [...TOKENS.matchAll(/--([a-z-]+): (?:#|light-dark)/g)].map((match) => match[1]);
 
 const meta: Meta = { title: "Foundations" };
 
@@ -14,7 +17,7 @@ export default meta;
 export const Colours: StoryObj = {
   render: () =>
     html`<div class="stack">
-      ${Object.keys(LIGHT).map(
+      ${COLOURS.map(
         (name) =>
           html`<p class="swatch">
             <i style="background: var(--${name})"></i><bdi>--${name}</bdi>

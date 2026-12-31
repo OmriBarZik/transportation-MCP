@@ -4,7 +4,7 @@ transit-scale {
   display: block;
   min-block-size: 1.125rem;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--type-small);
   line-height: 1.125rem;
 }
 transit-scale span {
