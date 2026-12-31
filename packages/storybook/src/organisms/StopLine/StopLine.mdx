@@ -1,0 +1,60 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./StopLine.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# StopLine
+
+Stops in the order you reach them, on one line drawn down the side, as on the map in a train.
+
+## When to use it
+
+- **Use it** for steps that follow each other, or for the stops of a trip.
+- **End with a stop that is `here`** when the steps lead somewhere.
+- **Don't use it** when the order doesn't matter.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Three steps
+
+In a box taller than the steps, the stops spread out over its height.
+
+<Canvas of={Stories.Steps} />
+
+## How to use it
+
+```astro
+---
+import StopRow from "@transit/brand/molecules/StopRow.astro";
+import StopLine from "@transit/brand/organisms/StopLine.astro";
+---
+
+<StopLine>
+  <StopRow>Open the settings</StopRow>
+  <StopRow here>Ask your first question</StopRow>
+</StopLine>
+```
+
+It has no parts of its own. In a view, a script fills the [StopRow](?path=/docs/molecules-stoprow--how-to-use) that you put in it.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It is an ordered list, and says so even in Safari, which forgets a list that has no bullets (`role="list"`).
+- When no heading stands right over it, give it a name with `label`.
+
+## Made of, and used in
+
+- **Made of:** [StopRow](?path=/docs/molecules-stoprow--how-to-use).
+- **Used in:** [AppGuide](?path=/docs/organisms-appguide--how-to-use).

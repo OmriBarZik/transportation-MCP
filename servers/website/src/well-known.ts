@@ -1,4 +1,4 @@
-import { REPOSITORY } from "./page.ts";
+import { REPOSITORY } from "./addresses.ts";
 import type { SecurityTxtProps } from "./well-known.types.ts";
 
 /** How long security.txt stays valid: RFC 9116 asks for less than a year. */

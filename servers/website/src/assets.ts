@@ -2,16 +2,9 @@ import APPLE_ICON from "./assets/apple-touch-icon.png" with { type: "file" };
 import FAVICON from "./assets/favicon.ico" with { type: "file" };
 import BUS_STOP from "@transit/brand/illustrations/bus-stop.svg" with { type: "text" };
 import LOGO from "@transit/brand/illustrations/logo.svg" with { type: "text" };
-import CSS from "./assets/site.css" with { type: "text" };
-import SCRIPT from "./assets/site.client.js" with { type: "text" };
-import {
-  COMPONENT_CSS,
-  MINUTE_CSS,
-  TOKENS_CSS,
-  assetHash,
-  fontFaceCss,
-  loadFonts,
-} from "@transit/brand";
+import CSS from "../dist/pages/assets/site.css" with { type: "text" };
+import SCRIPT from "../dist/pages/assets/site.js" with { type: "text" };
+import { MINUTE_CSS, assetHash, fontFaceCss, loadFonts } from "@transit/brand";
 import type { TextAssetProps } from "./assets.types.ts";
 import type { Asset } from "./website.types.ts";
 
@@ -41,11 +34,11 @@ export const ICONS = {
 /** Every file the pages load, by name. All of them are inside the executable. */
 export const ASSETS: ReadonlyMap<string, Asset> = new Map([
   ...fonts,
-  // The fonts' rules, the tokens and the shared components come first, shared with the MCP server's view.
+  // Astro's stylesheet has the tokens and the components. The fonts' rules hold addresses that only the website knows.
   [
     "site.css",
     textAsset({
-      body: `${fontFaceCss({ origin: "", fonts: fontFiles })}\n${TOKENS_CSS}\n${COMPONENT_CSS}\n${MINUTE_CSS}\n${CSS}`,
+      body: `${fontFaceCss({ origin: "", fonts: fontFiles })}\n${MINUTE_CSS}\n${CSS}`,
       type: "text/css; charset=utf-8",
     }),
   ],

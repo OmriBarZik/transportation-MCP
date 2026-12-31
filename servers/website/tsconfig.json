@@ -1,0 +1,6 @@
+{
+  // For `astro check`: the templates, the pages and what they import. `bun check` covers the rest of the server.
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "types": ["bun", "astro/client"] },
+  "include": ["src/pages", "src/templates"]
+}

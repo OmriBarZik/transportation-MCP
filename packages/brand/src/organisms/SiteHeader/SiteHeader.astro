@@ -1,0 +1,20 @@
+---
+/** The top of every page of the website: a way past it, the project's name, the page's parts, and the other language. */
+import type { HTMLAttributes } from "astro/types";
+import type { SiteHeaderProps } from "./site-header.types.ts";
+import "./site-header.css";
+
+type Props = SiteHeaderProps & Omit<HTMLAttributes<"header">, keyof SiteHeaderProps>;
+
+const { skip, name, navigation, links, other, class: className, ...rest } = Astro.props;
+/** With no name it is blank: every part is there, for a script to fill or take out. */
+const blank = name === undefined;
+const shown = links ?? (blank ? [{ href: "#", text: "" }] : []);
+---
+
+<a class="skip" href={skip?.href} data-part="skip">{skip?.text}</a>
+<header class:list={["site-header", className]} {...rest}>
+  <p class="name"><bdi lang="en" data-part="name">{name}</bdi></p>
+  {shown.length > 0 && <nav aria-label={navigation} data-part="navigation"><ul role="list">{shown.map(({ href, text }) => <li data-part="links"><a href={href} data-part="link">{text}</a></li>)}</ul></nav>}
+  <a class="other" href={other?.href} lang={other?.language} hreflang={other?.language} data-part="other">{other?.text}</a>
+</header>

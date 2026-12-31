@@ -117,9 +117,12 @@
         "@transit/logger": "workspace:*",
         "@transit/metrics": "workspace:*",
         "arktype": "^3.0.11",
+        "astro": "^7.5.3",
       },
       "devDependencies": {
+        "@astrojs/check": "^0.9.12",
         "axe-core": "^4.14.1",
+        "typescript": "^6.0.0",
       },
     },
   },

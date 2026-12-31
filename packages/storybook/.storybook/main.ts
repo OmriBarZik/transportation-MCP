@@ -29,7 +29,15 @@ const config: StorybookConfig = {
   storySorts: [
     {
       method: "alphabetical",
-      order: ["Start here", "How it works", "Tokens", "Illustrations", "Atoms", "Molecules"],
+      order: [
+        "Start here",
+        "How it works",
+        "Tokens",
+        "Illustrations",
+        "Atoms",
+        "Molecules",
+        "Organisms",
+      ],
     },
   ],
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },

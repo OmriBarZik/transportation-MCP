@@ -1,0 +1,76 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./SiteHeader.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# SiteHeader
+
+The top of every page of the website: the project's name, the parts of the page, and the same page in the other language.
+
+## When to use it
+
+- **Use it** once, first on the page.
+- **List the page's parts** only when there are a few. Three short links fit on one line on a phone.
+- **Don't add** links to other pages here. They go in the footer, where they are the same on every page.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### On the home page
+
+On a phone the links take a line of their own, under the name.
+
+<Canvas of={Stories.HomePage} />
+
+### On every other page
+
+Just the name and the language.
+
+<Canvas of={Stories.OtherPages} />
+
+## How to use it
+
+```astro
+---
+import SiteHeader from "@transit/brand/organisms/SiteHeader.astro";
+---
+
+<SiteHeader
+  name="Israel Transit"
+  skip={{ href: "#main", text: "Skip to content" }}
+  navigation="Main"
+  links={[{ href: "#add", text: "Setup" }]}
+  other={{ href: "/", text: "עברית", language: "he" }}
+/>
+```
+
+| Part                     | What goes in it                                    |
+| ------------------------ | -------------------------------------------------- |
+| `data-part="skip"`       | The way past the header                            |
+| `data-part="name"`       | The project's name                                 |
+| `data-part="navigation"` | The list of links. Take it out when there are none |
+| `data-part="links"`      | One item of the list. Give a list, one for each    |
+| `data-part="link"`       | The link inside the item                           |
+| `data-part="other"`      | The other language, named in that language         |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The way past the header is the first thing the Tab key reaches, and it shows only then.
+- The other language is written in that language and marked with it (`lang`), so a screen reader says it right.
+- Every link is at least 44 pixels high.
+
+## Made of, and used in
+
+- **Made of:** tokens only.
+- **Used in:** every page of the website, the "not found" pages too.

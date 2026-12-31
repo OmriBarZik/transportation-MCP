@@ -1,0 +1,31 @@
+---
+/**
+ * How to do one thing in each of several apps: pick an app, and follow its line of steps.
+ * Without a script it is links to places in a row that scrolls sideways. The page's script marks
+ * the app in view and copies the texts.
+ */
+import type { HTMLAttributes } from "astro/types";
+import Chip from "../../atoms/Chip/Chip.astro";
+import Heading from "../../atoms/Heading/Heading.astro";
+import Note from "../../atoms/Note/Note.astro";
+import ChipRow from "../../molecules/ChipRow/ChipRow.astro";
+import CopyBox from "../../molecules/CopyBox/CopyBox.astro";
+import StopRow from "../../molecules/StopRow/StopRow.astro";
+import StopLine from "../StopLine/StopLine.astro";
+import type { AppGuideProps } from "./app-guide.types.ts";
+import "./app-guide.css";
+
+type Props = AppGuideProps & Omit<HTMLAttributes<"div">, keyof AppGuideProps>;
+
+const { apps, words, class: className, ...rest } = Astro.props;
+/** With no apps it is blank: one app with one step, for a script to repeat. */
+const shown = apps ?? [{ id: "", name: "", steps: [{ parts: [{ text: "" }] }], note: "" }];
+---
+
+<div class:list={["app-guide", className]} {...rest}>
+  <nav aria-labelledby="pick"><p id="pick" data-part="pick">{words?.pick}</p><ChipRow as="ul" role="list" class="apps">{shown.map(({ id, name }) => <li data-part="chips"><Chip href={`#${id}`} data-part="chip">{name}</Chip></li>)}</ChipRow></nav>
+  <div class="panels" role="region" aria-label={words?.steps} tabindex="0">{shown.map(({ id, name, steps, note }) =>
+    <section class="panel" id={id} data-part="panels"><Heading level={3} look="title" tabindex="-1" data-part="name">{name}</Heading><StopLine>{steps.map(({ parts, copy }) =>
+      <StopRow><p>{parts.map((part) => part.href ? <a href={part.href} data-count={part.count}>{part.text}</a> : part.isName ? <bdi dir="ltr" lang="en">{part.text}</bdi> : part.text)}</p>{copy && <CopyBox name={id} text={copy.text} button={words?.copy} says={copy.says} />}</StopRow>)}<StopRow here data-part="last"><p>{words?.last}</p></StopRow></StopLine>{note !== undefined && <Note>{note}</Note>}</section>)}</div>
+  <p class="sr" role="status" data-done={words?.done} data-failed={words?.failed} />
+</div>

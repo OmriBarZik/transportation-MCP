@@ -1,4 +1,4 @@
-import { REPOSITORY } from "./page.ts";
+import { REPOSITORY } from "./addresses.ts";
 import type { LlmsTxtProps } from "./llms.types.ts";
 
 /**

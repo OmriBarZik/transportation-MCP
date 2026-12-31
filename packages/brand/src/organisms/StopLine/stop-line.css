@@ -1,0 +1,7 @@
+/* The stops share one line, so it has no gaps. In a taller box they spread out over its height. */
+.stop-line {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  inline-size: 100%;
+}

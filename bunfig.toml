@@ -145,9 +145,12 @@ rules = { "transit/no-hidden-capture" = "off" }
 files = ["packages/storybook/.storybook/preview.js"]
 rules = { "import/no-unassigned-import" = "off" }
 
-# `bun test`: the MCP server embeds a page built before it runs (its scripts/build-view.ts).
+# `bun test`: the MCP server and the website embed pages built before they run (each one's scripts/).
 [test]
-preload = ["./servers/mcp-server/scripts/test-preload.ts"]
+preload = [
+  "./servers/mcp-server/scripts/test-preload.ts",
+  "./servers/website/scripts/test-preload.ts",
+]
 # The UI tests need Chrome, so they run apart: `bun run test:ui`.
 pathIgnorePatterns = ["**/test/ui/**"]
 

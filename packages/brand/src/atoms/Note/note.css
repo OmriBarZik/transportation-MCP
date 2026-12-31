@@ -1,0 +1,6 @@
+/* Small, quiet words about the thing beside them. */
+.note {
+  color: var(--muted);
+  font-size: var(--type-small);
+  line-height: 1.4;
+}

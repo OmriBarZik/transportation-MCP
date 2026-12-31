@@ -1,0 +1,23 @@
+---
+/**
+ * The pink card a page opens with: its headline, what it is about and the one thing to do.
+ * @slot tear - What the ticket is for, past the dotted line. Without it the card is one piece
+ */
+import type { HTMLAttributes } from "astro/types";
+import Button from "../../atoms/Button/Button.astro";
+import Heading from "../../atoms/Heading/Heading.astro";
+import type { TicketCardProps } from "./ticket-card.types.ts";
+import "./ticket-card.css";
+
+type Props = TicketCardProps & Omit<HTMLAttributes<"div">, keyof TicketCardProps>;
+
+const { id, headline, lead, updated, action, class: className, ...rest } = Astro.props;
+/** With no headline it is blank: every part is there, for a script to fill or take out. */
+const blank = headline === undefined;
+const torn = Astro.slots.has("tear");
+---
+
+<div class:list={["card", { whole: !torn }, className]} {...rest}>
+  <div class="say"><Heading level={1} look="headline" id={id} tabindex={id && "-1"} data-part="headline">{headline}</Heading><p data-part="lead">{lead}</p>{(blank || updated) && <p class="updated" data-part="updated">{updated}</p>}{(blank || action) && <Button look="filled" class="go" href={action?.href ?? "#"} data-count={action?.count} data-part="action">{action?.text}</Button>}</div>
+  {torn && <div class="tear"><slot name="tear" /></div>}
+</div>

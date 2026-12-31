@@ -1,0 +1,13 @@
+---
+/** A question a rider could ask, on the ticket of the line it is about, with what comes back. */
+import type { HTMLAttributes } from "astro/types";
+import Stub from "../../atoms/Stub/Stub.astro";
+import type { QuestionProps } from "./question.types.ts";
+import "./question.css";
+
+type Props = QuestionProps & Omit<HTMLAttributes<"li">, keyof QuestionProps>;
+
+const { as: Tag = "div", number, mode, question, answer, class: className, ...rest } = Astro.props;
+---
+
+<Tag class:list={["question", mode, className]} {...rest}><Stub as="span" aria-hidden="true" number={number} /><p><strong data-part="question">{question}</strong>{" "}<span data-part="answer">{answer}</span></p></Tag>

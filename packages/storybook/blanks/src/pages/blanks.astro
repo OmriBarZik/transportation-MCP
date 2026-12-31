@@ -2,13 +2,25 @@
 /** Every component with no data in it, as a view's page holds them: a script copies one and fills it. */
 import Button from "@transit/brand/atoms/Button.astro";
 import Chip from "@transit/brand/atoms/Chip.astro";
+import Heading from "@transit/brand/atoms/Heading.astro";
 import Icon from "@transit/brand/atoms/Icon.astro";
+import Note from "@transit/brand/atoms/Note.astro";
 import Scale from "@transit/brand/atoms/Scale.astro";
 import Strip from "@transit/brand/atoms/Strip.astro";
 import Stub from "@transit/brand/atoms/Stub.astro";
 import ArrivalTime from "@transit/brand/molecules/ArrivalTime.astro";
 import ChipRow from "@transit/brand/molecules/ChipRow.astro";
+import CopyBox from "@transit/brand/molecules/CopyBox.astro";
 import Destination from "@transit/brand/molecules/Destination.astro";
+import Question from "@transit/brand/molecules/Question.astro";
+import StopRow from "@transit/brand/molecules/StopRow.astro";
+import AppGuide from "@transit/brand/organisms/AppGuide.astro";
+import LiveBoard from "@transit/brand/organisms/LiveBoard.astro";
+import LiveRow from "@transit/brand/organisms/LiveRow.astro";
+import SiteFooter from "@transit/brand/organisms/SiteFooter.astro";
+import SiteHeader from "@transit/brand/organisms/SiteHeader.astro";
+import StopLine from "@transit/brand/organisms/StopLine.astro";
+import TicketCard from "@transit/brand/organisms/TicketCard.astro";
 
 /** An icon is never empty, so each has a blank of its own. */
 const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"] as const;
@@ -19,9 +31,21 @@ const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"] as const;
 <template id="blank-Button"><Button /></template>
 <template id="blank-Chip"><Chip /></template>
 {ICONS.map((name) => <template id={`blank-Icon-${name}`}><Icon name={name} /></template>)}
+<template id="blank-Heading"><Heading /></template>
+<template id="blank-Note"><Note /></template>
 <template id="blank-Scale"><Scale /></template>
 <template id="blank-Strip"><Strip /></template>
 <template id="blank-Stub"><Stub /></template>
 <template id="blank-ArrivalTime"><ArrivalTime /></template>
 <template id="blank-ChipRow"><ChipRow><Chip data-part="chips" /></ChipRow></template>
+<template id="blank-CopyBox"><CopyBox ready /></template>
 <template id="blank-Destination"><Destination /></template>
+<template id="blank-Question"><Question /></template>
+<template id="blank-AppGuide"><AppGuide /></template>
+<template id="blank-LiveBoard"><LiveBoard /></template>
+<template id="blank-LiveRow"><LiveRow as="div" /></template>
+<template id="blank-SiteFooter"><SiteFooter /></template>
+<!-- The header comes with a link before it, and a blank is one element. -->
+<template id="blank-SiteHeader"><div><SiteHeader /></div></template>
+<template id="blank-StopLine"><StopLine><StopRow /><StopRow here data-part="last" /></StopLine></template>
+<template id="blank-TicketCard"><TicketCard /></template>

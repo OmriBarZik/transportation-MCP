@@ -1,0 +1,133 @@
+/* What is the website's own: its page, and how a page lays out its parts. The parts' styles are in packages/brand. */
+
+:root {
+  color-scheme: light dark;
+  --margin: var(--space-40);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  min-inline-size: 0;
+}
+html {
+  scroll-padding-block-start: var(--space-24);
+}
+body {
+  margin: 0 auto;
+  padding: 0 var(--margin) var(--space-40);
+  max-inline-size: 75rem;
+  background: var(--page);
+  color: var(--text);
+  font: 400 var(--type-body) / 1.5 var(--body);
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+figure,
+pre {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+a {
+  color: inherit;
+  text-underline-offset: 0.25em;
+}
+a:hover {
+  text-decoration-thickness: 2px;
+}
+/* moved to by the script or the skip link, not by the Tab key */
+h1:focus:not(:focus-visible),
+h3:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.section {
+  display: grid;
+  grid-template-columns: 18.75rem minmax(0, 1fr);
+  gap: var(--space-40);
+  margin-block-start: 5.5rem;
+}
+.section .heading + p {
+  margin-block-start: var(--space-16);
+  color: var(--muted);
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--space-32);
+}
+.columns .title {
+  margin-block-end: var(--space-6);
+  line-height: 1.3;
+}
+
+/* a policy: one column of words */
+.prose {
+  display: grid;
+  gap: var(--space-16);
+  max-inline-size: 42em;
+  text-wrap: pretty;
+}
+.points {
+  display: grid;
+  gap: var(--space-8);
+}
+.points li {
+  position: relative;
+  padding-inline-start: 1.25em;
+}
+.points li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.6em;
+  inset-inline-start: 0.25em;
+  inline-size: 0.4em;
+  block-size: 0.4em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.links a {
+  display: inline-grid;
+  align-items: center;
+  min-block-size: 2.75rem;
+}
+
+/* the stop where the bus never came (404) */
+.stop {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  margin-block-end: var(--space-20);
+}
+
+@media (max-width: 58.75rem) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-24);
+    margin-block-start: var(--space-64);
+  }
+}
+@media (max-width: 37.5rem) {
+  :root {
+    --margin: var(--space-16);
+  }
+}
+@media (forced-colors: active) {
+  .stop {
+    forced-color-adjust: none;
+    background: var(--stock-bus);
+  }
+  .points li::before {
+    background: CanvasText;
+  }
+}

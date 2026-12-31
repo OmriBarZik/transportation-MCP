@@ -1,0 +1,68 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Heading.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Heading
+
+A heading, in one of three looks. Its level says where it is in the page, and its look says how loud it is. They are two choices, because a small heading can still open a big part.
+
+## When to use it
+
+- **Use `headline`** once on a page, for what the page is about.
+- **Use `heading`** for each part of the page.
+- **Use `title`** for one thing in a part: a stop, an app, a source.
+- **Don't put a number** in a `headline` or a `heading`. They are in Karantina, and its 8 and 0 look alike. A `title` is in Miriam Libre and may have numbers.
+- **Don't use it** to make a sentence stand out. Bold is enough for that.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Every look
+
+The loudest first. A long headline breaks into lines of about the same length.
+
+<Canvas of={Stories.EveryLook} />
+
+## How to use it
+
+```astro
+---
+import Heading from "@transit/brand/atoms/Heading.astro";
+---
+
+<Heading level={1} look="headline">When does the bus come?</Heading>
+<Heading>Where the data is from</Heading>
+<Heading level={3} look="title">The timetable</Heading>
+```
+
+In a view, a script copies the blank and gives it its words:
+
+```js
+fill({ node, data: { $text: stop.name } });
+```
+
+| Part                  | What goes in it                                   |
+| --------------------- | ------------------------------------------------- |
+| `data-part="heading"` | Its words. What holds it may give it another name |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A page has one `level={1}`, and no level is skipped. A test checks this on every page of the website.
+- Pick the level by the outline, never by the look you want.
+
+## Made of, and used in
+
+- **Made of:** tokens only.
+- **Used in:** [TicketCard](?path=/docs/organisms-ticketcard--how-to-use), [LiveBoard](?path=/docs/organisms-liveboard--how-to-use), [AppGuide](?path=/docs/organisms-appguide--how-to-use) and the parts of every page of the website.

@@ -1,0 +1,26 @@
+---
+/**
+ * The page for an address that doesn't exist: a stop where the bus never came.
+ * The drawing only repeats the words, so its alt is empty.
+ */
+import LiveBoard from "@transit/brand/organisms/LiveBoard.astro";
+import TicketCard from "@transit/brand/organisms/TicketCard.astro";
+import { pagePath } from "../pages.ts";
+import { emptyBoard } from "../sample-board.ts";
+import Document from "./Document.astro";
+import type { TemplateProps } from "./templates.types.ts";
+
+type Props = TemplateProps;
+
+const { content } = Astro.props;
+const { notFound, other } = content;
+const home = pagePath({ language: other.language === "he" ? "en" : "he", kind: "home" });
+---
+
+<Document content={content} title={notFound.title} otherPath={other.path}>
+  <main>
+    <TicketCard id="main" headline={notFound.headline} lead={notFound.text} action={{ href: home, text: notFound.link }}>
+      <Fragment slot="tear"><img class="stop" src="/assets/bus-stop.svg" alt="" width="420" height="236" /><LiveBoard {...emptyBoard(content)} /></Fragment>
+    </TicketCard>
+  </main>
+</Document>

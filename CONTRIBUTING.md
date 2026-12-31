@@ -71,6 +71,12 @@ blank, with every part in it, and a view's script fills the parts by their `data
 `bun fmt` skips them. Every component has a page in `packages/storybook`, in a folder of the same name, and a test fails
 while one is missing, or lacks a part, a story or a `data-part` name.
 
+The website has the two levels above these: a template is a page's layout (`servers/website/src/templates`), and a page is
+a template with real words, one file for each address (`servers/website/src/pages`). Astro draws them before the
+website starts, is compiled or is tested (`scripts/build-pages.ts`), into `dist/pages`, and `src/built-pages.ts` puts in what
+only the running website knows: the MCP address, and the hash in the address of each file. A new page needs its file
+there, a line in `src/pages.ts` and one in `src/built-pages.ts`.
+
 Take a size, a gap or a colour from `packages/brand/src/tokens/tokens.css` when it has one. An SVG goes in `src/icons`
 (24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.
 

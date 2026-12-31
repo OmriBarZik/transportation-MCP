@@ -1,0 +1,33 @@
+/* A question on the ticket of its line, and what comes back under it. */
+.question {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-20);
+  padding-block: 0.875rem;
+  border-block-end: 1px solid var(--rule);
+}
+.question:first-child {
+  padding-block-start: 0;
+}
+.question .stub {
+  display: grid;
+  place-content: center;
+  inline-size: 4rem;
+  min-block-size: 3.25rem;
+  font-size: var(--type-number);
+}
+.question strong {
+  display: block;
+  font-size: var(--type-title);
+  line-height: 1.35;
+}
+.question p span {
+  color: var(--muted);
+}
+/* The ticket's colour is the kind of transport, so it stays. */
+@media (forced-colors: active) {
+  .question .stub {
+    forced-color-adjust: none;
+  }
+}

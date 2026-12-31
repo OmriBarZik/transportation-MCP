@@ -1,0 +1,76 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./TicketCard.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# TicketCard
+
+The pink ticket a page opens with. Its edges are toothed, as if it was torn from a roll.
+
+## When to use it
+
+- **Use it** once, at the top of a page, for what the page is about and the one thing to do.
+- **Put something past the dotted line** when it shows what the headline says, such as a board.
+- **Don't use it** for a second thing on the same page. Two tickets compete, and neither is first.
+- **It is always pink,** the colour of a bus. Nothing on it says what kind of transport it is.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### In one piece
+
+For a page of words, such as a policy. The date is only for those.
+
+<Canvas of={Stories.Whole} />
+
+### With a board
+
+The board is past the dotted line: beside the words where there is room, and under them where there isn't.
+
+<Canvas of={Stories.WithBoard} />
+
+## How to use it
+
+```astro
+---
+import LiveBoard from "@transit/brand/organisms/LiveBoard.astro";
+import TicketCard from "@transit/brand/organisms/TicketCard.astro";
+---
+
+<TicketCard
+  id="main"
+  headline="When's the bus? Ask your chat"
+  lead="Add it once, and your chat knows when every bus arrives."
+  action={{ href: "#add", text: "How to add it" }}
+>
+  <LiveBoard slot="tear" {...board} />
+</TicketCard>
+```
+
+| Part                   | What goes in it                                   |
+| ---------------------- | ------------------------------------------------- |
+| `data-part="headline"` | What the page is about                            |
+| `data-part="lead"`     | The same in a sentence or two                     |
+| `data-part="updated"`  | When a policy last changed. Take it out elsewhere |
+| `data-part="action"`   | The one thing to do                               |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The headline is the page's one `h1`. The "skip to content" link leads to it, by its `id`.
+- The ink is black in both themes, with a contrast of at least 7 to 1 on the pink. A test checks it.
+
+## Made of, and used in
+
+- **Made of:** [Heading](?path=/docs/atoms-heading--how-to-use) and [Button](?path=/docs/atoms-button--how-to-use), and whatever you put past the dotted line.
+- **Used in:** every page of the website, the "not found" pages too.

@@ -1,0 +1,63 @@
+/* One stop on a line: a piece of the line with a hole in it, and what happens there beside it. */
+.stop-row {
+  position: relative;
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: var(--space-20);
+  min-block-size: 3.5rem;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+.stop-row::before {
+  content: "";
+  background: var(--stock-bus);
+}
+.stop-row:first-child::before {
+  border-start-start-radius: var(--corner);
+  border-start-end-radius: var(--corner);
+}
+.stop-row:last-child::before {
+  border-end-start-radius: var(--corner);
+  border-end-end-radius: var(--corner);
+}
+.stop-row::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(0.8125rem + 0.7em - 7px);
+  inset-inline-start: 10px;
+  inline-size: 14px;
+  block-size: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--page);
+}
+.stop-row > div {
+  padding-block: 0.8125rem;
+}
+.stop-row.here {
+  min-block-size: 4rem;
+  font-weight: 700;
+}
+.stop-row.here::after {
+  inset-block-start: calc(0.8125rem + 0.7em - 13px);
+  inset-inline-start: 4px;
+  inline-size: 26px;
+  block-size: 26px;
+  border-width: 3px;
+}
+@media (max-width: 37.5rem) {
+  .stop-row {
+    column-gap: 0.875rem;
+  }
+}
+/* The line and its stops mean something by their colour, so they keep it. */
+@media (forced-colors: active) {
+  .stop-row::before,
+  .stop-row::after {
+    forced-color-adjust: none;
+  }
+  .stop-row::after {
+    background: #ffffff;
+  }
+}

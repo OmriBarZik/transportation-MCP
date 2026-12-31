@@ -62,9 +62,8 @@ test("view and website both start from the brand's tokens, and set none of them 
   const site = websiteText("site.css");
   const names = [...TOKENS_CSS.matchAll(/(--[a-z\d-]+):/g)].map((match) => `${match[1]}:`);
   const times = (css: string): number[] => names.map((name) => css.split(name).length - 1);
-  expect(site).toContain(TOKENS_CSS);
+  // Both are minified, so only the names are the same text.
   expect(times(site)).toEqual(times(TOKENS_CSS));
-  // The view's styles are minified, so only the names are the same text.
   expect(times(view)).toEqual(times(TOKENS_CSS));
 });
 

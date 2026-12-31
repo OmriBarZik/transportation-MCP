@@ -1,0 +1,67 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./CopyBox.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# CopyBox
+
+A text to copy, with a button that copies it: an address, a command, a message.
+
+## When to use it
+
+- **Use it** when someone has to take a text somewhere else exactly as it is.
+- **Don't use it** for a text people only read.
+- **Say what the text is** just before it: "Paste the address".
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Short, long, and with no script
+
+A long text breaks into lines and is never cut. On a page where no script runs there is no button, and the text can still be selected.
+
+<Canvas of={Stories.Texts} />
+
+## How to use it
+
+```astro
+---
+import CopyBox from "@transit/brand/molecules/CopyBox.astro";
+---
+
+<CopyBox name="claude" text="https://transit.example.org/mcp" button="Copy" says="Copy: the address for Claude" />
+```
+
+The button is hidden, because it does nothing without a script. The page's script shows every `[data-copy]` and
+copies the text of `#text-<name>`. Where a script draws the page anyway, as in a view, use `ready`:
+
+```js
+fill({ node, data: { text: address, copy: words.copy } });
+```
+
+| Part               | What goes in it      |
+| ------------------ | -------------------- |
+| `data-part="text"` | The text to copy     |
+| `data-part="copy"` | What the button says |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The text is always written left to right, because an address or a command is, on a Hebrew page too.
+- When a page has several boxes, give each button its own name with `says`, starting with the words that are seen.
+- After copying, the page has to say so in a live region (`role="status"`). The box doesn't do this by itself.
+
+## Made of, and used in
+
+- **Made of:** [Button](?path=/docs/atoms-button--how-to-use).
+- **Used in:** [AppGuide](?path=/docs/organisms-appguide--how-to-use).

@@ -1,0 +1,28 @@
+---
+/** One line on a live board: its number, where it goes, when it comes, and its next hour under them. */
+import type { HTMLAttributes } from "astro/types";
+import Strip from "../../atoms/Strip/Strip.astro";
+import Stub from "../../atoms/Stub/Stub.astro";
+import ArrivalTime from "../../molecules/ArrivalTime/ArrivalTime.astro";
+import Destination from "../../molecules/Destination/Destination.astro";
+import type { LiveRowProps } from "./live-row.types.ts";
+import "./live-row.css";
+
+type Props = LiveRowProps & Omit<HTMLAttributes<"li">, keyof LiveRowProps>;
+
+const {
+  as: Tag = "li",
+  number,
+  mode,
+  to,
+  notes,
+  time,
+  last,
+  strip,
+  words,
+  class: className,
+  ...rest
+} = Astro.props;
+---
+
+<Tag class:list={["row", mode, className]} data-part="rows" {...rest}><Stub number={number} line={words?.line} /><Destination to={to} notes={notes} /><ArrivalTime {...time} words={words}>{last && <Fragment>{" "}<span>{time?.missed ? <strong>{last}</strong> : last}</span></Fragment>}</ArrivalTime><Strip {...strip} /></Tag>

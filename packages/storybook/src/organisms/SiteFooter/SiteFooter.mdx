@@ -1,0 +1,64 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./SiteFooter.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# SiteFooter
+
+The bottom of every page of the website, torn off along a dotted line.
+
+## When to use it
+
+- **Use it** once, last on the page.
+- **Say what the project is** in a sentence, because people land on any page.
+- **Keep the links the same** on every page, so they are easy to find again.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### With three links
+
+Side by side where there is room, and one under the other where there isn't.
+
+<Canvas of={Stories.Links} />
+
+## How to use it
+
+```astro
+---
+import SiteFooter from "@transit/brand/organisms/SiteFooter.astro";
+---
+
+<SiteFooter
+  text="An independent open source project."
+  navigation="About this site"
+  links={[{ href: "/en/privacy", text: "Privacy policy" }]}
+/>
+```
+
+| Part                | What goes in it                                 |
+| ------------------- | ----------------------------------------------- |
+| `data-part="text"`  | What the project is                             |
+| `data-part="links"` | One item of the list. Give a list, one for each |
+| `data-part="link"`  | The link inside the item                        |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The links have a name of their own (`navigation`), so they aren't mixed up with the header's.
+- Every link is at least 44 pixels high.
+
+## Made of, and used in
+
+- **Made of:** tokens only.
+- **Used in:** every page of the website, the "not found" pages too.

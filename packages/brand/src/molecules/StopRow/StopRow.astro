@@ -1,0 +1,15 @@
+---
+/**
+ * One stop on a line: its round stop, and what happens there. It stands in a StopLine.
+ * @slot default - What happens there
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { StopRowProps } from "./stop-row.types.ts";
+import "./stop-row.css";
+
+type Props = StopRowProps & Omit<HTMLAttributes<"li">, keyof StopRowProps>;
+
+const { here = false, "data-part": part = "stops", class: className, ...rest } = Astro.props;
+---
+
+<li class:list={["stop-row", { here }, className]} data-part={part} {...rest}><div data-part="stop"><slot /></div></li>

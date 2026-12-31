@@ -1,0 +1,15 @@
+---
+/**
+ * Small, quiet words about the thing beside them.
+ * @slot default - The words
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { NoteProps } from "./note.types.ts";
+import "./note.css";
+
+type Props = NoteProps & Omit<HTMLAttributes<"p">, keyof NoteProps>;
+
+const { as: Tag = "p", class: className, ...rest } = Astro.props;
+---
+
+<Tag class:list={["note", className]} data-part="note" {...rest}><slot /></Tag>
