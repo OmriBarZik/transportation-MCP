@@ -13,8 +13,7 @@
   place-content: center;
   min-block-size: 3.25rem;
   border-end-end-radius: 0;
-  /* eslint-disable-next-line transit/use-tokens -- 24px, between the title and the number size */
-  font-size: 1.5rem;
+  font-size: var(--type-title);
 }
 .row .to {
   align-self: center;

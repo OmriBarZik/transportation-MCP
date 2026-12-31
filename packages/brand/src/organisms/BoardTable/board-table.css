@@ -37,14 +37,12 @@
   inline-size: var(--stub);
   block-size: 3.25rem;
   background-clip: padding-box;
-  /* eslint-disable-next-line transit/use-tokens -- 22px, the number on a stub */
-  font-size: 1.375rem;
+  font-size: var(--type-title);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 .board-table .stub.long {
-  /* eslint-disable-next-line transit/use-tokens -- 17px, a long number on the same stub */
-  font-size: 1.0625rem;
+  font-size: var(--type-body);
 }
 .board-table .to {
   padding: var(--space-4) var(--space-8);
@@ -53,8 +51,7 @@
   padding-block: var(--space-4);
 }
 .board-table .time b {
-  /* eslint-disable-next-line transit/use-tokens -- 24px, between the title and the number size */
-  font-size: 1.5rem;
+  font-size: var(--type-number);
 }
 .board-table .time b,
 .board-table .clock {
@@ -105,17 +102,13 @@
     --stub: 4rem;
   }
   .board-table .stub {
-    /* eslint-disable-next-line transit/use-tokens -- 26px, the number on a wide stub */
-    font-size: 1.625rem;
+    font-size: var(--type-number);
   }
   .board-table .stub.long {
     font-size: var(--type-title);
   }
   .board-table .to {
     padding-inline: var(--space-12);
-  }
-  .board-table .time b {
-    font-size: var(--type-number);
   }
   .board-table .tap .time,
   .board-table:has(.tap) th:last-child {

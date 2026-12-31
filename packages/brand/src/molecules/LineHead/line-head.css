@@ -12,13 +12,11 @@
   place-items: center;
   inline-size: var(--stub);
   block-size: 3.25rem;
-  /* eslint-disable-next-line transit/use-tokens -- 22px, the number on a stub */
-  font-size: 1.375rem;
+  font-size: var(--type-title);
   font-variant-numeric: tabular-nums;
 }
 .line-head .stub.long {
-  /* eslint-disable-next-line transit/use-tokens -- 17px, a long number on the same stub */
-  font-size: 1.0625rem;
+  font-size: var(--type-body);
 }
 .line-head .title {
   text-wrap: balance;
@@ -28,8 +26,7 @@
     --stub: 4rem;
   }
   .line-head .stub {
-    /* eslint-disable-next-line transit/use-tokens -- 26px, the number on a wide stub */
-    font-size: 1.625rem;
+    font-size: var(--type-number);
   }
   .line-head .stub.long {
     font-size: var(--type-title);
