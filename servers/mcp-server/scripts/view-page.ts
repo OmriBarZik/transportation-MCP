@@ -41,13 +41,13 @@ export const TAPPED: readonly ViewPage[] = [
     trip: "trip-live",
   },
   { name: "trip-from-map", fixture: "line-live", taps: [".rides"], trip: "trip-live" },
-  { name: "full-screen", fixture: "stop-live-trips", taps: [".full"], trip: "trip-live" },
-  { name: "full-screen-behind", fixture: "stop-live-behind", taps: [".full"], trip: "none" },
-  { name: "full-screen-empty", fixture: "stop-live-empty", taps: [".full"], trip: "none" },
+  { name: "full-screen", fixture: "stop-live-trips", taps: [".icon-button"], trip: "trip-live" },
+  { name: "full-screen-behind", fixture: "stop-live-behind", taps: [".icon-button"], trip: "none" },
+  { name: "full-screen-empty", fixture: "stop-live-empty", taps: [".icon-button"], trip: "none" },
   {
     name: "trip-from-full-screen",
     fixture: "stop-live-trips",
-    taps: [".full", ".leaves"],
+    taps: [".icon-button", ".leaves"],
     trip: "trip-live",
   },
   {

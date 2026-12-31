@@ -1,0 +1,77 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./StatusNote.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# StatusNote
+
+What the times on a board rest on. It is the one place that says "live" or "timetable" in words, for the whole board.
+
+## When to use it
+
+- **Use it** between what the board shows and its rows, always, also when all is well.
+- **Begin with the answer:** "Live", "Timetable", "No live data right now". The reason comes after it.
+- **Give a button** only when a press can change something, such as "Try now".
+- **Don't use it** when there are no rows. An [EmptyNote](?path=/docs/molecules-emptynote--how-to-use) says why.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### From live to nothing
+
+Live, live with data that is late, no live data, and the timetable alone. The colour is the one the times under it have.
+
+<Canvas of={Stories.EveryKind} />
+
+## How to use it
+
+```astro
+---
+import StatusNote from "@transit/brand/molecules/StatusNote.astro";
+---
+
+<StatusNote role="status" lead="Live" age="live" text="Updated at 09:11, updates every 30 seconds." />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    lead: { $class: "old", $text: "No live data right now." },
+    stop: " ",
+    text: "Showing the timetable, and trying again in 30 seconds.",
+    action: { $text: "Try now", $click: tryAgain },
+  },
+});
+```
+
+| Part                 | What goes in it                                                                   |
+| -------------------- | --------------------------------------------------------------------------------- |
+| `data-part="status"` | The whole piece, for the screen that holds it                                     |
+| `data-part="lead"`   | The first words, in bold. Their class is the age of the data                      |
+| `data-part="stop"`   | The full stop between, or only a space when the first words have one of their own |
+| `data-part="text"`   | The rest                                                                          |
+| `data-part="action"` | The button. Take it out when there is nothing to press                            |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Give it `role="status"` when it can change while someone reads, and a screen reader says the new words by itself.
+- The words say all of it, so the colour is never the only sign.
+
+## Made of, and used in
+
+- **Made of:** [Button](?path=/docs/atoms-button--how-to-use).
+- **Used in:** both boards of a stop, and a trip, in the views.

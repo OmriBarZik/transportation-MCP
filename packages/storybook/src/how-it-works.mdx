@@ -23,6 +23,11 @@ that very code, so what you see here is what people see.
   fills its parts by their `data-part` names. This is the view's way, because its data comes later, in the
   chat app.
 
+A script fills a blank with `fill()` from `@transit/brand/client/fill.client.js`. The data has the names of the
+parts: a text goes into one, a list repeats it, `null` or `false` takes it out, and `true` leaves it as it is. Four
+names are about the part itself: `$` holds attributes, `$class` adds classes, `$text` is its text, and `$click` is what
+a press does. Each part answers only for the parts right under it, so two pieces may use the same names inside.
+
 "Try it" is the second way, so its controls and the toolbar work. The other stories are the first way. They
 are finished drawings, so each shows all four looks at once.
 

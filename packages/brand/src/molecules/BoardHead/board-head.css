@@ -1,0 +1,22 @@
+/* What a board is about, over it: the stop's name, and small words beside it or under it. */
+.board-top:has(> button) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-12);
+}
+.board-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-12);
+  margin-block-end: var(--space-12);
+}
+.board-name .title {
+  text-wrap: balance;
+}
+/* Karantina only for a name with no number in it: its 8 and 0 look the same. */
+.board-name .display {
+  font: 700 2.25rem/0.95 var(--display);
+}

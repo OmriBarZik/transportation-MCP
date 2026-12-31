@@ -6,17 +6,14 @@
 import "@transit/brand/tokens/tokens.css";
 import "@transit/brand/tokens/base.css";
 import "@transit/brand/tokens/stock.css";
-import "@transit/brand/atoms/Strip/strip.css";
-import "@transit/brand/atoms/Scale/scale.css";
-import "@transit/brand/atoms/Stub/stub.css";
-import "@transit/brand/molecules/Destination/destination.css";
-import "@transit/brand/molecules/ArrivalTime/arrival-time.css";
 import "@transit/brand/tokens/age.css";
+import "@transit/brand/atoms/Strip/strip.css";
+import "@transit/brand/atoms/Stub/stub.css";
 import "@transit/brand/atoms/Button/button.css";
-import "@transit/brand/atoms/Chip/chip.css";
-import "@transit/brand/molecules/ChipRow/chip-row.css";
-import "../view.css";
 import Icon from "@transit/brand/atoms/Icon.astro";
+import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
+import Stop from "../templates/Stop.astro";
+import "../view.css";
 
 /** Every icon the script draws, once each, for it to copy. */
 const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"] as const;
@@ -34,6 +31,8 @@ const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"] as const;
     <main id="app"><p class="empty">…</p></main>
     <p id="status" class="sr" role="status"></p>
     <template id="icons">{ICONS.map((name) => <Icon name={name} />)}</template>
+    <template id="empty-note"><EmptyNote /></template>
+    <template id="stop"><Stop /></template>
     <script>
       import "../view.client.js";
     </script>

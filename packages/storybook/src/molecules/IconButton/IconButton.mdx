@@ -1,0 +1,69 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./IconButton.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# IconButton
+
+A button that is only a picture, for the one thing that everybody knows by its picture.
+
+## When to use it
+
+- **Use it** for a full screen, or for leaving it. Its arrows look the same everywhere.
+- **Don't use it** for anything a rider would have to guess. A word is always clearer.
+- **Instead,** for almost everything else, use a [Button](?path=/docs/atoms-button--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Both drawings
+
+Out to the full screen, and back.
+
+<Canvas of={Stories.BothWays} />
+
+## How to use it
+
+```astro
+---
+import IconButton from "@transit/brand/molecules/IconButton.astro";
+---
+
+<IconButton icon="enlarge" label="Full screen" />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: { $: { "aria-label": words.fullScreen, title: words.fullScreen }, $click: openFullScreen },
+});
+```
+
+| Part                 | What goes in it                                                                |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `data-part="button"` | The button itself. Give it a name of its own where a piece holds more than one |
+
+The drawing is chosen when the page is built, so a blank has it already.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Its name is an `aria-label`, so a screen reader says "Full screen, button". The same words show when a mouse rests on it.
+- It is 44 pixels wide and high, as large as a finger.
+
+## Made of, and used in
+
+- **Made of:** [Icon](?path=/docs/atoms-icon--how-to-use).
+- **Used in:** the live board and the full screen of the views.

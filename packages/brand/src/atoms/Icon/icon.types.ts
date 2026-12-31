@@ -1,4 +1,7 @@
+/** The name of a file in `src/icons`. */
+export type IconName = "back" | "bus" | "enlarge" | "forward" | "shrink" | "train";
+
 export type IconProps = {
   /** The name of its file in `src/icons`. */
-  name: "back" | "bus" | "enlarge" | "forward" | "shrink" | "train";
+  name: IconName;
 };

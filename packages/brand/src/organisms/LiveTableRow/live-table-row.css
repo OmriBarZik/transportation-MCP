@@ -1,0 +1,4 @@
+/* The ticket stands beside both of its rows, and the strip under them is torn from it. */
+.with-strip .stub {
+  border-end-end-radius: 0;
+}

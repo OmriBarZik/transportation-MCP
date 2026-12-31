@@ -1,0 +1,17 @@
+---
+/** What the times on a board rest on, over its rows: live or the timetable, why, and what to do about it. */
+import type { HTMLAttributes } from "astro/types";
+import Button from "../../atoms/Button/Button.astro";
+import type { StatusNoteProps } from "./status-note.types.ts";
+import "./status-note.css";
+
+type Props = StatusNoteProps & Omit<HTMLAttributes<"div">, keyof StatusNoteProps>;
+
+const { lead, age, text, action, "data-part": part = "status", class: className, ...rest } = Astro.props;
+/** First words that end in a full stop of their own need only a space after them. */
+const stop = /[.!?]$/.test(lead ?? "") ? " " : ". ";
+/** With no words it is blank: every part is there, for a script to fill or take out. */
+const blank = lead === undefined;
+---
+
+<div class:list={["status-note", className]} data-part={part} {...rest}><p><b class={age} data-part="lead">{lead}</b><span data-part="stop">{stop}</span><span data-part="text">{text}</span></p>{(blank || action) && <Button data-part="action">{action}</Button>}</div>

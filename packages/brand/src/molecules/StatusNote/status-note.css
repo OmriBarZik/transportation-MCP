@@ -1,0 +1,15 @@
+/* What the times rest on, and why, over the rows. */
+.status-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+  padding: var(--space-8) var(--space-12);
+  border: var(--edge) solid var(--rule, currentColor);
+  border-radius: var(--corner);
+  font-size: var(--type-small);
+  line-height: 1.45;
+}
+.status-note p {
+  flex: 1 1 12rem;
+}

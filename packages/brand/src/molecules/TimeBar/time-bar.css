@@ -1,0 +1,73 @@
+/* The hours a board shows, with steps to earlier and later ones. */
+.time-bar {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: var(--edge) solid var(--text);
+  border-radius: var(--corner);
+}
+.time-bar .shown {
+  display: grid;
+  grid-column: 2;
+  text-align: center;
+}
+.time-bar .range {
+  font: 700 1.375rem/1.2 var(--body);
+  font-variant-numeric: tabular-nums;
+}
+.time-bar .day,
+.time-step .caption {
+  color: var(--muted);
+  font-size: var(--type-small);
+  line-height: 1.3;
+}
+.time-step {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  justify-self: start;
+  min-block-size: 2.75rem;
+  padding: var(--space-4) var(--space-2);
+  border: none;
+  border-radius: var(--corner);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.time-step.later {
+  grid-column: 3;
+  justify-self: end;
+  text-align: end;
+}
+.time-step .words {
+  display: grid;
+  white-space: nowrap;
+}
+.time-step .hours {
+  padding-block: var(--space-4);
+  font-size: var(--type-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  text-align: end;
+}
+.time-step svg {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+[dir="rtl"] .time-step svg {
+  transform: scaleX(-1);
+}
+.time-step:hover {
+  background: var(--text);
+  color: var(--page);
+}
+.time-step:hover .caption {
+  color: inherit;
+}

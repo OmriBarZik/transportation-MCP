@@ -9,14 +9,22 @@ import Scale from "@transit/brand/atoms/Scale.astro";
 import Strip from "@transit/brand/atoms/Strip.astro";
 import Stub from "@transit/brand/atoms/Stub.astro";
 import ArrivalTime from "@transit/brand/molecules/ArrivalTime.astro";
+import BoardHead from "@transit/brand/molecules/BoardHead.astro";
 import ChipRow from "@transit/brand/molecules/ChipRow.astro";
 import CopyBox from "@transit/brand/molecules/CopyBox.astro";
 import Destination from "@transit/brand/molecules/Destination.astro";
+import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
+import IconButton from "@transit/brand/molecules/IconButton.astro";
 import Question from "@transit/brand/molecules/Question.astro";
+import StatusNote from "@transit/brand/molecules/StatusNote.astro";
 import StopRow from "@transit/brand/molecules/StopRow.astro";
+import TimeBar from "@transit/brand/molecules/TimeBar.astro";
 import AppGuide from "@transit/brand/organisms/AppGuide.astro";
+import BoardTable from "@transit/brand/organisms/BoardTable.astro";
 import LiveBoard from "@transit/brand/organisms/LiveBoard.astro";
 import LiveRow from "@transit/brand/organisms/LiveRow.astro";
+import LiveTableRow from "@transit/brand/organisms/LiveTableRow.astro";
+import PlannedRow from "@transit/brand/organisms/PlannedRow.astro";
 import SiteFooter from "@transit/brand/organisms/SiteFooter.astro";
 import SiteHeader from "@transit/brand/organisms/SiteHeader.astro";
 import StopLine from "@transit/brand/organisms/StopLine.astro";
@@ -37,13 +45,22 @@ const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "train"] as const;
 <template id="blank-Strip"><Strip /></template>
 <template id="blank-Stub"><Stub /></template>
 <template id="blank-ArrivalTime"><ArrivalTime /></template>
+<template id="blank-BoardHead"><BoardHead /></template>
 <template id="blank-ChipRow"><ChipRow><Chip data-part="chips" /></ChipRow></template>
 <template id="blank-CopyBox"><CopyBox ready /></template>
 <template id="blank-Destination"><Destination /></template>
+<template id="blank-EmptyNote"><EmptyNote /></template>
+<template id="blank-IconButton"><IconButton icon="enlarge" /></template>
 <template id="blank-Question"><Question /></template>
+<template id="blank-StatusNote"><StatusNote /></template>
+<template id="blank-TimeBar"><TimeBar /></template>
 <template id="blank-AppGuide"><AppGuide /></template>
+<template id="blank-BoardTable"><BoardTable hour><LiveTableRow /></BoardTable></template>
 <template id="blank-LiveBoard"><LiveBoard /></template>
 <template id="blank-LiveRow"><LiveRow as="div" /></template>
+<!-- A row stands in a table, which sets its size. -->
+<template id="blank-LiveTableRow"><table class="board-table"><LiveTableRow /></table></template>
+<template id="blank-PlannedRow"><table class="board-table"><tbody><PlannedRow /></tbody></table></template>
 <template id="blank-SiteFooter"><SiteFooter /></template>
 <!-- The header comes with a link before it, and a blank is one element. -->
 <template id="blank-SiteHeader"><div><SiteHeader /></div></template>

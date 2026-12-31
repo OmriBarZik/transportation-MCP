@@ -1,0 +1,16 @@
+---
+/** In place of the rows, when there are none: why, what comes next, and what to press. */
+import type { HTMLAttributes } from "astro/types";
+import Button from "../../atoms/Button/Button.astro";
+import Note from "../../atoms/Note/Note.astro";
+import type { EmptyNoteProps } from "./empty-note.types.ts";
+import "./empty-note.css";
+
+type Props = EmptyNoteProps & Omit<HTMLAttributes<"div">, keyof EmptyNoteProps>;
+
+const { why, next, actions, "data-part": part = "nothing", class: className, ...rest } = Astro.props;
+/** With no words it is blank: every part is there, for a script to fill or take out. */
+const blank = why === undefined;
+---
+
+<div class:list={["empty-note", className]} data-part={part} {...rest}><p class="why" data-part="why">{why}</p>{(blank || next) && <Note data-part="next">{next}</Note>}{(blank || actions) && <div class="actions" data-part="actions">{(actions ?? [""]).map((action) => <Button data-part="buttons">{action}</Button>)}</div>}</div>

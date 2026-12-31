@@ -72,7 +72,7 @@ test.each(LANGUAGES)(
 
 test("trip opens from the keyboard", async () => {
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside: lateBus() });
-  await app.evaluate(`frames[0].document.querySelector(".step.later").focus()`);
+  await app.evaluate(`frames[0].document.querySelector(".time-step.later").focus()`);
   await app.key("Tab");
   await app.hasFocus(/^North Terminal/);
   await app.key("Enter");

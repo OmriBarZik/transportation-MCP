@@ -1,4 +1,5 @@
 import "@transit/brand/client/elements.client.js";
+import { fill, say } from "@transit/brand/client/fill.client.js";
 import { WORDS } from "./words.js";
 
 const app = document.getElementById("app");
@@ -65,8 +66,8 @@ const controls = { args: undefined, allLines: [], failed: false, busy: false };
 const pages = [];
 /** What the reader picked and unfolded on the line map that is the model's own result. */
 let lineState = { picked: undefined, open: new Set() };
-/** Lists the reader opened with "Show all", kept open when the board updates. */
-const expandedLists = new Set();
+/** The tables the reader opened with "Show all", kept open when the board updates. */
+const openTables = new Set();
 
 let lang = "he";
 let words = WORDS.he;
@@ -98,6 +99,15 @@ function el(tag, className, text) {
 /** Text only screen readers read. */
 function sr(text) {
   return el("span", "sr", text);
+}
+
+/**
+ * A template of the view's (src/templates), with the reader's words in it and
+ * this data in its parts: Astro drew it blank, once, into `<template id>`.
+ */
+function draw({ id, data }) {
+  const blank = document.importNode(document.getElementById(id).content, true);
+  return fill({ node: say({ node: blank, words }), data });
 }
 
 /** Hebrew (and right to left) for a Hebrew locale, English otherwise. */
@@ -192,87 +202,11 @@ function dayName(date) {
   return new Intl.DateTimeFormat(lang, { weekday: "short", timeZone: "UTC" }).format(day);
 }
 
-/** The header: the title, and a line under it. */
-function header(title, sub) {
-  const head = el("div", "head");
-  const heading = el("h1", /\d/.test(title) ? "" : "display", title);
-  heading.dir = "auto";
-  head.append(heading);
-  if (sub) {
-    head.append(el("p", "", sub));
-  }
-  return head;
-}
-
-/** The line-number stub, with its mode and "line" for screen readers. */
-function stub(item) {
+/** What a line's stub says. */
+function stubOf(item) {
   const number = String(item.line_number ?? "");
-  const cell = el("td", `stub${number.length > 3 ? " long" : ""}`);
-  const mode = words.modes[item.mode] ?? words.modes.bus;
-  cell.append(sr(`${mode}, ${words.line} `), number);
-  return cell;
-}
-
-/**
- * Show only the first `limit` items (`selector`) of a long list, with a
- * "Show all (N)" button that expands and collapses it.
- */
-function collapsible(node, selector, limit) {
-  const items = [...node.querySelectorAll(selector)];
-  // Hiding one or two rows behind a button saves nothing.
-  if (items.length <= limit + 2) {
-    return node;
-  }
-  const wrapper = el("div");
-  const toggle = el("button", "button outlined more");
-  toggle.type = "button";
-  let expanded = expandedLists.has(selector);
-  const update = () => {
-    items.forEach((item, index) => {
-      item.hidden = !expanded && index >= limit;
-    });
-    toggle.textContent = expanded ? words.showFewer : words.showAll(items.length);
-    toggle.setAttribute("aria-expanded", String(expanded));
-    reportSize();
-  };
-  toggle.addEventListener("click", () => {
-    expanded = !expanded;
-    if (expanded) {
-      expandedLists.add(selector);
-    } else {
-      expandedLists.delete(selector);
-    }
-    update();
-  });
-  wrapper.append(node, toggle);
-  update();
-  return wrapper;
-}
-
-/** A table with the board's column headers and, for live data, the hour scale. */
-function board(caption, headers, withScale) {
-  const table = el("table");
-  table.createCaption().append(sr(caption));
-  const head = table.createTHead();
-  const row = head.insertRow();
-  for (const text of headers) {
-    const cell = el("th", "", text);
-    cell.scope = "col";
-    row.append(cell);
-  }
-  if (withScale) {
-    const scaleRow = head.insertRow();
-    scaleRow.setAttribute("aria-hidden", "true");
-    scaleRow.append(el("td"));
-    const cell = el("td", "scale-cell");
-    cell.colSpan = 2;
-    const scale = el("transit-scale");
-    scale.setAttribute("now", words.scaleNow);
-    scale.setAttribute("hour", words.scaleHour);
-    cell.append(scale);
-    scaleRow.append(cell);
-  }
-  return table;
+  const kind = words.modes[item.mode] ?? words.modes.bus;
+  return { $class: number.length > 3 ? "long" : "", kind: `${kind}, `, number };
 }
 
 /**
@@ -304,22 +238,15 @@ function freshness(arrival, data) {
   return { kind: "old", minutes, estimated };
 }
 
-/** A line's strip: its planned times and real vehicles in the coming hour. */
-function strip(group, data) {
-  const node = el("transit-strip");
+/** What a line's strip shows: its planned times and real vehicles in the coming hour. */
+function stripOf(group, data) {
   const now = clockOf(data.now);
   const planned = group.arrivals.map((arrival) => minutesBetween(now, arrival.planned));
-  const seen = group.arrivals.filter((arrival) => !arrival.cancelled && arrival.vehicle);
+  const seen = group.arrivals
+    .filter((arrival) => !arrival.cancelled && arrival.vehicle)
+    .map((arrival) => Math.max(0, arrival.minutes));
   const soon = (minute) => minute !== undefined && minute <= 60;
-  node.setAttribute("planned", planned.filter(soon).join(" "));
-  node.setAttribute(
-    "live",
-    seen
-      .map((arrival) => Math.max(0, arrival.minutes))
-      .filter(soon)
-      .join(" "),
-  );
-  return node;
+  return { $: { planned: planned.filter(soon).join(" "), live: seen.filter(soon).join(" ") } };
 }
 
 /** How sure a time is, in words: what its colour means. */
@@ -336,78 +263,54 @@ function trustWords(age) {
     .join(", ");
 }
 
-/** The time cell of a line's next arrival: minutes, clock, and how fresh it is. */
-function arrivalTime(arrival, group, age) {
-  const time = el("td", `time ${arrival.cancelled ? "" : age.kind}`);
+/** The time of a line's next arrival: minutes, clock, and how fresh it is. */
+function timeOf({ arrival, group, age, opens }) {
   if (arrival.cancelled) {
-    time.append(el("b", "", arrival.eta), el("span", "state", words.cancelled));
-    return time;
+    const states = [words.cancelled];
+    return { minutes: arrival.eta, unit: null, clock: null, states, sure: null, side: opens };
   }
-  if (arrival.minutes <= 0) {
-    time.append(el("b", "", words.now));
-  } else {
-    const unit = el("span", "", ` ${words.inMinutes}`);
-    unit.setAttribute("aria-hidden", "true");
-    time.append(el("b", "", arrival.minutes), unit, sr(` ${words.minutes}.`));
-  }
-  const clock = el("span", "clock");
   const moved = arrival.planned && arrival.planned !== arrival.eta;
   // A train shows its planned time whenever it moved; a bus only when over 2 minutes off.
-  if (moved && (group.mode === "rail" || Math.abs(arrival.delay_minutes ?? 0) > 2)) {
-    clock.append(
-      sr(`${words.scheduledFor} `),
-      el("s", "", arrival.planned),
-      " ",
-      sr(`${words.expectedAt} `),
-    );
-  }
-  clock.append(el("time", "", arrival.eta));
-  time.append(clock);
+  const tells = moved && (group.mode === "rail" || Math.abs(arrival.delay_minutes ?? 0) > 2);
   // The colour says how sure the time is; the words are for screen readers and on hover.
   const sure = trustWords(age);
-  time.title = sure;
-  time.append(sr(` ${sure}.`));
-  return time;
+  return {
+    $: { title: sure },
+    $class: age.kind,
+    minutes: arrival.minutes <= 0 ? words.now : arrival.minutes,
+    unit: arrival.minutes > 0,
+    clock: { moved: tells ? { planned: arrival.planned } : null, expected: arrival.eta },
+    states: null,
+    sure: ` ${sure}.`,
+    side: opens,
+  };
 }
 
 /** One line on the live board: its next arrival, the ones after it, and the strip. */
 function liveRow(group, data) {
   const [first, ...rest] = group.arrivals;
-  const age = freshness(first, data);
-  const body = el("tbody", `${stock(group.mode)} with-strip${first.cancelled ? " cancelled" : ""}`);
-  const row = body.insertRow();
-  const lineStub = stub(group);
-  lineStub.rowSpan = 2;
-  row.append(lineStub);
-  const to = el("td", "to");
-  const destination = el("strong", "", local(group.destination, group.destination_en));
-  destination.dir = "auto";
-  to.append(destination, el("span", "", operatorName(group.operator)));
-  if (first.arrives_at_to_stop) {
-    to.append(el("span", "", words.there(first.arrives_at_to_stop)));
-  }
-  if (rest.length) {
-    const then = el("span");
-    then.append(`${words.then}: `);
-    rest.forEach((arrival, index) => {
-      then.append(index > 0 ? ", " : "");
-      if (arrival.cancelled) {
-        then.append(el("s", "", arrival.eta), sr(` ${words.cancelled}`));
-      } else {
-        then.append(arrival.eta);
-      }
-    });
-    to.append(then);
-  }
-  row.append(to, arrivalTime(first, group, age));
-  const stripRow = body.insertRow();
-  stripRow.setAttribute("aria-hidden", "true");
-  const cell = el("td");
-  cell.colSpan = 2;
-  cell.append(strip(group, data));
-  stripRow.append(cell);
-  opensTrip(body, arrivalTrip({ group, arrival: first, data }));
-  return body;
+  const trip = arrivalTrip({ group, arrival: first, data });
+  const opens = opensTrip(trip);
+  const cancelled = first.cancelled ? " cancelled" : "";
+  const after = rest.map((arrival, index) => ({
+    comma: index > 0,
+    clock: arrival.cancelled ? null : arrival.eta,
+    gone: arrival.cancelled ? { planned: arrival.eta } : null,
+  }));
+  return {
+    ...rowOf({ trip, opens, className: stock(group.mode) + cancelled }),
+    stub: stubOf(group),
+    to: {
+      name: nameOf({ name: local(group.destination, group.destination_en), trip, opens }),
+      notes: [
+        operatorName(group.operator),
+        ...(first.arrives_at_to_stop ? [words.there(first.arrives_at_to_stop)] : []),
+      ],
+      after: rest.length ? { times: after } : null,
+    },
+    time: timeOf({ arrival: first, group, age: freshness(first, data), opens }),
+    strip: stripOf(group, data),
+  };
 }
 
 /** The trip of a live arrival: by its planned time here, or without one by the time it is expected. */
@@ -422,36 +325,45 @@ function arrivalTrip({ group, arrival, data }) {
   };
 }
 
-/** Make a board's row open its trip: the whole row for a finger, its destination for a keyboard. */
-function opensTrip(row, trip) {
-  if (!canCallTools || !trip.args.line_ref || !trip.args.time) {
-    return;
-  }
-  row.classList.add("tap");
-  const button = el("button", "open-trip");
-  button.type = "button";
-  button.dataset.opens = `${trip.args.line_ref} ${trip.args.time}`;
-  const name = row.querySelector(".to strong");
-  button.append(...name.childNodes, sr(`. ${words.followTrip}`));
-  name.append(button);
-  const side = icon("forward");
-  side.classList.add("side");
-  row.querySelector(".time").append(side);
-  row.addEventListener("click", () => {
-    if (!controls.busy) {
-      void openTrip(trip);
-    }
-  });
+/** Whether a trip can be opened: the view may call tools, and its run is known. */
+function opensTrip(trip) {
+  return Boolean(canCallTools && trip.args.line_ref && trip.args.time);
 }
 
-/** The board's header: the stop, its code and where to. What it shows is said under it. */
-function boardHeader(data) {
-  return header(
-    stopName(data.stop),
-    [data.stop?.stop_code, data.to_stop ? words.toward(stopName(data.to_stop)) : ""]
+/** A board's row, which opens its trip where it can: all of it for a finger, and its name for a keyboard. */
+function rowOf({ trip, opens, className }) {
+  if (!opens) {
+    return { $class: className };
+  }
+  return {
+    $class: `${className} tap`,
+    $click: () => {
+      if (!controls.busy) {
+        void openTrip(trip);
+      }
+    },
+  };
+}
+
+/** Where a row goes: a button when the row opens its trip, and plain words when it can't. */
+function nameOf({ name, trip, opens }) {
+  const key = `${trip.args.line_ref} ${trip.args.time}`;
+  return opens ? { open: { $: { "data-opens": key }, place: name } } : name;
+}
+
+/** What is over a board: the stop, its code and where to, with a way to the full screen where there is one. */
+function headOf(data, hasFull = false) {
+  const name = stopName(data.stop);
+  return {
+    name: { $class: /\d/.test(name) ? "" : "display", $text: name },
+    about: [data.stop?.stop_code, data.to_stop ? words.toward(stopName(data.to_stop)) : ""]
       .filter(Boolean)
       .join(" · "),
-  );
+    full: hasFull && {
+      $: { "aria-label": words.fullScreen, title: words.fullScreen },
+      $click: () => void requestMode("fullscreen"),
+    },
+  };
 }
 
 /** A button that is only a picture, with its name for screen readers and on hover. */
@@ -485,25 +397,8 @@ function setMode(mode) {
   if (lastResult) {
     live.since = Date.now();
     render(lastResult, true);
-    app.querySelector(".full")?.focus();
+    app.querySelector(".full, .icon-button")?.focus();
   }
-}
-
-/** The live board's header, with a way to the full screen where the host has one. */
-function liveHeader(data) {
-  if (!display.modes.includes("fullscreen")) {
-    return boardHeader(data);
-  }
-  const node = el("div", "with-full");
-  node.append(
-    boardHeader(data),
-    iconButton({
-      name: "enlarge",
-      label: words.fullScreen,
-      onClick: () => void requestMode("fullscreen"),
-    }),
-  );
-  return node;
 }
 
 /** The time now by the server's clock, which goes on between its answers. */
@@ -571,7 +466,9 @@ function signBoard(data) {
   const list = el("ol");
   list.append(...arrivals.slice(0, SIGN_MOST).map(signRow));
   node.append(head, list);
-  return arrivals.length ? [node, ...liveStatus()] : [node, nothingHere(data)];
+  return arrivals.length
+    ? [node, ...liveStatus()]
+    : [node, draw({ id: "empty-note", data: { nothing: nothingOf(data) } })];
 }
 
 /** A sign is read, not scrolled: take off the last rows that don't fit the screen. */
@@ -686,132 +583,83 @@ function icon(name) {
 }
 
 /** A step to the hours (or trips) before or after: what it would show, and the planned board it asks for. */
-function stepButton({ data, kind, step }) {
-  const back = kind === "earlier";
-  const label = back ? words.earlier : words.later;
+function stepOf({ data, label, step }) {
   const other = step.date === (data.date ?? nowOf(data).date) ? "" : dayName(step.date);
-  const hours = step.trips
-    ? words.fromTime(clockText(step.start))
-    : rangeText(step.start, (step.start + step.length) % 1440);
-  const content = () => {
-    const text = el("span", "words");
-    // The space keeps the button's name "Later 10:00–12:00" for screen readers.
-    text.append(
-      el("span", "caption", [label, other].filter(Boolean).join(" · ")),
-      " ",
-      el("span", "time", hours),
-    );
-    return back ? [icon("back"), text] : [text, icon("forward")];
-  };
-  const button = controlButton({
-    label,
-    className: `step ${kind}`,
-    content,
-    onClick: () =>
-      showBoard(
-        defined({
-          ...controls.args,
-          planned: true,
-          date: step.date,
-          from_time: clockText(step.start),
-          trips: step.trips,
-        }),
-      ),
+  const args = defined({
+    ...controls.args,
+    planned: true,
+    date: step.date,
+    from_time: clockText(step.start),
+    trips: step.trips,
   });
-  return button;
+  return {
+    caption: [label, other].filter(Boolean).join(" · "),
+    hours: step.trips
+      ? words.fromTime(clockText(step.start))
+      : rangeText(step.start, (step.start + step.length) % 1440),
+    $click: pressing(() => showBoard(args)),
+  };
 }
 
 /** The bar over a board: what it shows, with steps to earlier and later. */
-function timeBar(data) {
+function timeBarOf(data) {
   const frame = frameOf(data);
   if (!frame) {
-    return [];
+    return null;
   }
-  const bar = el("div", "frame");
-  const shown = el("p", "shown");
-  shown.append(el("span", "range", frame.center), el("span", "day", frame.sub));
-  bar.append(shown);
-  if (controls.args) {
-    bar.prepend(stepButton({ data, kind: "earlier", step: frame.earlier }));
-    if (frame.later) {
-      bar.append(stepButton({ data, kind: "later", step: frame.later }));
-    }
+  const { earlier, later } = controls.args ? frame : {};
+  return {
+    earlier: earlier ? stepOf({ data, label: words.earlier, step: earlier }) : null,
+    range: frame.center,
+    day: frame.sub,
+    later: later ? stepOf({ data, label: words.later, step: later }) : null,
+  };
+}
+
+/** What a timetable rests on, with the way to the live times. */
+function plannedStatus() {
+  const [lead, rest] = words.status.planned;
+  const { planned: _planned, date: _date, from_time: _from, ...now } = controls.args ?? {};
+  return {
+    lead,
+    rest: rest(),
+    action: controls.args && { label: words.toNow, act: () => showBoard(now) },
+  };
+}
+
+/** What a live board's times rest on, and why, with a way to try again when there is no live data. */
+function liveBoardStatus(data) {
+  const action = canCallTools && live.args ? { label: words.tryNow, act: refresh } : null;
+  if (data.live_data_unavailable) {
+    const [lead, rest] = words.status.unavailable;
+    return { lead, rest: rest(), kind: "old", action };
   }
-  return [bar];
+  if (data.planned_fallback) {
+    const [lead, rest] = words.status.behind;
+    return { lead: lead(data.live_data_behind_minutes), rest: rest(), kind: "aging", action };
+  }
+  const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
+  const planned = groups.filter((group) => group.arrivals[0].trust === "planned").length;
+  if (planned && planned < groups.length) {
+    const [lead, rest] = words.status.partly;
+    return { lead: lead(groups.length - planned, planned), rest: rest(), kind: "live" };
+  }
+  const [lead, rest] = data.estimated ? words.status.estimated : words.status.live;
+  return { lead, rest: rest(clockOf(data.source_timestamp ?? data.now) ?? ""), kind: "live" };
 }
 
 /** The line over the rows that says what the board shows and why, with what to do about it. */
-function statusLine(data) {
-  const node = el("div", "status");
-  node.setAttribute("role", "status");
-  const text = el("p");
-  let lead;
-  let rest;
-  let kind;
-  let action;
-  if (Array.isArray(data.departures)) {
-    [lead, rest] = words.status.planned;
-    kind = "planned";
-    if (controls.args) {
-      action = {
-        label: words.toNow,
-        onClick: () =>
-          showBoard(
-            defined({
-              stop_code: controls.args.stop_code,
-              line: controls.args.line,
-              line_ref: controls.args.line_ref,
-              to_stop: controls.args.to_stop,
-              trips: controls.args.trips,
-              language: controls.args.language,
-            }),
-          ),
-      };
-    }
-    rest = rest();
-  } else {
-    const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
-    const planned = groups.filter((group) => group.arrivals[0].trust === "planned").length;
-    const updated = clockOf(data.source_timestamp ?? data.now) ?? "";
-    if (data.live_data_unavailable) {
-      kind = "old";
-      lead = words.status.unavailable[0];
-      rest = words.status.unavailable[1]();
-    } else if (data.planned_fallback) {
-      kind = "aging";
-      lead = words.status.behind[0](data.live_data_behind_minutes);
-      rest = words.status.behind[1]();
-    } else if (planned && planned < groups.length) {
-      kind = "live";
-      lead = words.status.partly[0](groups.length - planned, planned);
-      rest = words.status.partly[1]();
-    } else {
-      const estimated = data.estimated ? words.status.estimated : words.status.live;
-      kind = "live";
-      lead = estimated[0];
-      rest = estimated[1](updated);
-    }
-    if ((data.live_data_unavailable || data.planned_fallback) && canCallTools && live.args) {
-      action = { label: words.tryNow, onClick: refresh };
-    }
-  }
-  text.append(el("b", kind, lead), /[.!?]$/.test(lead) ? " " : ". ", rest);
-  node.append(text);
-  if (action) {
-    node.append(
-      controlButton({
-        label: action.label,
-        className: "button outlined more",
-        onClick: action.onClick,
-      }),
-    );
-  }
-  return node;
+function statusOf({ lead, rest, kind = "", action = null }) {
+  return {
+    lead: { $class: kind, $text: lead },
+    stop: /[.!?]$/.test(lead) ? " " : ". ",
+    text: rest,
+    action: action && { $text: action.label, $click: pressing(action.act) },
+  };
 }
 
 /** Why a board has nothing in its hours, the next trip, and what to tap. */
-function nothingHere(data) {
-  const box = el("div", "nothing");
+function nothingOf(data) {
   const isLive = !Array.isArray(data.departures);
   const when = data.trips
     ? words.when.day
@@ -826,121 +674,113 @@ function nothingHere(data) {
       ? minutesOf(next.time) - (now.minutes ?? 0)
       : undefined;
   const inWindow = untilNext !== undefined && untilNext <= (data.window_minutes ?? 60);
-  box.append(
-    el(
-      "p",
-      "why",
-      inWindow
-        ? words.noLiveTimes
-        : words.noTrips({
-            line: data.filter?.line,
-            toStop: data.to_stop ? stopName(data.to_stop) : undefined,
-            when,
-          }),
-    ),
-  );
-  const actions = el("div", "actions");
-  if (next?.time) {
-    const today = isLive ? nowOf(data).date : data.date;
-    box.append(
-      el("p", "note", words.nextTrip(next.time, next.date !== today ? dateText(next.date) : "")),
-    );
-    if (controls.args) {
-      actions.append(
-        controlButton({
-          label: words.showFrom(next.time),
-          className: "button outlined more",
-          onClick: () =>
-            showBoard(
-              defined({
-                ...controls.args,
-                planned: true,
-                date: next.date,
-                from_time: next.time,
-                trips: controls.args.trips,
-              }),
-            ),
+  const { line, line_ref: ref, trips: _trips, ...allLines } = controls.args ?? {};
+  const from = next?.time && { planned: true, date: next.date, from_time: next.time };
+  const buttons = [
+    controls.args && from && [words.showFrom(next.time), { ...controls.args, ...from }],
+    (line || ref) && [words.allLines, allLines],
+  ]
+    .filter(Boolean)
+    .map(([label, args]) => ({ $text: label, $click: pressing(() => showBoard(args)) }));
+  const today = isLive ? nowOf(data).date : data.date;
+  return {
+    why: inWindow
+      ? words.noLiveTimes
+      : words.noTrips({
+          line: data.filter?.line,
+          toStop: data.to_stop ? stopName(data.to_stop) : undefined,
+          when,
         }),
-      );
+    next: next?.time
+      ? words.nextTrip(next.time, next.date === today ? "" : dateText(next.date))
+      : next === null && words.noneInDay,
+    actions: buttons.length > 0 && { buttons },
+  };
+}
+
+/**
+ * Show only the first rows of a long table, with a button after it that shows them all and folds
+ * them again. A short one has no button: hiding one or two rows behind it saves nothing.
+ */
+function foldRows({ screen, table, button }) {
+  const rows = [...screen.querySelectorAll(`[data-part="${table}"] [data-part="rows"]`)];
+  const toggle = screen.querySelector(`[data-part="${button}"]`);
+  if (rows.length <= ROW_LIMIT + 2) {
+    toggle.remove();
+    return;
+  }
+  const update = () => {
+    const isOpen = openTables.has(table);
+    rows.forEach((row, index) => {
+      row.hidden = !isOpen && index >= ROW_LIMIT;
+    });
+    toggle.textContent = isOpen ? words.showFewer : words.showAll(rows.length);
+    toggle.setAttribute("aria-expanded", String(isOpen));
+    reportSize();
+  };
+  toggle.addEventListener("click", () => {
+    if (!openTables.delete(table)) {
+      openTables.add(table);
     }
-  } else if (next === null) {
-    box.append(el("p", "note", words.noneInDay));
+    update();
+  });
+  update();
+}
+
+/** A stop's board: what is over it, its live rows, its planned ones, and what stands in place of both. */
+function stopScreen({ data, hasFull, status: rests, live: liveTable, planned, source }) {
+  const isLater = Boolean(planned) && !Array.isArray(data.departures);
+  const screen = draw({
+    id: "stop",
+    data: {
+      head: headOf(data, hasFull),
+      chips: chipsOf(data),
+      failed: controls.failed,
+      timeBar: timeBarOf(data),
+      status: statusOf(rests),
+      live: liveTable,
+      laterTitle: isLater,
+      planned,
+      morePlanned: !isLater,
+      nothing: !liveTable && !planned && nothingOf(data),
+      source,
+    },
+  });
+  foldRows({ screen, table: "live", button: "moreLive" });
+  if (!isLater) {
+    foldRows({ screen, table: "planned", button: "morePlanned" });
   }
-  if (controls.args && (controls.args.line || controls.args.line_ref)) {
-    const { line: _line, line_ref: _ref, trips: _trips, ...rest } = controls.args;
-    actions.append(
-      controlButton({
-        label: words.allLines,
-        className: "button outlined more",
-        onClick: () => showBoard(rest),
-      }),
-    );
-  }
-  if (actions.childElementCount) {
-    box.append(actions);
-  }
-  return box;
+  return screen;
 }
 
 /** The live board of a stop: now, or the next trips of a picked line. */
 function liveBoard(data) {
-  const parts = [liveHeader(data), ...boardControls(data), ...timeBar(data)];
-  const groups = (data.lines ?? []).filter((group) => group.arrivals?.length);
+  const groups = (data.lines ?? [])
+    .filter((group) => group.arrivals?.length)
+    .toSorted((first, second) => first.arrivals[0].minutes - second.arrivals[0].minutes);
   const later = data.upcoming ?? [];
-  if (!groups.length && !later.length) {
-    parts.push(statusLine(data), nothingHere(data), ...liveStatus());
-    return parts;
-  }
-  parts.push(statusLine(data));
-  if (groups.length) {
-    groups.sort((first, second) => first.arrivals[0].minutes - second.arrivals[0].minutes);
-    const table = board(words.live, [words.line, words.to, words.arrives], true);
-    table.append(...groups.map((group) => liveRow(group, data)));
-    // No key to the colours: riders know them from apps like Moovit, and each time's words are on it.
-    parts.push(collapsible(table, "tbody", ROW_LIMIT));
-  }
-  if (later.length) {
-    parts.push(el("p", "later-title", words.laterByTimetable));
-    const table = board(words.planned, [words.line, words.to, words.departs], false);
-    table.createTBody().append(...later.map((trip) => plannedRow(trip, data)));
-    parts.push(table);
-  }
   const source = String(data.source ?? "").split(" (")[0];
-  if (source) {
-    parts.push(el("p", "note", `${words.source}: ${ltr(source)}.`));
-  }
-  parts.push(...liveStatus());
-  return parts;
+  const screen = stopScreen({
+    data,
+    hasFull: display.modes.includes("fullscreen"),
+    status: liveBoardStatus(data),
+    // No key to the colours: riders know them from apps like Moovit, and each time's words are on it.
+    live: groups.length > 0 && {
+      caption: words.live,
+      headers: [words.line, words.to, words.arrives],
+      scale: { $: { now: words.scaleNow, hour: words.scaleHour } },
+      rows: groups.map((group) => liveRow(group, data)),
+    },
+    planned: later.length > 0 && plannedTable(later, data),
+    source: (groups.length > 0 || later.length > 0) && source && `${words.source}: ${ltr(source)}.`,
+  });
+  return [screen, ...liveStatus()];
 }
 
 /** One planned departure: line, destination, time and platform. */
 function plannedRow(departure, data) {
-  const row = el("tr", `plain ${stock(departure.mode)}`);
-  row.append(stub(departure));
-  const to = el("td", "to");
-  const destination = el("strong", "", local(departure.to, departure.to_en));
-  destination.dir = "auto";
-  to.append(destination, el("span", "", operatorName(departure.operator)));
-  const notes = [
-    departure.arrives_at_to_stop ? words.there(departure.arrives_at_to_stop) : "",
-    departure.drop_off_only ? words.dropOff : "",
-    departure.boarding_only ? words.boarding : "",
-  ].filter(Boolean);
-  if (notes.length) {
-    to.append(el("span", "", notes.join(" · ")));
-  }
-  row.append(to);
-  const time = el("td", "time");
-  time.append(el("b", "", departure.time));
-  if (departure.next_day) {
-    time.append(el("span", "state", words.nextDay));
-  }
-  if (departure.platform) {
-    time.append(el("span", "state", `${words.platform} ${departure.platform}`));
-  }
-  row.append(time);
   const day = departure.date ?? data.date;
-  opensTrip(row, {
+  const trip = {
     args: defined({
       line_ref: departure.line_ref,
       stop_code: data.stop?.stop_code,
@@ -950,25 +790,52 @@ function plannedRow(departure, data) {
     line: departure,
     stop: data.stop,
     time: departure.time,
-  });
-  return row;
+  };
+  const opens = opensTrip(trip);
+  const notes = [
+    departure.arrives_at_to_stop ? words.there(departure.arrives_at_to_stop) : "",
+    departure.drop_off_only ? words.dropOff : "",
+    departure.boarding_only ? words.boarding : "",
+  ].filter(Boolean);
+  const states = [
+    departure.next_day ? words.nextDay : "",
+    departure.platform ? `${words.platform} ${departure.platform}` : "",
+  ].filter(Boolean);
+  return {
+    ...rowOf({ trip, opens, className: stock(departure.mode) }),
+    stub: stubOf(departure),
+    to: {
+      name: nameOf({ name: local(departure.to, departure.to_en), trip, opens }),
+      notes: [operatorName(departure.operator), ...(notes.length ? [notes.join(" · ")] : [])],
+    },
+    time: { minutes: departure.time, unit: null, clock: null, states, sure: null, side: opens },
+  };
+}
+
+/** The planned departures of a board, in a table. */
+function plannedTable(departures, data) {
+  return {
+    caption: words.planned,
+    headers: [words.line, words.to, words.departs],
+    rows: departures.map((departure) => plannedRow(departure, data)),
+  };
 }
 
 /** The planned timetable of a stop. */
 function plannedBoard(data) {
-  const parts = [boardHeader(data), ...boardControls(data), ...timeBar(data), statusLine(data)];
-  if (!data.departures.length) {
-    parts.push(nothingHere(data));
-    return parts;
-  }
-  const table = board(words.planned, [words.line, words.to, words.departs], false);
-  table.createTBody().append(...data.departures.map((departure) => plannedRow(departure, data)));
-  parts.push(collapsible(table, "tr.plain", ROW_LIMIT));
-  const total = data.count ?? data.departures.length;
-  if (total > data.departures.length && !data.trips) {
-    parts.push(el("p", "note", words.shown(data.departures.length, total)));
-  }
-  return parts;
+  const { departures } = data;
+  const total = data.count ?? departures.length;
+  const isCut = departures.length > 0 && total > departures.length && !data.trips;
+  return [
+    stopScreen({
+      data,
+      hasFull: false,
+      status: plannedStatus(),
+      live: null,
+      planned: departures.length > 0 && plannedTable(departures, data),
+      source: isCut && words.shown(departures.length, total),
+    }),
+  ];
 }
 
 /** A plain button that does one thing in the view. */
@@ -1418,17 +1285,9 @@ function pageHead(line, details) {
 
 /** A page that did not load, and the way to try again. */
 function failedBox(page) {
-  const box = el("div", "nothing");
-  const actions = el("div", "actions");
-  actions.append(
-    plainButton({
-      className: "button outlined more",
-      label: words.tryAgain,
-      onClick: () => void loadPage(page),
-    }),
-  );
-  box.append(el("p", "why", words.tripFailed), actions);
-  return box;
+  const again = { $text: words.tryAgain, $click: () => void loadPage(page) };
+  const nothing = { why: words.tripFailed, next: null, actions: { buttons: [again] } };
+  return draw({ id: "empty-note", data: { nothing } });
 }
 
 /** Unfolds all of a page's stops, or folds them back. */
@@ -1761,9 +1620,12 @@ async function showBoard(args) {
   controls.busy = true;
   app.setAttribute("aria-busy", "true");
   status.textContent = words.loading;
-  const line = app.querySelector(".status p");
+  const line = app.querySelector('[data-part="status"]');
   if (line) {
-    line.replaceChildren(el("b", "planned", words.loading));
+    fill({
+      node: line,
+      data: { lead: { $: { class: "" }, $text: words.loading }, stop: "", text: "" },
+    });
   }
   try {
     const result = await callTool("refresh_stop_board", defined(args));
@@ -1782,38 +1644,20 @@ async function showBoard(args) {
   }
 }
 
-/** A control button; `pressed` makes it a toggle. It shows loading until the board redraws. */
-function controlButton({ label, className, pressed, onClick, loadingLabel, content }) {
-  const button = el("button", className, content ? undefined : label);
-  if (content) {
-    button.append(...content());
-  }
-  button.type = "button";
-  button.dataset.label = label;
-  if (pressed !== undefined) {
-    button.setAttribute("aria-pressed", String(pressed));
-  }
-  button.addEventListener("click", () => {
+/** What a press of a board's control does: one at a time, and it shows loading until the board is drawn again. */
+function pressing(act) {
+  return async ({ currentTarget: button }) => {
     if (controls.busy) {
       return;
     }
     button.classList.add("loading");
-    if (loadingLabel) {
-      button.textContent = loadingLabel;
+    try {
+      await act();
+    } finally {
+      // Nothing redrew the board: the button goes back as it was.
+      button.classList.remove("loading");
     }
-    // Nothing redrew the board: the button goes back as it was.
-    void Promise.resolve(onClick()).finally(() => {
-      if (button.isConnected) {
-        button.classList.remove("loading");
-        if (content) {
-          button.replaceChildren(...content());
-        } else {
-          button.textContent = label;
-        }
-      }
-    });
-  });
-  return button;
+  };
 }
 
 /** "HH:MM" of minutes since midnight. */
@@ -1858,46 +1702,40 @@ function showChips({ row, scrollLeft }) {
   new ResizeObserver(() => fadeChips(row)).observe(row);
 }
 
-/** The controls over a board: a chip for each line. */
-function boardControls(data) {
-  if (!controls.args) {
-    return [];
-  }
-  const args = controls.args;
-  const planned = args.planned === true;
-  const base = { stop_code: args.stop_code, to_stop: args.to_stop, language: args.language };
-  // No live/planned switch: a live board already shows the real time, and the timetable where there is none.
-  const parts = [];
+/** A chip for each line at the stop, and one for all of them. */
+function chipsOf(data) {
+  const { args } = controls;
   const lines = controls.allLines.length ? controls.allLines : linesOf(data);
-  if (lines.length > 1 || args.line || args.line_ref) {
-    const keep = planned ? { planned: true, date: args.date, from_time: args.from_time } : {};
-    // A picked line shows its next trips, whatever the hour; all lines show the hour.
-    const chips = el("div", "chips fading");
-    chips.setAttribute("role", "group");
-    chips.setAttribute("aria-label", words.lines);
-    const all = !args.line && !args.line_ref;
-    chips.append(
-      controlButton({
-        label: words.allLines,
-        className: "chip",
-        pressed: all,
-        onClick: () => showBoard({ ...base, ...keep }),
-      }),
+  if (!args || !(lines.length > 1 || args.line || args.line_ref)) {
+    return null;
+  }
+  // No live/planned switch: a live board already shows the real time, and the timetable where there is none.
+  const keep = args.planned ? { planned: true, date: args.date, from_time: args.from_time } : {};
+  const base = {
+    stop_code: args.stop_code,
+    to_stop: args.to_stop,
+    language: args.language,
+    ...keep,
+  };
+  const chip = ({ label, isPicked, next }) => ({
+    $: { "aria-pressed": String(isPicked) },
+    $text: label,
+    $click: pressing(() => showBoard(next)),
+  });
+  return {
+    $: { "aria-label": words.lines },
+    lines: [
+      chip({ label: words.allLines, isPicked: !args.line && !args.line_ref, next: base }),
+      // A picked line shows its next trips, whatever the hour; all lines show the hour.
       ...lines.map((line) =>
-        controlButton({
+        chip({
           label: line,
-          className: "chip",
-          pressed: args.line === line,
-          onClick: () => showBoard({ ...base, ...keep, line, trips: LINE_TRIPS }),
+          isPicked: args.line === line,
+          next: { ...base, line, trips: LINE_TRIPS },
         }),
       ),
-    );
-    parts.push(chips);
-  }
-  if (controls.failed) {
-    parts.push(el("p", "note", words.loadFailed));
-  }
-  return parts;
+    ],
+  };
 }
 
 /** Whether a trip can still change: it is on its way, or leaves within the hour. */

@@ -49,11 +49,12 @@ In a view, a script copies the blank and fills its parts:
 fill({ node, data: { $: { class: "stub bus" }, number: "5" } });
 ```
 
-| Part                 | What goes in it                            |
-| -------------------- | ------------------------------------------ |
-| `data-part="stub"`   | The stub itself, for the row that holds it |
-| `data-part="number"` | The line's number                          |
-| `data-word="line"`   | The word "line", in the reader's language  |
+| Part                 | What goes in it                                                |
+| -------------------- | -------------------------------------------------------------- |
+| `data-part="stub"`   | The stub itself, for the row that holds it                     |
+| `data-part="kind"`   | The kind of transport in words, such as "Bus, ". Only read out |
+| `data-part="number"` | The line's number                                              |
+| `data-word="line"`   | The word "line", in the reader's language                      |
 
 ### Props
 
@@ -61,12 +62,12 @@ fill({ node, data: { $: { class: "stub bus" }, number: "5" } });
 
 ## Accessibility
 
-- A screen reader says "Line 5". The word is there for it and is never seen.
+- A screen reader says "Line 5", or "Bus, Line 5" with a `kind`. The words are there for it and are never seen.
 - The colour is never the only sign of the mode: the words beside the stub name it too.
 - Black on each card colour has a contrast of at least 7 to 1, and a test checks it.
 
 ## Made of, and used in
 
 - **Made of:** tokens only.
-- **Used in:** [LiveRow](?path=/docs/organisms-liverow--how-to-use), [Question](?path=/docs/molecules-question--how-to-use) and every board of the views. Until the views move to Astro, they write its HTML by hand and share its styles.
+- **Used in:** [LiveRow](?path=/docs/organisms-liverow--how-to-use), [Question](?path=/docs/molecules-question--how-to-use), [LiveTableRow](?path=/docs/organisms-livetablerow--how-to-use) and [PlannedRow](?path=/docs/organisms-plannedrow--how-to-use). The top of a trip in the views writes its HTML by hand until it moves here too.
 - **Goes with:** [Destination](?path=/docs/molecules-destination--how-to-use) and [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use), as in a row.

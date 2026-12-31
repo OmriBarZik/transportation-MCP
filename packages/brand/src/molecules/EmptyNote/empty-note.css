@@ -1,0 +1,19 @@
+/* In place of the rows: why there are none, and what to do. Its edge is dashed, like a ticket that isn't there. */
+.empty-note {
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-12);
+  border: var(--edge) dashed var(--rule, currentColor);
+  border-radius: var(--corner);
+}
+.empty-note .why {
+  font-weight: 700;
+}
+.empty-note .note {
+  margin-block-start: var(--space-12);
+}
+.empty-note .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}

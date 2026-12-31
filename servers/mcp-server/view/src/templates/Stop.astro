@@ -1,0 +1,31 @@
+---
+/**
+ * A stop's board. Live, it shows the coming hour, or the next trips of one line with the timetable's after
+ * them. Planned, it shows the timetable alone. The script fills the parts it needs and takes out the rest.
+ */
+import Button from "@transit/brand/atoms/Button.astro";
+import Chip from "@transit/brand/atoms/Chip.astro";
+import Note from "@transit/brand/atoms/Note.astro";
+import BoardHead from "@transit/brand/molecules/BoardHead.astro";
+import ChipRow from "@transit/brand/molecules/ChipRow.astro";
+import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
+import IconButton from "@transit/brand/molecules/IconButton.astro";
+import StatusNote from "@transit/brand/molecules/StatusNote.astro";
+import TimeBar from "@transit/brand/molecules/TimeBar.astro";
+import BoardTable from "@transit/brand/organisms/BoardTable.astro";
+import LiveTableRow from "@transit/brand/organisms/LiveTableRow.astro";
+import PlannedRow from "@transit/brand/organisms/PlannedRow.astro";
+---
+
+<BoardHead><IconButton icon="enlarge" data-part="full" /></BoardHead>
+<ChipRow role="group" class="chips" data-part="chips"><Chip data-part="lines" /></ChipRow>
+<Note data-part="failed" data-word="loadFailed" />
+<TimeBar />
+<StatusNote role="status" />
+<BoardTable hour data-part="live"><LiveTableRow /></BoardTable>
+<Button class="more" data-part="moreLive" />
+<p class="later-title" data-part="laterTitle" data-word="laterByTimetable"></p>
+<BoardTable data-part="planned"><tbody><PlannedRow /></tbody></BoardTable>
+<Button class="more" data-part="morePlanned" />
+<EmptyNote />
+<Note data-part="source" />
