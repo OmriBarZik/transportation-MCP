@@ -1,0 +1,98 @@
+import { transitViewHtml } from "../src/ui/view.ts";
+import type { ShowViewProps, ViewPage } from "./view-page.types.ts";
+
+const FIXTURE_DIR = new URL("../test/fixtures/views/", import.meta.url);
+const TRIPS = ["none", "trip-live", "trip-planned"];
+
+/** What the view draws for a tool result: live and planned boards and a line (test/fixtures/views). */
+export const BOARDS: readonly ViewPage[] = [
+  "stop-live",
+  "stop-live-trips",
+  "stop-live-to-stop",
+  "stop-live-behind",
+  "stop-live-unavailable",
+  "stop-live-partly",
+  "stop-live-line-trips",
+  "stop-live-empty",
+  "stop-live-no-live-times",
+  "stop-planned-empty",
+  "stop-planned-trips",
+  "stop-planned-rail",
+  "stop-planned-many-lines",
+  "stop-planned-bus",
+  "line-stops",
+  "line-live",
+].map((fixture) => ({ name: fixture, fixture, taps: [], trip: "none" }));
+
+/** Pages a reader opens by tapping, in order. */
+export const TAPPED: readonly ViewPage[] = [
+  { name: "trip-live", fixture: "stop-live-trips", taps: [".open-trip"], trip: "trip-live" },
+  {
+    name: "trip-live-all-stops",
+    fixture: "stop-live-trips",
+    taps: [".open-trip", ".run + .actions .more"],
+    trip: "trip-live",
+  },
+  { name: "trip-planned", fixture: "stop-planned-bus", taps: [".open-trip"], trip: "trip-planned" },
+  {
+    name: "trip-on-map",
+    fixture: "stop-live-trips",
+    taps: [".open-trip", '[data-opens="line"]'],
+    trip: "trip-live",
+  },
+  { name: "trip-from-map", fixture: "line-live", taps: [".rides"], trip: "trip-live" },
+  { name: "full-screen", fixture: "stop-live-trips", taps: [".full"], trip: "trip-live" },
+  { name: "full-screen-behind", fixture: "stop-live-behind", taps: [".full"], trip: "none" },
+  { name: "full-screen-empty", fixture: "stop-live-empty", taps: [".full"], trip: "none" },
+  {
+    name: "trip-from-full-screen",
+    fixture: "stop-live-trips",
+    taps: [".full", ".leaves"],
+    trip: "trip-live",
+  },
+  {
+    name: "line-all-stops",
+    fixture: "line-live",
+    taps: [".link.under", ".run + .actions .more"],
+    trip: "trip-live",
+  },
+  { name: "trip-failed", fixture: "stop-live-trips", taps: [".open-trip"], trip: "none" },
+];
+
+/** One tool result from the fixtures. */
+async function fixtureData(name: string): Promise<unknown> {
+  return await Bun.file(new URL(`${name}.json`, FIXTURE_DIR)).json();
+}
+
+/**
+ * The view as an Apps SDK host shows it: the tool result, locale and theme on
+ * `window.openai` before the view's script runs (the view's own fallback path).
+ */
+export async function showView({
+  fixture,
+  trip,
+  language,
+  scheme,
+  siteOrigin,
+}: ShowViewProps): Promise<Response> {
+  if (!BOARDS.some(({ name }) => name === fixture) || !TRIPS.includes(trip)) {
+    return new Response("not found", { status: 404 });
+  }
+  const toolOutput = await fixtureData(fixture);
+  // Without a trip, the server fails to answer for one.
+  const answers = {
+    refresh_stop_board: toolOutput,
+    refresh_trip: trip === "none" ? null : await fixtureData(trip),
+    refresh_line_map: await fixtureData("line-live"),
+  };
+  const host = JSON.stringify({ toolOutput, locale: language, theme: scheme, answers }).replaceAll(
+    "<",
+    "\\u003c",
+  );
+  const html = transitViewHtml(siteOrigin).replace(
+    "<script>",
+    // callTool lets a live board draw its "updates every 30 seconds" line, which axe checks too.
+    `<script>window.openai = ${host}; window.openai.callTool = async (name) => { const data = window.openai.answers[name]; return data ? { structuredContent: data } : { isError: true, content: [] }; }; window.openai.requestDisplayMode = async (wanted) => wanted;</script>\n<script>`,
+  );
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+}
