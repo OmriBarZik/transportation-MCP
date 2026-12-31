@@ -26,7 +26,7 @@ bun run build   # compile every server
 bun run a11y    # check the website with axe (needs Chrome)
 bun run test:ui # use the MCP views as a person does, in Chrome (needs Chrome)
 bun run storybook # the design system, to look at and try, on http://localhost:6006
-bun run pictures  # compare every story with its approved picture (needs Chrome, on Linux)
+bun run pictures  # compare the stories and the views with their approved pictures (needs Chrome, on Linux)
 ```
 
 ## Rules
@@ -56,9 +56,11 @@ are ours: `packages/lint` is one plugin with all of them. To add one, give it a 
 
 What the website and the MCP views both draw lives in `packages/brand` (colours, fonts, components), and
 `packages/storybook` shows it: `bun run storybook`, page "How it works". CI compares a picture of every story, in Hebrew
-and English, light and dark, phone and wide, with the approved ones in `packages/storybook/pictures/`. When a look
-should change, put the new pictures in the same pull request (`bun run pictures --update` on Linux, or the `pictures`
-download of the failed check): merging it approves them.
+and English, light and dark, phone and wide, with the approved ones in `packages/storybook/pictures/`. It does the same
+with the MCP views, drawn from the tool results in `servers/mcp-server/test/fixtures/views`: every board, trip, map and
+full screen, against `servers/mcp-server/test/pictures/`. When a look should change, put the new pictures in the same
+pull request (`bun run pictures --update` on Linux, or the `pictures` download of the failed check): merging it
+approves them. `packages/pictures` takes and compares them, with the Chrome named in its `chrome.json`.
 
 A new server uses `@transit/logger` for logs and `@transit/metrics` for metrics. For metrics:
 

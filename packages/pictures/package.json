@@ -1,0 +1,15 @@
+{
+  "name": "@transit/pictures",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Compares pictures of pages with approved ones, in Chrome: what keeps the look of the design system and the MCP views",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@transit/logger": "workspace:*",
+    "arktype": "^3.0.11"
+  }
+}

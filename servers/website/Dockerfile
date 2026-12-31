@@ -14,6 +14,7 @@ COPY packages/internal/package.json packages/internal/
 COPY packages/lint/package.json packages/lint/
 COPY packages/logger/package.json packages/logger/
 COPY packages/metrics/package.json packages/metrics/
+COPY packages/pictures/package.json packages/pictures/
 COPY packages/storybook/package.json packages/storybook/
 COPY servers/mcp-server/package.json servers/mcp-server/
 COPY servers/curlbus-relay/package.json servers/curlbus-relay/

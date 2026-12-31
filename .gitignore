@@ -3,6 +3,8 @@ node_modules/
 *.log
 .env
 dist/
+# Pictures that differ from the approved ones (packages/pictures).
+changed/
 
 # Eval runs (scripts/evals.ts): results are kept; transcripts, answers waiting for the judge and built reports are not.
 .claude/hillclimb/**/traces/

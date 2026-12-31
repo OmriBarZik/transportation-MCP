@@ -8,11 +8,11 @@
   "scripts": {
     "dev": "bun --bun storybook dev --port 6006",
     "build": "bun --bun storybook build --output-dir dist",
-    "pictures": "bun run build && FONTCONFIG_FILE=$PWD/fonts.conf bun scripts/pictures.ts"
+    "pictures": "bun run build && FONTCONFIG_FILE=$PWD/../pictures/fonts.conf bun scripts/pictures.ts"
   },
   "dependencies": {
     "@transit/brand": "workspace:*",
-    "@transit/logger": "workspace:*",
+    "@transit/pictures": "workspace:*",
     "arktype": "^3.0.11"
   },
   "devDependencies": {
