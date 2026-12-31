@@ -1,0 +1,15 @@
+import { noClosurePerRow } from "./no-closure-per-row.ts";
+import { noHiddenCapture } from "./no-hidden-capture.ts";
+
+/**
+ * The project's own lint rules, as one plugin. `bunfig.toml` loads it once and
+ * says where each rule is on, as `transit/<rule>`. A new rule gets a file of
+ * its own here and a line in `rules`.
+ */
+export default {
+  meta: { name: "transit" },
+  rules: {
+    "no-closure-per-row": noClosurePerRow,
+    "no-hidden-capture": noHiddenCapture,
+  },
+};

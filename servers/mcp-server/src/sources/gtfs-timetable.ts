@@ -349,9 +349,9 @@ async function readServices(zip: RemoteZip): Promise<ServiceRecord[]> {
   const calendarText = calendar.toString("utf8");
   for (const row of parseCsv(calendarText)) {
     let days = 0;
-    WEEKDAYS.forEach((day, bit) => {
-      days |= row[day] === "1" ? 1 << bit : 0;
-    });
+    for (let bit = 0; bit < WEEKDAYS.length; bit++) {
+      days |= row[WEEKDAYS[bit]] === "1" ? 1 << bit : 0;
+    }
     services.set(row.service_id, {
       id: row.service_id,
       days,
@@ -830,9 +830,10 @@ export class GtfsTimetable {
     const records = await this.readStopRecords({ data, stopId });
     const calls: StopCall[] = [];
     for (const serviceDate of serviceDates) {
-      const running = data.keys.services.map((service) =>
-        serviceRunsOn({ service, date: serviceDate }),
-      );
+      const running: boolean[] = [];
+      for (const service of data.keys.services) {
+        running.push(serviceRunsOn({ service, date: serviceDate }));
+      }
       const dayStart = serviceDayStart(serviceDate);
       for (const record of records) {
         if (!running[data.trips[record.trip * 2 + 1]]) {

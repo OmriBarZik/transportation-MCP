@@ -33,6 +33,8 @@ export type EstimateVisitProps = {
 
 export type MatchCallProps = { calls: StopCall[]; pattern: PatternStop[]; start: Date };
 
+export type PatternIndexProps = { pattern: PatternStop[]; stopSequence: number };
+
 export type MatchedCall = { call: StopCall; patternIndex: number };
 
 export type PlannedVisitsProps = {

@@ -137,11 +137,15 @@ export class StridePositions {
     }
     this.schedule();
     const oldest = this.now().getTime() - MAX_POSITION_AGE_MS;
-    return asked.flatMap((line) =>
-      [...(this.lines.get(line.lineRef)?.trips.values() ?? [])].filter(
-        (row) => Date.parse(row.recorded_at_time) >= oldest,
-      ),
-    );
+    const recent: StrideVehicleLocation[] = [];
+    for (const line of asked) {
+      for (const row of this.lines.get(line.lineRef)?.trips.values() ?? []) {
+        if (Date.parse(row.recorded_at_time) >= oldest) {
+          recent.push(row);
+        }
+      }
+    }
+    return recent;
   }
 
   /**

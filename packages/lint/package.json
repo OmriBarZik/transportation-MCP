@@ -1,0 +1,14 @@
+{
+  "name": "@transit/lint",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The project's own lint rules, as one plugin for bun lint. Never in a server",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test"
+  }
+}

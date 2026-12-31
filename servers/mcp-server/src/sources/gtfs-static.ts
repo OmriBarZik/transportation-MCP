@@ -27,6 +27,7 @@ import type {
   TranslateProps,
   TextScoreProps,
   MatchesCityProps,
+  IncludesEveryProps,
   MatchesOperatorProps,
 } from "./gtfs-static.types.ts";
 
@@ -115,6 +116,16 @@ export function parseRouteLongName(longName: string): RouteEndpoints {
     destinationName: destination.name,
     destinationCity: destination.city,
   };
+}
+
+/** True when the text holds every one of the words. */
+function includesEvery({ text, words }: IncludesEveryProps): boolean {
+  for (const word of words) {
+    if (!text.includes(word)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /** Trimmed value, or undefined when blank. */
@@ -675,11 +686,8 @@ export class GtfsStatic {
       if (query.operator && !this.matchesOperator({ route, operator: query.operator })) {
         continue;
       }
-      if (textTokens.length) {
-        const text = this.routeText(route);
-        if (!textTokens.every((token) => text.includes(token))) {
-          continue;
-        }
+      if (textTokens.length && !includesEvery({ text: this.routeText(route), words: textTokens })) {
+        continue;
       }
       matches.push(route);
     }
