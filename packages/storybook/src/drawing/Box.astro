@@ -2,9 +2,9 @@
 /** An element that lays out what a story shows, or a text of its own. */
 import type { HTMLAttributes } from "astro/types";
 
-type Props = { as?: "div" | "p" | "strong" | "bdi" | "i" } & HTMLAttributes<"div">;
+type Props = { as?: "div" | "p" | "strong" | "bdi" | "i" | "img" } & HTMLAttributes<"img">;
 
 const { as: Tag = "div", ...rest } = Astro.props;
 ---
 
-<Tag {...rest}><slot /></Tag>
+{Tag === "img" ? <img {...rest} /> : <Tag {...rest}><slot /></Tag>}

@@ -1,6 +1,7 @@
 import Surface from "./Surface.astro";
 import type {
   AstroStory,
+  ControlTypes,
   DrawProps,
   Look,
   Piece,
@@ -43,6 +44,16 @@ export function looks<Args = object>(draw: (props: DrawProps<Args>) => Piece): A
   };
 }
 
+/** The controls of a story to play with: one for each of its args, by what it holds. */
+function controlsOf(args: object): ControlTypes {
+  return Object.fromEntries(
+    Object.entries(args).map(([name, value]) => [
+      name,
+      { name, control: { type: typeof value === "string" ? "text" : typeof value } },
+    ]),
+  );
+}
+
 /**
  * The story to play with: a script fills the component's blank, the way a view
  * does, so its controls and the toolbar work on GitHub Pages too.
@@ -54,17 +65,21 @@ export function tryIt<Args extends object>({
   data,
 }: TryItProps<Args>): AstroStory<Args> {
   return {
-    // Not the Astro component, or the plugin would draw it once and switch its controls off.
-    component: `blank ${blank}`,
+    // Not the Astro component, or the plugin would draw it once, at build time.
+    component: "a blank",
     args,
-    argTypes,
+    // The plugin switches off the controls of every Astro component's story. The preview puts these in their place.
+    parameters: {
+      tryIt: { ...controlsOf(args), ...argTypes },
+      controls: { include: Object.keys(args) },
+    },
     render: (current, { globals }) => {
       const picked: Look = {
         language: globals["language"] === "en" ? "en" : "he",
         theme: globals["theme"] === "dark" ? "dark" : "light",
       };
       return drawBlank({
-        name: blank,
+        name: typeof blank === "string" ? blank : blank(current),
         looks: (globals["looks"] === "all" ? LOOKS : [picked]).map((look) => {
           const words = WORDS[look.language];
           return { look, words: words.parts, data: data({ args: current, words }) };

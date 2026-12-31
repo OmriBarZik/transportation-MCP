@@ -1,0 +1,67 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Button.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Button
+
+Something to do on this screen. It is a real button, or a link that looks like one when it leads somewhere.
+
+## When to use it
+
+- **Use `filled`** for the one thing you most want the reader to do. A screen has one of these at most.
+- **Use `outlined`** for everything else.
+- **Don't use it** to pick one of several things. For that, use a [Chip](?path=/docs/atoms-chip--how-to-use).
+- **Don't use it** for a link inside a sentence. A plain link is easier to read.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Both looks
+
+A link that is the one thing to do, and a button beside it. The filled one stays black in the dark, where its white words carry it.
+
+<Canvas of={Stories.Looks} />
+
+## How to use it
+
+An address makes it a link. Without one it is a `<button type="button">`:
+
+```astro
+---
+import Button from "@transit/brand/atoms/Button.astro";
+---
+
+<Button look="filled" href="#start">Add to Claude</Button>
+<Button>Show all (12)</Button>
+```
+
+In a view, a script copies the blank and gives it its words:
+
+```js
+fill({ node, data: { $text: words.showAll } });
+```
+
+It has no parts: its words are its only content. Any other attribute, such as `aria-expanded` or `hidden`, goes on the element as it is.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It is at least 44 pixels high, for a finger.
+- Its words say what it does: "Show all (12)", not "More".
+- The keyboard's ring is 3 pixels wide and stands 3 pixels away, so it shows on any colour.
+
+## Made of, and used in
+
+- **Made of:** tokens only.
+- **Used in:** the website's cards and copy boxes, and "Show all" in the views.

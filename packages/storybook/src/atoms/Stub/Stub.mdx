@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Stub.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Stub
+
+The line's number, on the stub of its ticket. A rider looks for this first: the colour says what is coming, and
+the number says which one.
+
+## When to use it
+
+- **Use it** wherever a line is named: in a row of a board, at the top of a trip, on the full screen.
+- **Don't use it** for a number that isn't a line, such as a stop's code or a count. Those are plain text.
+- **Instead,** for a line that can be picked to filter a board, use a [Chip](?path=/docs/atoms-chip--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Every mode
+
+Pink is a bus, blue is a train and green is light rail. The ink stays black in the dark, because the card does not change at night.
+
+<Canvas of={Stories.EveryMode} />
+
+## How to use it
+
+The page around it sets the size, because a stub is a column of the website's grid and a cell of the view's table.
+On the website, give it the number:
+
+```astro
+---
+import Stub from "@transit/brand/atoms/Stub.astro";
+---
+
+<Stub mode="bus" line="Line" number="5" />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({ node, data: { $: { class: "stub bus" }, number: "5" } });
+```
+
+| Part                 | What goes in it                            |
+| -------------------- | ------------------------------------------ |
+| `data-part="stub"`   | The stub itself, for the row that holds it |
+| `data-part="number"` | The line's number                          |
+| `data-word="line"`   | The word "line", in the reader's language  |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A screen reader says "Line 5". The word is there for it and is never seen.
+- The colour is never the only sign of the mode: the words beside the stub name it too.
+- Black on each card colour has a contrast of at least 7 to 1, and a test checks it.
+
+## Made of, and used in
+
+- **Made of:** tokens only.
+- **Used in:** the website's sample board and every board of the views. Until they move to Astro, both write its HTML by hand and share its styles.
+- **Goes with:** [Destination](?path=/docs/molecules-destination--how-to-use) and [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use), as in a row.

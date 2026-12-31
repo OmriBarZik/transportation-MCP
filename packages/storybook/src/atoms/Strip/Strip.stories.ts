@@ -12,7 +12,7 @@ export default { title: "Atoms/Strip", component: Strip } satisfies AstroMeta;
 export const TryIt = tryIt({
   blank: "Strip",
   args: { mode: "bus", planned: BUSY.planned.join(" "), live: BUSY.live.join(" ") },
-  argTypes: { mode: { control: "inline-radio", options: MODES } },
+  argTypes: { mode: { name: "mode", control: "inline-radio", options: MODES } },
   data: ({ args: { mode, planned, live } }) => ({ $: { class: mode, planned, live } }),
 });
 

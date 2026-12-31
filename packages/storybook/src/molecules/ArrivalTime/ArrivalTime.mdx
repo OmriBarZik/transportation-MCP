@@ -1,0 +1,90 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./ArrivalTime.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# ArrivalTime
+
+When it comes. The minutes are large because they answer the question, and the clock is beside them to plan by. The
+colour says how much to rely on it.
+
+## When to use it
+
+- **Use it** for the next arrival of one line.
+- **Leave `age` out** for a time that comes from the timetable alone. Then it has no colour.
+- **Give `planned`** only when the time has moved. It is crossed out, so a rider sees both and can judge the change.
+- **Don't use a colour to say "late".** A bus can be late and its time still be trusted.
+- **Instead,** for the shape of the whole hour, use a [Strip](?path=/docs/atoms-strip--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Every age
+
+Green is now. Orange is a few minutes old. Red is too old to rely on. The last has no colour: it is from the timetable. The second one has moved, so its planned time is crossed out.
+
+<Canvas of={Stories.EveryAge} />
+
+### In a row
+
+With the number and the destination, as on a board. Here with the minutes only.
+
+<Canvas of={Stories.InARow} />
+
+## How to use it
+
+```astro
+---
+import ArrivalTime from "@transit/brand/molecules/ArrivalTime.astro";
+---
+
+<ArrivalTime age="aging" minutes={12} planned="17:09" clock="17:12" words={words} />
+```
+
+In a view, a script copies the blank and fills its parts: `null` takes a part out, so a time that has not moved has nothing crossed out.
+
+```js
+fill({
+  node: say({ node, words }),
+  data: { minutes: 7, clock: { moved: null, expected: "17:07" } },
+});
+```
+
+| Part                   | What goes in it                                                             |
+| ---------------------- | --------------------------------------------------------------------------- |
+| `data-part="time"`     | The whole piece, for the row that holds it                                  |
+| `data-part="minutes"`  | Minutes until it comes                                                      |
+| `data-part="unit"`     | "min", to take out when there is a word such as "now" in place of a number  |
+| `data-part="clock"`    | The planned and the expected time                                           |
+| `data-part="moved"`    | The planned time and the words around it, to take out when it has not moved |
+| `data-part="planned"`  | The planned time, crossed out                                               |
+| `data-part="expected"` | The time it comes at                                                        |
+
+| Word                       | What it says                                  |
+| -------------------------- | --------------------------------------------- |
+| `data-word="inMinutes"`    | "min", which is seen                          |
+| `data-word="minutes"`      | "minutes", which is read out                  |
+| `data-word="scheduledFor"` | "scheduled for", read before the planned time |
+| `data-word="expectedAt"`   | "expected at", read before the expected time  |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A screen reader says "12 minutes. scheduled for 17:09 expected at 17:12". A line through a time can't be heard, so the words around it say what it means.
+- The colours have a contrast of at least 4.5 to 1 on the page, in light and dark, and a test checks them. How old the data is must also be said in words near the time, as the notes of a destination do.
+
+## Made of, and used in
+
+- **Made of:** tokens only for now. It is a molecule because its parts do one job together.
+- **Used in:** the website's sample board and every board of the views.
+- **Goes with:** [Stub](?path=/docs/atoms-stub--how-to-use) and [Destination](?path=/docs/molecules-destination--how-to-use), as in a row.

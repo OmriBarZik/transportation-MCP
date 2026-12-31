@@ -22,6 +22,11 @@ export type PlacedComponent = {
   slots: Readonly<Record<string, Piece>>;
 };
 
+/** A control for each arg, as Storybook takes them. */
+export type ControlTypes = Readonly<
+  Record<string, { name?: string; control: object | string; options?: readonly string[] }>
+>;
+
 export type PlaceProps = {
   component: AstroComponent;
   props?: Readonly<Record<string, unknown>>;
@@ -33,10 +38,11 @@ export type PlaceProps = {
 export type DrawProps<Args> = { args: Args; words: Words };
 
 export type TryItProps<Args> = {
-  /** The component's name: its blank is in the page (blanks/src/pages/blanks.astro). */
-  blank: string;
+  /** The name of the component's blank in the page (blanks/src/pages/blanks.astro), by the controls if it has several. */
+  blank: string | ((args: Args) => string);
   args: Args;
-  argTypes?: AstroStory<Args>["argTypes"];
+  /** A control other than the one that fits what the arg holds. */
+  argTypes?: ControlTypes;
   /** The data its parts are filled with, as a view does it. */
   data: (props: DrawProps<Args>) => unknown;
 };

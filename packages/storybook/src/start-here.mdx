@@ -1,0 +1,62 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+
+<Meta title="Start here" />
+
+# Start here
+
+**The timetable is printed, and a real bus punches it.**
+
+That one idea is the whole design. It comes from the כרטיסייה, the paper card that drivers in Israel punched on
+each ride. A printed card is a promise: this is when the bus should come. A hole in it is a fact: this is where the
+bus is. A rider needs both, and most of all the difference between them.
+
+So the look is a flat card with black ink, and everything on it has one meaning. This page says what each thing means
+and why. When you design something new, start from here: if a new piece gives one of these a second meaning, it needs
+another shape or another colour.
+
+## What each thing means
+
+| Element                               | What it means                                                                                                                 | Why                                                                                     |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| **Card colour**                       | The kind of transport: pink for a bus, blue for a train, green for light rail                                                 | You see the kind before you read a word. It is never used for text or for a warning     |
+| **Black ink**                         | Everything written on a card, in light and in dark                                                                            | A card doesn't change colour at night. Only the page under it does                      |
+| **Printed mark**                      | A time in the timetable                                                                                                       | It is a promise                                                                         |
+| **Punched hole**                      | A real vehicle on its way                                                                                                     | It is a fact. The gap between the mark and the hole is the delay                        |
+| **Round shape**                       | Only ever a hole                                                                                                              | If other things were round, a hole would mean nothing. That is why corners are 3 pixels |
+| **Colour of a time**                  | How old the data is: green is now, orange is a few minutes old, red is too old to trust, and no colour is the timetable alone | It says how much to rely on a time, never how late the bus is                           |
+| **Crossed-out time**                  | The planned time, once it has moved                                                                                           | You see both, so you can judge the change yourself                                      |
+| **Karantina**                         | Headlines only                                                                                                                | It has character, but its 8 and 0 look alike, so no number is ever set in it            |
+| **Miriam Libre**                      | All other text, and every number                                                                                              | Its digits are easy to tell apart                                                       |
+| **No shadows**                        | It is a flat printed card                                                                                                     | A shadow would say that one thing floats over another, and nothing here does            |
+| **Start and end, not left and right** | Time runs away from the line's number                                                                                         | Hebrew comes first, and English mirrors it without a second design                      |
+| **Words beside every drawing**        | The strip and the icons are hidden from screen readers                                                                        | Nothing is said by a colour or a drawing alone                                          |
+
+## What has changed
+
+The first design guide is from December 23, 2026. Three things in it are different today:
+
+- **Red** meant a disruption. Now it means that the data is too old to rely on. A cancelled trip is grey and crossed
+  out.
+- **The views** used the chat app's fonts and colours. Now they use the website's, so both sides are one product.
+- **Share taxis** had a yellow card. There is no yellow now, and a share taxi is drawn like a bus until it gets a
+  design of its own.
+
+## How the pieces are named
+
+The names come from [Atomic Design](https://atomicdesign.bradfrost.com), and they are the same in the code, in this
+Storybook and when we talk:
+
+| Level         | What it is                                                 | Where it lives                 |
+| ------------- | ---------------------------------------------------------- | ------------------------------ |
+| **Tokens**    | The values under everything: colours, type, spacing, edges | `packages/brand/src/tokens`    |
+| **Atoms**     | One thing that stops being useful if you split it          | `packages/brand/src/atoms`     |
+| **Molecules** | A few parts that do one job together                       | `packages/brand/src/molecules` |
+| **Organisms** | A whole part of a screen, such as a board. None yet        | `packages/brand/src/organisms` |
+| **Templates** | A screen's layout, with no words or times in it            | The website and the MCP server |
+| **Pages**     | A template with real content                               | The website and the MCP server |
+
+## Where to go next
+
+- **To use a piece:** find it under Atoms or Molecules. Every page has the same parts in the same order.
+- **To know how a piece is built and checked:** [How it works](?path=/docs/how-it-works--docs).
+- **To pick a colour or a size:** [Tokens](?path=/docs/tokens--how-to-use).

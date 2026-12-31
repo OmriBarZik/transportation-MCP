@@ -11,7 +11,9 @@ export default { title: "Molecules/ArrivalTime", component: ArrivalTime } satisf
 export const TryIt = tryIt({
   blank: "ArrivalTime",
   args: { minutes: 12, planned: "17:09", expected: "17:12", age: "aging" },
-  argTypes: { age: { control: "inline-radio", options: ["live", "aging", "old", "timetable"] } },
+  argTypes: {
+    age: { name: "age", control: "inline-radio", options: ["live", "aging", "old", "timetable"] },
+  },
   data: ({ args: { minutes, planned, expected, age } }) => ({
     $: { class: `time ${age}` },
     minutes,

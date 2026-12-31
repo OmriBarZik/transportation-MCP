@@ -3,8 +3,11 @@ import Box from "../drawing/Box.astro";
 import { looks, place } from "../drawing/drawing.ts";
 import type { AstroMeta } from "../drawing/drawing.types.ts";
 
-/** The names of the colours, read from the stylesheet itself. */
+/** The names of the tokens, read from the stylesheet itself. */
 const COLOURS = [...TOKENS.matchAll(/--([a-z-]+): (?:#|light-dark)/g)].map((match) => match[1]);
+
+const SIZES = [...TOKENS.matchAll(/--(type-[a-z-]+): /g)].map((match) => match[1]);
+const SPACES = [...TOKENS.matchAll(/--(space-\d+): /g)].map((match) => match[1]);
 
 export default { title: "Tokens", component: Box } satisfies AstroMeta;
 
@@ -46,5 +49,47 @@ export const Type = looks(({ words }) =>
         content: place({ component: Box, props: { as: "strong" }, content: words.text }),
       }),
     ],
+  }),
+);
+
+/** The type sizes, by what they are for. */
+export const Sizes = looks(({ words }) =>
+  place({
+    component: Box,
+    props: { class: "stack" },
+    content: SIZES.map((name) =>
+      place({
+        component: Box,
+        props: {
+          as: "p",
+          style: `font-size: min(var(--${name}), 4.5rem); line-height: 1.2`,
+          class: name?.startsWith("type-head") ? "in-display" : undefined,
+        },
+        content: name?.startsWith("type-head")
+          ? words.headline
+          : place({ component: Box, props: { as: "bdi" }, content: `--${name} 17:07` }),
+      }),
+    ),
+  }),
+);
+
+/** The spacing steps, each as wide as it is. */
+export const Spacing = looks(() =>
+  place({
+    component: Box,
+    props: { class: "stack" },
+    content: SPACES.map((name) =>
+      place({
+        component: Box,
+        props: { as: "p", class: "beside" },
+        content: [
+          place({
+            component: Box,
+            props: { as: "i", class: "step", style: `inline-size: var(--${name})` },
+          }),
+          place({ component: Box, props: { as: "bdi" }, content: `--${name}` }),
+        ],
+      }),
+    ),
   }),
 );

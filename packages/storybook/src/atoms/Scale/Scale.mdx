@@ -1,0 +1,74 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Scale.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Scale
+
+The hour that a column of strips shares: now, the quarters, and an hour from now.
+
+## When to use it
+
+- **Use it** once over a column of strips. Without it, a strip has no numbers at all.
+- **Don't use it** over each strip: one is enough for them all.
+- **Don't use it** for another length of time. It is always one hour, like the [Strip](?path=/docs/atoms-strip--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### An hour
+
+Now is where the row begins, so it is on the right in Hebrew.
+
+<Canvas of={Stories.AnHour} />
+
+### Over a strip
+
+Each number stands right above its minute.
+
+<Canvas of={Stories.OverAStrip} />
+
+## How to use it
+
+On the website, give it the words for its two ends:
+
+```astro
+---
+import Scale from "@transit/brand/atoms/Scale.astro";
+---
+
+<Scale now="now" hour="1 hour" />
+```
+
+In a view, set them as attributes, and the element draws itself:
+
+```js
+fill({ node, data: { scale: { $: { now: words.now, hour: words.hour } } } });
+```
+
+| Part                | What goes in it                               |
+| ------------------- | --------------------------------------------- |
+| `data-part="scale"` | The scale itself, for the board that holds it |
+
+It must be as wide as the strips under it. The page sets that.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Screen readers skip it (`aria-hidden`), as they skip the strips.
+
+## Made of, and used in
+
+- **Made of:** tokens only.
+- **Used in:** the website's sample board and the live board of the views.
+- **Goes with:** [Strip](?path=/docs/atoms-strip--how-to-use).

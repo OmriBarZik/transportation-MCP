@@ -1,0 +1,71 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./ChipRow.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# ChipRow
+
+Chips in one row. When there are more than fit, the row scrolls sideways and an edge fades, so a rider sees that there
+is more.
+
+## When to use it
+
+- **Use it** for a few choices over the thing they change.
+- **Don't use it** for more than about 25 choices. Then a search is quicker than a scroll.
+- **Don't let the row take a second line:** it would push the board down, and the board is why the reader came.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### More than fit
+
+The edge fades on the side where more hides. While the keyboard is inside, nothing fades.
+
+<Canvas of={Stories.Fading} />
+
+## How to use it
+
+```astro
+---
+import Chip from "@transit/brand/atoms/Chip.astro";
+import ChipRow from "@transit/brand/molecules/ChipRow.astro";
+---
+
+<ChipRow moreAfter>
+  <Chip pressed>All lines</Chip>
+  <Chip>5</Chip>
+</ChipRow>
+```
+
+Only a script knows what hides, so it sets `more-before` and `more-after` on the row while it scrolls. A row drawn
+without a script still scrolls, and its edges don't fade.
+
+In a view, a script fills a row that holds one blank chip:
+
+```js
+fill({ node, data: { $: { class: "fading more-after" }, chips: ["5", "480"] } });
+```
+
+It has no parts of its own. Name the chip that you put in it, as `data-part="chips"` here.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A row that scrolls must be reached by the keyboard. Its chips can be, and a row of plain text needs `tabindex="0"`.
+- With a mouse there is a thin scroll bar, because a mouse can't swipe.
+- Give the row a name with `aria-label` when nothing over it says what it is.
+
+## Made of, and used in
+
+- **Made of:** [Chip](?path=/docs/atoms-chip--how-to-use).
+- **Used in:** the website's list of chat apps, and the lines over a stop's board in the views.
