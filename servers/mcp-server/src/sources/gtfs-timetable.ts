@@ -18,6 +18,7 @@ import { RemoteZip } from "./zip-range.ts";
 import type { FileHandle } from "node:fs/promises";
 import type {
   GtfsTimetableProps,
+  OtherStops,
   PatternStop,
   RoutePatterns,
   ServiceRecord,
@@ -250,7 +251,7 @@ function isKeys(value: unknown): value is TimetableKeys {
   );
 }
 
-/** True when `value` is an object of number arrays (timetable-patterns.json). */
+/** True when `value` is an object of number arrays (timetable-patterns.json, timetable-other-stops.json). */
 function isPatterns(value: unknown): value is RoutePatterns {
   return (
     typeof value === "object" &&
@@ -379,7 +380,9 @@ async function readServices(zip: RemoteZip): Promise<ServiceRecord[]> {
 
 /**
  * Stream stop_times.txt into the shards. Rows come grouped by trip, so the
- * first trip seen of each route becomes that route's sample stop pattern.
+ * first trip seen of each route becomes that route's sample stop pattern. A
+ * line can have trips on another way, or that end elsewhere: `otherStops`
+ * gets the stops only those make.
  */
 async function indexStopTimes({
   zip,
@@ -388,12 +391,16 @@ async function indexStopTimes({
   stops,
   stopIndex,
   patterns,
+  otherStops,
   writer,
 }: IndexStopTimesProps): Promise<number> {
   let count = 0;
   let currentTrip = -1;
   let collecting: number[] | undefined;
   let startSeconds = 0;
+  let route = "";
+  let routeStops = new Set<number>();
+  const stopsByRoute = new Map<string, Set<number>>();
   const stopTimes = await zip.stream({ name: "stop_times.txt" });
   await forEachCsvRow({
     stream: stopTimes,
@@ -432,7 +439,9 @@ async function indexStopTimes({
       if (trip !== currentTrip) {
         currentTrip = trip;
         startSeconds = seconds;
-        const route = String(trips[trip * 2]);
+        route = String(trips[trip * 2]);
+        routeStops = stopsByRoute.get(route) ?? new Set();
+        stopsByRoute.set(route, routeStops);
         collecting = undefined;
         if (!patterns[route]) {
           collecting = [];
@@ -440,6 +449,12 @@ async function indexStopTimes({
         }
       }
       collecting?.push(stop, seconds - startSeconds, sequence, pickup, dropOff);
+      if (!routeStops.has(stop)) {
+        routeStops.add(stop);
+        if (!collecting) {
+          (otherStops[route] ??= []).push(stop);
+        }
+      }
       writer.add({ stop, trip, seconds, sequence, pickup, dropOff });
       count++;
     },
@@ -494,10 +509,20 @@ export async function writeTimetableIndex({
   const stops: string[] = [];
   const stopIndex = new Map<string, number>();
   const patterns: RoutePatterns = {};
+  const otherStops: OtherStops = {};
   const writer = await ShardWriter.open(cacheDir);
   let stopCalls: number;
   try {
-    stopCalls = await indexStopTimes({ zip, tripIndex, trips, stops, stopIndex, patterns, writer });
+    stopCalls = await indexStopTimes({
+      zip,
+      tripIndex,
+      trips,
+      stops,
+      stopIndex,
+      patterns,
+      otherStops,
+      writer,
+    });
   } finally {
     await writer.close();
   }
@@ -518,6 +543,10 @@ export async function writeTimetableIndex({
   await writeFile(
     cacheFilePath({ cacheDir, fileName: "timetable-patterns.json.tmp" }),
     JSON.stringify(patterns),
+  );
+  await writeFile(
+    cacheFilePath({ cacheDir, fileName: "timetable-other-stops.json.tmp" }),
+    JSON.stringify(otherStops),
   );
   await writeFile(
     cacheFilePath({ cacheDir, fileName: "timetable-trips.bin.tmp" }),
@@ -603,7 +632,8 @@ export class GtfsTimetable {
 
   /**
    * Make sure an index is loaded: the one on disk if any, and start a
-   * background rebuild when there is none or it is older than the max age.
+   * background rebuild when there is none, it is older than the max age, or
+   * it was built before it had every stop of a line's trips.
    * Throws TimetableNotReadyError while the first index is being built.
    */
   async ensureReady(): Promise<TimetableData> {
@@ -611,7 +641,7 @@ export class GtfsTimetable {
       this.diskChecked = true;
       await this.loadFromDisk();
     }
-    const age = this.data ? Date.now() - Date.parse(this.data.meta.builtAt) : Infinity;
+    const age = this.data?.otherStops ? Date.now() - Date.parse(this.data.meta.builtAt) : Infinity;
     if (!this.building && age >= this.maxAgeMs && Date.now() - this.lastCheck > 10 * 60_000) {
       this.lastCheck = Date.now();
       this.building = this.rebuild();
@@ -681,19 +711,30 @@ export class GtfsTimetable {
     if (!isKeys(keys) || !isPatterns(patterns)) {
       return undefined;
     }
+    const otherStopsFile = Bun.file(path("timetable-other-stops.json"));
+    const otherStops = (await otherStopsFile.exists())
+      ? parseJson(await otherStopsFile.text())
+      : undefined;
     const trips = new Uint32Array(
       tripBytes.buffer.slice(tripBytes.byteOffset, tripBytes.byteOffset + tripBytes.byteLength),
     );
-    return this.makeData({ meta, keys, trips, patterns });
+    return this.makeData({
+      meta,
+      keys,
+      trips,
+      patterns,
+      otherStops: isPatterns(otherStops) ? otherStops : undefined,
+    });
   }
 
   /** Lookup maps and coverage for a loaded or freshly built index. */
-  private makeData({ meta, keys, trips, patterns }: MakeDataProps): TimetableData {
+  private makeData({ meta, keys, trips, patterns, otherStops }: MakeDataProps): TimetableData {
     return {
       meta,
       keys,
       trips,
       patterns,
+      otherStops,
       stopIndex: new Map(keys.stops.map((stop, index) => [stop, index])),
       routeIndex: new Map(keys.routes.map((route, index) => [route, index])),
       coverage: serviceCoverage(keys.services),
@@ -710,7 +751,7 @@ export class GtfsTimetable {
     const zip = new RemoteZip(this.url);
     await zip.list();
     const lastModified = zip.lastModified ?? new Date().toISOString();
-    if (this.data && this.data.meta.lastModified === lastModified) {
+    if (this.data?.otherStops && this.data.meta.lastModified === lastModified) {
       const meta = { ...this.data.meta, builtAt: new Date().toISOString() };
       await writeFile(
         cacheFilePath({ cacheDir: this.cacheDir, fileName: "timetable-meta.json" }),
@@ -828,14 +869,19 @@ export class GtfsTimetable {
 
   /**
    * Every call of some trips of one route, in stop order, one list for each.
-   * The index is kept by stop, so this reads the stops of the route's sample
-   * trip once and picks these trips' calls: a stop that only another trip
-   * makes would be missing, which shows as a gap in the stop sequence.
+   * The index is kept by stop, so this reads every stop that any trip of the
+   * route makes once, and picks these trips' calls.
    */
   async tripCalls({ routeId, runs }: TripCallsProps): Promise<StopCall[][]> {
     const data = await this.ensureReady();
     const pattern = await this.routePattern(routeId);
-    const stopIds = [...new Set(pattern.map((stop) => stop.stopId))];
+    const others = data.otherStops?.[String(data.routeIndex.get(routeId))] ?? [];
+    const stopIds = [
+      ...new Set([
+        ...pattern.map((stop) => stop.stopId),
+        ...others.map((stop) => data.keys.stops[stop]),
+      ]),
+    ];
     const found = runs.map((run) => ({
       ...run,
       // A trip number means nothing in another build of the index.
@@ -908,6 +954,39 @@ export class GtfsTimetable {
       });
     }
     return stops;
+  }
+
+  /**
+   * The stops that most of a route's trips make on a service date, in order.
+   * Nearly every line has one way, that of its sample trip; for the others
+   * the sample trip may be on a way that isn't used that day.
+   */
+  async usualStops({ routeId, date }: RouteRunsOnProps): Promise<PatternStop[]> {
+    const data = await this.ensureReady();
+    const pattern = await this.routePattern(routeId);
+    if (!pattern.length || !data.otherStops?.[String(data.routeIndex.get(routeId))]) {
+      return pattern;
+    }
+    const starts = await this.callsOnServiceDates({
+      stopId: pattern[0].stopId,
+      serviceDates: [date],
+    });
+    const runs = starts.filter((call) => call.routeId === routeId);
+    const byWay = Map.groupBy(await this.tripCalls({ routeId, runs }), (calls) =>
+      calls.map((call) => call.stopId).join(),
+    );
+    const [usual] = [...byWay.values()].toSorted((first, second) => second.length - first.length);
+    if (!usual) {
+      return pattern;
+    }
+    const [calls] = usual;
+    return calls.map((call) => ({
+      stopId: call.stopId,
+      secondsFromStart: (call.time.getTime() - calls[0].time.getTime()) / 1000,
+      stopSequence: call.stopSequence,
+      pickupType: call.pickupType,
+      dropOffType: call.dropOffType,
+    }));
   }
 
   /** Every stop_id that a sample trip of any of these routes calls at. */

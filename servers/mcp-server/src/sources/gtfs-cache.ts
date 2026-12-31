@@ -18,6 +18,7 @@ export const TIMETABLE_FILES: readonly string[] = [
   "timetable-keys.json",
   "timetable-trips.bin",
   "timetable-patterns.json",
+  "timetable-other-stops.json",
   ...Array.from({ length: TIMETABLE_SHARD_COUNT }, (_unused, index) => timetableShardName(index)),
 ];
 
