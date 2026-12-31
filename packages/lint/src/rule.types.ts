@@ -15,6 +15,17 @@ export type LintNode = {
   body?: unknown;
   test?: unknown;
   update?: unknown;
+  /** A property's or an attribute's name; `computed` when it is worked out. */
+  key?: LintNode;
+  computed?: boolean;
+  object?: LintNode;
+  /** What an attribute between braces holds, or a value with its type. */
+  expression?: unknown;
+  /** The two sides of `first ? this : that`. */
+  consequent?: LintNode;
+  alternate?: LintNode;
+  /** The words of a template text, around its `${}`. */
+  quasis?: { value: { cooked?: string } }[];
 };
 
 /** Where a variable was declared. */
@@ -44,12 +55,31 @@ export type ScopeManager = {
   acquire: (node: LintNode) => LintScope | null;
 };
 
+/** A place in a file. */
+export type SourcePlace = { line: number; column: number };
+
+/** From one place in a file to another. */
+export type SourceSpan = { start: SourcePlace; end: SourcePlace };
+
+/** A comment, of a script or of a stylesheet. */
+export type LintComment = { value: string; loc: SourceSpan };
+
 /** What a rule reports: where, which message, and the words to put in it. */
-export type LintReport = { node: LintNode; messageId: string; data: Record<string, string> };
+export type LintReport = { messageId: string; data: Record<string, string> } & (
+  { node: LintNode } | { loc: SourceSpan }
+);
+
+/** A file, as ESLint gives it to a rule: a script or a page, or a stylesheet, which has `comments`. */
+export type LintSource = {
+  scopeManager: ScopeManager;
+  ast: { type: string };
+  comments?: LintComment[];
+  getAllComments?: () => LintComment[];
+};
 
 /** What ESLint gives a rule for one file. */
 export type LintContext = {
-  sourceCode: { scopeManager: ScopeManager };
+  sourceCode: LintSource;
   report: (report: LintReport) => void;
 };
 

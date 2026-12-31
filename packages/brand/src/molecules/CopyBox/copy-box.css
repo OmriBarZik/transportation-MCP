@@ -10,8 +10,8 @@
   padding: var(--space-8) var(--space-12);
   border: var(--edge) solid var(--ink);
   border-radius: var(--corner);
-  background: #ffffff;
-  color: #000000;
+  background: var(--paper);
+  color: var(--ink);
   font: 400 var(--type-body) / 1.45 var(--body);
   text-align: left;
   white-space: pre-wrap;

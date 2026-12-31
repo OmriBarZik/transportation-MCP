@@ -80,7 +80,7 @@ button.loading::before {
   inline-size: 0.875em;
   block-size: 0.875em;
   margin-inline-end: 0.5em;
-  border: 2px solid currentColor;
+  border: var(--edge) solid currentColor;
   border-inline-end-color: transparent;
   border-radius: 50%;
   animation: turn 0.8s linear infinite;

@@ -1,5 +1,7 @@
 import { noClosurePerRow } from "./no-closure-per-row.ts";
 import { noHiddenCapture } from "./no-hidden-capture.ts";
+import { sayWhy } from "./say-why.ts";
+import { useTokens } from "./use-tokens.ts";
 
 /**
  * The project's own lint rules, as one plugin. `bunfig.toml` loads it once and
@@ -11,5 +13,7 @@ export default {
   rules: {
     "no-closure-per-row": noClosurePerRow,
     "no-hidden-capture": noHiddenCapture,
+    "say-why": sayWhy,
+    "use-tokens": useTokens,
   },
 };

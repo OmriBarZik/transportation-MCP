@@ -19,7 +19,7 @@
 
 ```bash
 bun install
-bun run verify  # bun check + bun lint + bun fmt --check + bun test
+bun run verify  # bun check + bun lint + ESLint (.astro and .css) + bun fmt --check + bun test
 bun lint --fix  # fix what the linter can
 bun fmt         # rewrite files in place
 bun run build   # compile every server
@@ -47,7 +47,9 @@ humans follow the same files:
 
 Rules that a linter can check are enforced by `bunfig.toml` (`[lint]`) and fail CI. The ones no built-in rule covers
 are ours: `packages/lint` is one plugin with all of them. To add one, give it a file there and a line in
-`src/index.ts`, and turn it on in `bunfig.toml` as `transit/<rule>`.
+`src/index.ts`, and turn it on in `bunfig.toml` as `transit/<rule>`. `bun lint` reads only scripts, so ESLint runs the
+same plugin on the rest: `astro.eslint.config.js` for `.astro` files (`bun run lint:astro`) and `css.eslint.config.js` for
+stylesheets (`bun run lint:css`).
 
 ## Layout
 
@@ -93,7 +95,9 @@ A page names a width of the window (`@media (--sm)`), and a component asks how w
 (`@container (width >= 36rem)`), both with the five steps in `packages/brand/src/tokens/viewports.css`. Three pictures of
 the views are taken on both sides of a step, so CI sees one that moved.
 
-Take a size, a gap or a colour from `packages/brand/src/tokens/tokens.css` when it has one. An SVG goes in `src/icons`
+Every colour, gap, type size, font, corner and edge is a token from `packages/brand/src/tokens/tokens.css`. The linter
+(`transit/use-tokens`) refuses one written by hand, in a stylesheet, a component or a script, and names the token to use.
+An exception says why, in the comment that turns the rule off. An SVG goes in `src/icons`
 (24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.
 
 A new server uses `@transit/logger` for logs and `@transit/metrics` for metrics. For metrics:

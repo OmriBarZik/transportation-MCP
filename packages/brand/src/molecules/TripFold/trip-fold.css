@@ -4,6 +4,7 @@
   block-size: 6px;
   border-radius: 50%;
   background: var(--ink);
+  /* eslint-disable-next-line transit/use-tokens -- no shadow: the other two of the three dots */
   box-shadow:
     0 -10px var(--ink),
     0 10px var(--ink);

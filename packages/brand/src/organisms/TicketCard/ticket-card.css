@@ -20,6 +20,7 @@
 .say p {
   max-inline-size: 27em;
   margin-block-end: var(--space-32);
+  /* eslint-disable-next-line transit/use-tokens -- 19px, between the body and the title size */
   font-size: 1.1875rem;
 }
 .whole .say p {
@@ -32,6 +33,7 @@
   min-block-size: 3.25rem;
   margin-block-start: auto;
   padding-inline: var(--space-24);
+  /* eslint-disable-next-line transit/use-tokens -- 18px, between the body and the title size */
   font-size: 1.125rem;
 }
 .say .go:focus-visible {
@@ -43,7 +45,7 @@
   display: grid;
   align-content: center;
   padding: var(--space-20) var(--space-16);
-  border-block-start: 3px dotted var(--ink);
+  border-block-start: var(--edge-thick) dotted var(--ink);
 }
 @container (width >= 36rem) {
   .say {
@@ -60,6 +62,6 @@
   }
   .tear {
     border-block-start: 0;
-    border-inline-start: 3px dotted var(--ink);
+    border-inline-start: var(--edge-thick) dotted var(--ink);
   }
 }

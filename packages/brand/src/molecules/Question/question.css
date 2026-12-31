@@ -5,7 +5,7 @@
   align-items: center;
   column-gap: var(--space-20);
   padding-block: var(--space-12);
-  border-block-end: 1px solid var(--rule);
+  border-block-end: var(--edge-thin) solid var(--rule);
 }
 .question:first-child {
   padding-block-start: 0;

@@ -47,6 +47,7 @@ suspicious = "warn"
 "typescript/no-floating-promises" = "error"
 # Functions that capture variables (.claude/rules/performance.md): one of our own rules, from packages/lint.
 "transit/no-hidden-capture" = "error"
+"transit/say-why" = "error"
 "no-restricted-imports" = [
   "error",
   { paths = [
@@ -134,6 +135,17 @@ files = ["servers/mcp-server/src/**/*.ts"]
 [[lint.overrides]]
 files = ["servers/mcp-server/src/sources/**/*.ts", "servers/mcp-server/src/util/csv.ts"]
 rules = { "transit/no-closure-per-row" = "error" }
+
+# Where the design system draws: every colour, gap and size comes from its tokens (rule 4 in
+# .claude/rules/design-system.md). Stylesheets: css.eslint.config.js. `.astro`: astro.eslint.config.js.
+[[lint.overrides]]
+files = [
+  "packages/brand/src/**",
+  "packages/storybook/**",
+  "servers/website/src/**",
+  "servers/mcp-server/view/**",
+]
+rules = { "transit/use-tokens" = "error" }
 
 # What a test keeps is gone when the test ends.
 [[lint.overrides]]

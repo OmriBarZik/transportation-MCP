@@ -24,7 +24,7 @@ export async function lint({ code, file }: LintProps): Promise<string[]> {
     .split("\n")
     .filter((line) => line.includes("/transit/"))
     .map((line) => {
-      const rule = /transit\/([\w-]+)/.exec(line)?.[1];
+      const rule = /\/transit\/([\w-]+)\]$/.exec(line)?.[1];
       const names = [...line.matchAll(/`(\w+)`/g)].map(([, name]) => name);
       return `${rule}: ${names.join(", ")}`;
     });

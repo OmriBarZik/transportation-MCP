@@ -34,6 +34,8 @@ jobs:
         run: bun lint --max-warnings=0
       - name: ESLint (the .astro files, which bun lint skips)
         run: bun run lint:astro
+      - name: ESLint (the stylesheets, which bun lint skips)
+        run: bun run lint:css
       - name: bun fmt --check
         run: bun fmt --check
       - name: bun test

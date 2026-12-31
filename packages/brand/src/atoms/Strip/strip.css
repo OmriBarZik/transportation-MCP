@@ -9,7 +9,7 @@ transit-strip {
   block-size: 22px;
   border-start-end-radius: var(--corner);
   border-end-end-radius: var(--corner);
-  border-inline-start: 2px dotted var(--ink);
+  border-inline-start: var(--edge) dotted var(--ink);
   background: var(--stock);
   color: var(--ink);
 }
@@ -19,7 +19,7 @@ transit-strip i {
   inset-inline-start: calc(12px + (100% - 24px) * var(--m) / 60);
 }
 .quarter {
-  border-inline-start: 1px dotted var(--ink);
+  border-inline-start: var(--edge-thin) dotted var(--ink);
   opacity: 0.45;
 }
 .printed {
@@ -32,7 +32,7 @@ transit-strip i {
   block-size: 14px;
   margin-block: auto;
   margin-inline-start: -7px;
-  border: 2px solid var(--ink);
+  border: var(--edge) solid var(--ink);
   border-radius: 50%;
   background: var(--page);
 }
@@ -43,6 +43,6 @@ transit-strip i {
     forced-color-adjust: none;
   }
   .hole {
-    background: #ffffff;
+    background: var(--paper);
   }
 }

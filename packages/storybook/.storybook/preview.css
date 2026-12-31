@@ -6,10 +6,7 @@
   background: var(--page);
   color: var(--text);
   color-scheme: light;
-  font:
-    400 1rem/1.5 "Miriam Libre",
-    Arial,
-    sans-serif;
+  font: 400 var(--type-body) / 1.5 var(--body);
 }
 .surface[data-theme="dark"] {
   color-scheme: dark;
@@ -67,7 +64,7 @@
 }
 .swatch i {
   block-size: 2.75rem;
-  border: 1px solid var(--rule);
+  border: var(--edge-thin) solid var(--rule);
   border-radius: var(--corner);
 }
 .display {

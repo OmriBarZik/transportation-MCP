@@ -10,7 +10,7 @@ const stops = [
 const points = stops.map((stop) => stop.join(",")).join(" ");
 ---
 
-<polyline points={points} fill="none" stroke="#000" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"></polyline>
-<polyline points={points} fill="none" stroke="#f5a3b5" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"></polyline>
-{stops.map(([cx, cy]) => <circle cx={cx} cy={cy} r="5" fill="#fff" stroke="#000" stroke-width="2"></circle>)}
-<rect x="214" y="85" width="28" height="28" rx="3" fill="#000" stroke="#fff" stroke-width="2"></rect>
+<polyline points={points} fill="none" stroke="var(--ink)" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"></polyline>
+<polyline points={points} fill="none" stroke="var(--stock-bus)" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"></polyline>
+{stops.map(([cx, cy]) => <circle cx={cx} cy={cy} r="5" fill="var(--paper)" stroke="var(--ink)" stroke-width="2"></circle>)}
+<rect x="214" y="85" width="28" height="28" rx="3" fill="var(--ink)" stroke="var(--paper)" stroke-width="2"></rect>
