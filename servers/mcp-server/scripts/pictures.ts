@@ -51,6 +51,8 @@ const DRAW = `
       await wait();
       await new Promise((done) => setTimeout(done, 50));
     }
+    // No tile can load here. The view then takes them away with their credit, a moment later.
+    while (inside.querySelector(".map image")) { await wait(); }
     // Only one frame at a time can have the focus, so none shows it.
     inside.activeElement?.blur();
     await inside.fonts.ready;
