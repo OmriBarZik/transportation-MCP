@@ -16,6 +16,7 @@
     "isolatedModules": true
   },
   "include": [
+    "lint",
     "servers/*/src",
     "servers/*/test",
     "servers/*/scripts",
