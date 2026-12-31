@@ -1,0 +1,70 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./StopRow.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# StopRow
+
+One stop on a line: its round stop, and what happens there.
+
+## When to use it
+
+- **Use it** inside a [StopLine](?path=/docs/organisms-stopline--how-to-use), for a step or a stop. It has no meaning alone.
+- **Use `here`** for the one stop that matters most: where the rider gets off, or where the steps lead.
+- **Don't use it** for a list whose order doesn't matter. The line says "this one, and then that one".
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### An ordinary stop, and the one that matters
+
+The one that matters is larger and in bold, so it shows without its colour too.
+
+<Canvas of={Stories.Stops} />
+
+## How to use it
+
+```astro
+---
+import StopRow from "@transit/brand/molecules/StopRow.astro";
+import StopLine from "@transit/brand/organisms/StopLine.astro";
+---
+
+<StopLine>
+  <StopRow>Open the settings</StopRow>
+  <StopRow here>Ask your first question</StopRow>
+</StopLine>
+```
+
+In a view, a script fills a line that holds one blank stop:
+
+```js
+fill({ node, data: { stops: stops.map(({ name }) => ({ stop: name })) } });
+```
+
+| Part               | What goes in it          |
+| ------------------ | ------------------------ |
+| `data-part="stop"` | What happens at the stop |
+
+The whole stop is the part `stops`. Give a list, and there is one for each.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It is an item of an ordered list, so a screen reader says how many there are and which one this is.
+- The round stop is only drawn. Whatever makes a stop special must also be in its words.
+
+## Made of, and used in
+
+- **Made of:** tokens only for now. It is a molecule because it stands beside other stops and makes a line with them.
+- **Used in:** [StopLine](?path=/docs/organisms-stopline--how-to-use).

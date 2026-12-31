@@ -1,0 +1,12 @@
+/* Three looks, by how loud a heading is. Karantina is for words only: a heading with a number in it is a `title`. */
+.headline {
+  font: 700 var(--type-headline) / 0.88 var(--display);
+  text-wrap: balance;
+}
+.heading {
+  font: 700 var(--type-heading) / 0.95 var(--display);
+  text-wrap: balance;
+}
+.title {
+  font: 700 var(--type-title) / 1.25 var(--body);
+}

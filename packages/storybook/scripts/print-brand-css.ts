@@ -1,4 +1,17 @@
-import { COMPONENT_CSS, FONT_FACES, MINUTE_CSS, TOKENS_CSS, loadFonts } from "@transit/brand";
+import { FONT_FACES, MINUTE_CSS, TOKENS_CSS, loadFonts } from "@transit/brand";
+import { Glob } from "bun";
+
+const BRAND = new URL("../../brand/src/", import.meta.url).pathname;
+
+/** Every stylesheet of the brand but the fonts' and the tokens', which come first. No rule depends on their order. */
+async function brandCss(): Promise<string> {
+  const files = [
+    ...["base", "stock", "age"].map((name) => `tokens/${name}.css`),
+    ...[...new Glob("{atoms,molecules,organisms}/*/*.css").scanSync(BRAND)].toSorted(),
+  ];
+  const sheets = await Promise.all(files.map(async (file) => await Bun.file(BRAND + file).text()));
+  return sheets.join("\n");
+}
 
 /** The brand's fonts, inside the stylesheet: a picture never waits for a font, or misses one. */
 async function fontCss(): Promise<string> {
@@ -10,4 +23,4 @@ async function fontCss(): Promise<string> {
 }
 
 // The very tokens, fonts and component styles the website and the views are built with.
-process.stdout.write([await fontCss(), TOKENS_CSS, COMPONENT_CSS, MINUTE_CSS].join("\n"));
+process.stdout.write([await fontCss(), TOKENS_CSS, await brandCss(), MINUTE_CSS].join("\n"));

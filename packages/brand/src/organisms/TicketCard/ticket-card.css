@@ -1,0 +1,66 @@
+/* The card: pink stock with toothed edges, and black ink in both themes. */
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 30rem);
+  background: var(--stock-bus);
+  color: var(--ink);
+  mask:
+    radial-gradient(circle at 0 50%, #0000 6px, #000 6.5px) 0 0 / 51% 20px repeat-y,
+    radial-gradient(circle at 100% 50%, #0000 6px, #000 6.5px) 100% 0 / 51% 20px repeat-y;
+}
+.card.whole {
+  grid-template-columns: minmax(0, 1fr);
+}
+.say {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: var(--space-48);
+  padding-inline-end: var(--space-32);
+}
+.say .headline {
+  margin-block-end: var(--space-24);
+}
+.say p {
+  max-inline-size: 27em;
+  margin-block-end: var(--space-32);
+  font-size: 1.1875rem;
+}
+.whole .say p {
+  max-inline-size: 42em;
+}
+.say .updated {
+  font-weight: 700;
+}
+.say .go {
+  min-block-size: 3.25rem;
+  margin-block-start: auto;
+  padding-inline: var(--space-24);
+  font-size: 1.125rem;
+}
+.say .go:focus-visible {
+  outline-color: var(--ink);
+}
+.tear {
+  display: grid;
+  align-content: center;
+  padding: var(--space-32);
+  border-inline-start: 3px dotted var(--ink);
+}
+@media (max-width: 58.75rem) {
+  .card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tear {
+    border-block-start: 3px dotted var(--ink);
+    border-inline-start: 0;
+  }
+}
+@media (max-width: 37.5rem) {
+  .say {
+    padding: var(--space-32) var(--space-24);
+  }
+  .tear {
+    padding: var(--space-20) var(--space-16);
+  }
+}

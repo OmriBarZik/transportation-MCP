@@ -1,0 +1,36 @@
+---
+/** The privacy policy or the accessibility statement: the ticket in one piece, then sections of words. */
+import Heading from "@transit/brand/atoms/Heading.astro";
+import TicketCard from "@transit/brand/organisms/TicketCard.astro";
+import { pagePath } from "../pages.ts";
+import Document from "./Document.astro";
+import type { PolicyProps } from "./templates.types.ts";
+
+type Props = PolicyProps;
+
+const { content, kind } = Astro.props;
+const { other } = content;
+const policy = content[kind];
+---
+
+<Document content={content} title={`${policy.title} · Israel Transit`} description={policy.lead} otherPath={pagePath({ language: other.language, kind })}>
+  <main>
+    <TicketCard
+      id="main"
+      headline={policy.title}
+      lead={policy.lead}
+      updated={policy.updated}
+      action={{ href: pagePath({ language: other.language === "he" ? "en" : "he", kind: "home" }), text: policy.home }}
+    />
+    {policy.sections.map(({ title, paragraphs = [], items = [], links = [] }) => (
+      <section class="section">
+        <Heading>{title}</Heading>
+        <div class="prose">
+          {paragraphs.map((text) => <p>{text}</p>)}
+          {items.length > 0 && <ul class="points" role="list">{items.map((item) => <li>{item}</li>)}</ul>}
+          {links.length > 0 && <ul class="links" role="list">{links.map(({ href, text }) => <li><a href={href}>{text}</a></li>)}</ul>}
+        </div>
+      </section>
+    ))}
+  </main>
+</Document>

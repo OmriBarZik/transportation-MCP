@@ -1,0 +1,77 @@
+---
+/**
+ * What every page of the website is inside: the head, the header and the footer. Files are named
+ * without their hash, which the website puts in when it starts (built-pages.ts).
+ * @slot head - More tags for the head
+ * @slot default - The page's `main`
+ */
+import "@transit/brand/tokens/tokens.css";
+import "@transit/brand/tokens/base.css";
+import "@transit/brand/tokens/stock.css";
+import "@transit/brand/tokens/age.css";
+import "./site.css";
+import SiteFooter from "@transit/brand/organisms/SiteFooter.astro";
+import SiteHeader from "@transit/brand/organisms/SiteHeader.astro";
+import { REPOSITORY } from "../addresses.ts";
+import { pagePath } from "../pages.ts";
+import type { DocumentProps } from "./templates.types.ts";
+
+type Props = DocumentProps;
+
+/**
+ * The fonts of the headline and the text under it. Without a preload the
+ * browser finds them only after the stylesheet, and the text jumps when they
+ * come. Only two: each one more delays the first paint on a slow connection.
+ */
+const FIRST_FONTS = {
+  he: ["karantina-hebrew-700.woff2", "miriam-hebrew-400.woff2"],
+  en: ["karantina-latin-700.woff2", "miriam-latin-400.woff2"],
+};
+
+const { content, title, description, otherPath, sections = false } = Astro.props;
+const { direction, other, jump, footer } = content;
+const language = other.language === "he" ? "en" : "he";
+/** Only the home page has sections to list. Every other page has just the language. */
+const links = [
+  { href: "#add", text: jump.add },
+  { href: "#ask", text: jump.ask },
+  { href: "#data", text: jump.data },
+];
+---
+
+<!doctype html>
+<html lang={language} dir={direction}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/assets/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {/* A font needs `crossorigin` even from the same site. */}
+    {FIRST_FONTS[language].map((font) => <link rel="preload" href={`/assets/${font}`} as="font" type="font/woff2" crossorigin />)}
+    {description && <meta name="description" content={description} />}
+    {description && <link rel="alternate" hreflang={other.language} href={otherPath} />}
+    <slot name="head" />
+  </head>
+  <body>
+    <SiteHeader
+      name="Israel Transit"
+      skip={{ href: "#main", text: content.skip }}
+      navigation={content.navigation}
+      links={sections ? links : undefined}
+      other={{ href: otherPath, text: other.name, language: other.language }}
+    />
+    <slot />
+    <SiteFooter
+      text={footer.text}
+      navigation={footer.links}
+      links={[
+        { href: pagePath({ language, kind: "privacy" }), text: content.privacy.title },
+        { href: pagePath({ language, kind: "accessibility" }), text: content.accessibility.title },
+        { href: REPOSITORY, text: footer.code, count: "link/github" },
+      ]}
+    />
+  </body>
+</html>

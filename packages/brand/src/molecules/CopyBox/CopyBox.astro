@@ -1,0 +1,16 @@
+---
+/**
+ * A text to copy: an address, a command, a message. The text can always be selected by hand.
+ * Copying needs a script, so the button stays hidden until one shows it.
+ */
+import type { HTMLAttributes } from "astro/types";
+import Button from "../../atoms/Button/Button.astro";
+import type { CopyBoxProps } from "./copy-box.types.ts";
+import "./copy-box.css";
+
+type Props = CopyBoxProps & Omit<HTMLAttributes<"div">, keyof CopyBoxProps>;
+
+const { name, text, button, says, ready = false, class: className, ...rest } = Astro.props;
+---
+
+<div class:list={["copy-box", className]} {...rest}><pre dir="ltr" id={name && `text-${name}`} data-part="text">{text}</pre><Button look="filled" hidden={!ready} data-copy={name} aria-label={says} data-part="copy">{button}</Button></div>

@@ -1,0 +1,46 @@
+---
+/** The home page: the ticket with a sample board, how to add the server, what to ask, and where the data is from. */
+import Heading from "@transit/brand/atoms/Heading.astro";
+import Question from "@transit/brand/molecules/Question.astro";
+import AppGuide from "@transit/brand/organisms/AppGuide.astro";
+import LiveBoard from "@transit/brand/organisms/LiveBoard.astro";
+import TicketCard from "@transit/brand/organisms/TicketCard.astro";
+import { guideApps } from "../guide.ts";
+import { sampleBoard } from "../sample-board.ts";
+import Document from "./Document.astro";
+import type { TemplateProps } from "./templates.types.ts";
+
+type Props = TemplateProps;
+
+const { content } = Astro.props;
+const { add, ask, copy, data } = content;
+---
+
+<Document content={content} title={content.title} description={content.description} otherPath={content.other.path} sections>
+  <Fragment slot="head"><script src="../client/site.client.js"></script></Fragment>
+  <main>
+    <TicketCard
+      id="main"
+      headline={content.headline}
+      lead={content.lead}
+      action={{ href: "#add", text: content.start, count: "start/add" }}
+    >
+      <LiveBoard slot="tear" {...sampleBoard(content)} />
+    </TicketCard>
+    <section class="section" id="add">
+      <div><Heading>{add.title}</Heading><p>{add.text}</p></div>
+      <AppGuide
+        apps={guideApps(content)}
+        words={{ pick: add.pick, steps: add.steps, last: add.firstQuestion, copy: copy.button, done: copy.done, failed: copy.failed }}
+      />
+    </section>
+    <section class="section" id="ask">
+      <Heading>{ask.title}</Heading>
+      <ul role="list">{ask.questions.map(({ line, ...item }) => <Question as="li" number={line} {...item} />)}</ul>
+    </section>
+    <section class="section" id="data">
+      <Heading>{data.title}</Heading>
+      <div class="columns">{data.sources.map(({ title, text }) => <div><Heading level={3} look="title">{title}</Heading><p>{text}</p></div>)}</div>
+    </section>
+  </main>
+</Document>

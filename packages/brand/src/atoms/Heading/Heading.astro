@@ -1,0 +1,16 @@
+---
+/**
+ * A heading. Its level is its place in the page's outline, and its look is how loud it is.
+ * @slot default - Its words
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { HeadingProps } from "./heading.types.ts";
+import "./heading.css";
+
+type Props = HeadingProps & Omit<HTMLAttributes<"h2">, keyof HeadingProps>;
+
+const { level = 2, look = "heading", class: className, ...rest } = Astro.props;
+const Tag = `h${level}` as const;
+---
+
+<Tag class:list={[look, className]} data-part="heading" {...rest}><slot /></Tag>

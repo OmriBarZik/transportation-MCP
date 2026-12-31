@@ -1,0 +1,69 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Question.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Question
+
+A question a rider could ask, on the ticket of its line, with what comes back.
+
+## When to use it
+
+- **Use it** to show what the chat can answer.
+- **Write it** the way people talk: "When's the last 501 on Thursday?"
+- **Don't use it** for a real answer with real times. That is a board.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### A list
+
+The ticket has the colour of its kind of transport. A thin line stands under each question.
+
+<Canvas of={Stories.List} />
+
+## How to use it
+
+```astro
+---
+import Question from "@transit/brand/molecules/Question.astro";
+---
+
+<ul role="list">
+  <Question as="li" number="5" mode="bus" question="When does the 5 get here?" answer="The next three arrivals, live" />
+</ul>
+```
+
+In a view, a script fills its parts:
+
+```js
+fill({ node, data: { stub: { number: "5" }, question, answer } });
+```
+
+| Part                   | What goes in it                 |
+| ---------------------- | ------------------------------- |
+| `data-part="question"` | The question                    |
+| `data-part="answer"`   | What comes back, in a few words |
+
+The ticket is a [Stub](?path=/docs/atoms-stub--how-to-use), with a Stub's parts.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A screen reader skips the ticket, so the question has to name its line itself.
+- In a list, use `as="li"`, and the reader hears how many questions there are.
+
+## Made of, and used in
+
+- **Made of:** [Stub](?path=/docs/atoms-stub--how-to-use).
+- **Used in:** the home page of the website, under "What to ask".

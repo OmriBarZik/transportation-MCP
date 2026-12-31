@@ -1,0 +1,32 @@
+/* The board: printed marks are the timetable, and holes are real vehicles. */
+.board {
+  padding: 1.375rem var(--space-20);
+  border-radius: var(--corner);
+  background: var(--page);
+  color: var(--text);
+  --stub: 4rem;
+}
+.board-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-12);
+}
+.board transit-scale {
+  margin-block: var(--space-8) var(--space-4);
+  margin-inline-start: var(--stub);
+}
+/* A board of one line has no hour across the top. */
+.board-head + .row {
+  margin-block-start: var(--space-12);
+}
+.board figcaption {
+  margin-block-start: var(--space-12);
+}
+@media (max-width: 37.5rem) {
+  .board {
+    padding: var(--space-16) var(--space-12);
+    --stub: 3.5rem;
+  }
+}

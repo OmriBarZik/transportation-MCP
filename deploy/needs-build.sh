@@ -30,7 +30,7 @@ git merge-base --is-ancestor "$revision" HEAD 2>/dev/null \
 # never reach the image (it holds only the compiled server), so a change to a test/
 # folder alone builds nothing. Neither do packages/lint and packages/storybook, which no server uses.
 changed="$(git diff --name-only --no-renames "$revision" HEAD -- \
-  "servers/$server" packages package.json bun.lock bunfig.toml .dockerignore \
+  "servers/$server" packages package.json bun.lock bunfig.toml tsconfig.json .dockerignore \
   ':(exclude,glob)**/test/**' ':(exclude)packages/lint' ':(exclude)packages/storybook')"
 [[ -z "$changed" ]] || answer true "changed since ${revision:0:7}:"$'\n'"$changed"
 answer false "unchanged since ${revision:0:7}"

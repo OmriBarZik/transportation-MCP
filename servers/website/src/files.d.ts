@@ -7,7 +7,12 @@ declare module "*.png" {
   const path: string;
   export default path;
 }
-declare module "*.client.js" {
+/** The files Astro builds (scripts/build-pages.ts), as text. */
+declare module "*/dist/pages/assets/site.js" {
+  const text: string;
+  export default text;
+}
+declare module "*.html" {
   const text: string;
   export default text;
 }

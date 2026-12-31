@@ -1,0 +1,64 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Note.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Note
+
+Small, quiet words about the thing beside them.
+
+## When to use it
+
+- **Use it** for what helps some readers and that others can skip: what the marks on a board mean, or who may add an app.
+- **Don't use it** for a warning, or for anything a rider must see to catch the bus.
+- **Keep it short:** one or two sentences.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### In every look
+
+It has the quietest colour that is still easy to read.
+
+<Canvas of={Stories.Quiet} />
+
+## How to use it
+
+```astro
+---
+import Note from "@transit/brand/atoms/Note.astro";
+---
+
+<Note>Printed mark: scheduled. Hole: live.</Note>
+```
+
+Under a figure it is the figure's caption, with `as="figcaption"`. In a view, a script gives it its words:
+
+```js
+fill({ node, data: { $text: words.source } });
+```
+
+| Part               | What goes in it                                   |
+| ------------------ | ------------------------------------------------- |
+| `data-part="note"` | Its words. What holds it may give it another name |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Its contrast on the page is at least 4.5 to 1 in both themes, and a test checks it.
+- For readers who ask for more contrast it takes the colour of the text around it.
+
+## Made of, and used in
+
+- **Made of:** tokens only.
+- **Used in:** [LiveBoard](?path=/docs/organisms-liveboard--how-to-use) and [AppGuide](?path=/docs/organisms-appguide--how-to-use).

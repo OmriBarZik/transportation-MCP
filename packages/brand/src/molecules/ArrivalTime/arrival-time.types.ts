@@ -21,6 +21,8 @@ export type ArrivalTimeProps = {
   clock?: string;
   /** The planned time, only when it has moved: it is crossed out. */
   planned?: string;
+  /** Instead of a time: the planned times at which nothing came, crossed out. The slot says so in words. */
+  missed?: readonly string[];
   /** How old the data is. Leave it out for a time from the timetable alone. */
   age?: Age;
   words?: ArrivalTimeWords;

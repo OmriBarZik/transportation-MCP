@@ -1,0 +1,15 @@
+---
+/**
+ * Stops in the order you reach them, on one line drawn down the side.
+ * @slot default - The stops, each a StopRow
+ */
+import type { HTMLAttributes } from "astro/types";
+import type { StopLineProps } from "./stop-line.types.ts";
+import "./stop-line.css";
+
+type Props = StopLineProps & Omit<HTMLAttributes<"ol">, keyof StopLineProps>;
+
+const { label, class: className, ...rest } = Astro.props;
+---
+
+<ol class:list={["stop-line", className]} role="list" aria-label={label} {...rest}><slot /></ol>

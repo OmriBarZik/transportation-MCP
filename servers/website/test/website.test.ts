@@ -2,7 +2,10 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test";
 import { ASSETS, assetUrl } from "../src/assets.ts";
 import { readConfig } from "../src/config.ts";
 import { APPS, INTERACTION_SERIES, Interactions } from "../src/interactions.ts";
-import { copyText } from "../src/page.ts";
+import { MCP_URL_MARK } from "../src/addresses.ts";
+import { pageHtml } from "../src/built-pages.ts";
+import { copyText } from "../src/copy-text.ts";
+import { stepParts } from "../src/guide.ts";
 import { SENT_SERIES, SENT_TYPES, SentBytes, sentTypeOf } from "../src/sent-bytes.ts";
 import { LLMS_TOOLS } from "../src/llms.ts";
 import { renderSitemap } from "../src/sitemap.ts";
@@ -11,12 +14,19 @@ import { TOOLS } from "../../mcp-server/src/tools/index.ts";
 import { Website, languageOfPath } from "../src/website.ts";
 import { CONTENT } from "../src/content.ts";
 import { A11Y_PATHS, PAGES, PAGE_KINDS } from "../src/pages.ts";
+import { TOKENS_CSS } from "@transit/brand";
 import { createInternalGuard } from "@transit/internal";
 import { createLogger } from "@transit/logger";
 import { createMetrics } from "@transit/metrics";
 import type { AddAmountProps, Attributes } from "@transit/metrics";
 import type { Server } from "bun";
-import type { ContrastProps, CountProps, SentEntry } from "./website.test.types.ts";
+import type {
+  ContrastProps,
+  CountProps,
+  ElementsProps,
+  FoundElement,
+  SentEntry,
+} from "./website.test.types.ts";
 
 const MCP_URL = "https://transit.example.org/mcp";
 /** Every page's address, from the list the routes come from. */
@@ -113,6 +123,30 @@ function pageFooter(page: string): string {
   return /<footer[\s\S]*?<\/footer>/.exec(page)?.[0] ?? "";
 }
 
+/** Every element a selector finds in this HTML: its attributes and its text, whatever order the attributes are in. */
+function elements({ page, selector }: ElementsProps): FoundElement[] {
+  const found: FoundElement[] = [];
+  new HTMLRewriter()
+    .on(selector, {
+      element: (element) => {
+        found.push({ attributes: Object.fromEntries(element.attributes), text: "" });
+      },
+      text: (chunk) => {
+        const last = found.at(-1);
+        if (last) {
+          last.text += chunk.text;
+        }
+      },
+    })
+    .transform(page);
+  return found;
+}
+
+/** The addresses that the links a selector finds lead to. */
+function linksTo({ page, selector }: ElementsProps): (string | undefined)[] {
+  return elements({ page, selector }).map(({ attributes }) => attributes["href"]);
+}
+
 /** Every value of an attribute in this HTML. */
 function attributeValues(name: string) {
   return (page: string): string[] =>
@@ -142,12 +176,10 @@ function contrast({ text, background }: ContrastProps): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
-/** The stylesheet's colours by name, for light and dark: a plain one is the same in both. */
+/** The colours by name, for light and dark, from the tokens the stylesheet starts with: a plain one is the same in both. */
 function themes(): Record<string, string>[] {
   const colours = [
-    ...assetText("site.css").matchAll(
-      /--([a-z-]+): (?:light-dark\()?(#[\da-f]{6})(?:, (#[\da-f]{6})\))?;/g,
-    ),
+    ...TOKENS_CSS.matchAll(/--([a-z-]+): (?:light-dark\()?(#[\da-f]{6})(?:, (#[\da-f]{6})\))?;/g),
   ];
   return [
     Object.fromEntries(colours.map(([, name = "", light = ""]) => [name, light])),
@@ -181,6 +213,54 @@ test.each(PAGE_PATHS)("website page %s loads nothing from anywhere else", async 
   expect(page).not.toMatch(/<(iframe|img|embed|object)\b/);
   expect(page).not.toMatch(/<link[^>]+href="https?:/);
   expect(page).not.toMatch(/ style="|<style|<script>/);
+});
+
+test.each(A11Y_PATHS)(
+  "website page %s asks for every file at its current address, and has the MCP address filled in",
+  async (path) => {
+    const page = await html(path);
+    const files = [...attributeValues("href")(page), ...attributeValues("src")(page)].filter(
+      (url) => url.startsWith("/assets/"),
+    );
+    // The stylesheet, the icon and two fonts at least.
+    expect(files.length).toBeGreaterThan(3);
+    const answers = await Promise.all(files.map(async (url) => await fetch(`${origin}${url}`)));
+    await Promise.all(answers.map(async (answer) => await answer.arrayBuffer()));
+    expect(
+      answers.filter((answer) => !answer.headers.get("cache-control")?.includes("immutable")),
+    ).toEqual([]);
+    expect(page).not.toContain(MCP_URL_MARK);
+  },
+);
+
+test("pageHtml refuses an address with no built page, and makes the MCP address safe in HTML", () => {
+  expect(() => pageHtml({ path: "/nothing", mcpUrl: MCP_URL })).toThrow("/nothing");
+  expect(pageHtml({ path: "/", mcpUrl: "https://a.example/?a=<b>&c" })).toContain(
+    "https://a.example/?a=&lt;b&gt;&amp;c",
+  );
+});
+
+test("stepParts turns {…} into the step's link, and keeps the names of buttons apart", () => {
+  const link = { href: "https://muse.ai", name: "muse" } as const;
+  expect(stepParts({ text: "Open {Muse} first", link })).toEqual([
+    { text: "Open " },
+    { text: "Muse", href: "https://muse.ai", count: "link/muse" },
+    { text: " first" },
+  ]);
+  expect(stepParts({ text: "Press Add, then Add custom connector" })).toEqual([
+    { text: "Press Add, then ", isName: false },
+    { text: "Add custom connector", isName: true },
+  ]);
+});
+
+test.each(A11Y_PATHS)("website page %s gives no element the same attribute twice", async (path) => {
+  const twice = [...(await html(path)).matchAll(/<[a-z][^>]*>/g)].filter(([tag]) => {
+    const names = [...tag.replaceAll(/"[^"]*"/g, "").matchAll(/ ([a-z-]+)/g)].map(
+      (match) => match[1],
+    );
+    return new Set(names).size !== names.length;
+  });
+  expect(twice.map(([tag]) => tag)).toEqual([]);
 });
 
 test("website stylesheet loads nothing from anywhere else", () => {
@@ -269,8 +349,12 @@ test.each(PAGE_PATHS)("website counts everything page %s can report", async (pat
 test("website pages say their language and direction, and link to each other", async () => {
   expect(await html("/")).toContain('<html lang="he" dir="rtl">');
   expect(await html("/en")).toContain('<html lang="en" dir="ltr">');
-  expect(await html("/")).toContain('href="/en" lang="en" hreflang="en">English</a>');
-  expect(await html("/en")).toContain('href="/" lang="he" hreflang="he">עברית</a>');
+  expect(elements({ page: await html("/"), selector: "header .other" })).toMatchObject([
+    { attributes: { href: "/en", lang: "en", hreflang: "en" }, text: "English" },
+  ]);
+  expect(elements({ page: await html("/en"), selector: "header .other" })).toMatchObject([
+    { attributes: { href: "/", lang: "he", hreflang: "he" }, text: "עברית" },
+  ]);
 });
 
 test.each(PAGE_KINDS)("website %s page has the same parts in both languages", async (kind) => {
@@ -400,10 +484,10 @@ test("website answers 404 with a page for an unknown address", async () => {
   const page = await response.text();
   expect(page).toContain("<title>הדף לא נמצא</title>");
   expect(page).toContain('<html lang="he" dir="rtl">');
-  expect(page).toContain('class="button filled go" href="/"');
+  expect(linksTo({ page, selector: ".card .button" })).toEqual(["/"]);
   // The header has only the other language; privacy and accessibility are in the footer.
   expect(pageHeader(page)).not.toContain("<nav");
-  expect(pageHeader(page)).toContain('class="other" href="/en"');
+  expect(linksTo({ page, selector: "header .other" })).toEqual(["/en"]);
   expect(pageFooter(page)).toContain('href="/privacy"');
   expect(pageFooter(page)).toContain('href="/accessibility"');
   // One language only: none of the English words.
@@ -421,9 +505,9 @@ test("website answers 404 in English under /en, with the English header and foot
   const page = await response.text();
   expect(page).toContain('<html lang="en" dir="ltr">');
   expect(page).toContain(`<title>${CONTENT.en.notFound.title}</title>`);
-  expect(page).toContain('class="button filled go" href="/en"');
+  expect(linksTo({ page, selector: ".card .button" })).toEqual(["/en"]);
   expect(pageHeader(page)).not.toContain("<nav");
-  expect(pageHeader(page)).toContain('class="other" href="/"');
+  expect(linksTo({ page, selector: "header .other" })).toEqual(["/"]);
   expect(pageFooter(page)).toContain('href="/en/privacy"');
   expect(page).not.toContain(CONTENT.he.notFound.text);
 });
@@ -692,11 +776,13 @@ test.each(["he", "en"] as const)(
   async (language) => {
     const { jump } = CONTENT[language];
     const page = await html(language === "he" ? "/" : "/en");
-    const top = pageHeader(page);
     const links = Object.entries(jump);
-    expect(links.filter(([id, label]) => !top.includes(`<a href="#${id}">${label}</a>`))).toEqual(
-      [],
-    );
+    expect(
+      elements({ page, selector: "header nav a" }).map(({ attributes, text }) => [
+        attributes["href"],
+        text,
+      ]),
+    ).toEqual(links.map(([id, label]) => [`#${id}`, label]));
     expect(links.filter(([id]) => !page.includes(`id="${id}"`))).toEqual([]);
     expect(Object.values(jump).join("").length).toBeLessThanOrEqual(ONE_LINE_CHARACTERS);
   },
@@ -724,13 +810,15 @@ test.each(PAGES.filter((entry) => entry.kind !== "home").map((page) => [page.pat
       (entry) => entry.kind === page.kind && entry.language !== page.language,
     );
     expect(text).toContain(`<html lang="${page.language}"`);
-    expect(text).toContain(`<h1 id="main" tabindex="-1">${policy.title}</h1>`);
+    expect(elements({ page: text, selector: "h1" })).toMatchObject([
+      { attributes: { id: "main", tabindex: "-1" }, text: policy.title },
+    ]);
     expect(text).toContain(policy.updated);
     expect(pageHeader(text)).not.toContain("<nav");
-    expect(pageHeader(text)).toContain(`class="other" href="${other?.path}"`);
-    expect(text).toContain(
-      `class="button filled go" href="${page.language === "en" ? "/en" : "/"}"`,
-    );
+    expect(linksTo({ page: text, selector: "header .other" })).toEqual([other?.path]);
+    expect(linksTo({ page: text, selector: ".card .button" })).toEqual([
+      page.language === "en" ? "/en" : "/",
+    ]);
     const otherContent = CONTENT[page.language === "he" ? "en" : "he"];
     const otherPolicy = page.kind === "privacy" ? otherContent.privacy : otherContent.accessibility;
     expect(text).not.toContain(otherPolicy.lead);

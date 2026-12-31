@@ -6,19 +6,24 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "start": "bun src/index.ts",
-    "build": "bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts --outfile dist/website",
-    "test": "bun test",
-    "a11y": "bun scripts/a11y.ts"
+    "pages": "bun scripts/build-pages.ts",
+    "start": "bun scripts/build-pages.ts && bun src/index.ts",
+    "build": "bun scripts/build-pages.ts && bun compile --minify --trim --disallow-code-generation-from-strings --no-compile-function-source src/index.ts --outfile dist/website",
+    "test": "bun scripts/build-pages.ts && bun test",
+    "a11y": "bun scripts/build-pages.ts && bun scripts/a11y.ts",
+    "check:astro": "ASTRO_TELEMETRY_DISABLED=1 bunx --bun astro check --minimumFailingSeverity warning"
   },
   "dependencies": {
     "@transit/brand": "workspace:*",
     "@transit/internal": "workspace:*",
     "@transit/logger": "workspace:*",
     "@transit/metrics": "workspace:*",
-    "arktype": "^3.0.11"
+    "arktype": "^3.0.11",
+    "astro": "^7.5.3"
   },
   "devDependencies": {
-    "axe-core": "^4.14.1"
+    "@astrojs/check": "^0.9.12",
+    "axe-core": "^4.14.1",
+    "typescript": "^6.0.0"
   }
 }

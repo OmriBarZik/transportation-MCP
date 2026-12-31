@@ -20,8 +20,12 @@
   color: inherit;
   text-underline-offset: 0.25em;
 }
-:where(.surface) p {
+:where(.surface) :is(h1, h2, h3, p, ul, ol, figure, pre) {
   margin: 0;
+  padding: 0;
+}
+:where(.surface) :is(ul, ol) {
+  list-style: none;
 }
 /* How the stories lay pieces out. The pieces themselves never depend on it. */
 .stack {

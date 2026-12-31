@@ -1,0 +1,15 @@
+---
+/** The bottom of every page of the website: what the project is, and links that are always there. */
+import type { HTMLAttributes } from "astro/types";
+import type { SiteFooterProps } from "./site-footer.types.ts";
+import "./site-footer.css";
+
+type Props = SiteFooterProps & Omit<HTMLAttributes<"footer">, keyof SiteFooterProps>;
+
+const { text, navigation, links = [{ href: "#", text: "" }], class: className, ...rest } = Astro.props;
+---
+
+<footer class:list={["site-footer", className]} {...rest}>
+  <p data-part="text">{text}</p>
+  <nav aria-label={navigation}><ul role="list">{links.map((link) => <li data-part="links"><a href={link.href} data-count={link.count} data-part="link">{link.text}</a></li>)}</ul></nav>
+</footer>

@@ -13,12 +13,12 @@ that very code, so what you see here is what people see.
 - **Tokens:** colours, fonts, type sizes, spacing and edges.
 - **Atoms:** one thing that stops being useful if you split it. An atom holds no other component.
 - **Molecules:** a few atoms' worth of content that does one job. A molecule holds only atoms.
-- **Organisms:** a whole part of a screen, such as a board. There are none here yet.
+- **Organisms:** a whole part of a screen, such as a board. An organism may hold anything, other organisms too.
 
 ## Two ways to draw a component
 
 - **With data,** when the page is built: `<Strip planned={[1, 7]} live={[2]} />` is finished HTML, and
-  works without JavaScript. This is the website's way.
+  works without JavaScript. This is the website's way: Astro draws all of its pages when it is built.
 - **Without data,** it is a blank: every part is there and nothing is in it. A script copies the blank and
   fills its parts by their `data-part` names. This is the view's way, because its data comes later, in the
   chat app.

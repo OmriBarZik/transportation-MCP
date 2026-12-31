@@ -1,6 +1,6 @@
 import { HEALTH_PATH, secure, withHsts } from "@transit/internal";
 import { ASSETS, ICONS } from "./assets.ts";
-import { renderNotFound, renderPage, renderPolicy } from "./page.ts";
+import { notFoundPage, pageHtml } from "./built-pages.ts";
 import { PAGES } from "./pages.ts";
 import { renderLlmsTxt } from "./llms.ts";
 import { renderRobots, renderSitemap } from "./sitemap.ts";
@@ -76,8 +76,8 @@ function iconResponse(icon: Icon): Response {
 }
 
 const NOT_FOUND_HTML: Record<Language, string> = {
-  he: renderNotFound("he"),
-  en: renderNotFound("en"),
+  he: notFoundPage("he"),
+  en: notFoundPage("en"),
 };
 
 /**
@@ -110,7 +110,7 @@ function asksForPrivacy(request: Request): boolean {
  */
 export class Website {
   private readonly options: WebsiteProps;
-  /** Every page's HTML, by address, rendered once at startup. */
+  /** Every page's HTML, by address, with its files' addresses put in once at startup. */
   private readonly pages: ReadonlyMap<string, RenderedPage>;
   private readonly sitemap: string;
   private readonly robots: string;
@@ -124,10 +124,7 @@ export class Website {
         page.path,
         {
           language: page.language,
-          html:
-            page.kind === "home"
-              ? renderPage({ language: page.language, mcpUrl: options.mcpUrl })
-              : renderPolicy({ language: page.language, kind: page.kind }),
+          html: pageHtml({ path: page.path, mcpUrl: options.mcpUrl }),
         },
       ]),
     );
@@ -220,7 +217,7 @@ export class Website {
     return withHsts(notFound(language));
   };
 
-  /** A page, rendered once at startup. */
+  /** A page, made ready once at startup. */
   private page({ request, path }: PageProps): Response {
     const page = this.pages.get(path);
     if (!page) {

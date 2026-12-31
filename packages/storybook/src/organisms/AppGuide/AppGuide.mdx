@@ -1,0 +1,70 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./AppGuide.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# AppGuide
+
+How to do one thing in each of several apps. A reader picks their app and sees only its steps.
+
+## When to use it
+
+- **Use it** when the same thing takes different steps in each app.
+- **Start with the app** most readers have.
+- **Don't use it** for one app. Then a StopLine is enough.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### One app's steps in view
+
+A link, the name of a button in the app, and a text to copy. The next app is past the edge.
+
+<Canvas of={Stories.Steps} />
+
+## How to use it
+
+```astro
+---
+import AppGuide from "@transit/brand/organisms/AppGuide.astro";
+---
+
+<AppGuide apps={apps} words={words} />
+```
+
+It works without a script: each app is a link to its place in a row that scrolls sideways. The website's script
+(`servers/website/src/client/site.client.js`) marks the app in view, fades the edges of the row, and copies the texts.
+
+| Part                 | What goes in it                                |
+| -------------------- | ---------------------------------------------- |
+| `data-part="pick"`   | The words over the apps                        |
+| `data-part="chips"`  | One item of the row. Give a list, one for each |
+| `data-part="chip"`   | The link inside the item                       |
+| `data-part="panels"` | One app's steps. Give a list, one for each     |
+| `data-part="name"`   | The app's name, over its steps                 |
+| `data-part="last"`   | The last stop, the same for every app          |
+
+The steps are the parts `stops`, as in a [StopRow](?path=/docs/molecules-stoprow--how-to-use), and the words under them are `note`.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A screen reader reads every app's steps, one after the other, each under its own heading.
+- The steps scroll sideways, so they can be reached by the keyboard and have a name (`words.steps`).
+- What copying did is said in a live region. It is also shown when it failed, because then the reader has something to do.
+- Names of buttons in the app are marked as English and stay on one line.
+
+## Made of, and used in
+
+- **Made of:** [ChipRow](?path=/docs/molecules-chiprow--how-to-use), [Chip](?path=/docs/atoms-chip--how-to-use), [Heading](?path=/docs/atoms-heading--how-to-use), [StopLine](?path=/docs/organisms-stopline--how-to-use), [StopRow](?path=/docs/molecules-stoprow--how-to-use), [CopyBox](?path=/docs/molecules-copybox--how-to-use) and [Note](?path=/docs/atoms-note--how-to-use).
+- **Used in:** the website's home page, under "How to add it".

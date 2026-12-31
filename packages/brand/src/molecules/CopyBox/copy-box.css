@@ -1,0 +1,29 @@
+/* A text to copy: black on white in both themes, like a printed slip, with its button beside or under it. */
+.copy-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: var(--space-8);
+}
+.copy-box pre {
+  flex: 1 1 16rem;
+  padding: 0.625rem 0.875rem;
+  border: var(--edge) solid var(--ink);
+  border-radius: var(--corner);
+  background: #ffffff;
+  color: #000000;
+  font: 400 var(--type-body) / 1.45 var(--body);
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.copy-box .button {
+  flex: none;
+  min-inline-size: 6.5rem;
+  border-color: var(--text);
+}
+@media (forced-colors: active) {
+  .copy-box .button {
+    border-color: ButtonText;
+  }
+}

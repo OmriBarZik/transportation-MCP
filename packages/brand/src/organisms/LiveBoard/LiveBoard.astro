@@ -1,0 +1,23 @@
+---
+/** What leaves a stop in the next hour: its name, the hour across the top, and a row for each line. */
+import type { HTMLAttributes } from "astro/types";
+import Heading from "../../atoms/Heading/Heading.astro";
+import Note from "../../atoms/Note/Note.astro";
+import Scale from "../../atoms/Scale/Scale.astro";
+import LiveRow from "../LiveRow/LiveRow.astro";
+import type { LiveBoardProps } from "./live-board.types.ts";
+import "./live-board.css";
+
+type Props = LiveBoardProps & Omit<HTMLAttributes<"figure">, keyof LiveBoardProps>;
+
+const { name, area, scale, rows, words, note, class: className, ...rest } = Astro.props;
+/** With no rows it is blank: every part is there, for a script to fill or take out. */
+const blank = rows === undefined;
+---
+
+<figure class:list={["board", className]} data-part="board" {...rest}>
+  <div class="board-head"><Heading look="title" data-part="name">{name}</Heading>{(blank || area) && <Note data-part="area">{area}</Note>}</div>
+  {(blank || scale) && <Scale now={scale?.now} hour={scale?.hour} />}
+  {rows?.length === 1 ? <LiveRow as="div" words={words} {...rows[0]} /> : <ol role="list">{(rows ?? [{}]).map((row) => <LiveRow words={words} {...row} />)}</ol>}
+  {(blank || note) && <Note as="figcaption">{note}</Note>}
+</figure>

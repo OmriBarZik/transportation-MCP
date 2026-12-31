@@ -1,0 +1,53 @@
+/* The top of a page: the name on one side, and the links on the other. */
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.75rem;
+  min-block-size: 4.75rem;
+}
+.site-header .name {
+  margin-inline-end: auto;
+  font: 700 1.875rem/1 var(--display);
+}
+.site-header ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+}
+.site-header li a,
+.site-header .other {
+  display: inline-grid;
+  align-items: center;
+  min-block-size: 2.75rem;
+}
+.site-header .other {
+  font-weight: 700;
+}
+/* The way past it, in sight only while the keyboard is on it. */
+.skip {
+  position: absolute;
+  inset-inline-start: var(--margin, 0);
+  inset-block-start: 0.5rem;
+  z-index: 1;
+  padding: var(--space-12) var(--space-20);
+  background: var(--text);
+  color: var(--page);
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+@media (max-width: 37.5rem) {
+  .site-header {
+    gap: 0 var(--space-20);
+    padding-block: 0.875rem var(--space-6);
+  }
+  .site-header nav {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .site-header ul {
+    gap: 0 var(--space-20);
+  }
+}

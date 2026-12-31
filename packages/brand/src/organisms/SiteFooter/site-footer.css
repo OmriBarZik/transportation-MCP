@@ -1,0 +1,21 @@
+/* The bottom of a page: torn off along a dotted line. */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8) var(--space-32);
+  margin-block-start: 5.5rem;
+  padding-block-start: var(--space-20);
+  border-block-start: 3px dotted var(--text);
+}
+.site-footer ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.75rem;
+}
+.site-footer a {
+  display: inline-grid;
+  align-items: center;
+  min-block-size: 2.75rem;
+}

@@ -1,0 +1,52 @@
+/* One row of links that scrolls, and one app's steps in view at a time. Both reach the edges of the page (`--margin`). */
+.apps,
+.panels {
+  margin-inline: calc(-1 * var(--margin, 0px));
+  padding-inline: var(--margin, 0px);
+  scroll-padding-inline: var(--margin, 0px);
+}
+.apps {
+  margin-block-start: var(--space-4);
+}
+.panels {
+  display: flex;
+  gap: 6rem;
+  margin-block-start: var(--space-20);
+  padding-block: var(--space-4);
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+}
+.panels:focus-visible {
+  outline-offset: -3px;
+}
+.panel {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  scroll-snap-align: start;
+}
+.panel > * {
+  max-inline-size: 40rem;
+}
+.panel .title {
+  align-self: start;
+  margin-block-end: var(--space-12);
+}
+/* Names of buttons in other apps stay on one line. */
+.panel bdi {
+  white-space: nowrap;
+}
+.panel .copy-box {
+  margin-block-start: var(--space-12);
+}
+.panel .note {
+  margin-block-start: 0.875rem;
+  min-block-size: 3em;
+}
+/* What copying did, in sight only when it failed. */
+.app-guide [role="status"]:not(.sr) {
+  margin-block-start: var(--space-12);
+  font-weight: 700;
+}

@@ -1,0 +1,81 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./LiveRow.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# LiveRow
+
+One line on a live board: its number, where it goes, when it comes, and its next hour on a strip. Everything a rider needs to decide is in this one row.
+
+## When to use it
+
+- **Use it** inside a [LiveBoard](?path=/docs/organisms-liveboard--how-to-use), one for each line.
+- **Don't use it** for a timetable alone. Without live times the strip has nothing to compare.
+- **Give a planned time** only when it has moved. Two equal times look like a mistake.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### On time, late, planned only, and never came
+
+The colour of a time is how old its data is. The last row has no holes on its strip, because a hole is a real vehicle.
+
+<Canvas of={Stories.EveryState} />
+
+## How to use it
+
+```astro
+---
+import LiveRow from "@transit/brand/organisms/LiveRow.astro";
+---
+
+<LiveRow
+  as="div"
+  number="5"
+  mode="bus"
+  to="Tel Aviv, Central Station"
+  notes={[{ text: "Egged" }]}
+  time={{ minutes: 12, planned: "17:09", clock: "17:12", age: "live" }}
+  strip={{ planned: [9, 29, 49], live: [12] }}
+  words={words}
+/>
+```
+
+In a view, a script fills the parts of its pieces, each by its own names:
+
+```js
+fill({
+  node,
+  data: {
+    stub: { number: "5" },
+    to: { name: "Tel Aviv, Central Station", notes: ["Egged"] },
+    time: { minutes: 7, clock: { moved: null, expected: "17:07" } },
+    strip: { $: { planned: "7 22", live: "7" } },
+  },
+});
+```
+
+| Part               | What goes in it                                            |
+| ------------------ | ---------------------------------------------------------- |
+| `data-part="rows"` | The whole row, for the board that holds it: one for a line |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A screen reader hears the row in the order it is seen: the line, where it goes, and when. It skips the strip, which only repeats that.
+- A crossed-out time is said in words: "scheduled for 17:09, expected at 17:12".
+
+## Made of, and used in
+
+- **Made of:** [Stub](?path=/docs/atoms-stub--how-to-use), [Strip](?path=/docs/atoms-strip--how-to-use), [Destination](?path=/docs/molecules-destination--how-to-use) and [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use).
+- **Used in:** [LiveBoard](?path=/docs/organisms-liveboard--how-to-use). The views draw the same row by hand, and move to this one later.
