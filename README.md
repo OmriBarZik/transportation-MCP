@@ -318,6 +318,8 @@ The code checks never depend on live times. The cases are in `scripts/evals/case
 
 Each attempt writes a row to `.claude/hillclimb/transit-tools/<variant>/results.jsonl`, with the served model, token usage, latency, tool calls, every check's score, and the judge's model, token usage and reasons. Its transcript goes to `traces/`. Failures that can't be scored go to `errors.jsonl`: timeouts, API errors after retries, MCP errors, and a response from a different model than the one asked for. A run that hit `max_tokens` is marked `truncated` and kept out of the score. Rerunning resumes where the last run stopped. Each run calls the model and costs API usage, so it runs only when someone starts it.
 
+The questions use [prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching): the tools and instructions that every call sends, and the conversation that each turn sends again, are read from the cache for a fraction of their price. It changes nothing in what the model reads. The summary at the end of a run says how much of the input came from the cache. If that says 0%, something that changes from call to call got into the tools or the instructions.
+
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 bun run evals                                                   # baseline: 42 cases × 2 reps against http://127.0.0.1:3000/mcp

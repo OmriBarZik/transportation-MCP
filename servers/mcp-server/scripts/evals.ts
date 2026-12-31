@@ -3,9 +3,11 @@ import { parseArgs } from "node:util";
 import Anthropic from "@anthropic-ai/sdk";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { answerRequest } from "./evals/answer.ts";
 import { EVAL_CASES } from "./evals/cases.ts";
 import { gradeRun } from "./evals/grade.ts";
 import { JudgeError, judgeRun } from "./evals/judge.ts";
+import { addUsage, NO_USAGE, usageLine } from "./evals/usage.ts";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { EvalCall } from "./evals/grade.types.ts";
 import type { JudgeVerdict } from "./evals/judge.types.ts";
@@ -21,9 +23,7 @@ import type {
   SummaryProps,
   SystemPromptProps,
   ToolOutput,
-  Usage,
   AttemptResult,
-  AddUsageProps,
   CalibrationAnswer,
   CalibrateJudgeProps,
   JudgeAnswerProps,
@@ -204,31 +204,12 @@ async function createWithRetry({ anthropic, request, signal }: CreateWithRetryPr
   }
 }
 
-/** No tokens yet. */
-const NO_USAGE: Usage = {
-  input_tokens: 0,
-  output_tokens: 0,
-  cache_read_input_tokens: 0,
-  cache_creation_input_tokens: 0,
-};
-
-/** The run's token counts with one more response's added. */
-function addUsage({ total, usage }: AddUsageProps): Usage {
-  return {
-    input_tokens: total.input_tokens + usage.input_tokens,
-    output_tokens: total.output_tokens + usage.output_tokens,
-    cache_read_input_tokens: total.cache_read_input_tokens + (usage.cache_read_input_tokens ?? 0),
-    cache_creation_input_tokens:
-      total.cache_creation_input_tokens + (usage.cache_creation_input_tokens ?? 0),
-  };
-}
-
 /**
  * Run one question: the model calls the server's tools until it answers or
  * runs out of turns. A response from another model than the one asked for
  * fails the attempt, since it would score the wrong model.
  */
-async function runCase({
+export async function runCase({
   anthropic,
   mcp,
   tools,
@@ -259,14 +240,13 @@ async function runCase({
     const { response, retries } = await createWithRetry({
       anthropic,
       signal,
-      request: {
+      request: answerRequest({
         model: options.model,
-        max_tokens: 16000,
+        effort: options.effort,
         system,
         tools,
         messages,
-        output_config: { effort: options.effort },
-      },
+      }),
     });
     run.retries += retries;
     run.model = response.model;
@@ -453,7 +433,7 @@ async function scoredAttempts(resultsPath: URL): Promise<Set<string>> {
   return done;
 }
 
-/** The pass rate of the scored rows with its 95% interval, and the other checks' means. */
+/** The pass rate of the scored rows with its 95% interval, the other checks' means, and the tokens used. */
 function summary({ rows, errors }: SummaryProps): string[] {
   const ok = rows.filter((row) => row.status === "ok");
   const rate = ok.length ? ok.reduce((total, row) => total + row.grade.pass, 0) / ok.length : 0;
@@ -480,6 +460,8 @@ function summary({ rows, errors }: SummaryProps): string[] {
   return [
     `pass: ${Math.round(rate * 100)}% ± ${Math.round(half * 100)} (95%, ${ok.length} scored attempts, ${rows.length - ok.length} truncated, ${errors} errors)`,
     means.join(" · "),
+    usageLine({ label: "answers", usages: rows.map((row) => row.usage) }),
+    usageLine({ label: "judge", usages: rows.map((row) => row.judge_usage) }),
   ];
 }
 
@@ -628,4 +610,6 @@ async function main(): Promise<void> {
   );
 }
 
-await main();
+if (import.meta.main) {
+  await main();
+}

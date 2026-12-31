@@ -1,18 +1,13 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { EvalCase } from "./cases.types.ts";
 import type { EvalCall } from "./grade.types.ts";
-
-/** The token counts the eval records of a response. */
-export type JudgeUsage = Pick<
-  Anthropic.Beta.Messages.BetaUsage,
-  "input_tokens" | "output_tokens" | "cache_read_input_tokens" | "cache_creation_input_tokens"
->;
+import type { ResponseUsage } from "./usage.types.ts";
 
 /** What the judge reads of a Messages API response. */
 export type JudgeResponse = Pick<
   Anthropic.Beta.Messages.BetaMessage,
   "model" | "stop_reason" | "content"
-> & { usage: JudgeUsage };
+> & { usage: ResponseUsage };
 
 /** One Messages API call (with the runner's retries) and how many retries it took. */
 export type JudgeCreate = (
@@ -33,7 +28,7 @@ export type JudgeVerdict = {
   scores: JudgeScores;
   explanation: Record<keyof JudgeScores, string>;
   model: string;
-  usage: JudgeUsage | undefined;
+  usage: ResponseUsage | undefined;
   retries: number;
 };
 
