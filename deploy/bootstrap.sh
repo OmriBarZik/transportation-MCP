@@ -120,6 +120,8 @@ install_docker() {
   log "Docker Engine, the compose plugin and rootless extras (download.docker.com)"
   local codename arch
   # DOCKER_CODENAME overrides, e.g. if Docker has not published a new release yet.
+  # The server's own file, not one of the repository's, so there is nothing for ShellCheck to follow.
+  # shellcheck source=/dev/null
   codename="${DOCKER_CODENAME:-$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")}"
   arch="$(dpkg --print-architecture)"
   curl -fsI "https://download.docker.com/linux/ubuntu/dists/$codename/Release" >/dev/null \

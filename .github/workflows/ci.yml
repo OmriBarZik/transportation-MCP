@@ -36,6 +36,8 @@ jobs:
         run: bun run lint:astro
       - name: ESLint (the stylesheets, which bun lint skips)
         run: bun run lint:css
+      - name: ShellCheck (the shell scripts)
+        run: bun run lint:shell
       - name: bun fmt --check
         run: bun fmt --check
       - name: bun test
