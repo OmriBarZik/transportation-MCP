@@ -26,7 +26,10 @@ while (($#)) && [[ "$1" != -- ]]; do
   shift
 done
 [[ "${1:-}" == -- && $# -ge 2 && ${#services[@]} -ge 1 ]] \
-  || { echo "usage: rollout.sh <service>... -- <compose command>" >&2; exit 2; }
+  || {
+    echo "usage: rollout.sh <service>... -- <compose command>" >&2
+    exit 2
+  }
 shift
 compose=("$@")
 
@@ -34,7 +37,10 @@ readonly timeout="${ROLLOUT_TIMEOUT:-180}"
 readonly interval="${ROLLOUT_INTERVAL:-2}"
 
 log() { printf 'rollout: %s\n' "$*"; }
-die() { printf 'rollout: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf 'rollout: %s\n' "$*" >&2
+  exit 1
+}
 
 # Container ids of a service, running or not.
 containers() {
@@ -74,7 +80,10 @@ wait_healthy() {
       '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id")"
     case "$status" in
       healthy | running) return 0 ;;
-      unhealthy | exited | dead) log "container ${id:0:12} is $status"; return 1 ;;
+      unhealthy | exited | dead)
+        log "container ${id:0:12} is $status"
+        return 1
+        ;;
     esac
     if ((SECONDS >= deadline)); then
       log "container ${id:0:12} is still $status after ${timeout}s"

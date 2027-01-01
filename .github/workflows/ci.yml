@@ -40,6 +40,8 @@ jobs:
         run: bun run lint:shell
       - name: bun fmt --check
         run: bun fmt --check
+      - name: shfmt (the shell scripts, which bun fmt can't read)
+        run: bun run fmt:shell --check
       - name: bun test
         run: bun test
       # Chrome is part of the runner image.

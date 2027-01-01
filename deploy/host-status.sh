@@ -32,7 +32,10 @@ export DOCKER_HOST="${DOCKER_HOST:-unix:///run/user/$(id -u)/docker.sock}"
 save_state=true
 readonly SCRIPT="${BASH_SOURCE[0]}"
 
-die() { printf 'host-status: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf 'host-status: %s\n' "$*" >&2
+  exit 1
+}
 
 # Updates apt would install now, from the package lists unattended-upgrades
 # refreshes daily. A simulation: no root, no lock, nothing installed. An update
@@ -132,11 +135,11 @@ collect_containers() {
     # Only a total that was saved is sent, so a run that can't save never
     # counts the same restart twice.
     local new
-    new="$( {
+    new="$({
       echo "since $since"
       for service in "${!totals[@]}"; do echo "total $service ${totals[$service]}"; done
       for id in "${!now_seen[@]}"; do echo "seen $id ${now_seen[$id]}"; done
-    } )"
+    })"
     if mkdir -p "$STATE_DIR" 2>/dev/null && printf '%s\n' "$new" >"$STATE_FILE.new" 2>/dev/null \
       && mv "$STATE_FILE.new" "$STATE_FILE"; then
       for service in "${!totals[@]}"; do
@@ -200,7 +203,10 @@ otlp_body() {
       "Times Docker restarted a container of the service after it crashed or was killed" "$restart_points")")
   fi
   local joined
-  joined="$(IFS=,; echo "${metrics[*]}")"
+  joined="$(
+    IFS=,
+    echo "${metrics[*]}"
+  )"
   # A fixed instance: one series per value, not a new one every run.
   printf '{"resourceMetrics":[{"resource":{"attributes":[%s,%s]},"scopeMetrics":[{"scope":{"name":"transit-host-status"},"metrics":[%s]}]}]}\n' \
     '{"key":"service.name","value":{"stringValue":"host"}}' \

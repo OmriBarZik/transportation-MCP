@@ -103,7 +103,7 @@ libraries (`packages/`):
   URL with ids), outcome (`ok`, `http_error`, `timeout`, `network_error`) and status, with the time to the answer
   in `upstream_duration_seconds_total`. A service that refuses us (403, 429) rests 5 minutes, doubling up to an hour or as long as its `Retry-After` asks; one that fails 3 times in a row (5xx, timeout, no answer) rests 1 minute, and twice as long, up to 15, each time the first call after a rest fails. Calls held back while it rests are counted as `outcome="resting"`, and each rest logs one warning. Off until its three `GRAFANA_*` variables are set.
 - **`packages/lint`** (`@transit/lint`) – the project's own lint rules, as one plugin that `bun lint` loads, and the
-  check of the shell scripts (ShellCheck, pinned). Not part of any server.
+  tools that check and format the shell scripts (ShellCheck and shfmt, pinned). Not part of any server.
 
 ### Runtime and security model
 
@@ -282,10 +282,11 @@ requests. What visitors do reaches Grafana only as **totals**, through `@transit
 ## Development
 
 ```bash
-bun run verify    # bun check + bun lint + ESLint + ShellCheck + bun fmt --check + bun test (what CI runs)
+bun run verify    # bun check + bun lint + ESLint + ShellCheck + bun fmt and shfmt --check + bun test (what CI runs)
 bun check         # type check (same errors as tsc)
 bun lint --fix    # lint (type-aware; rules in bunfig.toml [lint])
 bun fmt           # format everything (TS, JSON, YAML, Markdown)
+bun run fmt:shell # format the shell scripts
 bun run build     # one executable per server in dist/ (the MCP server's options: servers/mcp-server/scripts/build.ts)
 bun run a11y      # axe on every page of the website, at three widths, light and dark (needs Chrome)
 bun run test:ui   # the MCP views in Chrome, tapped through, every request mocked (needs Chrome)

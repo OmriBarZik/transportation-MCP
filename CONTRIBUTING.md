@@ -16,18 +16,21 @@
 - Bun's own tooling does the rest: **`bun check`** type checks (the errors tsc reports), **`bun lint`** lints
   (type-aware, rules in `bunfig.toml` → `[lint]`; any warning fails CI) and **`bun fmt`** formats TS, JSON, YAML
   and Markdown (`[fmt]`).
-- **[ShellCheck](https://www.shellcheck.net)** checks every shell script (`bun run lint:shell`): each `.sh` file, and
-  each file whose first line runs `sh` or `bash`, so a new script is checked without listing it. Any finding fails CI.
-  There is nothing to install: the first run downloads the version pinned in `packages/lint/scripts/shellcheck.ts`
-  into `.cache/`, the same one on your computer and in CI, and refuses a file whose SHA-256 differs. Dependabot doesn't
-  raise it: to update, change the version and the four SHA-256s, which GitHub shows next to the files of the release.
+- **[ShellCheck](https://www.shellcheck.net)** checks every shell script (`bun run lint:shell`) and
+  **[shfmt](https://github.com/mvdan/sh)** formats them (`bun run fmt:shell`), because `bun lint` and `bun fmt` can't
+  read them: each `.sh` file, and each file whose first line runs `sh` or `bash`, so a new script is included without
+  listing it. Any finding, or a script that isn't formatted, fails CI. There is nothing to install: the first run
+  downloads the versions pinned in `packages/lint/scripts` (`shellcheck.ts`, `shfmt.ts`) into `.cache/`, the same ones
+  on your computer and in CI, and refuses a file whose SHA-256 differs. Dependabot doesn't raise them: to update,
+  change the version and the four SHA-256s, which GitHub shows next to the files of the release.
   A `# shellcheck disable=` or `source=` comment says why above it.
 
 ```bash
 bun install
-bun run verify  # bun check + bun lint + ESLint (.astro and .css) + ShellCheck + bun fmt --check + bun test
+bun run verify  # bun check + bun lint + ESLint (.astro and .css) + ShellCheck + bun fmt and shfmt --check + bun test
 bun lint --fix  # fix what the linter can
 bun fmt         # rewrite files in place
+bun run fmt:shell # the same for the shell scripts
 bun run build   # compile every server
 bun run a11y    # check the website with axe (needs Chrome)
 bun run test:ui # use the MCP views as a person does, in Chrome (needs Chrome)

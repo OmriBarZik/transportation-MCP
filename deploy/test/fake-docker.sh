@@ -13,7 +13,10 @@ set -euo pipefail
 state="${FAKE_STATE:?}"
 echo "$*" >>"$state/log"
 
-field() { read -r -a fields <"$state/containers/$1"; echo "${fields[$2]}"; }
+field() {
+  read -r -a fields <"$state/containers/$1"
+  echo "${fields[$2]}"
+}
 
 if [[ "$1" == compose ]]; then
   # Skip compose's global flags (--project-directory x --file y ...).

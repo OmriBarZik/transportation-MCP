@@ -22,7 +22,10 @@ readonly REPO_DIR="$APP_DIR/repo"
 readonly OLD_ENV_FILE="$APP_DIR/transit.env"
 readonly TOKEN_FILE="$APP_DIR/bws.token"
 
-die() { printf 'stack.sh: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf 'stack.sh: %s\n' "$*" >&2
+  exit 1
+}
 
 # Fail, naming them, if the old transit.env has settings that Bitwarden (now in
 # this environment) lacks or has with another value. The file is read as text,
@@ -45,7 +48,8 @@ check_old_env_file() {
       BWS_SERVER_URL=*) continue ;;
       # As transit.env was created, and still the defaults.
       TRANSIT_REALTIME_PROVIDER=auto | LOG_LEVEL=info | ALLOWED_HOSTS=localhost,127.0.0.1)
-        [[ -n "${!name:-}" ]] || continue ;;
+        [[ -n "${!name:-}" ]] || continue
+        ;;
     esac
     [[ "${!name:-}" == "$value" ]] || missing+=("$name")
   done <"$OLD_ENV_FILE"
