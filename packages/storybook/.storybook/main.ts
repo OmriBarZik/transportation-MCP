@@ -45,6 +45,11 @@ const config: StorybookConfig = {
   previewBody: async (body) => `${body}${await output("print-blanks.ts")}`,
   viteFinal: (vite) => ({
     ...vite,
+    // The Astro framework asks Vite to prepare `ts-dedent`, which isn't installed and nothing imports: without this, a warning on every start.
+    optimizeDeps: {
+      ...vite.optimizeDeps,
+      include: vite.optimizeDeps?.include?.filter((name) => name !== "ts-dedent"),
+    },
     // The first browsers with `light-dark()`: for older ones Vite would rewrite it, and the themes would stop working.
     build: { ...vite.build, cssTarget: ["chrome123", "safari17.5", "firefox120"] },
   }),
