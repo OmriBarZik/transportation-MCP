@@ -122,15 +122,26 @@ host_probe_pid=$!
 sleep 3
 
 probe_log="$work/probe.log"
-lines() { docker logs "$project-probe" >"$probe_log" 2>&1; wc -l <"$probe_log"; }
+lines() {
+  docker logs "$project-probe" >"$probe_log" 2>&1
+  wc -l <"$probe_log"
+}
 
 echo "== update to $new_tag"
 probe_from="$(($(lines) + 1))"
 host_from="$(($(wc -l <"$host_log") + 1))"
 IMAGE_TAG="$new_tag" bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server website cloudflared -- "${compose[@]}"
-before_up="$(containers curlbus-relay; containers mcp-server; containers website)"
+before_up="$(
+  containers curlbus-relay
+  containers mcp-server
+  containers website
+)"
 IMAGE_TAG="$new_tag" "${compose[@]}" up --detach --remove-orphans --wait --wait-timeout 180
-after_up="$(containers curlbus-relay; containers mcp-server; containers website)"
+after_up="$(
+  containers curlbus-relay
+  containers mcp-server
+  containers website
+)"
 sleep 2
 [[ "$before_up" == "$after_up" ]] || fail "the final up recreated containers that rollout.sh had started"
 expect_tag "$new_tag"
@@ -146,7 +157,11 @@ echo "== nothing to do on $new_tag again"
 output="$(IMAGE_TAG="$new_tag" bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server website -- "${compose[@]}")"
 echo "$output"
 [[ "$(grep -c 'is up to date' <<<"$output")" == 3 ]] || fail "a rollout with no change did something"
-[[ "$after_up" == "$(containers curlbus-relay; containers mcp-server; containers website)" ]] || fail "a rollout with no change replaced containers"
+[[ "$after_up" == "$(
+  containers curlbus-relay
+  containers mcp-server
+  containers website
+)" ]] || fail "a rollout with no change replaced containers"
 
 echo "== update to $broken_tag (must fail and keep $new_tag)"
 probe_from="$(($(lines) + 1))"
@@ -163,12 +178,18 @@ check_probe "compose network" "$probe_from" "$probe_log"
 check_probe "host 127.0.0.1:3000" "$host_from" "$host_log"
 
 echo "== update only the website"
-others="$(containers curlbus-relay; containers mcp-server)"
+others="$(
+  containers curlbus-relay
+  containers mcp-server
+)"
 website="$(containers website)"
 export IMAGE_TAG="$broken_tag" CURLBUS_RELAY_TAG="$new_tag" MCP_SERVER_TAG="$new_tag" WEBSITE_TAG="$old_tag"
 bash "$repo/deploy/rollout.sh" curlbus-relay mcp-server website -- "${compose[@]}"
 "${compose[@]}" up --detach --remove-orphans --wait --wait-timeout 180
-[[ "$others" == "$(containers curlbus-relay; containers mcp-server)" ]] || fail "updating the website replaced another service"
+[[ "$others" == "$(
+  containers curlbus-relay
+  containers mcp-server
+)" ]] || fail "updating the website replaced another service"
 [[ "$website" != "$(containers website)" && "$(containers website)" == *":$old_tag" ]] || fail "the website was not updated"
 
 echo "host 127.0.0.1:3000 probe: $(wc -l <"$host_retries") requests needed a retry"

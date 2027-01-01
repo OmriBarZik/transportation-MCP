@@ -50,7 +50,10 @@ done
 dir="$(umask 077 && mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
 printf 'Authorization: Bearer %s\n' "$token" >"$dir/headers"
-body="{\"files\":[$(IFS=,; echo "${files[*]}")]}"
+body="{\"files\":[$(
+  IFS=,
+  echo "${files[*]}"
+)]}"
 if ! reply="$(curl -sS --max-time 30 --retry 3 --retry-delay 5 -X POST \
   -H @"$dir/headers" -H 'Content-Type: application/json' \
   --data-binary "$body" "$API/zones/$zone/purge_cache" 2>&1)"; then

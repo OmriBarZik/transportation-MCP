@@ -16,11 +16,12 @@
   "scripts": {
     "start": "bun --filter './servers/*' start",
     "build": "bun --filter './servers/*' build",
-    "verify": "bun check && bun run check:astro && bun lint --max-warnings=0 && bun run lint:astro && bun run lint:css && bun run lint:shell && bun fmt --check && bun test",
+    "verify": "bun check && bun run check:astro && bun lint --max-warnings=0 && bun run lint:astro && bun run lint:css && bun run lint:shell && bun fmt --check && bun run fmt:shell --check && bun test",
     "check:astro": "bun --filter '*' check:astro",
     "lint:astro": "bunx --bun eslint --max-warnings=0 -c astro.eslint.config.js \"**/*.astro\"",
     "lint:css": "bunx --bun eslint --max-warnings=0 -c css.eslint.config.js \"**/*.css\"",
     "lint:shell": "bun packages/lint/scripts/shellcheck.ts",
+    "fmt:shell": "bun packages/lint/scripts/shfmt.ts",
     "a11y": "bun --filter website a11y && bun --filter israel-transit-mcp a11y",
     "test:ui": "bun --filter israel-transit-mcp test:ui",
     "storybook": "bun --filter @transit/storybook dev",

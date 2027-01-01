@@ -16,7 +16,10 @@ readonly APP_DIR="${TRANSIT_APP_DIR:-/opt/transit}" # overridden only by deploy/
 readonly REPO_DIR="$APP_DIR/repo"
 commit="${1:?usage: deploy.sh <commit> (run transit-deploy instead)}"
 [[ "$(git -C "$REPO_DIR" rev-parse HEAD)" == "$commit" ]] \
-  || { echo "deploy.sh: $commit is not checked out; run transit-deploy" >&2; exit 2; }
+  || {
+    echo "deploy.sh: $commit is not checked out; run transit-deploy" >&2
+    exit 2
+  }
 
 # Docker runs rootless as this user; its socket is in the user's runtime dir.
 uid="$(id -u)"

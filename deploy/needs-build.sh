@@ -14,7 +14,10 @@ set -euo pipefail
 server="${1:?usage: needs-build.sh <server> <revision>}"
 revision="${2:-}"
 cd "$(git rev-parse --show-toplevel)"
-[[ -f "servers/$server/Dockerfile" ]] || { echo "needs-build.sh: no server '$server'" >&2; exit 2; }
+[[ -f "servers/$server/Dockerfile" ]] || {
+  echo "needs-build.sh: no server '$server'" >&2
+  exit 2
+}
 
 answer() {
   echo "$server: $2" >&2

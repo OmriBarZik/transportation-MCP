@@ -36,7 +36,10 @@ readonly BWS_BIN=/usr/local/bin/bws
 readonly BWS_STAMP=/usr/local/lib/transit/bws.installed
 
 log() { printf '\n==> %s\n' "$*"; }
-die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
 
 require_root() {
   [[ $EUID -eq 0 ]] || die "run as root (sudo bash $0 $*)"
@@ -498,7 +501,7 @@ CONF
 cmd_setup() {
   local admin_key="${1:-}"
   require_root setup
-  cd /  # so `sudo -u deploy` commands do not start in root's home
+  cd / # so `sudo -u deploy` commands do not start in root's home
   grep -q '^ID=ubuntu' /etc/os-release || die "this script is for Ubuntu"
   if [[ -n "$admin_key" ]]; then
     valid_public_key "$admin_key" || die "not an SSH public key: $admin_key"
@@ -683,10 +686,22 @@ cmd_harden_ssh() {
 }
 
 case "${1:-}" in
-  setup) shift; cmd_setup "$@" ;;
-  add-ci-key) shift; cmd_add_ci_key "$@" ;;
-  harden-ssh) shift; cmd_harden_ssh "$@" ;;
-  update) shift; cmd_update "$@" ;;
+  setup)
+    shift
+    cmd_setup "$@"
+    ;;
+  add-ci-key)
+    shift
+    cmd_add_ci_key "$@"
+    ;;
+  harden-ssh)
+    shift
+    cmd_harden_ssh "$@"
+    ;;
+  update)
+    shift
+    cmd_update "$@"
+    ;;
   *)
     sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
