@@ -168,7 +168,7 @@ function requestOf(paused: typeof requestPaused.infer): Request {
 /** Text as it reads: one space between words, without the marks that keep times left to right. */
 function readable(text: string): string {
   return text
-    .replace(/[\u2066\u2069\u200b]/g, "")
+    .replace(/[\u2066\u2068\u2069\u200b]/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }

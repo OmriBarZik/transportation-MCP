@@ -10,7 +10,11 @@ export const TryIt = tryIt({
   blank: "LineHead",
   args: { number: "5", mode: "bus" },
   argTypes: {
-    mode: { name: "mode", control: "inline-radio", options: ["bus", "rail", "light_rail"] },
+    mode: {
+      name: "mode",
+      control: "inline-radio",
+      options: ["bus", "rail", "light_rail", "share_taxi"],
+    },
   },
   data: ({ args: { number, mode }, words }) => ({
     $class: mode,
@@ -20,7 +24,7 @@ export const TryIt = tryIt({
   }),
 });
 
-/** A bus, a train with a long number, and a light rail line to a far place. */
+/** A bus, a train with a long number, a light rail line to a far place, and a share taxi. */
 export const Kinds = looks(({ words }) =>
   place({
     component: Box,
@@ -29,6 +33,7 @@ export const Kinds = looks(({ words }) =>
       { number: 5, mode: "bus", to: words.destination },
       { number: 759, mode: "rail", to: words.destination },
       { number: 1, mode: "light_rail", to: words.longDestination },
+      { number: 16, mode: "share_taxi", to: words.destination },
     ].map((props) =>
       place({
         component: LineHead,

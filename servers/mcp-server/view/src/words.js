@@ -97,7 +97,12 @@ export const WORDS = {
     passedAt: (time) => `עבר כאן ב־${time}`,
     leftAt: (time) => `יצא ב־${time}`,
     leavesAt: (time) => `יוצא ב־${time}`,
-    here: { bus: "האוטובוס כאן", rail: "הרכבת כאן", light_rail: "הרכבת כאן" },
+    here: {
+      bus: "האוטובוס כאן",
+      rail: "הרכבת כאן",
+      light_rail: "הרכבת כאן",
+      share_taxi: "המונית כאן",
+    },
     seenNow: "עודכן עכשיו",
     seenMinuteAgo: "עודכן לפני דקה",
     late: (minutes) => `מאחר ב־${minutes} דק׳`,
@@ -124,6 +129,9 @@ export const WORDS = {
     onWay: ({ count, mode }) => {
       if (mode === "bus") {
         return count === 1 ? "אוטובוס אחד בדרך" : `${count} אוטובוסים בדרך`;
+      }
+      if (mode === "share_taxi") {
+        return count === 1 ? "מונית אחת בדרך" : `${count} מוניות בדרך`;
       }
       return count === 1 ? "רכבת אחת בדרך" : `${count} רכבות בדרך`;
     },
@@ -245,6 +253,7 @@ export const WORDS = {
       bus: "The bus is here",
       rail: "The train is here",
       light_rail: "The train is here",
+      share_taxi: "The taxi is here",
     },
     seenNow: "updated just now",
     seenMinuteAgo: "updated 1 min ago",
@@ -269,8 +278,13 @@ export const WORDS = {
     leaveFull: "Leave full screen",
     keepsUp: "Updates every 30 seconds.",
     onMap: (line) => `Line ${line} on the map`,
-    onWay: ({ count, mode }) =>
-      `${count} ${mode === "bus" ? "bus" : "train"}${count === 1 ? "" : mode === "bus" ? "es" : "s"} on the way`,
+    onWay: ({ count, mode }) => {
+      if (mode === "bus") {
+        return count === 1 ? "1 bus on the way" : `${count} buses on the way`;
+      }
+      const vehicle = mode === "share_taxi" ? "taxi" : "train";
+      return count === 1 ? `1 ${vehicle} on the way` : `${count} ${vehicle}s on the way`;
+    },
     noVehicles: "No live positions for this line right now.",
     tapMap: "Tap a vehicle or a stop.",
     near: (name) => `Near ${name}`,

@@ -1,7 +1,7 @@
 import type { Age, Mode } from "../../tokens/mode.types.ts";
 
 export type TripVehicleProps = {
-  /** The kind of transport, which picks its drawing: a bus, or a train for everything on rails. */
+  /** The kind of transport, which picks its drawing: a bus, a share taxi, or a train for everything on rails. */
   mode?: Mode;
   /** On its own trip: "The bus is here". Leave it out on a map with several. */
   here?: string;

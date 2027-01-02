@@ -1,0 +1,134 @@
+{
+  "line": {
+    "line_ref": "28100",
+    "line_number": "16",
+    "mode": "share_taxi",
+    "operator": "אודליה מוניות בעמ",
+    "operator_id": "97",
+    "from": "תחנת מוניות תל אביב הכובשים, תל אביב יפו",
+    "to": "תחנת מוניות רמת גן דרך הטייסים, תל אביב יפו",
+    "to_en": "Derech Hatayassim Ramat Gan Taxi Station, Tel Aviv Yafo",
+    "direction": "2",
+    "makat": "52016"
+  },
+  "date": "2026-12-31",
+  "stop_count": 2,
+  "stops": [
+    {
+      "seq": 1,
+      "stop_code": "44203",
+      "name": "תחנת מוניות תל אביב הכובשים",
+      "name_en": "Tel Aviv HaKovshim Taxi Station",
+      "city": "תל אביב יפו",
+      "lat": 32.068802,
+      "lon": 34.765734,
+      "minutes_from_start": 0
+    },
+    {
+      "seq": 2,
+      "stop_code": "44029",
+      "name": "תחנת מוניות רמת גן דרך הטייסים",
+      "name_en": "Derech Hatayassim Ramat Gan Taxi Station",
+      "city": "תל אביב יפו",
+      "lat": 32.048974,
+      "lon": 34.813797,
+      "minutes_from_start": 30,
+      "drop_off_only": true
+    }
+  ],
+  "note": "minutes_from_start is the planned travel time from the first stop (from one sample trip; varies by time of day).",
+  "now": "2026-12-31T15:16:30+02:00",
+  "vehicles": [
+    {
+      "vehicle": "7612501",
+      "lat": 32.0559,
+      "lon": 34.7818,
+      "bearing": 112,
+      "speed_kmh": 40,
+      "trip_scheduled_start": "15:00",
+      "trip_date": "2026-12-31",
+      "after_stop": {
+        "seq": 1,
+        "stop_code": "44203",
+        "name": "תחנת מוניות תל אביב הכובשים",
+        "name_en": "Tel Aviv HaKovshim Taxi Station"
+      },
+      "delay_minutes": 2,
+      "recorded_at": "15:15",
+      "age_minutes": 1
+    }
+  ],
+  "map": {
+    "type": "FeatureCollection",
+    "bbox": [34.765734, 32.048974, 34.813797, 32.068802],
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "LineString",
+          "coordinates": [
+            [34.76573, 32.0688],
+            [34.8138, 32.04897]
+          ]
+        },
+        "properties": {
+          "line_ref": "28100",
+          "line_number": "16",
+          "mode": "share_taxi",
+          "operator": "אודליה מוניות בעמ",
+          "to": "תחנת מוניות רמת גן דרך הטייסים, תל אביב יפו",
+          "kind": "line",
+          "path": "stop_sequence"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.765734, 32.068802]
+        },
+        "properties": {
+          "stop_code": "44203",
+          "name": "תחנת מוניות תל אביב הכובשים",
+          "name_en": "Tel Aviv HaKovshim Taxi Station",
+          "seq": 1,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.813797, 32.048974]
+        },
+        "properties": {
+          "stop_code": "44029",
+          "name": "תחנת מוניות רמת גן דרך הטייסים",
+          "name_en": "Derech Hatayassim Ramat Gan Taxi Station",
+          "seq": 2,
+          "kind": "stop"
+        }
+      },
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.7818, 32.0559]
+        },
+        "properties": {
+          "line_ref": "28100",
+          "line_number": "16",
+          "vehicle": "7612501",
+          "bearing": 112,
+          "speed_kmh": 40,
+          "recorded_at": "15:15",
+          "age_minutes": 1,
+          "delay_minutes": 2,
+          "trip_scheduled_start": "15:00",
+          "trip_date": "2026-12-31",
+          "kind": "vehicle"
+        }
+      }
+    ]
+  }
+}

@@ -3,10 +3,11 @@
  * each says only which theme is on: `color-scheme` on the page picks a side of every `light-dark()`.
  */
 :root {
-  /* The stock (ticket colour) is the mode: pink bus, blue train, green light rail. Its ink is black in both themes. */
+  /* The stock (ticket colour) is the mode: pink bus, blue train, green light rail, yellow share taxi. Its ink is black in both themes. */
   --stock-bus: #f5a3b5;
   --stock-rail: #94c5ec;
   --stock-light-rail: #9fd8ac;
+  --stock-share-taxi: #f8d64e;
   --ink: #000000;
   /* Always white too: words on ink, a slip of paper, the inside of a hole. */
   --paper: #ffffff;

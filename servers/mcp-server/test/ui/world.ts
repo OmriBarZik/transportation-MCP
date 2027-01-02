@@ -31,6 +31,8 @@ export const STOPS: CityStop[] = [
   { id: "10", code: "50010", name: "המגדלור", nameEn: "Lighthouse", lat: 32.045 },
   { id: "11", code: "50011", name: "החוף", nameEn: "Beach", lat: 32.05 },
   { id: "12", code: "50012", name: "מסוף הצפון", nameEn: "North Terminal", lat: 32.055 },
+  { id: "13", code: "50013", name: "תחנת מוניות הכיכר", nameEn: "Square Taxi Station", lat: 32.06 },
+  { id: "14", code: "50014", name: "תחנת מוניות הגשר", nameEn: "Bridge Taxi Station", lat: 32.065 },
 ];
 
 /** Where the tests' reader waits, and a stop with one bus a day. */
@@ -65,7 +67,16 @@ export const LINE_30: CityLine = {
   stops: [8, 9, 11],
   runs: { first: 14 * 60, last: 14 * 60, every: 60 },
 };
-const LINES = [LINE_10, LINE_22, LINE_30];
+/** A share taxi between its two stations, every hour. Its operator has no English name, like the real ones. */
+export const TAXI_16: CityLine = {
+  ref: "1016",
+  number: "16",
+  operator: "97",
+  routeType: 8,
+  stops: [12, 13],
+  runs: { first: 7 * 60, last: 16 * 60, every: 60 },
+};
+const LINES = [LINE_10, LINE_22, LINE_30, TAXI_16];
 
 /** "HH:MM:SS" of minutes since midnight, as GTFS writes it. */
 function gtfsTime(minutes: number): string {
@@ -103,7 +114,7 @@ function stopTimeRows(line: CityLine): string[] {
 /** The row of routes.txt for a line. */
 function routeRow(line: CityLine): string {
   const [from, to] = endsOf(line);
-  return `${line.ref},${line.operator},${line.number},${from.name}-${CITY.name}<->${to.name}-${CITY.name}-1#,${line.ref}-1-#,3,`;
+  return `${line.ref},${line.operator},${line.number},${from.name}-${CITY.name}<->${to.name}-${CITY.name}-1#,${line.ref}-1-#,${line.routeType ?? 3},`;
 }
 
 /** One table of the feed: its header, then its rows. */
@@ -117,6 +128,7 @@ export const FEED = buildZip({
     "agency_id,agency_name,agency_url,agency_timezone,agency_lang,agency_phone,agency_fare_url",
     "5,דן,http://www.dan.co.il,Asia/Jerusalem,he,,",
     "15,מטרופולין,http://www.metropoline.com,Asia/Jerusalem,he,,",
+    "97,אודליה מוניות בעמ,http://www.bus.gov.il,Asia/Jerusalem,he,,",
   ]),
   "routes.txt": table([
     "route_id,agency_id,route_short_name,route_long_name,route_desc,route_type,route_color",

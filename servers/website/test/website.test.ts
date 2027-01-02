@@ -404,7 +404,9 @@ test.each(
 
 test.each(
   THEMES.flatMap((theme) =>
-    ["stock-bus", "stock-rail", "stock-light-rail"].map((stock) => [theme, stock] as const),
+    ["stock-bus", "stock-rail", "stock-light-rail", "stock-share-taxi"].map(
+      (stock) => [theme, stock] as const,
+    ),
   ),
 )("website %s theme: ink has at least 7:1 contrast on %s", (theme, stock) => {
   const colour = themes()[THEMES.indexOf(theme)] ?? {};

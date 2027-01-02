@@ -3,7 +3,7 @@ import Box from "../../drawing/Box.astro";
 import { looks, place, tryIt } from "../../drawing/drawing.ts";
 import type { AstroMeta } from "../../drawing/drawing.types.ts";
 
-const MODES = ["bus", "rail", "light_rail"];
+const MODES = ["bus", "rail", "light_rail", "share_taxi"];
 const BUSY = { planned: [1, 7, 12, 18, 23, 29, 34, 40, 45, 51, 56], live: [1, 8, 13] };
 
 export default { title: "Atoms/Strip", component: Strip } satisfies AstroMeta;
