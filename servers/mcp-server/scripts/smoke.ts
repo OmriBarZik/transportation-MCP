@@ -53,13 +53,27 @@ const CALLS: ToolCall[] = [
   { name: "get_stop_schedule", args: { stop_code: "17046", to_stop: "17038", hours: 3 } },
   { name: "get_stop_arrivals", args: { stop_code: "17046", to_stop: "17038" } },
   { name: "get_stop_schedule", args: { stop_code: "17046", to_stop: "17046" }, expectError: true },
-  // By train from HaShalom to Savidor Center, and by any bus from Azrieli to the central station after a walk.
+  // From the German Colony in Haifa to the Old City of Acre: by train and then a bus, or by buses alone.
   {
     name: "get_route_times",
     args: {
       ways: [
-        { legs: [{ from_stop: "17046", to_stop: "17038", mode: "rail" }, { walk_minutes: 4 }] },
-        { legs: [{ walk_minutes: 6 }, { from_stop: "21472", to_stop: "28627" }] },
+        {
+          legs: [
+            { walk_minutes: 9 },
+            { from_stop: "17016", to_stop: "17012", mode: "rail" },
+            { walk_minutes: 2 },
+            { from_stop: "53600", to_stop: "57548" },
+          ],
+        },
+        {
+          legs: [
+            { from_stop: "47214", to_stop: "47489" },
+            { walk_minutes: 2 },
+            { from_stop: "43009", to_stop: "52688" },
+            { from_stop: "52688", to_stop: "57548" },
+          ],
+        },
       ],
     },
   },
