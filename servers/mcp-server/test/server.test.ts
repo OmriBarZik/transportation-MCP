@@ -43,7 +43,7 @@ afterAll(async () => {
 
 test("server lists every tool with an arktype-generated JSON Schema", async () => {
   const { tools } = await client.listTools();
-  expect(tools).toHaveLength(18);
+  expect(tools).toHaveLength(19);
   const arrivals = tools.find((tool) => tool.name === "get_stop_arrivals");
   expect(arrivals?.inputSchema).toMatchObject({
     type: "object",

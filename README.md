@@ -13,6 +13,7 @@ Examples of what an agent can now answer:
 - "What's the timetable of line 1 tomorrow?" → `get_line_schedule`
 - "What leaves near me in the next 15 minutes?" → `get_nearby_departures {lat, lon}`
 - "Where is the 07:42 train, and when does it get to Haifa?" → `get_stop_schedule` (its `line_ref`) → `get_trip`
+- "How do I get from the German Colony in Haifa to the Old City of Acre?" → the agent plans the ways with the tools above → `get_route_times {ways}` puts live times on them
 
 ## Tools
 
@@ -29,6 +30,7 @@ Examples of what an agent can now answer:
 | `get_line_schedule`       | All departure times of a line (at origin or at any stop)                                                                                                                                                                                     | GTFS                                                                                       |
 | `get_trip`                | One run of a line, stop by stop: planned time, expected time from the vehicle's delay, which stops it has passed, where it was last seen and how long ago. Named by `line_ref` and its planned time at a stop                                | GTFS + Stride positions                                                                    |
 | `get_line_vehicles`       | Where every vehicle of a line is: its run, the stop it was at or last left, how late it was there and how old the position is                                                                                                                | SIRI archive (Stride)                                                                      |
+| `get_route_times`         | Live times along 1 to 6 routes that the agent planned, each a list of walks and rides: the next departures, when each gets there, and whether every change still works. It plans and picks nothing                                           | GTFS + Stride positions (SIRI-SM: cancelled runs)                                          |
 | `get_service_alerts`      | Current disruptions (detours, closed stops, works). Listed only when the alerts feed is configured                                                                                                                                           | MOT service alerts (GTFS-RT)                                                               |
 | `list_operators`          | All operators (Egged, Dan, Israel Railways, …)                                                                                                                                                                                               | GTFS                                                                                       |
 | `get_data_sources_status` | Feed freshness and active real-time provider                                                                                                                                                                                                 | –                                                                                          |

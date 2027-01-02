@@ -44,13 +44,14 @@ When the question is about a stop's times, answer in text first. Then call `show
 
 ## Trips with more than one part
 
-For a trip such as "bus, walk, train":
+For a trip such as "bus, walk, train", or when there are several ways to get there:
 
 1. Find each boarding stop with `search_stops`.
-2. Check each part with `get_stop_arrivals` or `get_stop_schedule`, using `to_stop` for where that part ends.
-3. Check that each connection leaves enough time.
+2. Plan the ways. Check that each ride exists with `get_stop_schedule`, using `to_stop` for where it ends.
+3. Call `get_route_times` once with the ways that make sense, each as its walks and rides in order. For a train give `mode: "rail"`, not a train number.
+4. Read each departure's `status`. `tight` is a change with under 2 minutes to spare. `missed` means the ride you counted on leaves too early, so the times already use the next one: say so. `cancelled` means the first ride doesn't run.
 
-Tell the rider the route is your suggestion and the times come from live data. Never present the route as coming from the server.
+Say which way you suggest and why, by what matters to the rider: getting there first, fewer changes or less walking. Tell the rider the route is your suggestion and the times come from live data. Never present the route as coming from the server.
 
 ## Lines and vehicles
 

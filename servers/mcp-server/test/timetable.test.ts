@@ -1113,3 +1113,170 @@ test("get_nearby_departures fails when no stop's live data answers", async () =>
     setSystemTime();
   }
 });
+
+/**
+ * From HaTidhar to the central station: line 347 to Azrieli (08:00 to 08:30), a walk to the station,
+ * and the 09:03 train. Or line 347 all the way, whose last stop is at 08:50.
+ */
+const CHANGE_AT_AZRIELI = {
+  legs: [
+    { walk_minutes: 5 },
+    { from_stop: "39907", to_stop: "21472", line: "347" },
+    { walk_minutes: 30 },
+    { from_stop: "17038", to_stop: "28627", mode: "rail" },
+  ],
+};
+const ALL_THE_WAY = { legs: [{ from_stop: "39907", to_stop: "28627" }] };
+
+test("get_route_times puts the timetable on ways planned by the caller, and compares them", async () => {
+  const times = await service.getRouteTimes({
+    ways: [CHANGE_AT_AZRIELI, ALL_THE_WAY],
+    date: "2026-12-20",
+    depart_after: "07:30",
+    departures: 1,
+  });
+  expect(times).toMatchObject({
+    date: "2026-12-20",
+    arrives_first: 2,
+    fewest_changes: 2,
+    least_walking: 2,
+  });
+  const [changing, direct] = rows(times.ways);
+  expect(rows(direct.departures)).toMatchObject([
+    { leaves: "08:00", arrives: "08:50", minutes: 50, changes: 0, walk_minutes: 0, status: "ok" },
+  ]);
+  const [departure] = rows(changing.departures);
+  expect(departure).toMatchObject({
+    leaves: "07:55",
+    arrives: "09:20",
+    changes: 1,
+    walk_minutes: 35,
+  });
+  expect(rows(departure.legs)).toMatchObject([
+    { walk_minutes: 5 },
+    {
+      line: { line_ref: "10933", line_number: "347", mode: "bus" },
+      from_stop: { stop_code: "39907" },
+      to_stop: { stop_code: "21472", name_en: "Azrieli Mall/Menahem Begin Road" },
+      leaves: "08:00",
+      arrives: "08:30",
+      ride_minutes: 30,
+      stops: 1,
+      trust: "planned",
+    },
+    { walk_minutes: 30 },
+    {
+      line: { line_number: "406", mode: "rail" },
+      leaves: "09:03",
+      change: { status: "ok", minutes: 33, walk_minutes: 30, spare_minutes: 3 },
+    },
+  ]);
+});
+
+test("get_route_times says what a late bus does to the change after it", async () => {
+  // The 08:00 bus was at Azrieli, planned 08:30, two minutes late.
+  setSystemTime(new Date("2026-12-16T08:34:00+02:00"));
+  vehiclePositions = [
+    vehicleAt({
+      lat: 32.074584,
+      lon: 34.790607,
+      recordedAt: "2026-12-16T08:32:00+02:00",
+      start: "2026-12-16T08:00:00+02:00",
+    }),
+  ];
+  try {
+    const times = await service.getRouteTimes({
+      ways: [CHANGE_AT_AZRIELI],
+      taken: { way: 1, time: "08:00", date: "2026-12-16" },
+    });
+    const [departure] = rows(rows(times.ways)[0].departures);
+    expect(departure).toMatchObject({ under_way: true, leaves: "07:57", status: "tight" });
+    expect(rows(departure.legs)[1]).toMatchObject({
+      trust: "estimated",
+      leaves: "08:00",
+      expected_leaves: "08:02",
+      expected_arrives: "08:32",
+      delay_minutes: 2,
+      data_age_seconds: 120,
+    });
+    expect(rows(departure.legs)[3]).toMatchObject({
+      change: { status: "tight", spare_minutes: 1 },
+    });
+  } finally {
+    vehiclePositions = [];
+    setSystemTime();
+  }
+});
+
+test("get_route_times shows a run that the operators' own feed cancelled, and the next one", async () => {
+  setSystemTime(new Date("2026-12-16T08:40:00+02:00"));
+  const cancelling = new TransitService({
+    config: readConfig({}),
+    gtfs: service.gtfs,
+    timetable,
+    vehicles: { linePositions: async () => await Promise.resolve([]) },
+    realtime: {
+      providerNames: ["siri"],
+      getStopVisits: async ({ stopCode }) =>
+        await Promise.resolve({
+          stopCode,
+          visits: [
+            {
+              stopCode,
+              lineRef: "30103",
+              aimedArrival: new Date("2026-12-16T09:03:00+02:00"),
+              status: "cancelled",
+            },
+          ],
+          responseTime: new Date(),
+          provider: "siri",
+        }),
+    },
+  });
+  try {
+    const times = await cancelling.getRouteTimes({
+      ways: [{ legs: [{ from_stop: "17038", to_stop: "28627" }] }],
+      departures: 1,
+    });
+    expect(rows(rows(times.ways)[0].departures)).toMatchObject([
+      { leaves: "09:03", status: "cancelled", legs: [{ trust: "cancelled" }] },
+      { date: "2026-12-17", leaves: "00:30", arrives: "01:10", status: "ok" },
+    ]);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("get_route_times falls back to the timetable when Stride doesn't answer, and says so", async () => {
+  setSystemTime(new Date("2026-12-16T07:50:00+02:00"));
+  vehiclePositions = undefined;
+  try {
+    const times = await service.getRouteTimes({ ways: [ALL_THE_WAY], departures: 1 });
+    expect(times).toMatchObject({
+      live_data_unavailable: true,
+      ways: [{ departures: [{ leaves: "08:00", legs: [{ trust: "planned" }] }] }],
+    });
+  } finally {
+    vehiclePositions = [];
+    setSystemTime();
+  }
+});
+
+test("get_route_times says why a way has no departure", async () => {
+  const times = await service.getRouteTimes({
+    ways: [{ legs: [{ from_stop: "21472", to_stop: "39907", line: "347" }] }],
+    date: "2026-12-20",
+  });
+  expect(rows(times.ways)).toEqual([
+    {
+      way: 1,
+      departures: [],
+      problem: expect.stringContaining("Nothing on 347 is planned from stop 21472 to stop 39907"),
+    },
+  ]);
+  expect(
+    errorMessage(
+      await rejectionOf(service.getRouteTimes({ ways: [{ legs: [{ walk_minutes: 5 }] }] })),
+    ),
+  ).toMatch(/at least one ride/);
+});

@@ -16,6 +16,17 @@ import { Cache, jsonSize } from "./util/cache.ts";
 import { delayMinutes, isCancelled, matchPlanned, plannedWindow } from "./live-delay.ts";
 import { nearestStopPerLine } from "./nearby.ts";
 import { haversine } from "./util/geo.ts";
+import {
+  compareWays,
+  dateOf,
+  minuteOf,
+  nextRuns,
+  plannedNow,
+  rideNow,
+  ridesToWatch,
+  routeStart,
+  visitOf,
+} from "./routes.ts";
 import { TRUST_NOTE, arrivalTrust, dataAgeSeconds } from "./trust.ts";
 import {
   closestToNow,
@@ -49,8 +60,23 @@ import type { PatternStop, StopCall } from "./sources/gtfs-timetable.types.ts";
 import type { StopMonitoringResult, StopVisit } from "./sources/realtime.types.ts";
 import type { StrideVehicleLocation } from "./sources/stride.types.ts";
 import type { VehicleSource } from "./trip.types.ts";
+import type { Ride, RideNow, SeenRun, Stage, WayPlan } from "./routes.types.ts";
 import type {
   ArrivalGroup,
+  FormatRideProps,
+  FormatWayProps,
+  FormatWayRunProps,
+  GetRouteTimesProps,
+  LiveRides,
+  LiveRidesProps,
+  LiveStateProps,
+  NoDeparturesNoteProps,
+  OtherDateProps,
+  PlanWayProps,
+  RideLegArgs,
+  RidesOfLegProps,
+  RouteLegArgs,
+  TakenRideOfProps,
   GetLineScheduleProps,
   GetLineStopsProps,
   GetLineVehiclesProps,
@@ -127,6 +153,19 @@ const NEARBY_ARRIVAL_FIELDS = [
   "platform",
 ];
 
+/** A route's rides are looked for around its date: late the evening before, for a trip under way, and the next morning. */
+const ROUTE_HOURS_BEFORE = 4;
+const ROUTE_HOURS_AFTER = 36;
+/** A ride this far ahead has no vehicle on the road yet that says anything about it. */
+const WATCH_AHEAD_MINUTES = 120;
+/** Most lines asked about for one comparison, the soonest rides first. */
+const MOST_WATCHED_LINES = 30;
+/** Live data older than this is behind: too old to estimate from. */
+const BEHIND_MINUTES = 10;
+/** How to read route times. */
+const ROUTES_NOTE =
+  "The routes are the ones you passed in: this server planned none of them and only put times on them, so tell the user that the route is your suggestion. Each departure leaves with the walk to its first stop, and arrives after the last walk. status: tight (a change with under 2 minutes to spare after the walk), missed (the ride that the timetable gives leaves before the rider gets there, or is cancelled, so `change` counts on the next one and arrives is later than planned_arrives) or cancelled (the first ride is cancelled). arrives_first, fewest_changes and least_walking compare the next departure of each way, and say nothing of which is best.";
+
 /** How far back the positions kept on our server go (`StridePositions`). */
 const STORED_MINUTES = 30;
 /** Most planned times named when the run asked for isn't found. */
@@ -174,6 +213,33 @@ function withCity({ name, city }: WithCityProps): string | undefined {
 function median(values: number[]): number {
   const sorted = values.toSorted((first, second) => first - second);
   return sorted[Math.floor(sorted.length / 2)];
+}
+
+/** Whether a part of a way is a walk. */
+function isWalk(leg: RouteLegArgs): leg is Extract<RouteLegArgs, { walk_minutes: number }> {
+  return "walk_minutes" in leg;
+}
+
+/** What names a ride among all others: its run, and where on it. */
+function rideKey(ride: Ride): string {
+  const { on, off } = ride;
+  return `${on.trip}|${on.serviceDate}|${on.stopSequence}|${off.stopSequence}`;
+}
+
+/** "HH:MM" of a whole minute, in Israel. */
+function clockAt(minute: number): string {
+  return toIsraelHHMM(dateOf(minute));
+}
+
+/** The date of a whole minute, when it is another than the answer's own. */
+function otherDate({ minute, date }: OtherDateProps): string | undefined {
+  const day = israelDate(dateOf(minute));
+  return day === date ? undefined : day;
+}
+
+/** A way's number as the caller counts them, from 1. */
+function wayNumber(index: number | undefined): number | undefined {
+  return index === undefined ? undefined : index + 1;
 }
 
 /** Parse a comma separated line_ref list into a set. */
@@ -225,6 +291,15 @@ export class TransitService {
     max: 2000,
     maxSize: 8 * 1024 * 1024,
     sizeOf: jsonSize,
+  });
+
+  // The runs that make a ride of a route, which its view asks for again every 30 seconds.
+  private readonly rides = new Cache<Ride[]>({
+    ttlMs: 6 * 3_600_000,
+    max: 500,
+    // About 500 bytes a ride, for its two calls: 8 MB in all.
+    maxSize: 16_000,
+    sizeOf: (rides) => rides.length,
   });
 
   constructor({ config, ...dependencies }: TransitServiceProps) {
@@ -1721,6 +1796,301 @@ export class TransitService {
       count: vehicles.length,
       vehicles,
       note: "Positions are typically 2-15 minutes behind real time: say how old each one is (age_minutes). at_stop / after_stop is the stop the vehicle was at or had last left, and delay_minutes how late it was there. For a vehicle's whole run and when it reaches each stop, call get_trip with the line_ref, time = trip_scheduled_start and date = trip_date. For ETAs at one stop use get_stop_arrivals.",
+    });
+  }
+
+  /** The runs that make one ride of a route, from the evening before a date to the morning after it, in time order. */
+  private async ridesOf({ leg, date }: RidesOfLegProps): Promise<Ride[]> {
+    return await this.rides.get({
+      key: this.resultKey({ tool: "route_rides", args: { ...leg, date } }),
+      loader: async () => await this.computeRides({ leg, date }),
+    });
+  }
+
+  /** The runs that make one ride of a route, uncached. */
+  private async computeRides({ leg, date }: RidesOfLegProps): Promise<Ride[]> {
+    const stop = this.requireStop(leg.from_stop);
+    const target = this.requireTarget({ stopCode: leg.from_stop, toStop: leg.to_stop });
+    const midnight = israelLocalToUtc({ date }).getTime();
+    const from = new Date(midnight - ROUTE_HOURS_BEFORE * 3_600_000);
+    const to = new Date(midnight + ROUTE_HOURS_AFTER * 3_600_000);
+    const filter = parseLineFilter({ line: leg.line, lineRef: leg.line_ref });
+    const calls = await this.stopCalls({
+      stop,
+      query: async (stopId) => await this.timetable.callsBetween({ stopId, from, to }),
+    });
+    const wanted = calls.filter(
+      (call) =>
+        this.matchesLine({ call, filter }) &&
+        (leg.mode === undefined || this.gtfs.getRoute(call.routeId)?.mode === leg.mode),
+    );
+    const continuing = await this.continuingTo({ calls: wanted, target });
+    return [...continuing].map(([on, off]) => ({
+      on,
+      off,
+      leaves: minuteOf(on.time),
+      arrives: minuteOf(off.time),
+    }));
+  }
+
+  /** A way as the caller planned it, with the timetable's runs for each ride. */
+  private async planWay({ legs, date }: PlanWayProps): Promise<WayPlan> {
+    const stages: Stage[] = [];
+    let walkMinutes = 0;
+    for (const leg of legs) {
+      if (isWalk(leg)) {
+        walkMinutes += leg.walk_minutes;
+      } else {
+        stages.push({ walkMinutes, rides: await this.ridesOf({ leg, date }) });
+        walkMinutes = 0;
+      }
+    }
+    if (!stages.length) {
+      throw new UserError("Each way needs at least one ride: a leg with from_stop and to_stop.");
+    }
+    return { stages, walkAfter: walkMinutes };
+  }
+
+  /** The runs of some lines whose vehicles reported lately, by trip, and how many lines gave no answer. */
+  private async seenRuns({ rides, now }: LiveRidesProps): Promise<{
+    runs: Map<string, SeenRun>;
+    unread: number;
+    newest?: Date;
+  }> {
+    const horizon = minuteOf(now) + WATCH_AHEAD_MINUTES;
+    const soon = rides
+      .filter((ride) => ride.leaves <= horizon && ride.arrives >= minuteOf(now) - STORED_MINUTES)
+      .toSorted((first, second) => first.leaves - second.leaves);
+    const lineRefs = [...new Set(soon.map((ride) => ride.on.routeId))].slice(0, MOST_WATCHED_LINES);
+    const answers = await Promise.allSettled(
+      lineRefs.map(
+        async (lineRef) => await this.vehiclesOfLine({ lineRef, minutesBack: STORED_MINUTES, now }),
+      ),
+    );
+    const vehicles = answers.flatMap((answer) =>
+      answer.status === "fulfilled" ? answer.value : [],
+    );
+    const runs = new Map<string, SeenRun>();
+    for (const { calls, stops, position } of vehicles) {
+      if (calls.length) {
+        runs.set(`${calls[0].trip}|${calls[0].serviceDate}`, { calls, stops, vehicle: position });
+      }
+    }
+    return {
+      runs,
+      unread: answers.filter((answer) => answer.status === "rejected").length,
+      newest: vehicles
+        .map((vehicle) => vehicle.recordedAt)
+        .toSorted((first, second) => second.getTime() - first.getTime())
+        .at(0),
+    };
+  }
+
+  /**
+   * What the operators' own feed says at the stops where these rides are boarded
+   * in the coming hour. Only MOT SIRI gives a run's planned time, which is what
+   * tells its runs apart and names a cancelled one, so without it nothing is asked.
+   */
+  private async boardingVisits({ rides, now }: LiveRidesProps): Promise<Map<string, StopVisit[]>> {
+    if (!this.realtime.providerNames.includes("siri")) {
+      return new Map();
+    }
+    const hour = minuteOf(now) + 60;
+    const codes = rides
+      .filter((ride) => ride.leaves <= hour && ride.leaves >= minuteOf(now) - STORED_MINUTES)
+      .flatMap((ride) => this.gtfs.stopsById.get(ride.on.stopId)?.code ?? []);
+    const stopCodes = [...new Set(codes)];
+    const answers = await Promise.allSettled(
+      stopCodes.map(
+        async (stopCode) => await this.realtime.getStopVisits({ stopCode, previewMinutes: 60 }),
+      ),
+    );
+    return new Map(
+      answers.flatMap((answer, index) =>
+        answer.status === "fulfilled" ? [[stopCodes[index], answer.value.visits] as const] : [],
+      ),
+    );
+  }
+
+  /** What is known now of the rides that matter. Without live data, each is at its planned time. */
+  private async liveRides({ rides, now }: LiveRidesProps): Promise<LiveRides> {
+    const [seen, visits] = await Promise.all([
+      this.seenRuns({ rides, now }),
+      this.boardingVisits({ rides, now }),
+    ]);
+    const known = new Map<string, RideNow>();
+    const timesOf = (ride: Ride): RideNow => {
+      const run = seen.runs.get(`${ride.on.trip}|${ride.on.serviceDate}`);
+      const code = this.gtfs.stopsById.get(ride.on.stopId)?.code;
+      const visit = visitOf({ ride, visits: (code && visits.get(code)) || [] });
+      if (!run && !visit) {
+        return plannedNow(ride);
+      }
+      const key = rideKey(ride);
+      const times = known.get(key) ?? rideNow({ ride, run, visit, now });
+      known.set(key, times);
+      return times;
+    };
+    return { timesOf, unread: seen.unread, newest: seen.newest };
+  }
+
+  /** The first ride of the departure to keep following, if the timetable still has it. */
+  private takenRide({ plans, taken }: TakenRideOfProps): Ride | undefined {
+    if (!taken) {
+      return undefined;
+    }
+    const leaves = minuteOf(israelLocalToUtc({ date: taken.date, time: taken.time }));
+    return plans[taken.way - 1]?.stages[0].rides.find((ride) => ride.leaves === leaves);
+  }
+
+  /** Tool-facing representation of a ride on the way, with the change to it. */
+  private formatRide({ taken: { ride, now, change }, date }: FormatRideProps): JsonObject {
+    const route = this.gtfs.getRoute(ride.on.routeId);
+    const from = this.gtfs.stopsById.get(ride.on.stopId);
+    const to = this.gtfs.stopsById.get(ride.off.stopId);
+    const isSeen = now.trust === "live" || now.trust === "estimated";
+    return compact({
+      line: compact({
+        line_ref: ride.on.routeId,
+        line_number: route?.shortName,
+        mode: route?.mode,
+        operator: this.gtfs.agencyName(route?.agencyId),
+        to: withCity({ name: route?.destinationName, city: route?.destinationCity }),
+        to_en: this.englishPlace({ name: route?.destinationName, city: route?.destinationCity }),
+      }),
+      from_stop: from && this.formatStopName(from),
+      to_stop: to && this.formatStopName(to),
+      ...this.callPlatform({ call: ride.on, route }),
+      date: otherDate({ minute: ride.leaves, date }),
+      leaves: clockAt(ride.leaves),
+      expected_leaves: isSeen ? clockAt(now.leaves) : undefined,
+      arrives: clockAt(ride.arrives),
+      expected_arrives: isSeen ? clockAt(now.arrives) : undefined,
+      ride_minutes: ride.arrives - ride.leaves,
+      stops: ride.off.stopSequence - ride.on.stopSequence,
+      trust: now.trust,
+      delay_minutes: now.delayMinutes,
+      data_age_seconds: now.dataAgeSeconds,
+      change:
+        change &&
+        compact({
+          status: change.status,
+          minutes: change.walkMinutes + change.spareMinutes,
+          walk_minutes: change.walkMinutes,
+          spare_minutes: change.spareMinutes,
+          instead_of: change.instead === undefined ? undefined : clockAt(change.instead),
+        }),
+    });
+  }
+
+  /** Tool-facing representation of one departure of a way. */
+  private formatWayRun({ run, plan, date, from }: FormatWayRunProps): JsonObject {
+    const legs: JsonObject[] = run.rides.flatMap((taken, index) => {
+      const walk = plan.stages[index].walkMinutes;
+      const ride = this.formatRide({ taken, date });
+      return walk ? [{ walk_minutes: walk }, ride] : [ride];
+    });
+    return compact({
+      date: otherDate({ minute: run.leaves, date }),
+      leaves: clockAt(run.leaves),
+      arrives: clockAt(run.arrives),
+      planned_arrives:
+        run.plannedArrives === undefined || run.plannedArrives === run.arrives
+          ? undefined
+          : clockAt(run.plannedArrives),
+      minutes: run.arrives - run.leaves,
+      status: run.status,
+      under_way: run.leaves < from ? true : undefined,
+      changes: run.rides.length - 1,
+      walk_minutes: run.walkMinutes,
+      legs: plan.walkAfter ? [...legs, { walk_minutes: plan.walkAfter }] : legs,
+    });
+  }
+
+  /** Why a way has no departure: a ride that nothing makes, or a last run already gone. */
+  private noDeparturesNote({ legs, plan }: NoDeparturesNoteProps): string {
+    const empty = plan.stages.findIndex((stage) => !stage.rides.length);
+    const leg = legs.filter((candidate): candidate is RideLegArgs => !isWalk(candidate))[empty];
+    if (!leg) {
+      return "No departure on this way gets all the way there in the next day.";
+    }
+    const line = leg.line ?? leg.line_ref ?? leg.mode;
+    return `Nothing${line ? ` on ${line}` : ""} is planned from stop ${leg.from_stop} to stop ${leg.to_stop} then. Check the stops and their side of the street with get_stop_schedule and to_stop.`;
+  }
+
+  /** Tool-facing representation of a way with its next departures. */
+  private formatWay({ way, legs, plan, runs, date, from }: FormatWayProps): JsonObject {
+    return compact({
+      way,
+      departures: runs.map((run) => this.formatWayRun({ run, plan, date, from })),
+      problem: runs.length ? undefined : this.noDeparturesNote({ legs, plan }),
+    });
+  }
+
+  /** Whether the live data can be relied on: that it didn't come, or how far it is behind. */
+  private liveState({ live, ways, now }: LiveStateProps): JsonObject {
+    const isLive = ways
+      .flat()
+      .some((run) =>
+        run.rides.some((ride) => ride.now.trust === "live" || ride.now.trust === "estimated"),
+      );
+    const behind = live.newest ? Math.round(minutesBetween({ from: live.newest, to: now })) : 0;
+    return {
+      live_data_unavailable: !isLive && live.unread > 0 ? true : undefined,
+      live_data_behind_minutes: !isLive && behind > BEHIND_MINUTES ? behind : undefined,
+    };
+  }
+
+  /**
+   * get_route_times: live times along routes that the caller planned. It chooses
+   * no stop and no line: it only finds the runs that make each ride, one after
+   * the other, and says what their vehicles do to the changes.
+   */
+  async getRouteTimes(args: GetRouteTimesProps): Promise<JsonObject> {
+    await this.gtfs.ensureLoaded();
+    await this.refreshStations();
+    const now = new Date();
+    const start = routeStart({ departAfter: args.depart_after, date: args.date, now });
+    const from = minuteOf(start);
+    const date = israelDate(start);
+    const count = args.departures ?? 3;
+    return await this.fromTimetable(async () => {
+      const plans = await Promise.all(
+        args.ways.map(async ({ legs }) => await this.planWay({ legs, date })),
+      );
+      const taken = this.takenRide({ plans, taken: args.taken });
+      const asks = plans.map((plan, index) => ({
+        plan,
+        from,
+        count,
+        taken: index + 1 === args.taken?.way ? taken : undefined,
+      }));
+      const live = await this.liveRides({ rides: asks.flatMap(ridesToWatch), now });
+      const ways = asks.map((ask) => nextRuns({ ...ask, timesOf: live.timesOf }));
+      const compared = compareWays(ways);
+      return compact({
+        now: toIsraelIso(now),
+        date,
+        depart_after: start > now ? toIsraelHHMM(start) : undefined,
+        ways: ways.map((runs, index) =>
+          this.formatWay({
+            way: index + 1,
+            legs: args.ways[index].legs,
+            plan: plans[index],
+            runs,
+            date,
+            from,
+          }),
+        ),
+        arrives_first: wayNumber(compared.arrivesFirst),
+        fewest_changes: wayNumber(compared.fewestChanges),
+        least_walking: wayNumber(compared.leastWalking),
+        ...this.liveState({ live, ways, now }),
+        source: "MOT GTFS planned timetable and vehicle positions recorded by Open Bus Stride",
+        note: ways.some((runs) => runs.length)
+          ? `${ROUTES_NOTE} ${TRUST_NOTE}`
+          : ((await this.coverageNote(date)) ?? "None of these ways has a departure. See problem."),
+      });
     });
   }
 

@@ -287,6 +287,36 @@ export const EVAL_CASES: readonly EvalCase[] = [
     },
   },
   {
+    id: "routes-en",
+    language: "en",
+    source: "synthetic",
+    question:
+      "What's the best way from the German Colony in Haifa to the Old City of Acre by public transport now? Compare train and bus.",
+    expect: {
+      tools: ["search_stops", "get_route_times"],
+      answer: [ENGLISH],
+      rubric: [
+        "It compares a way with a train and a way by bus, each with when to leave and when it arrives.",
+        "It says which way it suggests and why.",
+      ],
+    },
+  },
+  {
+    id: "routes-he",
+    language: "he",
+    source: "synthetic",
+    question:
+      "מה הדרך הכי טובה עכשיו מהמושבה הגרמנית בחיפה לעיר העתיקה בעכו? תשווה בין רכבת לאוטובוס.",
+    expect: {
+      tools: ["search_stops", "get_route_times"],
+      answer: [HEBREW],
+      rubric: [
+        "It compares a way with a train and a way by bus, each with when to leave and when it arrives.",
+        "It says which way it suggests and why.",
+      ],
+    },
+  },
+  {
     id: "nearby-en",
     language: "en",
     source: "synthetic",

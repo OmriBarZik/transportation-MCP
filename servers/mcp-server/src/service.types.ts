@@ -12,6 +12,7 @@ import type { StopVisit } from "./sources/realtime.types.ts";
 import type { NearbyStop } from "./nearby.types.ts";
 import type { StrideVehicleLocation } from "./sources/stride.types.ts";
 import type { LastSeen, RunProgress, VehicleSource } from "./trip.types.ts";
+import type { Ride, RideTimes, TakenRide, WayPlan, WayRun } from "./routes.types.ts";
 
 export type JsonObject = Record<string, unknown>;
 
@@ -245,3 +246,64 @@ export type ComputeStopLinesProps = { stop: Stop; date: string };
 export type LineStopsProps = { lineRef: string; date: string };
 
 export type ComputeLineStopsProps = { args: GetLineStopsProps; date: string };
+
+/** A walk on the way there. */
+export type WalkLegArgs = { walk_minutes: number };
+
+/** A ride on the way there: between which stops, and on which of the lines that go there (any, when none is named). */
+export type RideLegArgs = {
+  from_stop: string;
+  to_stop: string;
+  line?: string;
+  line_ref?: string;
+  mode?: string;
+};
+
+export type RouteLegArgs = WalkLegArgs | RideLegArgs;
+
+export type GetRouteTimesProps = {
+  ways: { legs: RouteLegArgs[] }[];
+  depart_after?: string;
+  date?: string;
+  departures?: number;
+  /** A departure to keep following after it left: which way (from 1), and when its first ride was to leave. */
+  taken?: { way: number; time: string; date: string };
+};
+
+/** The runs that make one ride, around a date. */
+export type RidesOfLegProps = { leg: RideLegArgs; date: string };
+
+export type PlanWayProps = { legs: RouteLegArgs[]; date: string };
+
+/** What is known now of the rides that matter, and how good the live data is. */
+export type LiveRides = {
+  timesOf: RideTimes;
+  /** Lines whose positions were asked for, and did not come. */
+  unread: number;
+  /** When the newest position of all these lines was recorded. */
+  newest?: Date;
+};
+
+export type LiveRidesProps = { rides: Ride[]; now: Date };
+
+export type TakenRideOfProps = { plans: WayPlan[]; taken: GetRouteTimesProps["taken"] };
+
+export type FormatWayProps = {
+  /** Its number, from 1, as the caller listed it. */
+  way: number;
+  legs: RouteLegArgs[];
+  plan: WayPlan;
+  runs: WayRun[];
+  date: string;
+  from: number;
+};
+
+export type FormatWayRunProps = { run: WayRun; plan: WayPlan; date: string; from: number };
+
+export type FormatRideProps = { taken: TakenRide; date: string };
+
+export type OtherDateProps = { minute: number; date: string };
+
+export type NoDeparturesNoteProps = { legs: RouteLegArgs[]; plan: WayPlan };
+
+export type LiveStateProps = { live: LiveRides; ways: WayRun[][]; now: Date };
