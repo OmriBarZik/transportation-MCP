@@ -190,8 +190,9 @@ function isSame({ run, other }: OvertakesProps): boolean {
 
 /**
  * The next departures of a way, without the ones a later one overtakes. A
- * cancelled one between them stays, for the rider to know of, and so does the
- * one the rider took, until it gets there.
+ * cancelled one between them stays, for the rider to know of, as does one that
+ * a missed change made worth nothing, and the one the rider took, until it gets
+ * there.
  */
 export function nextRuns({ plan, from, count, taken, timesOf }: NextRunsProps): WayRun[] {
   const [{ rides, walkMinutes }] = plan.stages;
@@ -222,6 +223,9 @@ export function nextRuns({ plan, from, count, taken, timesOf }: NextRunsProps): 
     if (!isBeaten) {
       shown.push(run);
       left -= 1;
+    } else if (run.status === "missed") {
+      // Worth taking until its change was missed: a rider who counts on it must hear that.
+      shown.push(run);
     }
   }
   return shown.toSorted((first, second) => first.leaves - second.leaves);

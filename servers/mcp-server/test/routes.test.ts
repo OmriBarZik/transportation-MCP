@@ -186,6 +186,23 @@ test("routes leave out a departure that a later one overtakes, and the same time
   expect(said(runsOf({ plan })).map(({ leaves }) => leaves)).toEqual(["10:15", "10:30"]);
 });
 
+test("routes keep a departure whose missed change lets the next one catch up with it", () => {
+  const plan: PlanProps = {
+    first: [
+      { leaves: "10:05", arrives: "10:15", run: 1 },
+      { leaves: "10:25", arrives: "10:35", run: 2 },
+    ],
+    second: [
+      { leaves: "10:18", arrives: "10:30", run: 3 },
+      { leaves: "10:38", arrives: "10:50", run: 4 },
+    ],
+  };
+  expect(said(runsOf({ plan, known: { 1: { late: 5 } } }))).toEqual([
+    { leaves: "10:10", arrives: "10:50", status: "missed" },
+    { leaves: "10:25", arrives: "10:50", status: "ok" },
+  ]);
+});
+
 test("routes still offer a late bus that should have left", () => {
   const plan: PlanProps = {
     first: [
