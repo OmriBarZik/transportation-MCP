@@ -8,3 +8,6 @@
 .light_rail {
   --stock: var(--stock-light-rail);
 }
+.share_taxi {
+  --stock: var(--stock-share-taxi);
+}

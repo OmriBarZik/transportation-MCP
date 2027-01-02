@@ -20,8 +20,10 @@ export const BOARDS: readonly ViewPage[] = [
   "stop-planned-rail",
   "stop-planned-many-lines",
   "stop-planned-bus",
+  "stop-planned-taxi",
   "line-stops",
   "line-live",
+  "line-taxi",
 ].map((fixture) => ({ name: fixture, fixture, taps: [], trip: "none" }));
 
 /** Pages a reader opens by tapping, in order. */

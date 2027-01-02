@@ -3,7 +3,7 @@ import Box from "../../drawing/Box.astro";
 import { looks, place, tryIt } from "../../drawing/drawing.ts";
 import type { AstroMeta } from "../../drawing/drawing.types.ts";
 
-const NAMES = ["bus", "train", "back", "forward", "enlarge", "shrink"];
+const NAMES = ["bus", "train", "taxi", "back", "forward", "enlarge", "shrink"];
 
 export default { title: "Atoms/Icon", component: Icon } satisfies AstroMeta;
 
