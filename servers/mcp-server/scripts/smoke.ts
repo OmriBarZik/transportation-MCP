@@ -53,6 +53,16 @@ const CALLS: ToolCall[] = [
   { name: "get_stop_schedule", args: { stop_code: "17046", to_stop: "17038", hours: 3 } },
   { name: "get_stop_arrivals", args: { stop_code: "17046", to_stop: "17038" } },
   { name: "get_stop_schedule", args: { stop_code: "17046", to_stop: "17046" }, expectError: true },
+  // By train from HaShalom to Savidor Center, and by any bus from Azrieli to the central station after a walk.
+  {
+    name: "get_route_times",
+    args: {
+      ways: [
+        { legs: [{ from_stop: "17046", to_stop: "17038", mode: "rail" }, { walk_minutes: 4 }] },
+        { legs: [{ walk_minutes: 6 }, { from_stop: "21472", to_stop: "28627" }] },
+      ],
+    },
+  },
   // The tools only the view calls: they must still answer over MCP.
   { name: "refresh_stop_board", args: { stop_code: "21472" } },
   { name: "refresh_trip", args: { line_ref: "10933", date: WEEKDAY, time: "12:00" } },

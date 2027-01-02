@@ -3,6 +3,7 @@ import { getLineSchedule } from "./get-line-schedule.ts";
 import { getLineStops } from "./get-line-stops.ts";
 import { getLineVehicles } from "./get-line-vehicles.ts";
 import { getNearbyDepartures } from "./get-nearby-departures.ts";
+import { getRouteTimes } from "./get-route-times.ts";
 import { getStop } from "./get-stop.ts";
 import { getServiceAlerts } from "./get-service-alerts.ts";
 import { getStopArrivals } from "./get-stop-arrivals.ts";
@@ -32,6 +33,7 @@ export const TOOLS: readonly TransitTool[] = [
   getLineSchedule,
   getTrip,
   getLineVehicles,
+  getRouteTimes,
   getServiceAlerts,
   listOperators,
   getDataSourcesStatus,

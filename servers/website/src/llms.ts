@@ -30,6 +30,10 @@ export const LLMS_TOOLS: readonly (readonly [string, string])[] = [
   ["get_trip", "one run of a line: where it is, how late, and when it reaches each stop"],
   ["get_line_vehicles", "recent positions of the vehicles on a line"],
   [
+    "get_route_times",
+    "live times along routes the assistant planned, with whether each change between lines still works",
+  ],
+  [
     "get_service_alerts",
     "service changes and disruptions (listed only once the server has the Ministry's key)",
   ],
