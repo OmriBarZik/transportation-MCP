@@ -5,4 +5,6 @@ export type IconName =
 export type IconProps = {
   /** The name of its file in `src/icons`. */
   name: IconName;
+  /** Leave it out for the usual size. Small is for one among words or numbers. */
+  size?: "small";
 };

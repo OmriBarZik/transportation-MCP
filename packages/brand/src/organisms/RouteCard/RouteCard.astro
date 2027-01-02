@@ -2,6 +2,7 @@
 /** One way to get there, beside other ways: when, how long, on what, and what it has over them. */
 import type { HTMLAttributes } from "astro/types";
 import Icon from "../../atoms/Icon/Icon.astro";
+import Note from "../../atoms/Note/Note.astro";
 import RouteTicket from "../../molecules/RouteTicket/RouteTicket.astro";
 import RouteTimes from "../../molecules/RouteTimes/RouteTimes.astro";
 import Warning from "../../molecules/Warning/Warning.astro";
@@ -15,4 +16,4 @@ const { pick, times, total, parts, facts, merit, warning, reason, cancelled, lat
 const blank = times === undefined;
 ---
 
-<li class:list={["route-card", { picked: pick }, className]} data-part={part} {...rest}>{(blank || pick) && <p class="ribbon" data-part="pick">{pick}</p>}<div class="way"><div class="top"><button type="button" data-part="opens"><RouteTimes {...times} words={words} /></button><span class="total" data-part="total">{total}</span><Icon name="forward" /></div><RouteTicket parts={parts} /><p class="facts"><span data-part="facts">{facts}</span>{(blank || merit) && <span class="merit" data-part="merit">{merit}</span>}</p>{(blank || warning) && <Warning text={warning} />}{(blank || reason) && <p data-part="reason">{reason}</p>}{(blank || cancelled) && <p class="then" data-part="cancelled">{cancelled}</p>}{(blank || later) && <p class="then" data-part="later">{later}</p>}</div></li>
+<li class:list={["route-card", { picked: pick }, className]} data-part={part} {...rest}>{(blank || pick) && <p class="ribbon" data-part="pick">{pick}</p>}<div class="way"><div class="top"><button type="button" data-part="opens"><RouteTimes {...times} words={words} /></button><span class="total" data-part="total">{total}</span><Icon name="forward" /></div><RouteTicket parts={parts} /><div class="facts"><Note data-part="facts">{facts}</Note>{(blank || merit) && <span class="merit" data-part="merit">{merit}</span>}</div>{(blank || warning) && <Warning text={warning} />}{(blank || reason) && <p data-part="reason">{reason}</p>}{(blank || cancelled) && <Note data-part="cancelled">{cancelled}</Note>}{(blank || later) && <Note data-part="later">{later}</Note>}</div></li>

@@ -10,4 +10,4 @@ type Props = WarningProps & Omit<HTMLAttributes<"p">, keyof WarningProps>;
 const { text, "data-part": part = "warning", class: className, ...rest } = Astro.props;
 ---
 
-<p class:list={["warning", className]} data-part={part} {...rest}><Icon name="warning" /><span data-part="text">{text}</span></p>
+<p class:list={["warning", className]} data-part={part} {...rest}><Icon name="warning" size="small" /><span data-part="text">{text}</span></p>

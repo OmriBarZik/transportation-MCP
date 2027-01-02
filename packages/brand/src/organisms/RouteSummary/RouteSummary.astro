@@ -1,6 +1,7 @@
 ---
 /** One departure of a route, over its parts: when to set out and from where, and how long until then. */
 import type { HTMLAttributes } from "astro/types";
+import Note from "../../atoms/Note/Note.astro";
 import RouteTimes from "../../molecules/RouteTimes/RouteTimes.astro";
 import Warning from "../../molecules/Warning/Warning.astro";
 import type { RouteSummaryProps } from "./route-summary.types.ts";
@@ -13,4 +14,4 @@ const { from, times, facts, warning, lead, minutes, words, "data-part": part = "
 const blank = times === undefined;
 ---
 
-<div class:list={["route-summary", className]} data-part={part} {...rest}><div><p class="small" data-part="from">{from}</p><RouteTimes {...times} words={words} /><p class="small" data-part="facts">{facts}</p>{(blank || warning) && <Warning text={warning} />}</div>{(blank || lead) && <p class="when" data-part="when"><span data-part="lead">{lead}</span>{(blank || minutes !== undefined) && <span class="count" data-part="count"><b data-part="minutes">{minutes}</b>{" "}<span data-word="inMinutes">{words?.inMinutes}</span></span>}</p>}</div>
+<div class:list={["route-summary", className]} data-part={part} {...rest}><div><Note data-part="from">{from}</Note><RouteTimes {...times} words={words} /><Note data-part="facts">{facts}</Note>{(blank || warning) && <Warning text={warning} />}</div>{(blank || lead) && <p class="when" data-part="when"><span data-part="lead">{lead}</span>{(blank || minutes !== undefined) && <span class="count" data-part="count"><b data-part="minutes">{minutes}</b>{" "}<span data-word="inMinutes">{words?.inMinutes}</span></span>}</p>}</div>

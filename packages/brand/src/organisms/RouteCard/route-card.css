@@ -13,7 +13,6 @@
 }
 .route-card p {
   margin: 0;
-  line-height: 1.45;
 }
 /* The assistant's pick has a black edge, and its ribbon over it. */
 .route-card.picked .way {
@@ -27,7 +26,7 @@
   background: var(--text);
   color: var(--page);
   font-size: var(--type-small);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 .route-card .top {
   display: grid;
@@ -35,17 +34,10 @@
   align-items: center;
   gap: var(--space-6);
 }
-.route-card .top > svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-[dir="rtl"] .route-card .top > svg {
-  transform: scaleX(-1);
-}
 .route-card button {
   display: flex;
   align-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
   padding: 0;
   border: none;
   background: none;
@@ -67,12 +59,8 @@
   outline: 3px solid currentColor;
   outline-offset: 3px;
 }
-.route-card .route-times {
-  /* eslint-disable-next-line transit/use-tokens -- 24px, so two times and the total fit in one row of a phone */
-  font-size: 1.5rem;
-}
 .route-card .total {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   white-space: nowrap;
 }
 .route-card .facts {
@@ -81,17 +69,11 @@
   align-items: center;
   gap: var(--space-4) var(--space-8);
 }
-.route-card .facts,
-.route-card .then {
-  color: var(--muted);
-  font-size: var(--type-small);
-  font-variant-numeric: tabular-nums;
-}
 .route-card .merit {
   padding: 0 var(--space-6);
   border: var(--edge-thin) solid var(--text);
   border-radius: var(--corner);
-  color: var(--text);
+  font-size: var(--type-small);
   white-space: nowrap;
 }
 @media (hover: hover) {

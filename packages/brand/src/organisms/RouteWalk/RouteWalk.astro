@@ -13,4 +13,4 @@ const { says, foot = true, warning, "data-part": part = "walks", class: classNam
 const blank = says === undefined;
 ---
 
-<li class:list={["route-walk", className]} data-part={part} {...rest}><span class="bar">{(blank || foot) && <Icon name="walk" data-part="foot" />}</span><div><p data-part="says">{says}</p>{(blank || warning) && <Warning text={warning} />}</div></li>
+<li class:list={["route-walk", className]} data-part={part} {...rest}><span class="bar">{(blank || foot) && <span class="foot" data-part="foot"><Icon name="walk" /></span>}</span><div><p data-part="says">{says}</p>{(blank || warning) && <Warning text={warning} />}</div></li>

@@ -33,6 +33,14 @@
   --type-number: 1.75rem;
   --type-heading: 3rem;
   --type-headline: clamp(3.5rem, 1.5rem + 6.5vw, 6.5rem);
+  /* The two weights our fonts are loaded in. */
+  --weight-regular: 400;
+  --weight-bold: 700;
+
+  /* Icons, as Icon draws them, and the least height of what a finger presses. */
+  --icon-small: 1rem;
+  --icon: 1.25rem;
+  --tap: 2.75rem;
 
   /* Spacing, named by its size in pixels at the normal text size. */
   --space-2: 0.125rem;

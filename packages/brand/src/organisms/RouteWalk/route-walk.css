@@ -4,11 +4,10 @@
     repeat-y;
   color: var(--text);
 }
-.trip-line .route-walk .bar svg {
-  box-sizing: border-box;
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
-  padding: var(--space-2);
+/* The dots stop around the drawing. */
+.trip-line .route-walk .foot {
+  display: flex;
+  padding: var(--space-4);
   background: var(--page);
 }
 .trip-line .route-walk > div {
@@ -16,5 +15,4 @@
   grid-column: 2 / -1;
   gap: var(--space-4);
   padding-block: var(--space-8);
-  line-height: 1.35;
 }
