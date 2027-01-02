@@ -1,0 +1,508 @@
+{
+  "now": "2026-12-30T10:07:40+02:00",
+  "date": "2026-12-30",
+  "ways": [
+    {
+      "way": 1,
+      "departures": [
+        {
+          "leaves": "10:19",
+          "arrives": "11:28",
+          "planned_arrives": "10:58",
+          "minutes": 69,
+          "status": "missed",
+          "changes": 1,
+          "walk_minutes": 11,
+          "legs": [
+            {
+              "walk_minutes": 9
+            },
+            {
+              "line": {
+                "line_ref": "30064",
+                "line_number": "225",
+                "mode": "rail",
+                "operator": "רכבת ישראל (Israel Railways)",
+                "to": "נהריה",
+                "to_en": "Nahariya"
+              },
+              "from_stop": {
+                "stop_code": "17016",
+                "name": "חיפה מרכז השמונה",
+                "name_en": "Haifa Center HaShmona"
+              },
+              "to_stop": {
+                "stop_code": "17012",
+                "name": "עכו",
+                "name_en": "Acre"
+              },
+              "platform": "2",
+              "leaves": "10:22",
+              "expected_leaves": "10:28",
+              "arrives": "10:46",
+              "expected_arrives": "10:52",
+              "ride_minutes": 24,
+              "stops": 5,
+              "trust": "estimated",
+              "delay_minutes": 6,
+              "data_age_seconds": 70
+            },
+            {
+              "walk_minutes": 2
+            },
+            {
+              "line": {
+                "line_ref": "36757",
+                "line_number": "2",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "העיר העתיקה/ההגנה, עכו",
+                "to_en": "Old City/HaHagana, Acre"
+              },
+              "from_stop": {
+                "stop_code": "53600",
+                "name": "ת. רכבת עכו/דוד רמז",
+                "name_en": "Acre Rail Station/David Remez"
+              },
+              "to_stop": {
+                "stop_code": "57548",
+                "name": "העיר העתיקה/ההגנה",
+                "name_en": "Old City/HaHagana"
+              },
+              "leaves": "11:21",
+              "arrives": "11:28",
+              "ride_minutes": 7,
+              "stops": 4,
+              "trust": "planned",
+              "change": {
+                "status": "missed",
+                "minutes": 29,
+                "walk_minutes": 2,
+                "spare_minutes": 27,
+                "instead_of": "10:51"
+              }
+            }
+          ]
+        },
+        {
+          "leaves": "10:43",
+          "arrives": "11:28",
+          "minutes": 45,
+          "status": "ok",
+          "changes": 1,
+          "walk_minutes": 11,
+          "legs": [
+            {
+              "walk_minutes": 9
+            },
+            {
+              "line": {
+                "line_ref": "30064",
+                "line_number": "225",
+                "mode": "rail",
+                "operator": "רכבת ישראל (Israel Railways)",
+                "to": "נהריה",
+                "to_en": "Nahariya"
+              },
+              "from_stop": {
+                "stop_code": "17016",
+                "name": "חיפה מרכז השמונה",
+                "name_en": "Haifa Center HaShmona"
+              },
+              "to_stop": {
+                "stop_code": "17012",
+                "name": "עכו",
+                "name_en": "Acre"
+              },
+              "platform": "2",
+              "leaves": "10:52",
+              "arrives": "11:16",
+              "ride_minutes": 24,
+              "stops": 5,
+              "trust": "planned"
+            },
+            {
+              "walk_minutes": 2
+            },
+            {
+              "line": {
+                "line_ref": "36757",
+                "line_number": "2",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "העיר העתיקה/ההגנה, עכו",
+                "to_en": "Old City/HaHagana, Acre"
+              },
+              "from_stop": {
+                "stop_code": "53600",
+                "name": "ת. רכבת עכו/דוד רמז",
+                "name_en": "Acre Rail Station/David Remez"
+              },
+              "to_stop": {
+                "stop_code": "57548",
+                "name": "העיר העתיקה/ההגנה",
+                "name_en": "Old City/HaHagana"
+              },
+              "leaves": "11:21",
+              "arrives": "11:28",
+              "ride_minutes": 7,
+              "stops": 4,
+              "trust": "planned",
+              "change": {
+                "status": "ok",
+                "minutes": 5,
+                "walk_minutes": 2,
+                "spare_minutes": 3
+              }
+            }
+          ]
+        },
+        {
+          "leaves": "11:13",
+          "arrives": "11:58",
+          "minutes": 45,
+          "status": "ok",
+          "changes": 1,
+          "walk_minutes": 11,
+          "legs": [
+            {
+              "walk_minutes": 9
+            },
+            {
+              "line": {
+                "line_ref": "30064",
+                "line_number": "225",
+                "mode": "rail",
+                "operator": "רכבת ישראל (Israel Railways)",
+                "to": "נהריה",
+                "to_en": "Nahariya"
+              },
+              "from_stop": {
+                "stop_code": "17016",
+                "name": "חיפה מרכז השמונה",
+                "name_en": "Haifa Center HaShmona"
+              },
+              "to_stop": {
+                "stop_code": "17012",
+                "name": "עכו",
+                "name_en": "Acre"
+              },
+              "platform": "2",
+              "leaves": "11:22",
+              "arrives": "11:46",
+              "ride_minutes": 24,
+              "stops": 5,
+              "trust": "planned"
+            },
+            {
+              "walk_minutes": 2
+            },
+            {
+              "line": {
+                "line_ref": "36757",
+                "line_number": "2",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "העיר העתיקה/ההגנה, עכו",
+                "to_en": "Old City/HaHagana, Acre"
+              },
+              "from_stop": {
+                "stop_code": "53600",
+                "name": "ת. רכבת עכו/דוד רמז",
+                "name_en": "Acre Rail Station/David Remez"
+              },
+              "to_stop": {
+                "stop_code": "57548",
+                "name": "העיר העתיקה/ההגנה",
+                "name_en": "Old City/HaHagana"
+              },
+              "leaves": "11:51",
+              "arrives": "11:58",
+              "ride_minutes": 7,
+              "stops": 4,
+              "trust": "planned",
+              "change": {
+                "status": "ok",
+                "minutes": 5,
+                "walk_minutes": 2,
+                "spare_minutes": 3
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "way": 2,
+      "departures": [
+        {
+          "leaves": "10:08",
+          "arrives": "11:19",
+          "minutes": 71,
+          "status": "cancelled",
+          "changes": 2,
+          "walk_minutes": 2,
+          "legs": [
+            {
+              "line": {
+                "line_ref": "11685",
+                "line_number": "1",
+                "mode": "bus",
+                "operator": "סופרבוס (Superbus)",
+                "to": "מרכזית הקריות/הורדה מטרונית, קרית מוצקין",
+                "to_en": "Central Bus Station Hakrayot/Metronit Alight, Kiryat Motzkin"
+              },
+              "from_stop": {
+                "stop_code": "47214",
+                "name": "המושבה הגרמנית",
+                "name_en": "HaMoshava HaGermanit"
+              },
+              "to_stop": {
+                "stop_code": "47489",
+                "name": "ת. מרכזית המפרץ/מטרונית לקריות",
+                "name_en": "Merkazit Hamifrats/Metronit Platforms towards Krayot"
+              },
+              "leaves": "10:08",
+              "arrives": "10:25",
+              "ride_minutes": 17,
+              "stops": 14,
+              "trust": "cancelled"
+            },
+            {
+              "walk_minutes": 2
+            },
+            {
+              "line": {
+                "line_ref": "4440",
+                "line_number": "271",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "ת. מרכזית נהריה/הורדה, נהריה",
+                "to_en": "Nahariya Central Station/Alight, Nahariya"
+              },
+              "from_stop": {
+                "stop_code": "43009",
+                "name": "ת. מרכזית המפרץ/רציפים בינעירוני",
+                "name_en": "Merkazit Hamifrats/Inter-City Platforms"
+              },
+              "to_stop": {
+                "stop_code": "52688",
+                "name": "ת. מרכזית עכו",
+                "name_en": "Acre Central Bus Station"
+              },
+              "leaves": "10:28",
+              "arrives": "11:02",
+              "ride_minutes": 34,
+              "stops": 24,
+              "trust": "planned",
+              "change": {
+                "status": "tight",
+                "minutes": 3,
+                "walk_minutes": 2,
+                "spare_minutes": 1
+              }
+            },
+            {
+              "line": {
+                "line_ref": "36757",
+                "line_number": "2",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "העיר העתיקה/ההגנה, עכו",
+                "to_en": "Old City/HaHagana, Acre"
+              },
+              "from_stop": {
+                "stop_code": "52688",
+                "name": "ת. מרכזית עכו",
+                "name_en": "Acre Central Bus Station"
+              },
+              "to_stop": {
+                "stop_code": "57548",
+                "name": "העיר העתיקה/ההגנה",
+                "name_en": "Old City/HaHagana"
+              },
+              "leaves": "11:12",
+              "arrives": "11:19",
+              "ride_minutes": 7,
+              "stops": 7,
+              "trust": "planned",
+              "change": {
+                "status": "ok",
+                "minutes": 10,
+                "walk_minutes": 0,
+                "spare_minutes": 10
+              }
+            }
+          ]
+        },
+        {
+          "leaves": "10:13",
+          "arrives": "11:19",
+          "minutes": 66,
+          "status": "tight",
+          "changes": 2,
+          "walk_minutes": 2,
+          "legs": [
+            {
+              "line": {
+                "line_ref": "11685",
+                "line_number": "1",
+                "mode": "bus",
+                "operator": "סופרבוס (Superbus)",
+                "to": "מרכזית הקריות/הורדה מטרונית, קרית מוצקין",
+                "to_en": "Central Bus Station Hakrayot/Metronit Alight, Kiryat Motzkin"
+              },
+              "from_stop": {
+                "stop_code": "47214",
+                "name": "המושבה הגרמנית",
+                "name_en": "HaMoshava HaGermanit"
+              },
+              "to_stop": {
+                "stop_code": "47489",
+                "name": "ת. מרכזית המפרץ/מטרונית לקריות",
+                "name_en": "Merkazit Hamifrats/Metronit Platforms towards Krayot"
+              },
+              "leaves": "10:12",
+              "expected_leaves": "10:13",
+              "arrives": "10:29",
+              "expected_arrives": "10:30",
+              "ride_minutes": 17,
+              "stops": 14,
+              "trust": "estimated",
+              "delay_minutes": 1,
+              "data_age_seconds": 320
+            },
+            {
+              "walk_minutes": 2
+            },
+            {
+              "line": {
+                "line_ref": "4440",
+                "line_number": "271",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "ת. מרכזית נהריה/הורדה, נהריה",
+                "to_en": "Nahariya Central Station/Alight, Nahariya"
+              },
+              "from_stop": {
+                "stop_code": "43009",
+                "name": "ת. מרכזית המפרץ/רציפים בינעירוני",
+                "name_en": "Merkazit Hamifrats/Inter-City Platforms"
+              },
+              "to_stop": {
+                "stop_code": "52688",
+                "name": "ת. מרכזית עכו",
+                "name_en": "Acre Central Bus Station"
+              },
+              "leaves": "10:33",
+              "arrives": "11:07",
+              "ride_minutes": 34,
+              "stops": 24,
+              "trust": "planned",
+              "change": {
+                "status": "tight",
+                "minutes": 3,
+                "walk_minutes": 2,
+                "spare_minutes": 1
+              }
+            },
+            {
+              "line": {
+                "line_ref": "36757",
+                "line_number": "2",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "העיר העתיקה/ההגנה, עכו",
+                "to_en": "Old City/HaHagana, Acre"
+              },
+              "from_stop": {
+                "stop_code": "52688",
+                "name": "ת. מרכזית עכו",
+                "name_en": "Acre Central Bus Station"
+              },
+              "to_stop": {
+                "stop_code": "57548",
+                "name": "העיר העתיקה/ההגנה",
+                "name_en": "Old City/HaHagana"
+              },
+              "leaves": "11:12",
+              "arrives": "11:19",
+              "ride_minutes": 7,
+              "stops": 7,
+              "trust": "planned",
+              "change": {
+                "status": "ok",
+                "minutes": 5,
+                "walk_minutes": 0,
+                "spare_minutes": 5
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "arrives_first": 2,
+  "fewest_changes": 1,
+  "least_walking": 2,
+  "source": "MOT GTFS planned timetable and vehicle positions recorded by Open Bus Stride",
+  "note": "The ways are the caller's own.",
+  "from": "המושבה הגרמנית, חיפה",
+  "to": "העיר העתיקה, עכו",
+  "pick": {
+    "way": 1,
+    "reason": "הרכבת לא תלויה בפקקים, ואחריה אוטובוס עד העיר העתיקה במקום 24 דק׳ הליכה."
+  },
+  "query": {
+    "ways": [
+      {
+        "legs": [
+          {
+            "walk_minutes": 9
+          },
+          {
+            "from_stop": "17016",
+            "to_stop": "17012",
+            "mode": "rail"
+          },
+          {
+            "walk_minutes": 2
+          },
+          {
+            "from_stop": "53600",
+            "to_stop": "57548",
+            "line_ref": "36757"
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "from_stop": "47214",
+            "to_stop": "47489",
+            "line_ref": "11685"
+          },
+          {
+            "walk_minutes": 2
+          },
+          {
+            "from_stop": "43009",
+            "to_stop": "52688",
+            "line_ref": "4440"
+          },
+          {
+            "from_stop": "52688",
+            "to_stop": "57548",
+            "line_ref": "36757"
+          }
+        ]
+      }
+    ],
+    "from": "המושבה הגרמנית, חיפה",
+    "to": "העיר העתיקה, עכו",
+    "pick": {
+      "way": 1,
+      "reason": "הרכבת לא תלויה בפקקים, ואחריה אוטובוס עד העיר העתיקה במקום 24 דק׳ הליכה."
+    }
+  }
+}

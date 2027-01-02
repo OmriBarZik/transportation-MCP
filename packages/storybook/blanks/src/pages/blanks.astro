@@ -19,12 +19,16 @@ import IconButton from "@transit/brand/molecules/IconButton.astro";
 import LineHead from "@transit/brand/molecules/LineHead.astro";
 import PickedCard from "@transit/brand/molecules/PickedCard.astro";
 import Question from "@transit/brand/molecules/Question.astro";
+import RouteRide from "@transit/brand/molecules/RouteRide.astro";
+import RouteTicket from "@transit/brand/molecules/RouteTicket.astro";
+import RouteTimes from "@transit/brand/molecules/RouteTimes.astro";
 import StatusNote from "@transit/brand/molecules/StatusNote.astro";
 import StopRow from "@transit/brand/molecules/StopRow.astro";
 import StopTime from "@transit/brand/molecules/StopTime.astro";
 import TimeBar from "@transit/brand/molecules/TimeBar.astro";
 import TripFold from "@transit/brand/molecules/TripFold.astro";
 import TripVehicle from "@transit/brand/molecules/TripVehicle.astro";
+import Warning from "@transit/brand/molecules/Warning.astro";
 import AppGuide from "@transit/brand/organisms/AppGuide.astro";
 import BoardTable from "@transit/brand/organisms/BoardTable.astro";
 import LineMap from "@transit/brand/organisms/LineMap.astro";
@@ -32,6 +36,9 @@ import LiveBoard from "@transit/brand/organisms/LiveBoard.astro";
 import LiveRow from "@transit/brand/organisms/LiveRow.astro";
 import LiveTableRow from "@transit/brand/organisms/LiveTableRow.astro";
 import PlannedRow from "@transit/brand/organisms/PlannedRow.astro";
+import RouteCard from "@transit/brand/organisms/RouteCard.astro";
+import RouteSummary from "@transit/brand/organisms/RouteSummary.astro";
+import RouteWalk from "@transit/brand/organisms/RouteWalk.astro";
 import SiteFooter from "@transit/brand/organisms/SiteFooter.astro";
 import SiteHeader from "@transit/brand/organisms/SiteHeader.astro";
 import StationSign from "@transit/brand/organisms/StationSign.astro";
@@ -43,7 +50,7 @@ import YourStop from "@transit/brand/organisms/YourStop.astro";
 import MapDrawing from "../../../src/drawing/MapDrawing.astro";
 
 /** An icon is never empty, so each has a blank of its own. */
-const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "taxi", "train"] as const;
+const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "taxi", "train", "walk", "warning"] as const;
 ---
 
 <!-- The head takes the styles, so none lands inside a blank. -->
@@ -88,6 +95,14 @@ const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "taxi", "train"] a
 <template id="blank-TripFold"><TripLine mode="bus"><TripFold /></TripLine></template>
 <template id="blank-TripStop"><TripLine mode="bus"><TripStop /></TripLine></template>
 <template id="blank-TripLine"><TripLine><TripStop /><TripVehicle /><TripFold /></TripLine></template>
+<!-- So does each part of a route. -->
+<template id="blank-RouteRide"><TripLine><RouteRide /></TripLine></template>
+<template id="blank-RouteWalk"><TripLine><RouteWalk /></TripLine></template>
+<template id="blank-RouteCard"><RouteCard /></template>
+<template id="blank-RouteSummary"><RouteSummary /></template>
+<template id="blank-RouteTicket"><RouteTicket /></template>
+<template id="blank-RouteTimes"><RouteTimes /></template>
+<template id="blank-Warning"><Warning /></template>
 <!-- The views' script draws the map, and here a drawing that never changes stands in for it. -->
 <template id="blank-LineMap"><LineMap viewBox="0 0 390 200"><MapDrawing /></LineMap></template>
 <template id="blank-StationSign"><StationSign /></template>

@@ -87,7 +87,7 @@ test("view speaks Hebrew right to left and English left to right", () => {
   expect(html).toContain("live:`Live arrivals`");
 });
 
-test.each(["show_stop_view", "show_line_map"])(
+test.each(["show_stop_view", "show_line_map", "show_routes"])(
   "view tool %s lets the model draw the view in the user's language",
   (name) => {
     const tool = TOOLS.find((candidate) => candidate.listing.name === name);

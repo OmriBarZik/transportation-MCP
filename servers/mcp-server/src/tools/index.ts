@@ -12,11 +12,13 @@ import { getStopSchedule } from "./get-stop-schedule.ts";
 import { getTrip } from "./get-trip.ts";
 import { listOperators } from "./list-operators.ts";
 import { refreshLineMap } from "./refresh-line-map.ts";
+import { refreshRoutes } from "./refresh-routes.ts";
 import { refreshStopBoard } from "./refresh-stop-board.ts";
 import { refreshTrip } from "./refresh-trip.ts";
 import { searchLines } from "./search-lines.ts";
 import { searchStops } from "./search-stops.ts";
 import { showLineMap } from "./show-line-map.ts";
+import { showRoutes } from "./show-routes.ts";
 import { showStopView } from "./show-stop-view.ts";
 import type { TransitTool } from "./tool.types.ts";
 
@@ -39,7 +41,9 @@ export const TOOLS: readonly TransitTool[] = [
   getDataSourcesStatus,
   showStopView,
   showLineMap,
+  showRoutes,
   refreshStopBoard,
   refreshTrip,
   refreshLineMap,
+  refreshRoutes,
 ];

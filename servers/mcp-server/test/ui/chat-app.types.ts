@@ -12,7 +12,7 @@ export type AnswerMcpProps = { service: TransitService; request: Request };
 export type OpenChatProps = {
   outside: Outside;
   /** The tool the model called, and its arguments. */
-  tool: "show_stop_view" | "show_line_map";
+  tool: "show_stop_view" | "show_line_map" | "show_routes";
   args: Record<string, unknown>;
   /** The app's own language. */
   locale?: "en" | "he";

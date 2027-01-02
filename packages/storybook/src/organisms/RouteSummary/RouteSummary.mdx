@@ -1,0 +1,90 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./RouteSummary.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# RouteSummary
+
+One departure of a route, over its parts: when to set out and from where, and how long until then.
+
+## When to use it
+
+- **Use it** once, over a [TripLine](?path=/docs/organisms-tripline--how-to-use) that shows the route.
+- **Count minutes** only for the coming hour. Until the rider sets out they count to that, and then to the end.
+- **Keep the warning short.** The part where it happens says the rest.
+- **Instead,** for the rider's stop on one trip, use a [YourStop](?path=/docs/organisms-yourstop--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Soon, now, on the way, later and cancelled
+
+Minutes for the coming hour, words when it is time, and the times alone for a later departure.
+
+<Canvas of={Stories.EveryState} />
+
+## How to use it
+
+```astro
+---
+import RouteSummary from "@transit/brand/organisms/RouteSummary.astro";
+---
+
+<RouteSummary
+  from="Leave German Colony, Haifa"
+  times={{ leaves: "17:13", leavesAge: "live", arrives: "18:00" }}
+  facts="47 min · 1 change · 13 min walk"
+  lead="Leave in"
+  minutes={8}
+  words={words}
+/>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    from: "Leave German Colony, Haifa",
+    times,
+    facts: "47 min · 1 change · 13 min walk",
+    warning: null,
+    when: { lead: "Leave in", count: { minutes: 8 } },
+  },
+});
+```
+
+| Part                  | What goes in it                                                                |
+| --------------------- | ------------------------------------------------------------------------------ |
+| `data-part="summary"` | The whole piece, for the screen that holds it                                  |
+| `data-part="from"`    | Where the rider sets out                                                       |
+| `data-part="facts"`   | How long, how many changes and how much walking                                |
+| `data-part="when"`    | All that is said of the time left. Take it out for a later departure           |
+| `data-part="lead"`    | In `when`: what the minutes count, or "Leave now"                              |
+| `data-part="count"`   | In `when`: the minutes with their unit. Take it out after words that need none |
+| `data-part="minutes"` | In `count`: how many                                                           |
+
+| Word                    | What it says            |
+| ----------------------- | ----------------------- |
+| `data-word="inMinutes"` | The unit of the minutes |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- It comes before the parts, so a screen reader says the answer first.
+
+## Made of, and used in
+
+- **Made of:** [RouteTimes](?path=/docs/molecules-routetimes--how-to-use) and [Warning](?path=/docs/molecules-warning--how-to-use).
+- **Used in:** one way of a route, in the views.

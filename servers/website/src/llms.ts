@@ -44,6 +44,10 @@ export const LLMS_TOOLS: readonly (readonly [string, string])[] = [
     "a visual board of a stop's arrivals that keeps itself up to date, for apps that show MCP views",
   ],
   ["show_line_map", "a map of a line and its vehicles, for apps that show MCP views"],
+  [
+    "show_routes",
+    "the routes the assistant planned, side by side with live times, for apps that show MCP views",
+  ],
 ];
 
 /**

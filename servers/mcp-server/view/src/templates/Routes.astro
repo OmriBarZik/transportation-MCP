@@ -1,0 +1,18 @@
+---
+/** Ways to get somewhere that the assistant planned, a card for each, its pick first. */
+import Note from "@transit/brand/atoms/Note.astro";
+import BoardHead from "@transit/brand/molecules/BoardHead.astro";
+import EmptyNote from "@transit/brand/molecules/EmptyNote.astro";
+import StatusNote from "@transit/brand/molecules/StatusNote.astro";
+import RouteCard from "@transit/brand/organisms/RouteCard.astro";
+import Ending from "./Ending.astro";
+---
+
+<BoardHead />
+<StatusNote data-part="news" />
+<ol class="ways" data-part="cards"><RouteCard /></ol>
+<EmptyNote />
+<Note data-part="missing" />
+<StatusNote />
+<Note data-part="chosenBy" data-word="chosenBy" />
+<Ending />

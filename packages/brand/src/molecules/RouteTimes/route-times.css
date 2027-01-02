@@ -1,0 +1,29 @@
+/* "10:13 → 11:00", as large as the piece it stands in makes it. */
+.route-times {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+  font-size: var(--type-title);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.route-times svg {
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+[dir="rtl"] .route-times svg {
+  transform: scaleX(-1);
+}
+.route-times .day {
+  flex-basis: 100%;
+  font-size: var(--type-small);
+  font-weight: 400;
+}
+.route-times.cancelled b {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}

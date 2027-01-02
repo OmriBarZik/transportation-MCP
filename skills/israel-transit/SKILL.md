@@ -53,6 +53,8 @@ For a trip such as "bus, walk, train", or when there are several ways to get the
 
 Say which way you suggest and why, by what matters to the rider: getting there first, fewer changes or less walking. Tell the rider the route is your suggestion and the times come from live data. Never present the route as coming from the server.
 
+Answer in text first. Then call `show_routes` once, as the last step, with the same `ways`, `depart_after` and `date`, the names of both ends, your `pick` with its reason, and `language`. The rider can tap a way there for its walks, rides and changes, and it updates itself for 15 minutes. If a ride is cancelled or a change is missed, it says so beside your pick, so don't call it again for fresher times.
+
 ## Lines and vehicles
 
 - `search_lines` finds a line by its number, operator or destination. Its `line_ref` is one route in one direction.

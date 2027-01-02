@@ -63,10 +63,28 @@ const CALLS: ToolCall[] = [
       ],
     },
   },
+  {
+    name: "show_routes",
+    args: {
+      from: "German Colony, Haifa",
+      to: "Old City, Acre",
+      pick: { way: 1, reason: "No traffic on the way." },
+      ways: [{ legs: [{ from_stop: "17016", to_stop: "17012", mode: "rail" }] }],
+    },
+  },
   // The tools only the view calls: they must still answer over MCP.
   { name: "refresh_stop_board", args: { stop_code: "21472" } },
   { name: "refresh_trip", args: { line_ref: "10933", date: WEEKDAY, time: "12:00" } },
   { name: "refresh_line_map", args: { line_ref: "10933" } },
+  {
+    name: "refresh_routes",
+    args: {
+      from: "German Colony, Haifa",
+      to: "Old City, Acre",
+      ways: [{ legs: [{ from_stop: "17016", to_stop: "17012", mode: "rail" }] }],
+      language: "he",
+    },
+  },
   { name: "search_lines", args: { line_number: "1", mode: "light_rail" } },
 ];
 

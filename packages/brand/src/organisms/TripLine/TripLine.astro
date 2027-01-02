@@ -1,7 +1,8 @@
 ---
 /**
- * The stops of a trip or a line, standing on its strip in the order it reaches them.
- * @slot default - A TripStop for each stop, a TripVehicle where one is, and a TripFold for the stops left out
+ * The stops of a trip or a line, standing on its strip in the order it reaches them. Or a route of several rides,
+ * each on a strip of its own.
+ * @slot default - A TripStop for each stop, a TripVehicle where one is, and a TripFold for the stops left out. In a route, a RouteRide between two stops and a RouteWalk between two rides
  */
 import type { HTMLAttributes } from "astro/types";
 import type { TripLineProps } from "./trip-line.types.ts";

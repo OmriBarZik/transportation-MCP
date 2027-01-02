@@ -1,0 +1,37 @@
+/* The rider's own departure, in a frame like the one of their stop on a trip. */
+.route-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-12);
+  padding: var(--space-12);
+  border: var(--edge) solid var(--text);
+  border-radius: var(--corner);
+}
+.route-summary > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+}
+.route-summary p {
+  margin: 0;
+}
+.route-summary .small {
+  color: var(--muted);
+  font-size: var(--type-small);
+  line-height: 1.4;
+}
+.route-summary .when {
+  font-size: var(--type-small);
+  line-height: 1.3;
+  text-align: end;
+}
+.route-summary .count {
+  display: block;
+  white-space: nowrap;
+}
+.route-summary .count b {
+  font-size: var(--type-number);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}

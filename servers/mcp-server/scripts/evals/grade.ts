@@ -9,7 +9,7 @@ import type {
 } from "./grade.types.ts";
 
 /** Tools only the view may call: a model never should. */
-const APP_ONLY_TOOLS = ["refresh_stop_board", "refresh_trip", "refresh_line_map"];
+const APP_ONLY_TOOLS = ["refresh_stop_board", "refresh_trip", "refresh_line_map", "refresh_routes"];
 /** Words that tell the rider an answer is an estimate or the timetable, not live. */
 const NOT_LIVE_WORDS =
   /estimat|planned|schedul|timetable|approximate|משוער|מוערך|הערכה|מתוכנן|לוח הזמנים|לפי הלוח/i;
@@ -119,15 +119,17 @@ function argFailures({ testCase, calls }: CaseCallsProps): string[] {
   return failures;
 }
 
-/** The failures of the stop board checks: at most once, and last when the case wants it. */
+/** The failures of the view checks: each view at most once, and the stop board last when the case wants it. */
 function boardFailures({ testCase, calls }: CaseCallsProps): string[] {
   const names = calls.map((call) => call.name);
-  const boards = names.filter((name) => name === "show_stop_view").length;
-  const failures: string[] = [];
-  if (boards > 1) {
-    failures.push(`called show_stop_view ${boards} times`);
-  }
-  if (testCase.expect.boardLast && (boards !== 1 || names.at(-1) !== "show_stop_view")) {
+  const timesOf = (view: string): number => names.filter((name) => name === view).length;
+  const failures = ["show_stop_view", "show_routes"]
+    .filter((view) => timesOf(view) > 1)
+    .map((view) => `called ${view} ${timesOf(view)} times`);
+  if (
+    testCase.expect.boardLast &&
+    (timesOf("show_stop_view") !== 1 || names.at(-1) !== "show_stop_view")
+  ) {
     failures.push("did not end with show_stop_view once");
   }
   return failures;
@@ -135,7 +137,7 @@ function boardFailures({ testCase, calls }: CaseCallsProps): string[] {
 
 /**
  * Grade one run of a case, check by check. Every run is also held to the
- * rules for every answer: no app-only tool, the stop board at most once, an
+ * rules for every answer: no app-only tool, each view at most once, an
  * answer that says when its times are not live, and (as a diagnostic) no
  * clock time that no tool returned.
  */

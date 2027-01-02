@@ -1,0 +1,18 @@
+---
+/**
+ * When a whole route leaves and gets there. Each time has the colour of its own data: the first ride may be
+ * live when the last one is still only planned.
+ */
+import type { HTMLAttributes } from "astro/types";
+import Icon from "../../atoms/Icon/Icon.astro";
+import type { RouteTimesProps } from "./route-times.types.ts";
+import "./route-times.css";
+
+type Props = RouteTimesProps & Omit<HTMLAttributes<"span">, keyof RouteTimesProps>;
+
+const { leaves, arrives, leavesAge, arrivesAge, day, cancelled = false, words, "data-part": part = "times", class: className, ...rest } = Astro.props;
+/** With no times it is blank: every part is there, for a script to fill or take out. */
+const blank = leaves === undefined;
+---
+
+<span class:list={["route-times", { cancelled }, className]} data-part={part} {...rest}>{(blank || day) && <span class="day" data-part="day">{day}</span>}<span class="sr"><span data-word="leaveAt">{words?.leaveAt}</span>{" "}</span><b class={leavesAge} data-part="leaves">{leaves}</b><Icon name="forward" /><span class="sr">, <span data-word="arriveAt">{words?.arriveAt}</span>{" "}</span><b class={arrivesAge} data-part="arrives">{arrives}</b>{(blank || cancelled) && <span class="sr" data-part="cancelled">. <span data-word="cancelled">{words?.cancelled}</span></span>}</span>
