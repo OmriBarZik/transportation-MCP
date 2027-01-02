@@ -11,10 +11,10 @@
 .your-stop .your {
   color: var(--muted);
   font-size: var(--type-small);
-  line-height: 1.4;
+  line-height: var(--line-close);
 }
 .your-stop strong {
-  line-height: 1.3;
+  line-height: var(--line-close);
 }
 .your-stop .when {
   font-size: var(--type-small);
@@ -23,7 +23,7 @@
 }
 .your-stop .when b {
   font-size: var(--type-number);
-  line-height: 1;
+  line-height: var(--line-one);
   font-variant-numeric: tabular-nums;
 }
 .your-stop .stop-time {

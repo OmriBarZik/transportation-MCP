@@ -2,10 +2,10 @@
 .button {
   display: inline-grid;
   place-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
   border: var(--edge) solid;
   border-radius: var(--corner);
-  font: 700 var(--type-body) / 1.25 var(--body);
+  font: var(--weight-bold) var(--type-body) / var(--line-close) var(--body);
   text-decoration: none;
   cursor: pointer;
 }

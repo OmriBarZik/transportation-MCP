@@ -4,7 +4,7 @@
   align-items: baseline;
   gap: var(--space-6);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   white-space: nowrap;
 }
 .stop-time .moved {
@@ -13,6 +13,6 @@
 .stop-time s {
   color: var(--muted);
   font-size: var(--type-small);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
   text-decoration-thickness: 2px;
 }

@@ -3,6 +3,6 @@
   border-radius: var(--corner);
   background: var(--stock);
   color: var(--ink);
-  font-weight: 700;
-  line-height: 1;
+  font-weight: var(--weight-bold);
+  line-height: var(--line-one);
 }

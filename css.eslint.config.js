@@ -14,11 +14,20 @@ export default [
     plugins: { css, transit },
     language: "css/css",
     linterOptions: { reportUnusedDisableDirectives: "error" },
-    rules: { "transit/use-tokens": "error", "transit/say-why": "error" },
+    rules: {
+      "transit/icon-sets-itself": "error",
+      "transit/use-tokens": "error",
+      "transit/say-why": "error",
+    },
   },
   {
     // Here the tokens get their values.
     files: ["packages/brand/src/tokens/tokens.css"],
     rules: { "transit/use-tokens": "off" },
+  },
+  {
+    // Here Icon says how large an icon is.
+    files: ["packages/brand/src/atoms/Icon/icon.css"],
+    rules: { "transit/icon-sets-itself": "off" },
   },
 ];

@@ -17,7 +17,7 @@ body {
   padding: var(--space-12);
   background: var(--page);
   color: var(--text);
-  font: 400 var(--type-body) / 1.5 var(--body);
+  font: var(--weight-regular) var(--type-body) / var(--line) var(--body);
 }
 h1,
 p,
@@ -35,7 +35,7 @@ a {
 .empty {
   color: var(--muted);
   font-size: var(--type-small);
-  line-height: 1.4;
+  line-height: var(--line-close);
 }
 #app > .note,
 .coming .note {

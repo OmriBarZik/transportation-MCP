@@ -27,7 +27,7 @@
   max-inline-size: 42em;
 }
 .say .updated {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 .say .go {
   min-block-size: 3.25rem;

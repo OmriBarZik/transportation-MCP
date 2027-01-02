@@ -43,6 +43,10 @@ export default [
     plugins: { css, transit },
     language: "css/css",
     linterOptions: { reportUnusedDisableDirectives: "error" },
-    rules: { "transit/use-tokens": "error", "transit/say-why": "error" },
+    rules: {
+      "transit/icon-sets-itself": "error",
+      "transit/use-tokens": "error",
+      "transit/say-why": "error",
+    },
   },
 ];

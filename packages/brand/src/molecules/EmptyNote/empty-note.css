@@ -7,7 +7,7 @@
   border-radius: var(--corner);
 }
 .empty-note .why {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 .empty-note .note {
   margin-block-start: var(--space-12);

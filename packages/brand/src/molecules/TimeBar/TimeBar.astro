@@ -13,7 +13,7 @@ const blank = range === undefined;
 ---
 
 <div class:list={["time-bar", className]} data-part={part} {...rest}>
-  {(blank || earlier) && <button type="button" class="time-step earlier" data-part="earlier"><Icon name="back" /><span class="words"><span class="caption" data-part="caption">{earlier?.caption}</span>{" "}<span class="hours" data-part="hours">{earlier?.hours}</span></span></button>}
+  {(blank || earlier) && <button type="button" class="time-step earlier" data-part="earlier"><Icon name="back" size="small" /><span class="words"><span class="caption" data-part="caption">{earlier?.caption}</span>{" "}<span class="hours" data-part="hours">{earlier?.hours}</span></span></button>}
   <p class="shown"><span class="range" data-part="range">{range}</span><span class="day" data-part="day">{day}</span></p>
-  {(blank || later) && <button type="button" class="time-step later" data-part="later"><span class="words"><span class="caption" data-part="caption">{later?.caption}</span>{" "}<span class="hours" data-part="hours">{later?.hours}</span></span><Icon name="forward" /></button>}
+  {(blank || later) && <button type="button" class="time-step later" data-part="later"><span class="words"><span class="caption" data-part="caption">{later?.caption}</span>{" "}<span class="hours" data-part="hours">{later?.hours}</span></span><Icon name="forward" size="small" /></button>}
 </div>
