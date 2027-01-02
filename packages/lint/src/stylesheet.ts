@@ -59,7 +59,10 @@ function isOfFontFace({ node, sheet }: SheetNodeProps): boolean {
 function kindsOfNames(all: readonly Declared[]): OwnKinds {
   const kinds = new Map<string, LengthKind[]>();
   const waiting = all.flatMap(({ node, value }) =>
-    lengthKinds(node.property).flatMap((kind) => askedNames(value).map((name) => ({ name, kind }))),
+    lengthKinds(node.property)
+      // `font` takes three kinds, and a name in it is nearly always the size.
+      .filter((kind) => node.property !== "font" || kind === "type")
+      .flatMap((kind) => askedNames(value).map((name) => ({ name, kind }))),
   );
   for (let use = waiting.pop(); use; use = waiting.pop()) {
     const { name, kind } = use;

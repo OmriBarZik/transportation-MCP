@@ -104,8 +104,9 @@ A page names a width of the window (`@media (--sm)`), and a component asks how w
 (`@container (width >= 36rem)`), both with the five steps in `packages/brand/src/tokens/viewports.css`. Three pictures of
 the views are taken on both sides of a step, so CI sees one that moved.
 
-Every colour, gap, type size, font, corner and edge is a token from `packages/brand/src/tokens/tokens.css`. The linter
-(`transit/use-tokens`) refuses one written by hand, in a stylesheet, a component or a script, and names the token to use.
+Every colour, gap, type size, weight, line height, font, corner and edge is a token from
+`packages/brand/src/tokens/tokens.css`. The linter (`transit/use-tokens`) refuses one written by hand, in a stylesheet, a
+component or a script, and names the token to use. `Icon` alone says how large an icon is (`transit/icon-sets-itself`).
 An exception says why, in the comment that turns the rule off. An SVG goes in `src/icons`
 (24 by 24, one colour) or `src/illustrations`, and `bun run svg` makes it as small as it gets: a test fails until it is.
 

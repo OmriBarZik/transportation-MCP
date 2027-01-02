@@ -4,7 +4,7 @@
   border-radius: var(--corner);
   overflow: hidden;
 }
-.map > svg {
+.map > [data-part="drawing"] {
   display: block;
   inline-size: 100%;
   block-size: auto;
@@ -26,6 +26,6 @@
 .map-foot a {
   display: inline-grid;
   align-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
   color: var(--text);
 }

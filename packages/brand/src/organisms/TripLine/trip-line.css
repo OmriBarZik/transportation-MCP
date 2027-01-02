@@ -6,7 +6,7 @@
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;
   column-gap: var(--space-12);
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
 }
 .trip-line li > * {
   align-self: center;
@@ -30,7 +30,7 @@
 .trip-line .was {
   color: var(--muted);
   font-size: var(--type-small);
-  line-height: 1.4;
+  line-height: var(--line-close);
 }
 .trip-line small {
   display: block;

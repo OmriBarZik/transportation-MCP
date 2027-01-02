@@ -28,7 +28,9 @@ function textsOf(value: unknown): ScriptText[] {
   }
   switch (value.type) {
     case "Literal":
-      return typeof value.value === "string" ? [{ node: value, text: value.value }] : [];
+      return typeof value.value === "string" || typeof value.value === "number"
+        ? [{ node: value, text: String(value.value) }]
+        : [];
     case "TemplateLiteral":
       return [
         {

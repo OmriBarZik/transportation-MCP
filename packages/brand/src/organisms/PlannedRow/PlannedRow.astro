@@ -24,4 +24,4 @@ const {
 } = Astro.props;
 ---
 
-<tr class:list={["planned-row", mode, { tap: opens && to }, className]} data-part={part} {...rest}><Stub as="td" number={number} line={words?.line} /><Destination as="td" to={to} notes={notes} opens={opens} words={words} /><ArrivalTime as="td" minutes={time} states={states}>{opens && <Icon name="forward" class="side" data-part="side" />}</ArrivalTime></tr>
+<tr class:list={["planned-row", mode, { tap: opens && to }, className]} data-part={part} {...rest}><Stub as="td" number={number} line={words?.line} /><Destination as="td" to={to} notes={notes} opens={opens} words={words} /><ArrivalTime as="td" minutes={time} states={states}>{opens && <Icon name="forward" size="small" data-part="side" />}</ArrivalTime></tr>

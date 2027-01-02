@@ -6,7 +6,7 @@
   background: var(--page);
   color: var(--text);
   color-scheme: light;
-  font: 400 var(--type-body) / 1.5 var(--body);
+  font: var(--weight-regular) var(--type-body) / var(--line) var(--body);
 }
 .surface[data-theme="dark"] {
   color-scheme: dark;
@@ -63,25 +63,21 @@
   gap: var(--space-12);
 }
 .swatch i {
-  block-size: 2.75rem;
+  block-size: var(--space-48);
   border: var(--edge-thin) solid var(--rule);
   border-radius: var(--corner);
 }
 .display {
-  font: 700 var(--type-heading) / 0.95 var(--display);
+  font: var(--weight-bold) var(--type-heading) / var(--line-display) var(--display);
 }
 .example-icon {
   display: flex;
   gap: var(--space-12);
   align-items: center;
 }
-.example-icon svg {
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
-}
 .in-display {
   font-family: var(--display);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 .step {
   block-size: var(--space-16);

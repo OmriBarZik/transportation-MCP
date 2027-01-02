@@ -23,12 +23,12 @@ export function toPixels({ value, unit }: LengthProps): number | undefined {
   return size === undefined ? undefined : value * size;
 }
 
-/** What a token is for, by its name and what it holds. Nothing for a font. */
+/** How the names of the tokens start that are no colour and no font. */
+const KINDS: readonly TokenKind[] = ["space", "type", "corner", "edge", "line", "weight", "tap"];
+
+/** What a token is for, by its name. Nothing for a colour or a font. */
 function kindOf(name: string): TokenKind | undefined {
-  const [, kind] = /^--(space|type|corner|edge)\b/.exec(name) ?? [];
-  return kind === "space" || kind === "type" || kind === "corner" || kind === "edge"
-    ? kind
-    : undefined;
+  return KINDS.find((kind) => name === `--${kind}` || name.startsWith(`--${kind}-`));
 }
 
 /** Read one line of `tokens.css`. */
@@ -39,7 +39,7 @@ function readToken([, name = "", value = ""]: RegExpMatchArray): Token[] {
     return [];
   }
   const [, size, unit = ""] = /^([\d.]+)([a-z]+)$/.exec(value) ?? [];
-  return [{ name, kind, colours, pixels: toPixels({ value: Number(size), unit }) }];
+  return [{ name, kind, value, colours, pixels: toPixels({ value: Number(size), unit }) }];
 }
 
 /** A colour the way `tokens.css` writes it: `#fff` is `#ffffff`. */
@@ -63,11 +63,16 @@ export const STEPS: ReadonlyMap<string, string> = new Map(
   ),
 );
 
+/** Every token of one kind, in the order of `tokens.css`. */
+export function tokensOf(kind: TokenKind): Token[] {
+  return TOKENS.filter((token) => token.kind === kind);
+}
+
 /** The tokens to use for a length: the one that is just as long, or else the ones around it. */
 export function nearestTokens({ kind, pixels }: NearestProps): Token[] {
-  const tokens = TOKENS.filter(
-    (token) => token.kind === kind && token.pixels !== undefined,
-  ).toSorted((first, second) => (first.pixels ?? 0) - (second.pixels ?? 0));
+  const tokens = tokensOf(kind)
+    .filter((token) => token.pixels !== undefined)
+    .toSorted((first, second) => (first.pixels ?? 0) - (second.pixels ?? 0));
   const size = Math.abs(pixels);
   const same = tokens.filter((token) => token.pixels === size);
   if (same.length > 0) {

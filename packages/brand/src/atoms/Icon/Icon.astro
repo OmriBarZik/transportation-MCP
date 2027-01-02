@@ -16,7 +16,9 @@ import Warning from "../../icons/warning.svg";
 import type { IconProps } from "./icon.types.ts";
 import "./icon.css";
 
-type Props = IconProps & Omit<HTMLAttributes<"svg">, keyof IconProps>;
+/** How it looks is not for the one who holds it to say. */
+type Looks = "class" | "class:list" | "style" | "width" | "height";
+type Props = IconProps & Omit<HTMLAttributes<"svg">, keyof IconProps | Looks>;
 
 const ICONS = {
   back: Back,

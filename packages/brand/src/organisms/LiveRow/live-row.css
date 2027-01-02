@@ -22,7 +22,7 @@
 }
 .row .to .aging,
 .row .to .old {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 .row .time {
   align-self: center;

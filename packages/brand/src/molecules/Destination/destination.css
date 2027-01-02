@@ -4,13 +4,13 @@
   display: block;
 }
 .to strong {
-  line-height: 1.25;
+  line-height: var(--line-close);
   text-wrap: pretty;
 }
 .to > span {
   color: var(--muted);
   font-size: var(--type-small);
-  line-height: 1.35;
+  line-height: var(--line-close);
 }
 /* The name as a button, when it opens the trip. */
 .open-trip {
@@ -20,7 +20,7 @@
   background: none;
   color: inherit;
   font: inherit;
-  line-height: 1.25;
+  line-height: var(--line-close);
   text-align: start;
   text-wrap: pretty;
   cursor: pointer;

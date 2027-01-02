@@ -17,5 +17,5 @@
 .site-footer a {
   display: inline-grid;
   align-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
 }
