@@ -1,0 +1,23 @@
+---
+/** One ride of a route, between the stop to get on at and the stop to get off at: its line, and how it runs. */
+import type { HTMLAttributes } from "astro/types";
+import Icon from "../../atoms/Icon/Icon.astro";
+import type { RouteRideProps } from "./route-ride.types.ts";
+import "./route-ride.css";
+
+type Props = RouteRideProps & Omit<HTMLAttributes<"li">, keyof RouteRideProps>;
+
+const { mode, line, about, runs, age, opens = false, words, "data-part": part = "rides", class: className, ...rest } = Astro.props;
+/** With no line it is blank: every part is there, for a script to fill or take out. */
+const blank = line === undefined;
+const isTaxi = mode === "share_taxi";
+const isTrain = mode === "rail" || mode === "light_rail";
+const isBus = !isTaxi && !isTrain;
+/** The ride is a button where it opens its trip, and plain words where it can't. */
+const places = [
+  { tag: "button", part: "opens", shows: blank || opens },
+  { tag: "div", part: "plain", shows: blank || !opens },
+] as const;
+---
+
+<li class:list={[mode, className]} data-part={part} {...rest}><span class="bar">{(blank || isBus) && <Icon name="bus" data-part="bus" />}{(blank || isTaxi) && <Icon name="taxi" data-part="taxi" />}{(blank || isTrain) && <Icon name="train" data-part="train" />}</span>{places.filter(({ shows }) => shows).map(({ tag: Place, part: placePart }) => <Place type={Place === "button" ? "button" : undefined} class="route-ride" data-part={placePart}><span><b data-part="line">{line}</b><small data-part="about">{about}</small><small class={age} data-part="runs">{runs}</small>{Place === "button" && <span class="sr">. <span data-word="followTrip">{words?.followTrip}</span></span>}</span>{Place === "button" && <Icon name="forward" />}</Place>)}</li>

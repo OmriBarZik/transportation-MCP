@@ -1,0 +1,16 @@
+---
+/** What is between two rides of a route: a walk, a change at the same stop, and what may go wrong there. */
+import type { HTMLAttributes } from "astro/types";
+import Icon from "../../atoms/Icon/Icon.astro";
+import Warning from "../../molecules/Warning/Warning.astro";
+import type { RouteWalkProps } from "./route-walk.types.ts";
+import "./route-walk.css";
+
+type Props = RouteWalkProps & Omit<HTMLAttributes<"li">, keyof RouteWalkProps>;
+
+const { says, foot = true, warning, "data-part": part = "walks", class: className, ...rest } = Astro.props;
+/** With no words it is blank: every part is there, for a script to fill or take out. */
+const blank = says === undefined;
+---
+
+<li class:list={["route-walk", className]} data-part={part} {...rest}><span class="bar">{(blank || foot) && <span class="foot" data-part="foot"><Icon name="walk" /></span>}</span><div><p data-part="says">{says}</p>{(blank || warning) && <Warning text={warning} />}</div></li>

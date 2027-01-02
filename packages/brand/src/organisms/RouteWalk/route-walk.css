@@ -1,0 +1,18 @@
+/* No strip here: the rider is on foot, or waits. Dots lead from one ride to the next. */
+.trip-line .route-walk .bar {
+  background: radial-gradient(circle, var(--text) 1.75px, transparent 2.25px) center top / 28px 8px
+    repeat-y;
+  color: var(--text);
+}
+/* The dots stop around the drawing. */
+.trip-line .route-walk .foot {
+  display: flex;
+  padding: var(--space-4);
+  background: var(--page);
+}
+.trip-line .route-walk > div {
+  display: grid;
+  grid-column: 2 / -1;
+  gap: var(--space-4);
+  padding-block: var(--space-8);
+}

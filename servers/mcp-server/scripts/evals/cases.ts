@@ -293,7 +293,7 @@ export const EVAL_CASES: readonly EvalCase[] = [
     question:
       "What's the best way from the German Colony in Haifa to the Old City of Acre by public transport now? Compare train and bus.",
     expect: {
-      tools: ["search_stops", "get_route_times"],
+      tools: ["search_stops", "get_route_times", "show_routes"],
       answer: [ENGLISH],
       rubric: [
         "It compares a way with a train and a way by bus, each with when to leave and when it arrives.",
@@ -308,7 +308,7 @@ export const EVAL_CASES: readonly EvalCase[] = [
     question:
       "מה הדרך הכי טובה עכשיו מהמושבה הגרמנית בחיפה לעיר העתיקה בעכו? תשווה בין רכבת לאוטובוס.",
     expect: {
-      tools: ["search_stops", "get_route_times"],
+      tools: ["search_stops", "get_route_times", "show_routes"],
       answer: [HEBREW],
       rubric: [
         "It compares a way with a train and a way by bus, each with when to leave and when it arrives.",

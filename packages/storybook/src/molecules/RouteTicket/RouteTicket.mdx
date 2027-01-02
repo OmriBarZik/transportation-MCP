@@ -1,0 +1,110 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./RouteTicket.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# RouteTicket
+
+A whole route as one torn ticket: a piece for each ride, and the walks between them.
+
+## When to use it
+
+- **Use it** to compare routes at a glance: how many pieces, how long each is, and on what.
+- **Leave out a train's number.** It changes from one train to the next, and no sign at the station leads with it.
+- **Don't count on its widths.** A very short ride still gets room for its number.
+- **Instead,** for the parts one by one with their stops and times, use a [TripLine](?path=/docs/organisms-tripline--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### One ride, a change, and many
+
+A piece is as wide as its ride is long. A cancelled one is striped.
+
+<Canvas of={Stories.Routes} />
+
+## How to use it
+
+```astro
+---
+import RouteTicket from "@transit/brand/molecules/RouteTicket.astro";
+---
+
+<RouteTicket
+  parts={[
+    { walk: 9, says: "9 min walk" },
+    { mode: "rail", kind: "Train", minutes: 24 },
+    { mode: "bus", kind: "Bus", number: 2, minutes: 7 },
+  ]}
+/>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    // Parts of two kinds, in their order: each is the name of its blank, and its data.
+    $rows: [
+      ["walks", { minutes: 9, says: "9 min walk" }],
+      [
+        "rides",
+        {
+          $class: "rail",
+          $: { style: "--long: 24" },
+          bus: null,
+          taxi: null,
+          kind: "Train",
+          number: null,
+        },
+      ],
+      [
+        "rides",
+        {
+          $class: "bus",
+          $: { style: "--long: 7" },
+          taxi: null,
+          train: null,
+          kind: "Bus",
+          number: 2,
+        },
+      ],
+    ],
+  },
+});
+```
+
+| Part                  | What goes in it                                                                 |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `data-part="ticket"`  | The whole ticket, for the card that holds it                                    |
+| `data-part="rides"`   | One ride. Its class is the kind of transport, and `cancelled` for a run that is |
+| `data-part="bus"`     | In a ride: the drawing of a bus. Take it out for another kind                   |
+| `data-part="taxi"`    | In a ride: the drawing of a share taxi. Take it out for another kind            |
+| `data-part="train"`   | In a ride: the drawing of a train. Take it out for another kind                 |
+| `data-part="kind"`    | In a ride: "Bus", only read out                                                 |
+| `data-part="number"`  | In a ride: the line's number                                                    |
+| `data-part="walks"`   | One walk                                                                        |
+| `data-part="minutes"` | In a walk: its minutes, under the drawing                                       |
+| `data-part="says"`    | In a walk: the same in words, only read out                                     |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- Screen readers hear the parts in their order: "9 min walk, Train, Bus 2".
+- The pieces keep their colours in forced colours, because a colour is the kind of transport.
+
+## Made of, and used in
+
+- **Made of:** [Icon](?path=/docs/atoms-icon--how-to-use).
+- **Used in:** [RouteCard](?path=/docs/organisms-routecard--how-to-use).

@@ -21,7 +21,9 @@ import { PlatformStore } from "../src/sources/platform-store.ts";
 import { TransitService } from "../src/service.ts";
 import { getStopSchedule } from "../src/tools/get-stop-schedule.ts";
 import { showLineMap } from "../src/tools/show-line-map.ts";
+import { showRoutes } from "../src/tools/show-routes.ts";
 import { showStopView } from "../src/tools/show-stop-view.ts";
+import { refreshRoutes } from "../src/tools/refresh-routes.ts";
 import { refreshStopBoard } from "../src/tools/refresh-stop-board.ts";
 import { refreshTrip } from "../src/tools/refresh-trip.ts";
 import { fixtureFiles } from "./fixtures/gtfs.ts";
@@ -1260,6 +1262,54 @@ test("get_route_times falls back to the timetable when Stride doesn't answer, an
     vehiclePositions = [];
     setSystemTime();
   }
+});
+
+test("show_routes puts the assistant's words and pick beside the times, with what asks for them again", async () => {
+  // At noon the next 7:30 is tomorrow's, and it stays that day's when the view asks again.
+  setSystemTime(new Date("2026-12-19T12:00:00+02:00"));
+  const asked = {
+    ways: [CHANGE_AT_AZRIELI, ALL_THE_WAY],
+    depart_after: "07:30",
+    from: "Home",
+    to: "The Central Station",
+    pick: { way: 2, reason: "No change." },
+    language: "en",
+  };
+  try {
+    const shown = await showRoutes.call({ service, args: asked });
+    const query = { ...asked, date: "2026-12-20" };
+    expect(shown.structuredContent).toMatchObject({
+      date: "2026-12-20",
+      from: "Home",
+      to: "The Central Station",
+      pick: asked.pick,
+      query,
+      view_language: "en",
+    });
+    const refreshed = await refreshRoutes.call({ service, args: query });
+    expect(refreshed.isError).toBeUndefined();
+    expect(refreshed.structuredContent).toMatchObject({
+      ways: shown.structuredContent?.ways,
+      query,
+    });
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("show_routes drops a pick of a way that isn't there", async () => {
+  const shown = await showRoutes.call({
+    service,
+    args: {
+      ways: [ALL_THE_WAY],
+      date: "2026-12-20",
+      from: "A",
+      to: "B",
+      pick: { way: 3, reason: "?" },
+    },
+  });
+  expect(shown.isError).toBeUndefined();
+  expect(shown.structuredContent?.pick).toBeUndefined();
 });
 
 test("get_route_times says why a way has no departure", async () => {

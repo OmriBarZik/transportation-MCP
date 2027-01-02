@@ -62,12 +62,15 @@ const live = {
 const controls = { args: undefined, allLines: [], failed: false, busy: false };
 /**
  * Pages the reader opened over the model's own result, the last one on top: a trip
- * (`kind: "trip"`), a line on the map (`kind: "line"`), or the board of another stop (`kind: "board"`, drawn from
- * `lastResult`, which keeps the board under it to go back to).
+ * (`kind: "trip"`), a line on the map (`kind: "line"`), one of the routes (`kind: "route"`, drawn from
+ * `lastResult`), or the board of another stop (`kind: "board"`, drawn from `lastResult` too, which keeps
+ * what was under it to go back to).
  */
 const pages = [];
 /** What the reader picked and unfolded on the line map that is the model's own result. */
 let lineState = { picked: undefined, open: new Set() };
+/** Which departure the reader has open when the model's own result is one way to get somewhere. */
+let routeState = { taken: undefined };
 /** The tables the reader opened with "Show all", kept open when the board updates. */
 const openTables = new Set();
 
@@ -836,15 +839,34 @@ function topPage() {
   return pages.at(-1);
 }
 
+/** What the model's own result shows, by the name of its way back. */
+function kindOf(data) {
+  if (isRoutes(data)) {
+    return data.ways.length === 1 ? "route" : "routes";
+  }
+  return isLine(data) ? "line" : "board";
+}
+
+/** Whether a page is drawn from data of its own, and not from the last result. */
+function hasOwnData(page) {
+  return page?.kind === "trip" || page?.kind === "line";
+}
+
 /** The way back to what is under a page; nothing when no page is open. */
 function backOf() {
   const page = topPage();
   if (!page) {
     return null;
   }
-  const beneath = page.under?.result ?? lastResult;
-  const under = pages.at(-2)?.kind ?? (isLine(resultData(beneath)) ? "line" : "board");
-  const label = { trip: words.back, line: words.backToMap, board: words.backToBoard }[under];
+  const beneath = resultData(page.under?.result ?? lastResult);
+  const labels = {
+    trip: words.back,
+    line: words.backToMap,
+    board: words.backToBoard,
+    route: words.backToRoute,
+    routes: words.backToRoutes,
+  };
+  const label = labels[pages.at(-2)?.kind ?? kindOf(beneath)];
   return { label, $click: goBack };
 }
 
@@ -1536,6 +1558,485 @@ function linePage(page) {
   });
 }
 
+/** Whether a result is ways to get somewhere, side by side. */
+function isRoutes(data) {
+  return Array.isArray(data?.ways);
+}
+
+/** What the reader opened of the ways: the page over the cards, or the whole view when there is one way. */
+function openedRoute(data) {
+  const page = topPage();
+  if (page?.kind === "route") {
+    return page;
+  }
+  return isRoutes(data) && data.ways.length === 1 ? routeState : undefined;
+}
+
+/** Whole days from one date (YYYY-MM-DD) to another. */
+function daysBetween({ from, to }) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+/** Minutes from now until a departure of a way leaves and gets there; below zero when that is past. */
+function untilOf({ departure, data }) {
+  const now = nowOf(data);
+  const days = daysBetween({ from: now.date, to: departure.date ?? data.date });
+  const leaves = days * 1440 + minutesOf(departure.leaves) - (now.minutes ?? 0);
+  return { leaves, arrives: leaves + departure.minutes };
+}
+
+/** The rides of a departure, without the walks. */
+function ridesOf(departure) {
+  return departure.legs.filter((leg) => leg.line);
+}
+
+/** What tells a way's departures apart, whatever the vehicles do: when its first ride was to leave. */
+function takenOf({ departure, data }) {
+  const [first] = ridesOf(departure);
+  return { time: first.leaves, date: first.date ?? departure.date ?? data.date };
+}
+
+/** The departure of a way that its card shows: the next one that runs. */
+function nextOf(way) {
+  const ahead = way.departures.filter((departure) => !departure.under_way);
+  return (
+    ahead.find((departure) => departure.status !== "cancelled") ?? ahead[0] ?? way.departures[0]
+  );
+}
+
+/** The departure of a way that the reader has open, or the next one. */
+function shownOf({ way, data, taken }) {
+  return (
+    way.departures.find((departure) => {
+      const own = takenOf({ departure, data });
+      return own.time === taken?.time && own.date === taken.date;
+    }) ?? nextOf(way)
+  );
+}
+
+/** The colour of a ride's times: how old its vehicle's report is, and none for the timetable's. */
+function ageOfRide({ ride, data }) {
+  const isPlanned = ride.trust === "planned" || ride.trust === "cancelled";
+  return isPlanned ? "" : freshness({ arrival: ride, data }).kind;
+}
+
+/** The day of a departure that is not today's, in words. */
+function dayOf({ departure, data }) {
+  const date = departure.date ?? data.date;
+  const days = daysBetween({ from: nowOf(data).date, to: date });
+  if (days <= 0) {
+    return "";
+  }
+  return days === 1 ? words.tomorrow : dateText(date);
+}
+
+/** When a departure leaves and gets there, each in the colour of its own data. */
+function routeTimes({ departure, data }) {
+  const rides = ridesOf(departure);
+  const isOff = departure.status === "cancelled";
+  return {
+    $class: isOff ? "cancelled" : "",
+    day: dayOf({ departure, data }),
+    leaves: { $class: ageOfRide({ ride: rides[0], data }), $text: departure.leaves },
+    arrives: { $class: ageOfRide({ ride: rides.at(-1), data }), $text: departure.arrives },
+    cancelled: isOff,
+  };
+}
+
+/** A whole departure as one torn ticket: a piece for each ride, as wide as it is long, and the walks. */
+function ticketOf(departure) {
+  return {
+    $rows: departure.legs.map((leg) => {
+      if (!leg.line) {
+        return ["walks", { minutes: leg.walk_minutes, says: words.walking(leg.walk_minutes) }];
+      }
+      const { mode, line_number: number } = leg.line;
+      return [
+        "rides",
+        {
+          $: { style: `--long: ${leg.ride_minutes}` },
+          $class: `${stock(mode)} ${leg.trust === "cancelled" ? "cancelled" : ""}`,
+          ...wagonOf(mode),
+          kind: words.modes[mode] ?? words.modes.bus,
+          // A train's number is one run a day, which no rider goes by.
+          number: mode !== "rail" && number,
+        },
+      ];
+    }),
+  };
+}
+
+/** A stop's name without its second half, for a sentence: "Acre Rail Station/Herzl" → "Acre Rail Station". */
+function briefStop(stop) {
+  return stopName(stop).split("/")[0];
+}
+
+/** What is wrong with a ride's change, in a whole sentence; nothing when it works. */
+function changeWarning(ride) {
+  const { change } = ride;
+  if (!change || change.status === "ok") {
+    return null;
+  }
+  return {
+    text: words.changeTrouble[change.status]({
+      name: briefStop(ride.from_stop),
+      spare: change.spare_minutes,
+      planned: change.instead_of,
+      next: ride.expected_leaves ?? ride.leaves,
+    }),
+  };
+}
+
+/** The first ride of a departure whose change is tight, or lost; none when the whole departure is cancelled. */
+function troubleOf(departure) {
+  return departure.status === "cancelled"
+    ? undefined
+    : ridesOf(departure).find((ride) => ride.change && ride.change.status !== "ok");
+}
+
+/** What a way has over every other one: one thing at most, by what the server found in the numbers. */
+function meritOf({ way, data }) {
+  const merit = Object.keys(words.merits).find((name) => data[name] === way.way);
+  return merit && words.merits[merit];
+}
+
+/** Changes and walking, in words. */
+function routeFacts(departure) {
+  return [words.changes(departure.changes), words.walking(departure.walk_minutes)];
+}
+
+/** A departure's time as one of several: with its day, when that is not today. */
+function departureTime({ departure, data }) {
+  return [dayOf({ departure, data }), departure.leaves].filter(Boolean).join(" ");
+}
+
+/** The card of one way: its next departure, and what else leaves. */
+function routeCard({ way, data }) {
+  const departure = nextOf(way);
+  const isPick = way.way === data.pick?.way;
+  const trouble = troubleOf(departure);
+  const others = way.departures.filter((one) => one !== departure && !one.under_way);
+  const gone = others.filter((one) => one.status === "cancelled");
+  const later = others.filter((one) => one.status !== "cancelled");
+  const open = () => openRoute({ way, taken: takenOf({ departure, data }) });
+  return {
+    $class: isPick ? "picked" : "",
+    pick: isPick && words.pick,
+    opens: {
+      $: { "data-opens": `route ${way.way}` },
+      $click: open,
+      times: routeTimes({ departure, data }),
+    },
+    total: words.total(departure.minutes),
+    ticket: ticketOf(departure),
+    facts: routeFacts(departure).join(" · "),
+    merit: meritOf({ way, data }),
+    warning: trouble && changeWarning(trouble),
+    reason: isPick && data.pick.reason,
+    cancelled:
+      gone.length > 0 && gone.map((one) => words.departureCancelled(one.leaves)).join(". "),
+    later:
+      later.length > 0 &&
+      `${words.after}: ${later.map((one) => departureTime({ departure: one, data })).join(", ")}`,
+  };
+}
+
+/** The ways that have a departure: the assistant's pick first, then by when each gets there. */
+function routesInOrder(data) {
+  const isPick = (way) => Number(way.way === data.pick?.way);
+  const arrives = (way) => {
+    const departure = nextOf(way);
+    return departure.status === "cancelled"
+      ? Number.POSITIVE_INFINITY
+      : untilOf({ departure, data }).arrives;
+  };
+  return data.ways
+    .filter((way) => way.departures.length)
+    .toSorted(
+      (first, second) =>
+        isPick(second) - isPick(first) ||
+        // Two that don't run are level: infinity less infinity is no number.
+        arrives(first) - arrives(second) ||
+        0,
+    );
+}
+
+/** A way by its longest ride, as one would call it: "the route by train". */
+function routeName(way) {
+  const [longest] = ridesOf(nextOf(way)).toSorted(
+    (first, second) => second.ride_minutes - first.ride_minutes,
+  );
+  return words.routeBy[stock(longest.line.mode)](longest.line.line_number);
+}
+
+/** The pick doesn't run as it was planned: what changed, and which way gets there first now. */
+function pickNews(data) {
+  const way = data.ways.find((one) => one.way === data.pick?.way);
+  const first = way?.departures.find((departure) => !departure.under_way);
+  const lost = first && troubleOf(first);
+  const says = [];
+  if (first?.status === "cancelled") {
+    says.push(`${words.departureCancelled(first.leaves)}.`);
+  } else if (first?.status === "missed" && first.planned_arrives) {
+    says.push(
+      words.arrivesLater({
+        name: briefStop(lost.from_stop),
+        planned: first.planned_arrives,
+        now: first.arrives,
+      }),
+    );
+  }
+  const ahead = data.ways.find((one) => one.way === data.arrives_first);
+  if (says.length && ahead && ahead !== way) {
+    says.push(words.nowFirst({ route: routeName(ahead), time: nextOf(ahead).arrives }));
+  }
+  return says.length > 0 && statusOf({ lead: words.changed, rest: says.join(" ") });
+}
+
+/** Whether what shows of the ways can still change: something leaves within the hour, or is under way. */
+function areMoving(data) {
+  return data.ways.some((way) =>
+    way.departures.some((departure) => {
+      const until = untilOf({ departure, data });
+      return until.leaves <= 60 && until.arrives >= 0;
+    }),
+  );
+}
+
+/** What the times along the ways rest on. */
+function routesStatus(data) {
+  if (data.live_data_unavailable) {
+    return statusOf(liveBoardStatus(data));
+  }
+  if (data.live_data_behind_minutes) {
+    return statusOf(liveBoardStatus({ ...data, planned_fallback: true }));
+  }
+  const [lead, rest] = areMoving(data) ? words.routesLive : words.routesPlanned;
+  return statusOf({ lead, rest });
+}
+
+/** Where the ways go, and from where. */
+function routesHead(data) {
+  return {
+    name: { $class: /\d/.test(data.to) ? "" : "display", $text: words.toPlace(data.to) },
+    about: words.fromPlace(data.from),
+  };
+}
+
+/** The ways side by side, or the one way that there is. */
+function routesView(data) {
+  const opened = openedRoute(data);
+  const way = opened && data.ways.find((one) => one.way === (opened.way ?? 1));
+  if (way?.departures.length) {
+    return routePage({ way, data, state: opened });
+  }
+  const ways = routesInOrder(data);
+  const missing = data.ways.length - ways.length;
+  return draw({
+    id: "routes",
+    data: {
+      head: routesHead(data),
+      news: pickNews(data),
+      cards: ways.length > 0 && { ways: ways.map((one) => routeCard({ way: one, data })) },
+      nothing: ways.length === 0 && { why: words.noRoutes, next: null, actions: null },
+      missing: ways.length > 0 && missing > 0 && words.missingRoutes(missing),
+      status: ways.length > 0 && routesStatus(data),
+      ...endingOf(),
+    },
+  });
+}
+
+/** Open a way over the cards, on the departure that its card shows. */
+function openRoute({ way, taken }) {
+  pages.push({
+    kind: "route",
+    way: way.way,
+    taken,
+    scroll: window.scrollY,
+    opener: `route ${way.way}`,
+  });
+  startLive();
+  redraw();
+  showTop();
+}
+
+/** What a press of a departure's chip does: that departure shows, and is the one kept up to date. */
+function showing({ state, taken }) {
+  return () => {
+    state.taken = taken;
+    startLive();
+    redraw();
+  };
+}
+
+/** The departures of a way, to switch between. */
+function departureChips({ way, data, shown, state }) {
+  if (way.departures.length < 2) {
+    return null;
+  }
+  return {
+    $: { "aria-label": words.departures },
+    departures: way.departures.map((departure) => {
+      const time = departureTime({ departure, data });
+      return {
+        $: { "aria-pressed": String(departure === shown) },
+        $text: departure.status === "cancelled" ? `${time} · ${words.cancelled}` : time,
+        $click: showing({ state, taken: takenOf({ departure, data }) }),
+      };
+    }),
+  };
+}
+
+/** When to set out, and what is left until then, or until the rider is there. */
+function summaryOf({ departure, data }) {
+  const until = untilOf({ departure, data });
+  const trouble = troubleOf(departure);
+  let when = null;
+  if (departure.status === "cancelled") {
+    when = { lead: words.cancelled, count: null };
+  } else if (until.arrives <= 0) {
+    when = { lead: words.tripState.finished[0], count: null };
+  } else if (departure.under_way || until.leaves < 0) {
+    when = { lead: words.thereIn, count: { minutes: until.arrives } };
+  } else if (until.leaves === 0) {
+    when = { lead: words.leaveNow, count: null };
+  } else if (until.leaves <= 60) {
+    when = { lead: words.leavesIn, count: { minutes: until.leaves } };
+  }
+  return {
+    from: words.leaveFrom(data.from),
+    times: routeTimes({ departure, data }),
+    facts: [words.total(departure.minutes), ...routeFacts(departure)].join(" · "),
+    warning: trouble && { text: words.changeShort[trouble.change.status] },
+    when,
+  };
+}
+
+/** A stop where the rider gets on or off; tapping it opens its board. */
+function routeStop({ ride, isOn, data }) {
+  const stop = isOn ? ride.from_stop : ride.to_stop;
+  const planned = isOn ? ride.leaves : ride.arrives;
+  const expected = isOn ? ride.expected_leaves : ride.expected_arrives;
+  const isOff = ride.trust === "cancelled";
+  const name = {
+    about: null,
+    name: stopName(stop),
+    notes: isOn && ride.platform && `${words.platform} ${ride.platform}`,
+  };
+  const time = timeAtStop({
+    stop: { planned, expected },
+    run: { mode: ride.line.mode, kind: ageOfRide({ ride, data }) },
+  });
+  return {
+    $class: `${stock(ride.line.mode)} ${isOn ? "gets-on" : "gets-off"}`,
+    opens: canCallTools && { ...name, $click: () => void openStop(stop.stop_code) },
+    plain: !canCallTools && name,
+    time: !isOff && time,
+    was: isOff && planned,
+  };
+}
+
+/** One ride, between its two stops; tapping it opens the trip. */
+function routeRide({ ride, data }) {
+  const { line } = ride;
+  const to = shortPlace(local({ hebrew: line.to, english: line.to_en })).split("/")[0];
+  const isSeen = ride.trust === "live" || ride.trust === "estimated";
+  const isOff = ride.trust === "cancelled";
+  const says = isSeen
+    ? `${lateWords(ride.delay_minutes ?? 0)}, ${seenWords(ride.data_age_seconds)}`
+    : words.trust.planned;
+  const about = {
+    line: line.mode === "rail" ? words.trainTo(to) : words.rideTo({ line: line.line_number, to }),
+    about: words.rideAbout({ stops: ride.stops, minutes: ride.ride_minutes }),
+    runs: { $class: ageOfRide({ ride, data }), $text: isOff ? words.cancelled : says },
+  };
+  const trip = {
+    args: {
+      line_ref: line.line_ref,
+      stop_code: ride.from_stop.stop_code,
+      time: ride.leaves,
+      date: ride.date ?? data.date,
+    },
+    line,
+    stop: ride.from_stop,
+    time: ride.leaves,
+    cancelled: isOff,
+  };
+  const opens = opensTrip(trip);
+  return {
+    $class: stock(line.mode),
+    ...wagonOf(line.mode),
+    opens: opens && {
+      ...about,
+      $: { "data-opens": `${line.line_ref} ${ride.leaves}` },
+      $click: () => void openTrip(trip),
+    },
+    plain: !opens && about,
+  };
+}
+
+/** A departure's parts, top to bottom: each ride on a strip of its own, and the walks and changes between. */
+function routeLine({ departure, data }) {
+  const rows = departure.legs.flatMap((leg, index) => {
+    if (leg.line) {
+      const change = leg.change && [
+        "walks",
+        {
+          foot: leg.change.walk_minutes > 0,
+          says: words.change({ minutes: leg.change.minutes, walk: leg.change.walk_minutes }),
+          warning: changeWarning(leg),
+        },
+      ];
+      return [
+        ...(change ? [change] : []),
+        ["stops", routeStop({ ride: leg, isOn: true, data })],
+        ["rides", routeRide({ ride: leg, data })],
+        ["stops", routeStop({ ride: leg, isOn: false, data })],
+      ];
+    }
+    // A walk between two rides is told with the change it is part of.
+    const isInChange = departure.legs[index + 1]?.change;
+    return isInChange ? [] : [["walks", { says: words.walking(leg.walk_minutes), warning: null }]];
+  });
+  return { $rows: rows };
+}
+
+/** One way, part by part: over the cards, or as the whole view when there is no other. */
+function routePage({ way, data, state }) {
+  const departure = shownOf({ way, data, taken: state.taken });
+  return draw({
+    id: "route",
+    data: {
+      back: backOf(),
+      head: routesHead(data),
+      summary: summaryOf({ departure, data }),
+      chips: departureChips({ way, data, shown: departure, state }),
+      line: routeLine({ departure, data }),
+      reason: way.way === data.pick?.way && data.pick.reason && { why: data.pick.reason },
+      notLoaded: stopFailed,
+      status: routesStatus(data),
+      ...endingOf(),
+    },
+  });
+}
+
+/**
+ * What keeps the ways up to date: the same question again. The departure on an open way is asked for by
+ * name, so it stays on screen after it left.
+ */
+function routesArgs(data) {
+  if (!data.query || !areMoving(data)) {
+    return undefined;
+  }
+  const opened = openedRoute(data);
+  const way = opened && data.ways.find((one) => one.way === (opened.way ?? 1));
+  if (!way?.departures.length) {
+    return data.query;
+  }
+  opened.taken = takenOf({ departure: shownOf({ way, data, taken: opened.taken }), data });
+  return { ...data.query, taken: { way: way.way, ...opened.taken } };
+}
+
 /** The arguments that redraw a live board from its data; undefined for anything else. */
 function boardArgs(data) {
   if (!data || !Array.isArray(data.lines) || !data.stop?.stop_code) {
@@ -1753,6 +2254,9 @@ function startLive() {
   } else if (page?.kind === "line") {
     live.tool = page.tool;
     live.args = page.data ? page.args : undefined;
+  } else if (isRoutes(data)) {
+    live.tool = "refresh_routes";
+    live.args = routesArgs(data);
   } else if (isLine(data)) {
     // The server adds vehicles, or says it could not, only to a map of today.
     const isToday = Boolean(data.vehicles || data.live_data_unavailable);
@@ -1792,6 +2296,14 @@ function scheduleRefresh() {
   live.timer = setTimeout(() => void refresh(), wait);
 }
 
+/** Whether an answer is of the kind a refresh asked for. */
+function answers({ data, tool }) {
+  if (tool === "refresh_stop_board") {
+    return Boolean(boardArgs(data));
+  }
+  return tool === "refresh_routes" ? isRoutes(data) : Array.isArray(data?.stops);
+}
+
 /** Ask the server for fresh times. A board out of sight waits until it is seen again. */
 async function refresh() {
   if (document.hidden) {
@@ -1807,12 +2319,8 @@ async function refresh() {
       return;
     }
     const data = resultData(result);
-    const isPage = page && page.kind !== "board";
-    if (
-      !result ||
-      result.isError ||
-      !(isPage || isLine(resultData(lastResult)) ? Array.isArray(data?.stops) : boardArgs(data))
-    ) {
+    const isPage = hasOwnData(page);
+    if (!result || result.isError || !answers({ data, tool })) {
       throw new Error("refresh failed");
     }
     live.failures = 0;
@@ -1823,6 +2331,9 @@ async function refresh() {
       }
     }
     render({ result: isPage ? lastResult : result, again: true });
+    if (isRoutes(data)) {
+      live.args = routesArgs(data);
+    }
   } catch {
     if (turn !== live.turn) {
       return;
@@ -1846,6 +2357,9 @@ function renderData(data) {
   }
   if (Array.isArray(data.lines) && data.stop) {
     return display.mode === "fullscreen" ? signBoard(data) : liveBoard(data);
+  }
+  if (isRoutes(data)) {
+    return routesView(data);
   }
   if (data.line && Array.isArray(data.stops)) {
     return lineView({ data, state: lineState });
@@ -2183,8 +2697,49 @@ function lineSummary(data) {
   };
 }
 
-/** What is on screen, in words the model reads: a trip, a line's map, or a stop's board. */
+/** One departure of a way, in words the model reads. */
+function departureForModel({ departure, data }) {
+  const state = {
+    ok: "every change works",
+    tight: "a tight change",
+    missed: "a change is missed, so these times use the next ride",
+    cancelled: "cancelled",
+  }[departure.status];
+  const date = departure.date ?? data.date;
+  return `leaves ${departure.leaves}${date === nowOf(data).date ? "" : ` on ${date}`}, arrives ${departure.arrives}, ${state}`;
+}
+
+/** The ways on screen, in words the model reads (English, whatever the view's language). */
+function routesSummary(data) {
+  const opened = openedRoute(data);
+  const way = opened && data.ways.find((one) => one.way === (opened.way ?? 1));
+  const shown = way?.departures.length && shownOf({ way, data, taken: opened.taken });
+  const ways = data.ways.map((one) =>
+    one.departures.length
+      ? `way ${one.way}${one.way === data.pick?.way ? " (your pick)" : ""} ${departureForModel({ departure: nextOf(one), data })}`
+      : `way ${one.way} has no departures`,
+  );
+  const what = shown
+    ? `The user opened way ${way.way} of the routes you planned from ${data.from} to ${data.to}: it ${departureForModel({ departure: shown, data })}.`
+    : `The view now shows the routes you planned from ${data.from} to ${data.to}.`;
+  return {
+    text: `${what} Next departures: ${ways.join("; ")}. This is what the user is looking at, which may differ from the tool result you got. For fresh details, call get_route_times with the same ways.`,
+    board: defined({
+      routes: data.ways.length,
+      way: shown ? way.way : undefined,
+      leaves: shown ? shown.leaves : undefined,
+      arrives: shown ? shown.arrives : undefined,
+      status: shown ? shown.status : undefined,
+      live_data_unavailable: data.live_data_unavailable,
+    }),
+  };
+}
+
+/** What is on screen, in words the model reads: routes, a trip, a line's map, or a stop's board. */
 function screenSummary(data) {
+  if (isRoutes(data)) {
+    return routesSummary(data);
+  }
   if (isLine(data)) {
     return lineSummary(data);
   }
@@ -2314,6 +2869,7 @@ function render({ result, again = false, fromControls = false }) {
     if (!fromControls) {
       pages.length = 0;
       lineState = { picked: undefined, open: new Set() };
+      routeState = { taken: undefined };
     }
     updateControls({ data, keep: fromControls });
     startLive();
@@ -2326,7 +2882,7 @@ function render({ result, again = false, fromControls = false }) {
   if (data?.view_language) {
     setLanguage(data.view_language);
   }
-  if (page && page.kind !== "board") {
+  if (hasOwnData(page)) {
     app.append(page.kind === "trip" ? tripPage(page) : linePage(page));
     tellModel({ data: page.data, changed: true });
   } else if (result?.isError || !data || data.error) {

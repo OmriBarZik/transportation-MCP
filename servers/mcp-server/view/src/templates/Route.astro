@@ -1,0 +1,27 @@
+---
+/** One way to get somewhere, part by part: its walks, its rides and the changes between them. */
+import Chip from "@transit/brand/atoms/Chip.astro";
+import Icon from "@transit/brand/atoms/Icon.astro";
+import Note from "@transit/brand/atoms/Note.astro";
+import TextButton from "@transit/brand/atoms/TextButton.astro";
+import BoardHead from "@transit/brand/molecules/BoardHead.astro";
+import ChipRow from "@transit/brand/molecules/ChipRow.astro";
+import RouteRide from "@transit/brand/molecules/RouteRide.astro";
+import StatusNote from "@transit/brand/molecules/StatusNote.astro";
+import RouteSummary from "@transit/brand/organisms/RouteSummary.astro";
+import RouteWalk from "@transit/brand/organisms/RouteWalk.astro";
+import TripLine from "@transit/brand/organisms/TripLine.astro";
+import TripStop from "@transit/brand/organisms/TripStop.astro";
+import Ending from "./Ending.astro";
+---
+
+<TextButton data-part="back"><Icon name="back" /><span data-part="label"></span></TextButton>
+<BoardHead />
+<RouteSummary />
+<ChipRow role="group" class="chips" data-part="chips"><Chip data-part="departures" /></ChipRow>
+<TripLine><RouteWalk /><TripStop /><RouteRide /></TripLine>
+<p class="reason" data-part="reason"><b data-part="pick" data-word="pick"></b>: <span data-part="why"></span></p>
+<Note data-part="notLoaded" data-word="loadFailed" />
+<StatusNote />
+<Note data-part="chosenBy" data-word="chosenBy" />
+<Ending />

@@ -32,8 +32,19 @@
   padding-inline-end: var(--space-8);
 }
 .trip-line .yours .name,
-.trip-line .end .name {
+.trip-line .end .name,
+.trip-line .gets-on .name,
+.trip-line .gets-off .name {
   font-weight: 700;
+}
+/* Each ride of a route is a strip of its own. */
+.trip-line .gets-on .bar {
+  border-start-start-radius: var(--corner);
+  border-start-end-radius: var(--corner);
+}
+.trip-line .gets-off .bar {
+  border-end-start-radius: var(--corner);
+  border-end-end-radius: var(--corner);
 }
 @media (hover: hover) {
   .trip-line .name:hover {

@@ -1,0 +1,83 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./RouteTimes.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# RouteTimes
+
+When a whole route leaves and gets there: "17:13 → 18:00".
+
+## When to use it
+
+- **Use it** for a route of one ride or more, from the door to the last step.
+- **Colour each time by its own data.** The first ride may be live while the last one is only planned.
+- **Cross both out** when the first ride is cancelled.
+- **Instead,** for when a vehicle is at one stop, use a [StopTime](?path=/docs/molecules-stoptime--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Planned, live, another day and cancelled
+
+Black is the timetable alone. A colour says how old the live data is.
+
+<Canvas of={Stories.EveryState} />
+
+## How to use it
+
+```astro
+---
+import RouteTimes from "@transit/brand/molecules/RouteTimes.astro";
+---
+
+<RouteTimes leaves="17:13" leavesAge="live" arrives="18:00" words={words} />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    day: null,
+    leaves: { $class: "live", $text: "17:13" },
+    arrives: "18:00",
+    cancelled: null,
+  },
+});
+```
+
+| Part                    | What goes in it                                                          |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `data-part="times"`     | The whole piece, for the card that holds it                              |
+| `data-part="day"`       | "Tomorrow", over the times. Take it out for today                        |
+| `data-part="leaves"`    | When the rider sets out. Its class is the age of its data                |
+| `data-part="arrives"`   | When the rider is there. The same                                        |
+| `data-part="cancelled"` | What is read out when the first ride is cancelled. Take it out otherwise |
+
+| Word                    | What it says                        |
+| ----------------------- | ----------------------------------- |
+| `data-word="leaveAt"`   | "Leave", read before the first time |
+| `data-word="arriveAt"`  | "Arrive", read before the second    |
+| `data-word="cancelled"` | "Cancelled", read after both        |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- An arrow says nothing to a screen reader, so words stand before each time.
+- It is often the name of a button, so it reads as one sentence: "Leave 17:13, arrive 18:00".
+
+## Made of, and used in
+
+- **Made of:** [Icon](?path=/docs/atoms-icon--how-to-use).
+- **Used in:** [RouteCard](?path=/docs/organisms-routecard--how-to-use) and [RouteSummary](?path=/docs/organisms-routesummary--how-to-use).

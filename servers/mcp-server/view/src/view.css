@@ -112,6 +112,21 @@ h1:focus {
 .map {
   margin-block-start: var(--space-16);
 }
+/* Ways to get somewhere: a card each, and the picked one's page. */
+.ways {
+  display: grid;
+  gap: var(--space-12);
+}
+.route-summary + .chips {
+  margin-block-start: var(--space-8);
+}
+.reason {
+  margin-block-start: var(--space-12);
+}
+.status-note[data-part="news"] {
+  margin-block: 0 var(--space-12);
+  border-color: var(--text);
+}
 @media (--sm) {
   body {
     padding: var(--space-16);

@@ -122,6 +122,62 @@ export const WORDS = {
     lastStop: "תחנה אחרונה",
     tripFailed: "לא הצלחתי לטעון את זה.",
     backToMap: "חזרה למפה",
+    backToRoutes: "לכל המסלולים",
+    backToRoute: "חזרה למסלול",
+    pick: "ההמלצה של העוזר",
+    toPlace: (name) => `אל ${name}`,
+    fromPlace: (name) => `מ${name}`,
+    leaveFrom: (name) => `יוצאים מ${name}`,
+    leaveAt: "יציאה",
+    arriveAt: "הגעה",
+    tomorrow: "מחר",
+    leavesIn: "יוצאים בעוד",
+    leaveNow: "יוצאים עכשיו",
+    thereIn: "מגיעים בעוד",
+    total: (minutes) => `${minutes} דק׳`,
+    changes: (count) =>
+      count === 0 ? "בלי החלפות" : count === 1 ? "החלפה אחת" : `${count} החלפות`,
+    walking: (minutes) => (minutes ? `${minutes} דק׳ הליכה` : "בלי הליכה"),
+    merits: {
+      arrives_first: "מגיע ראשון",
+      fewest_changes: "הכי מעט החלפות",
+      least_walking: "הכי מעט הליכה",
+    },
+    departureCancelled: (time) => `היציאה של ${time} בוטלה`,
+    departures: "יציאות",
+    change: ({ minutes, walk }) =>
+      `החלפה: ${minutes} דק׳${walk ? `, מהן ${walk} הליכה` : ", באותה תחנה"}`,
+    changeTrouble: {
+      tight: ({ name, spare }) =>
+        `החלפה צפופה ב${name}: ${spare < 1 ? "פחות מדקה" : spare === 1 ? "דקה אחת" : `${spare} דק׳`} מעבר להליכה`,
+      missed: ({ name, planned, next }) =>
+        `החלפה שלא תספיק ב${name}: זה של ${planned} יוצא לפני שמגיעים. הבא ב־${next}`,
+      cancelled: ({ name, planned, next }) =>
+        `החלפה ב${name}: זה של ${planned} בוטל. הבא ב־${next}`,
+    },
+    changeShort: { tight: "החלפה צפופה", missed: "החלפה מתפספסת", cancelled: "החלפה בוטלה" },
+    rideAbout: ({ stops, minutes }) =>
+      `${stops === 1 ? "תחנה אחת" : `${stops} תחנות`}, ${minutes} דק׳`,
+    rideTo: ({ line, to }) => `קו ${line} אל ${to}`,
+    trainTo: (to) => `רכבת אל ${to}`,
+    routesLive: ["זמן אמת איפה שיש", "רכב שעוד לא יצא מופיע לפי הלוח. מתעדכן כל 30 שניות."],
+    routesPlanned: ["לפי הלוח", "אלה הזמנים המתוכננים."],
+    chosenBy: "העוזר בחר את הדרכים. הזמנים מגיעים מהלוח ומהרכבים עצמם.",
+    changed: "מה השתנה",
+    arrivesLater: ({ name, planned, now }) =>
+      `ההחלפה ב${name} לא תספיק, אז מגיעים ב־${now} ולא ב־${planned}.`,
+    nowFirst: ({ route, time }) => `${route} מגיע עכשיו ראשון, ב־${time}.`,
+    routeBy: {
+      rail: () => "המסלול ברכבת",
+      light_rail: () => "המסלול ברכבת הקלה",
+      share_taxi: () => "המסלול במונית השירות",
+      bus: (line) => `המסלול בקו ${line}`,
+    },
+    noRoutes: "אין יציאות במסלולים האלה ביממה הקרובה.",
+    missingRoutes: (count) =>
+      count === 1
+        ? "לעוד מסלול אחד אין יציאות ביממה הקרובה."
+        : `לעוד ${count} מסלולים אין יציאות ביממה הקרובה.`,
     fullScreen: "מסך מלא",
     leaveFull: "לצאת ממסך מלא",
     keepsUp: "מתעדכן כל 30 שניות.",
@@ -274,6 +330,65 @@ export const WORDS = {
     lastStop: "Last stop",
     tripFailed: "Couldn't load this.",
     backToMap: "Back to the map",
+    backToRoutes: "All routes",
+    backToRoute: "Back to the route",
+    pick: "The assistant's pick",
+    toPlace: (name) => `To ${name}`,
+    fromPlace: (name) => `From ${name}`,
+    leaveFrom: (name) => `Leave ${name}`,
+    leaveAt: "Leave",
+    arriveAt: "Arrive",
+    tomorrow: "Tomorrow",
+    leavesIn: "Leave in",
+    leaveNow: "Leave now",
+    thereIn: "There in",
+    total: (minutes) => `${minutes} min`,
+    changes: (count) =>
+      count === 0 ? "No changes" : count === 1 ? "1 change" : `${count} changes`,
+    walking: (minutes) => (minutes ? `${minutes} min walk` : "No walking"),
+    merits: {
+      arrives_first: "Arrives first",
+      fewest_changes: "Fewest changes",
+      least_walking: "Least walking",
+    },
+    departureCancelled: (time) => `The ${time} departure is cancelled`,
+    departures: "Departures",
+    change: ({ minutes, walk }) =>
+      `Change: ${minutes} min${walk ? `, ${walk} of them walking` : ", same stop"}`,
+    changeTrouble: {
+      tight: ({ name, spare }) =>
+        `Tight change at ${name}: ${spare < 1 ? "under a minute" : `${spare} min`} to spare`,
+      missed: ({ name, planned, next }) =>
+        `Missed change at ${name}: the ${planned} leaves before you get there. Next at ${next}`,
+      cancelled: ({ name, planned, next }) =>
+        `Change at ${name}: the ${planned} is cancelled. Next at ${next}`,
+    },
+    changeShort: { tight: "Tight change", missed: "Missed change", cancelled: "Change cancelled" },
+    rideAbout: ({ stops, minutes }) =>
+      `${stops === 1 ? "1 stop" : `${stops} stops`}, ${minutes} min`,
+    rideTo: ({ line, to }) => `Line ${line} to ${to}`,
+    trainTo: (to) => `Train to ${to}`,
+    routesLive: [
+      "Live where there is data",
+      "A vehicle that hasn't left yet shows its timetable time. Updates every 30 seconds.",
+    ],
+    routesPlanned: ["Timetable", "These are the planned times."],
+    chosenBy: "The assistant chose the routes. The times come from the timetable and the vehicles.",
+    changed: "What changed",
+    arrivesLater: ({ name, planned, now }) =>
+      `The change at ${name} is missed, so you arrive at ${now}, not ${planned}.`,
+    nowFirst: ({ route, time }) => `${route} now arrives first, at ${time}.`,
+    routeBy: {
+      rail: () => "The route by train",
+      light_rail: () => "The route by light rail",
+      share_taxi: () => "The route by share taxi",
+      bus: (line) => `The route by line ${line}`,
+    },
+    noRoutes: "Nothing leaves on these routes in the next day.",
+    missingRoutes: (count) =>
+      count === 1
+        ? "1 more route has no departures in the next day."
+        : `${count} more routes have no departures in the next day.`,
     fullScreen: "Full screen",
     leaveFull: "Leave full screen",
     keepsUp: "Updates every 30 seconds.",

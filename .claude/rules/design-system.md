@@ -32,7 +32,9 @@ Under them are the **tokens** (`packages/brand/src/tokens`): colours, type sizes
    `transit/use-tokens`, which names the token to use)_
    - **Fine without a token:** 0, `none`, `currentColor`, percentages, `em` (a space that belongs to its text), the
      colours of the reader's system, and a margin of minus half a drawing's own size. Widths, heights, places and line
-     heights have no tokens, so they are left alone.
+     heights are not checked.
+   - **Leave these to what sets them once:** an icon's size and direction to `Icon` (`size="small"` among words), and the
+     line height to the page. The weights are `--weight-regular` and `--weight-bold`, and a button is at least `--tap` high.
    - **An exception says why,** on the line before, and goes when it is no longer one. _(lint: `transit/say-why`)_
      `/* eslint-disable-next-line transit/use-tokens -- 22px, the number on a stub */`
    - **A value that comes back, with one meaning, is a new token:** give it a name in `tokens.css`, and a line in the

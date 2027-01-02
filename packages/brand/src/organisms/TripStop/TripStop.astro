@@ -15,6 +15,7 @@ const {
   was,
   punched = false,
   look,
+  mode,
   opens = false,
   words,
   "data-part": part = "stops",
@@ -30,4 +31,4 @@ const names = [
 ] as const;
 ---
 
-<li class:list={[look, className]} data-part={part} {...rest}><span class="bar"><i class={punched ? "hole" : "ahead"} data-part="mark" /></span>{names.filter(({ shows }) => shows).map(({ tag: Name, part: namePart }) => <Name type={Name === "button" ? "button" : undefined} class="name" data-part={namePart}>{(blank || about) && <small data-part="about">{about}</small>}<span dir="auto" data-part="name">{name}</span>{(blank || notes) && <small data-part="notes">{notes}</small>}</Name>)}{(blank || time) && <StopTime {...time} words={words} />}{(blank || was) && <span class="was" data-part="was">{was}</span>}</li>
+<li class:list={[mode, look, className]} data-part={part} {...rest}><span class="bar"><i class={punched ? "hole" : "ahead"} data-part="mark" /></span>{names.filter(({ shows }) => shows).map(({ tag: Name, part: namePart }) => <Name type={Name === "button" ? "button" : undefined} class="name" data-part={namePart}>{(blank || about) && <small data-part="about">{about}</small>}<span dir="auto" data-part="name">{name}</span>{(blank || notes) && <small data-part="notes">{notes}</small>}</Name>)}{(blank || time) && <StopTime {...time} words={words} />}{(blank || was) && <span class="was" data-part="was">{was}</span>}</li>

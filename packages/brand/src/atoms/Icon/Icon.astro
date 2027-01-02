@@ -11,7 +11,10 @@ import Forward from "../../icons/forward.svg";
 import Shrink from "../../icons/shrink.svg";
 import Taxi from "../../icons/taxi.svg";
 import Train from "../../icons/train.svg";
+import Walk from "../../icons/walk.svg";
+import Warning from "../../icons/warning.svg";
 import type { IconProps } from "./icon.types.ts";
+import "./icon.css";
 
 type Props = IconProps & Omit<HTMLAttributes<"svg">, keyof IconProps>;
 
@@ -23,10 +26,12 @@ const ICONS = {
   shrink: Shrink,
   taxi: Taxi,
   train: Train,
+  walk: Walk,
+  warning: Warning,
 };
 
-const { name, ...rest } = Astro.props;
+const { name, size, ...rest } = Astro.props;
 const Drawing = ICONS[name];
 ---
 
-<Drawing data-icon={name} aria-hidden="true" {...rest} />
+<Drawing data-icon={name} aria-hidden="true" data-size={size} {...rest} />

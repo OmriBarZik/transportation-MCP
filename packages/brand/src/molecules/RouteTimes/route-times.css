@@ -1,0 +1,20 @@
+/* "10:13 → 11:00". */
+.route-times {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-4);
+  font-size: var(--type-title);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.route-times .day {
+  flex-basis: 100%;
+  font-size: var(--type-small);
+  font-weight: var(--weight-regular);
+}
+.route-times.cancelled b {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}

@@ -40,6 +40,8 @@ export const LIBRARY = "50005";
 export const HARBOR = "50009";
 /** Before the library, on both lines. */
 export const MUSEUM = "50004";
+/** Where line 22 ends, and a rider changes to line 10. */
+export const HOSPITAL = "50007";
 /** Farther up the street, on line 10 only. */
 export const LIGHTHOUSE = "50010";
 
