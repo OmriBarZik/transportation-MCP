@@ -28,3 +28,16 @@ export const Reasons = looks(({ words: { view } }) =>
     ].map((props) => place({ component: EmptyNote, props })),
   }),
 );
+
+/** With no frame, where it is the only thing under a stop's name. */
+export const Plain = looks(({ words: { view } }) =>
+  place({
+    component: EmptyNote,
+    props: {
+      why: view.empty.why,
+      next: view.empty.next,
+      actions: [view.empty.action],
+      plain: true,
+    },
+  }),
+);

@@ -12,3 +12,7 @@
 [dir="rtl"] [data-icon="forward"] {
   transform: scaleX(-1);
 }
+/* On a button that has opened something, it points back up to close it. */
+[aria-expanded="true"] > [data-icon="down"] {
+  transform: rotate(180deg);
+}

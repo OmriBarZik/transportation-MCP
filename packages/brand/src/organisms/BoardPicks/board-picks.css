@@ -1,0 +1,28 @@
+/* What a board shows now, in small words that open the choices. */
+.board-picks {
+  /* In a grid its chips scroll, and don't make it wider. */
+  min-inline-size: 0;
+}
+.board-picks .asks {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-20);
+}
+.board-picks .ask {
+  font-size: var(--type-small);
+  font-variant-numeric: tabular-nums;
+}
+.board-picks .to-now {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-weight: var(--weight-regular);
+}
+.board-picks .choices {
+  padding-block: var(--space-4);
+  border-block: var(--edge-thin) solid var(--rule);
+}
+/* The picked one stands out, so the others need less. */
+.board-picks .chip[aria-pressed="false"] {
+  border-color: var(--rule);
+  font-weight: var(--weight-regular);
+}

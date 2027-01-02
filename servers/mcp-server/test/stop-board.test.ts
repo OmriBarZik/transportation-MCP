@@ -178,3 +178,9 @@ test("an empty live board says when the next planned departure is, from now", as
     view_language: "en",
   });
 });
+
+test("a planned board says what time it is, so the view knows which day is today", async () => {
+  const service = fakeBoard({ schedule: () => [train({ time: "17:08" })] });
+  const data = await stopBoard({ service, args: { stop_code: "17046", planned: true } });
+  expect(data.now).toBe("2026-12-27T17:00:00+02:00");
+});

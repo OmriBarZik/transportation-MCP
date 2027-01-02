@@ -31,3 +31,14 @@ export const EveryKind = looks(({ words: { view } }) =>
     content: view.status.map((status) => place({ component: StatusNote, props: status })),
   }),
 );
+
+/** With no frame, over the rows of a board: late, and not there. */
+export const Plain = looks(({ words: { view } }) =>
+  place({
+    component: Box,
+    props: { class: "stack wide" },
+    content: view.status
+      .slice(1, 3)
+      .map((status) => place({ component: StatusNote, props: { ...status, plain: true } })),
+  }),
+);

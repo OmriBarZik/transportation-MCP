@@ -33,7 +33,7 @@ const LANGUAGES: TripLanguageCase[] = [
       "Last stop North Terminal scheduled for 09:30 expected at 09:33",
     ],
     back: "Back to the board",
-    board: "next hour · live",
+    board: "50005 Now",
   },
   {
     language: "he",
@@ -47,7 +47,7 @@ const LANGUAGES: TripLanguageCase[] = [
       "תחנה אחרונה מסוף הצפון מתוכנן ל־ 09:30 צפוי ב־ 09:33",
     ],
     back: "חזרה ללוח",
-    board: "השעה הקרובה · זמן אמת",
+    board: "50005 עכשיו",
   },
 ];
 
@@ -72,7 +72,7 @@ test.each(LANGUAGES)(
 
 test("trip opens from the keyboard", async () => {
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside: lateBus() });
-  await app.evaluate(`frames[0].document.querySelector(".time-step.later").focus()`);
+  await app.evaluate(`[...frames[0].document.querySelectorAll(".ask")].at(-1).focus()`);
   await app.key("Tab");
   await app.hasFocus(/^North Terminal/);
   await app.key("Enter");
@@ -111,7 +111,7 @@ test("tapping the reader's own stop on a trip goes back to its board", async () 
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside: lateBus() });
   await app.press({ name: /^North Terminal/ });
   await app.press({ name: "Your stop Library" });
-  await app.sees("next hour · live");
+  await app.sees("50005 Now");
 });
 
 test("trip that doesn't load says so, and loads on another try", async () => {

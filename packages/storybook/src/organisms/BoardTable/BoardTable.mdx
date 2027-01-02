@@ -5,13 +5,13 @@ import * as Stories from "./BoardTable.stories.ts";
 
 # BoardTable
 
-The rows of a board in a table, with a word over each column. With an hour across the top it is a live board, and without one it is a timetable.
+The rows of a stop's board in a table. Nothing shows over them: a line, a place and a time explain themselves.
 
 ## When to use it
 
-- **Use it** for a board in a view, where a rider compares many lines.
+- **Use it** for a board in a view, where a rider looks for one bus among many.
 - **Don't use it** for an example of a few lines. A [LiveBoard](?path=/docs/organisms-liveboard--how-to-use) is a list with a name of its own.
-- **Keep the three columns:** the line, where it goes, and when. Anything more goes in small words under one of them.
+- **Keep the three columns:** the line, where it goes, and when.
 
 ## Try it
 
@@ -25,13 +25,13 @@ Pick a language and a theme in the toolbar at the top.
 
 ### Live
 
-An hour across the top, and a strip under each line.
+One row for each bus or train on its way.
 
 <Canvas of={Stories.Live} />
 
 ### Planned
 
-No hour, and one row for each departure.
+One row for each departure.
 
 <Canvas of={Stories.Planned} />
 
@@ -42,8 +42,8 @@ No hour, and one row for each departure.
 import BoardTable from "@transit/brand/organisms/BoardTable.astro";
 ---
 
-<BoardTable caption="Live arrivals" headers={["Line", "To", "Arrives in"]} scale={{ now: "now", hour: "1 hour" }}>
-  <LiveTableRow number="5" mode="bus" to="Tel Aviv, Central Station" time={{ minutes: 7, clock: "17:07", age: "live" }} words={words} />
+<BoardTable caption="Live arrivals" headers={["Line", "To", "Arrives in"]}>
+  <BoardRow number="5" mode="bus" to="Central Station" time={{ minutes: 7, age: "live" }} words={words} />
 </BoardTable>
 ```
 
@@ -54,9 +54,8 @@ fill({
   node,
   data: {
     caption: "Live arrivals",
-    headers: ["Line", "To", "Arrives in"],
-    scale: { $: { now: "now", hour: "1 hour" } },
-    rows, // the data of a LiveTableRow or a PlannedRow for each
+    headers: [{ word: "Line" }, { word: "To" }, { word: "Arrives in" }],
+    rows, // the data of a BoardRow for each
   },
 });
 ```
@@ -65,9 +64,8 @@ fill({
 | --------------------- | --------------------------------------------- |
 | `data-part="board"`   | The whole table, for the screen that holds it |
 | `data-part="caption"` | What the table is. Only read out              |
-| `data-part="headers"` | The word over a column. Give a list of three  |
-
-For a timetable, put its rows in a `<tbody>`. `hour` draws the hour across the top with no words in it, for a script to say them.
+| `data-part="headers"` | The head of a column. Give a list of three    |
+| `data-part="word"`    | Its word. Only read out                       |
 
 ### Props
 
@@ -76,11 +74,9 @@ For a timetable, put its rows in a `<tbody>`. `hour` draws the hour across the t
 ## Accessibility
 
 - It is a real table, so a screen reader can go down a column and says its word with each cell.
-- Its caption is read first and never seen, because the piece above it says the same.
-- The hour across the top is hidden from screen readers. It only explains the strips.
+- Its caption and the words of its columns are read and never seen.
 
 ## Made of, and used in
 
-- **Made of:** [Scale](?path=/docs/atoms-scale--how-to-use), and the rows put in it.
-- **Holds:** [LiveTableRow](?path=/docs/organisms-livetablerow--how-to-use) or [PlannedRow](?path=/docs/organisms-plannedrow--how-to-use). It sets their sizes, so a row alone has none.
+- **Holds:** a [BoardRow](?path=/docs/organisms-boardrow--how-to-use) for each bus or train, which brings its own sizes.
 - **Used in:** both boards of a stop, in the views.

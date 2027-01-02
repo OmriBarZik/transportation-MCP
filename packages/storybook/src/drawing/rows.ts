@@ -1,6 +1,5 @@
+import type { BoardRowProps } from "@transit/brand/organisms/BoardRow/board-row.types.ts";
 import type { LiveRowProps } from "@transit/brand/organisms/LiveRow/live-row.types.ts";
-import type { LiveTableRowProps } from "@transit/brand/organisms/LiveTableRow/live-table-row.types.ts";
-import type { PlannedRowProps } from "@transit/brand/organisms/PlannedRow/planned-row.types.ts";
 import type { Words } from "./words.types.ts";
 
 /** Three lines at one stop: one on time, one late with data a few minutes old, and one from the timetable alone. */
@@ -48,69 +47,77 @@ export function missedRow(words: Words): LiveRowProps {
   };
 }
 
-/** The rows of a live table: one that opens its trip, one that moved, one cancelled, and one from the timetable alone. */
-export function arrivals(words: Words): LiveTableRowProps[] {
-  const { destination, longDestination, operator, view } = words;
-  const notes = [{ text: operator }];
+/**
+ * The rows of a live board: one that opens its trip, a bus and a train that moved, a train on time, one from the
+ * timetable alone, and one cancelled.
+ */
+export function arrivals(words: Words): BoardRowProps[] {
+  const { view } = words;
   return [
     {
       number: 5,
       mode: "bus",
-      to: destination,
-      notes,
-      time: { minutes: 7, clock: "17:07", age: "live", sure: view.upToDate },
-      after: [{ clock: "17:22" }, { clock: "17:37", cancelled: true }, { clock: "17:52" }],
-      strip: { planned: [7, 22, 37, 52], live: [7, 24] },
+      to: view.place,
+      notes: [{ text: view.city }],
+      time: { minutes: 7, age: "live", sure: view.upToDate },
       opens: true,
     },
     {
       number: 1,
       mode: "light_rail",
-      to: longDestination,
-      notes,
-      time: { minutes: 12, planned: "17:09", clock: "17:12", age: "aging" },
-      strip: { planned: [9, 29, 49], live: [12] },
+      to: view.longPlace,
+      notes: [{ text: view.otherCity }],
+      time: { minutes: 12, planned: "17:07", clock: "17:12", age: "aging" },
       opens: true,
     },
     {
-      number: 1802,
-      mode: "bus",
-      to: destination,
-      notes,
-      time: { minutes: "17:20", states: [view.cancelled] },
-      strip: { planned: [20, 50], live: [] },
+      number: 186,
+      mode: "rail",
+      to: view.otherCity,
+      time: { minutes: 15, planned: "17:12", clock: "17:15", age: "old" },
     },
     {
       number: 759,
       mode: "rail",
-      to: destination,
-      notes,
-      time: { minutes: 40, clock: "17:40" },
-      strip: { planned: [40], live: [] },
+      to: view.city,
+      time: { minutes: 20, clock: "17:20", age: "live" },
+    },
+    { number: 16, mode: "share_taxi", to: view.city, time: { minutes: 24 } },
+    {
+      number: 1802,
+      mode: "bus",
+      to: view.place,
+      notes: [{ text: view.city }],
+      time: { minutes: "17:30", states: [view.cancelled] },
+      cancelled: true,
     },
   ];
 }
 
 /** The rows of a timetable: a bus that opens its trip, a train with its platform, and one of the next day. */
-export function departures(words: Words): PlannedRowProps[] {
-  const { destination, longDestination, operator, view } = words;
+export function departures(words: Words): BoardRowProps[] {
+  const { view } = words;
   return [
     {
       number: 5,
       mode: "bus",
-      to: destination,
-      notes: [{ text: operator }],
-      time: "17:07",
+      to: view.place,
+      notes: [{ text: view.city }],
+      time: { minutes: "17:07" },
       opens: true,
     },
-    { number: 759, mode: "rail", to: longDestination, time: "17:40", states: [view.platform] },
+    {
+      number: 759,
+      mode: "rail",
+      to: view.otherCity,
+      time: { minutes: "17:40", states: [view.platform] },
+    },
     {
       number: 1802,
       mode: "bus",
-      to: destination,
-      notes: [{ text: operator }, { text: view.dropOff }],
-      time: "00:15",
-      states: [view.nextDay],
+      to: view.longPlace,
+      notes: [{ text: view.otherCity }, { text: view.dropOff }],
+      time: { minutes: "00:15", states: [view.nextDay] },
     },
   ];
 }

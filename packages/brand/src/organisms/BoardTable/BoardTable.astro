@@ -1,16 +1,16 @@
 ---
 /**
- * The rows of a board in a table, with a word over each column. With an hour across the top it is a live board.
- * @slot default - A LiveTableRow for each line, or a `tbody` with a PlannedRow for each departure
+ * The rows of a board in a table. What it is and the word over each column are only read out: whoever sees it
+ * knows a line, a place and a time.
+ * @slot default - A BoardRow for each bus or train
  */
 import type { HTMLAttributes } from "astro/types";
-import Scale from "../../atoms/Scale/Scale.astro";
 import type { BoardTableProps } from "./board-table.types.ts";
 import "./board-table.css";
 
 type Props = BoardTableProps & Omit<HTMLAttributes<"table">, keyof BoardTableProps>;
 
-const { caption, headers = [""], hour = false, scale, "data-part": part = "board", class: className, ...rest } = Astro.props;
+const { caption, headers = [""], "data-part": part = "board", class: className, ...rest } = Astro.props;
 ---
 
-<table class:list={["board-table", className]} data-part={part} {...rest}><caption><span class="sr" data-part="caption">{caption}</span></caption><thead><tr>{headers.map((header) => <th scope="col" data-part="headers">{header}</th>)}</tr>{(hour || scale) && <tr aria-hidden="true"><td /><td class="scale-cell" colspan="2"><Scale now={scale?.now} hour={scale?.hour} /></td></tr>}</thead><slot /></table>
+<table class:list={["board-table", className]} data-part={part} {...rest}><caption><span class="sr" data-part="caption">{caption}</span></caption><thead><tr>{headers.map((header) => <th scope="col" data-part="headers"><span class="sr" data-part="word">{header}</span></th>)}</tr></thead><tbody><slot /></tbody></table>

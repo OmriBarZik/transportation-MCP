@@ -6,3 +6,8 @@
   font-weight: var(--weight-bold);
   line-height: var(--line-one);
 }
+/* Which vehicle it is, over the number. */
+.stub svg {
+  display: block;
+  margin: 0 auto var(--space-2);
+}

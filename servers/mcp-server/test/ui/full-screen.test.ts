@@ -73,7 +73,7 @@ test("Escape leaves the full screen", async () => {
   await app.press({ name: "Full screen" });
   await app.sees("Updates every 30 seconds. 09:11");
   await app.key("Escape");
-  await app.sees("next hour · live");
+  await app.sees("50005 Now");
 });
 
 test("full screen opens a trip, and Back leads to it", async () => {

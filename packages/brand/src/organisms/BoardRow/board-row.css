@@ -1,0 +1,83 @@
+/* One quiet line for each bus or train. The line between two rows is behind them, and their clear edges show it. */
+.board-row td {
+  border-block: var(--space-6) solid transparent;
+}
+.board-row + .board-row {
+  background: linear-gradient(var(--rule), var(--rule)) top / 100% var(--edge-thin) no-repeat;
+}
+/* The card stands inside its cell: a round corner on the cell itself would cut the line behind it. */
+.board-row .stub {
+  position: relative;
+  z-index: 0;
+  inline-size: 3.25rem;
+  block-size: 4rem;
+  border-radius: 0;
+  background: none;
+  font-size: var(--type-title);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.board-row .stub::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: var(--corner);
+  background: var(--stock);
+}
+.board-row .stub.long {
+  font-size: var(--type-body);
+}
+.board-row .to {
+  padding-inline: var(--space-12);
+}
+.board-row .time b {
+  font-size: var(--type-title);
+  font-variant-numeric: tabular-nums;
+}
+/* The planned time under it is small and grey. Only the minutes have the colour of their age. */
+.board-row .clock,
+.board-row .state {
+  display: block;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.board-row .clock time {
+  font-weight: var(--weight-regular);
+}
+/* A time that moved shows only the one crossed out: the minutes say the new one, and a screen reader says both. */
+.board-row .clock:has(s) time {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.board-row.cancelled .to strong,
+.board-row.cancelled .time {
+  color: var(--muted);
+}
+.board-row.cancelled .time b {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+/* A row that opens its trip: a finger presses all of it. */
+.board-row.tap {
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .board-row.tap:hover .open-trip {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+}
+/* The stock means something by its colour, so keep it; the rest follows the system. */
+@media (forced-colors: active) {
+  .board-row td {
+    border-color: Canvas;
+  }
+  .board-row .stub {
+    forced-color-adjust: none;
+    border-color: transparent;
+  }
+}

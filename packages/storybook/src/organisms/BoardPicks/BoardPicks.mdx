@@ -1,0 +1,93 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./BoardPicks.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# BoardPicks
+
+What a board shows now, in two small buttons: the time, and the line. A press on one opens what else there is to pick.
+
+## When to use it
+
+- **Use it** once, between a stop's name and its rows.
+- **Let a button say the answer, not the question.** "Now" and "All lines" are what the rider sees under it, and "Pick a time" is not.
+- **Open one at a time.** The choices stand over the rows, and a rider came for the rows.
+- **Leave a button out** when there is nothing else to pick, such as the lines of a stop that has one.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Closed, the time and the lines
+
+Most riders never press either. The time has a row for the day and one for the hour, and a way back to now when the board shows another.
+
+<Canvas of={Stories.Open} />
+
+## How to use it
+
+```astro
+---
+import BoardPicks from "@transit/brand/organisms/BoardPicks.astro";
+---
+
+<BoardPicks
+  asks={[{ label: "Now" }, { label: "All lines", open: true }]}
+  choices={[{ name: "Lines", chips: [{ label: "All lines", picked: true }, { label: "5" }] }]}
+/>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    asks: [
+      { $: { "aria-expanded": "false" }, label: "Now", $click: openTimes },
+      { $: { "aria-expanded": "true" }, label: "All lines", $click: closeLines },
+    ],
+    toNow: null,
+    choices: {
+      rows: [
+        {
+          $: { "aria-label": "Lines" },
+          chips: [{ $: { "aria-pressed": "true" }, $text: "All lines", $click: showAll }],
+        },
+      ],
+    },
+  },
+});
+```
+
+| Part                  | What goes in it                                               |
+| --------------------- | ------------------------------------------------------------- |
+| `data-part="picks"`   | The whole piece, for the screen that holds it                 |
+| `data-part="asks"`    | A button. Give a list, and there is one for each              |
+| `data-part="label"`   | In it: what the board shows now                               |
+| `data-part="toNow"`   | The way back to now. Take it out when the board shows now     |
+| `data-part="choices"` | What there is to pick. Take it out when nothing is open       |
+| `data-part="rows"`    | In it: a row of chips. Give a list, and there is one for each |
+| `data-part="chips"`   | In a row: one choice                                          |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A button says whether its choices show (`aria-expanded`), and they come right after it.
+- Each row of chips is a group with a name of its own: "Day", "Hour" or "Lines".
+- Every button is at least 44 pixels high, though its words are small.
+- When a choice closes the rows, put the focus back on the button that opened them.
+
+## Made of, and used in
+
+- **Made of:** [TextButton](?path=/docs/atoms-textbutton--how-to-use), [Icon](?path=/docs/atoms-icon--how-to-use), [ChipRow](?path=/docs/molecules-chiprow--how-to-use) and [Chip](?path=/docs/atoms-chip--how-to-use).
+- **Used in:** both boards of a stop, in the views.

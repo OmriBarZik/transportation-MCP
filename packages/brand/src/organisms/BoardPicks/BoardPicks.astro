@@ -1,0 +1,22 @@
+---
+/**
+ * What a board shows now, each thing on a button of its own: the time, and the line. A press opens what else
+ * there is to pick, so none of it stands between the stop and its rows until it is asked for.
+ */
+import type { HTMLAttributes } from "astro/types";
+import Chip from "../../atoms/Chip/Chip.astro";
+import Icon from "../../atoms/Icon/Icon.astro";
+import TextButton from "../../atoms/TextButton/TextButton.astro";
+import ChipRow from "../../molecules/ChipRow/ChipRow.astro";
+import type { BoardChoices, BoardPicksProps } from "./board-picks.types.ts";
+import "./board-picks.css";
+
+type Props = BoardPicksProps & Omit<HTMLAttributes<"div">, keyof BoardPicksProps>;
+
+const { asks, toNow, choices, "data-part": part = "picks", class: className, ...rest } = Astro.props;
+/** With nothing to ask it is blank: every part is there, for a script to fill or take out. */
+const blank = asks === undefined;
+const rows: readonly BoardChoices[] = choices ?? [{ name: "", chips: [{ label: "" }] }];
+---
+
+<div class:list={["board-picks", className]} data-part={part} {...rest}><div class="asks">{(asks ?? [{ label: "" }]).map(({ label, open = false }) => <TextButton class="ask" aria-expanded={`${open}`} data-part="asks"><span data-part="label">{label}</span><Icon name="down" size="small" /></TextButton>)}{(blank || toNow) && <TextButton small class="to-now" data-part="toNow">{toNow}</TextButton>}</div>{(blank || choices) && <div class="choices" data-part="choices">{rows.map(({ name, chips }) => <ChipRow role="group" class="chips" aria-label={name || undefined} data-part="rows">{chips.map(({ label, picked }) => <Chip pressed={picked} data-part="chips">{label}</Chip>)}</ChipRow>)}</div>}</div>

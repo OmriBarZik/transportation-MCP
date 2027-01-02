@@ -1,0 +1,35 @@
+---
+/**
+ * One bus or train on a board: its line, where it goes, and when. It stands in a BoardTable, live or planned.
+ */
+import type { HTMLAttributes } from "astro/types";
+import Icon from "../../atoms/Icon/Icon.astro";
+import Stub from "../../atoms/Stub/Stub.astro";
+import ArrivalTime from "../../molecules/ArrivalTime/ArrivalTime.astro";
+import Destination from "../../molecules/Destination/Destination.astro";
+import type { BoardRowProps } from "./board-row.types.ts";
+import "./board-row.css";
+
+type Props = BoardRowProps & Omit<HTMLAttributes<"tr">, keyof BoardRowProps>;
+
+/** With no destination it is blank: every part is there, for a script to fill or take out. */
+const blank = Astro.props.to === undefined;
+const {
+  number,
+  mode,
+  to,
+  notes,
+  time,
+  cancelled = false,
+  opens = blank,
+  words,
+  "data-part": part = "rows",
+  class: className,
+  ...rest
+} = Astro.props;
+const isTaxi = mode === "share_taxi";
+const isTrain = mode === "rail" || mode === "light_rail";
+const isBus = !isTaxi && !isTrain;
+---
+
+<tr class:list={["board-row", mode, { cancelled, tap: opens && !blank }, className]} data-part={part} {...rest}><Stub as="td" number={number} line={words?.line}>{(blank || isBus) && <Icon name="bus" data-part="bus" />}{(blank || isTaxi) && <Icon name="taxi" data-part="taxi" />}{(blank || isTrain) && <Icon name="train" data-part="train" />}</Stub><Destination as="td" to={to} notes={notes} opens={opens} words={words} /><ArrivalTime as="td" {...time} words={words} /></tr>

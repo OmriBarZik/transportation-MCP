@@ -35,3 +35,15 @@ export const Names = looks(({ words: { board, view } }) =>
     ],
   }),
 );
+
+/** The stop is what the whole screen is about: a large name, the small words under it, and a quiet button. */
+export const Large = looks(({ words: { board, view } }) =>
+  place({
+    component: BoardHead,
+    props: { name: board.name, about: view.about, large: true },
+    content: place({
+      component: IconButton,
+      props: { icon: "enlarge", label: view.fullScreen, quiet: true },
+    }),
+  }),
+);

@@ -60,8 +60,9 @@ it keeps that size in a narrow row, so what holds it needs no styles for it.
 
 - Screen readers skip it (`aria-hidden`). A button with only an icon needs an `aria-label`.
 - `back` and `forward` are drawn for English. In Hebrew they are mirrored, because forward is to the left there.
+- `down` points up on a button that has opened something (`aria-expanded="true"`), so that it also shows how to close it.
 
 ## Made of, and used in
 
 - **Made of:** the files in `src/icons`.
-- **Used in:** the views: the vehicle on a trip and on the map, the steps to earlier and later hours, the way back, the full screen button, and the walks and warnings of a route. The website has none.
+- **Used in:** the views: the vehicle on a trip and on the map, what opens a board's choices, the way back, the full screen button, and the walks and warnings of a route. The website has none.

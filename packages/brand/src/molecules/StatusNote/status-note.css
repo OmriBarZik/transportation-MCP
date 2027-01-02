@@ -12,3 +12,19 @@
 .status-note p {
   flex: 1 1 12rem;
 }
+.status-note.plain {
+  padding: 0;
+  border: none;
+}
+/* Its button too is only words, still as high as a finger. */
+.status-note.plain .button {
+  padding-inline: 0;
+  border-color: transparent;
+  font-size: var(--type-small);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.status-note.plain .button:hover {
+  background: none;
+  color: var(--text);
+}
