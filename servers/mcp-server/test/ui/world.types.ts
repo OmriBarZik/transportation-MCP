@@ -6,6 +6,8 @@ export type CityLine = {
   ref: string;
   number: string;
   operator: string;
+  /** GTFS's number for its kind: 8 is a share taxi, and without one it is a bus. */
+  routeType?: number;
   stops: number[];
   /** First and last departure from its first stop, in minutes since midnight, and the minutes between two. */
   runs: { first: number; last: number; every: number };

@@ -25,6 +25,7 @@ export const TryIt = tryIt({
         was: isGone && time,
       };
       const bus = {
+        taxi: null,
         train: null,
         here: { lead: view.trip.here, says: { $class: "live", $text: view.trip.runs } },
         opens: null,

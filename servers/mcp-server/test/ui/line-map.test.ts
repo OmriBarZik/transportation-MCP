@@ -2,8 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { HttpResponse, http } from "msw";
 import { ChatApp, closeChats } from "./chat-app.ts";
 import { Outside, STRIDE_URL, TILES_URL } from "./outside.ts";
-import { LINE_10, LIBRARY, bus } from "./world.ts";
-import type { MapLanguageCase } from "./line-map.test.types.ts";
+import { LINE_10, LIBRARY, TAXI_16, bus } from "./world.ts";
+import type { MapLanguageCase, TaxiLanguageCase } from "./line-map.test.types.ts";
 
 const LINE_MAP = { tool: "show_line_map", args: { line_ref: LINE_10.ref } } as const;
 
@@ -54,6 +54,38 @@ test.each(LANGUAGES)("line map in $language shows the line's stops and buses", a
   expect(await app.names("heading")).toEqual([words.title]);
   expect(await app.names("image")).toEqual([words.map]);
 });
+
+const TAXIS: TaxiLanguageCase[] = [
+  {
+    language: "en",
+    about: "אודליה מוניות בעמ · 1 taxi on the way · 2 stops",
+    row: "Share taxi: 9 min late, updated 1 min ago",
+    here: "The taxi is here 9 min late, updated just now",
+  },
+  {
+    language: "he",
+    about: "אודליה מוניות בעמ · מונית אחת בדרך · 2 תחנות",
+    row: "מונית שירות: מאחר ב־9 דק׳, עודכן לפני דקה",
+    here: "המונית כאן מאחר ב־9 דק׳, עודכן עכשיו",
+  },
+];
+
+test.each(TAXIS)(
+  "share taxi in $language is called a taxi on its line and its trip",
+  async (words) => {
+    const outside = new Outside();
+    outside.state.buses = [bus({ line: TAXI_16, start: "09:00", leftStop: 0, late: 9 })];
+    const app = await ChatApp.open({
+      outside,
+      tool: "show_line_map",
+      args: { line_ref: TAXI_16.ref, language: words.language },
+    });
+    await app.sees(words.about);
+    await app.sees(words.row);
+    await app.press({ name: new RegExp(words.row) });
+    await app.sees(words.here);
+  },
+);
 
 test("tapping a bus on the map opens its trip, and Back leads to the map", async () => {
   const app = await ChatApp.open({ ...LINE_MAP, outside: twoBuses() });
