@@ -17,3 +17,14 @@
   flex-wrap: wrap;
   gap: var(--space-8);
 }
+.empty-note.plain {
+  padding-inline: 0;
+  border: none;
+}
+.empty-note.plain .why {
+  font-size: var(--type-title);
+  line-height: 1.25;
+}
+.empty-note.plain .note {
+  margin-block-start: 0;
+}

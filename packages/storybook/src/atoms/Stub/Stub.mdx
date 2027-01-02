@@ -30,6 +30,12 @@ Pink is a bus, blue is a train, green is light rail and yellow is a share taxi. 
 
 <Canvas of={Stories.EveryMode} />
 
+### With its vehicle
+
+On a stop's board, where the bus or train matters most, its drawing goes over the number.
+
+<Canvas of={Stories.WithVehicle} />
+
 ## How to use it
 
 The page around it sets the size, because a stub is a column of the website's grid and a cell of the view's table.
@@ -69,5 +75,5 @@ fill({ node, data: { $: { class: "stub bus" }, number: "5" } });
 ## Made of, and used in
 
 - **Made of:** tokens only.
-- **Used in:** [LiveRow](?path=/docs/organisms-liverow--how-to-use), [Question](?path=/docs/molecules-question--how-to-use), [LiveTableRow](?path=/docs/organisms-livetablerow--how-to-use), [PlannedRow](?path=/docs/organisms-plannedrow--how-to-use), [LineHead](?path=/docs/molecules-linehead--how-to-use) and [StationSign](?path=/docs/organisms-stationsign--how-to-use).
+- **Used in:** [LiveRow](?path=/docs/organisms-liverow--how-to-use), [Question](?path=/docs/molecules-question--how-to-use), [BoardRow](?path=/docs/organisms-boardrow--how-to-use), [LineHead](?path=/docs/molecules-linehead--how-to-use) and [StationSign](?path=/docs/organisms-stationsign--how-to-use).
 - **Goes with:** [Destination](?path=/docs/molecules-destination--how-to-use) and [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use), as in a row.

@@ -7,7 +7,7 @@ import "./icon-button.css";
 
 type Props = IconButtonProps & Omit<HTMLAttributes<"button">, keyof IconButtonProps | "type">;
 
-const { icon, label, "data-part": part = "button", class: className, ...rest } = Astro.props;
+const { icon, label, quiet = false, "data-part": part = "button", class: className, ...rest } = Astro.props;
 ---
 
-<button type="button" class:list={["icon-button", className]} aria-label={label} title={label} data-part={part} {...rest}><Icon name={icon} /></button>
+<button type="button" class:list={["icon-button", { quiet }, className]} aria-label={label} title={label} data-part={part} {...rest}><Icon name={icon} /></button>

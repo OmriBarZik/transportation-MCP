@@ -5,4 +5,6 @@ export type IconButtonProps = {
   icon: IconName;
   /** What it does, in a few words. A picture alone says nothing to a screen reader. */
   label?: string;
+  /** With no edge, beside something that matters more. It is still as large as a finger. */
+  quiet?: boolean;
 };

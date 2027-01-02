@@ -6,8 +6,9 @@ export type BoardLanguageCase = {
   /** The first line's row, and the second's. */
   soonest: string;
   after: string;
-  /** The name of the button to the later hours, what they are called, and the way back. */
-  later: string;
+  /** The button that opens the hours, one of them, what the board then calls itself, and the way back. */
+  now: string;
+  hour: string;
   timetable: string;
   toNow: string;
 };

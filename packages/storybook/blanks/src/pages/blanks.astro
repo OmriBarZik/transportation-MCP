@@ -22,16 +22,15 @@ import Question from "@transit/brand/molecules/Question.astro";
 import StatusNote from "@transit/brand/molecules/StatusNote.astro";
 import StopRow from "@transit/brand/molecules/StopRow.astro";
 import StopTime from "@transit/brand/molecules/StopTime.astro";
-import TimeBar from "@transit/brand/molecules/TimeBar.astro";
 import TripFold from "@transit/brand/molecules/TripFold.astro";
 import TripVehicle from "@transit/brand/molecules/TripVehicle.astro";
 import AppGuide from "@transit/brand/organisms/AppGuide.astro";
+import BoardPicks from "@transit/brand/organisms/BoardPicks.astro";
+import BoardRow from "@transit/brand/organisms/BoardRow.astro";
 import BoardTable from "@transit/brand/organisms/BoardTable.astro";
 import LineMap from "@transit/brand/organisms/LineMap.astro";
 import LiveBoard from "@transit/brand/organisms/LiveBoard.astro";
 import LiveRow from "@transit/brand/organisms/LiveRow.astro";
-import LiveTableRow from "@transit/brand/organisms/LiveTableRow.astro";
-import PlannedRow from "@transit/brand/organisms/PlannedRow.astro";
 import SiteFooter from "@transit/brand/organisms/SiteFooter.astro";
 import SiteHeader from "@transit/brand/organisms/SiteHeader.astro";
 import StationSign from "@transit/brand/organisms/StationSign.astro";
@@ -43,7 +42,7 @@ import YourStop from "@transit/brand/organisms/YourStop.astro";
 import MapDrawing from "../../../src/drawing/MapDrawing.astro";
 
 /** An icon is never empty, so each has a blank of its own. */
-const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "taxi", "train"] as const;
+const ICONS = ["back", "bus", "down", "enlarge", "forward", "shrink", "taxi", "train"] as const;
 ---
 
 <!-- The head takes the styles, so none lands inside a blank. -->
@@ -65,14 +64,13 @@ const ICONS = ["back", "bus", "enlarge", "forward", "shrink", "taxi", "train"] a
 <template id="blank-IconButton"><IconButton icon="enlarge" /></template>
 <template id="blank-Question"><Question /></template>
 <template id="blank-StatusNote"><StatusNote /></template>
-<template id="blank-TimeBar"><TimeBar /></template>
 <template id="blank-AppGuide"><AppGuide /></template>
-<template id="blank-BoardTable"><BoardTable hour><LiveTableRow /></BoardTable></template>
+<template id="blank-BoardPicks"><BoardPicks /></template>
+<template id="blank-BoardTable"><BoardTable><BoardRow /></BoardTable></template>
 <template id="blank-LiveBoard"><LiveBoard /></template>
 <template id="blank-LiveRow"><LiveRow as="div" /></template>
 <!-- A row stands in a table, which sets its size. -->
-<template id="blank-LiveTableRow"><table class="board-table"><LiveTableRow /></table></template>
-<template id="blank-PlannedRow"><table class="board-table"><tbody><PlannedRow /></tbody></table></template>
+<template id="blank-BoardRow"><table class="board-table"><tbody><BoardRow /></tbody></table></template>
 <template id="blank-SiteFooter"><SiteFooter /></template>
 <!-- The header comes with a link before it, and a blank is one element. -->
 <template id="blank-SiteHeader"><div><SiteHeader /></div></template>

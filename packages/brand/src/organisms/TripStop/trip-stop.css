@@ -1,6 +1,17 @@
 /* One stop on the strip. A hole is where the vehicle was, and a printed mark is still ahead or only planned. */
 .trip-line .hole {
+  inline-size: 14px;
+  block-size: 14px;
   margin: 0;
+  border: var(--edge) solid var(--ink);
+  border-radius: 50%;
+  background: var(--page);
+}
+@media (forced-colors: active) {
+  .trip-line .hole {
+    forced-color-adjust: none;
+    background: var(--paper);
+  }
 }
 .trip-line .ahead {
   inline-size: 14px;

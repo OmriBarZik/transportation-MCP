@@ -8,9 +8,9 @@ import "./empty-note.css";
 
 type Props = EmptyNoteProps & Omit<HTMLAttributes<"div">, keyof EmptyNoteProps>;
 
-const { why, next, actions, "data-part": part = "nothing", class: className, ...rest } = Astro.props;
+const { why, next, actions, plain = false, "data-part": part = "nothing", class: className, ...rest } = Astro.props;
 /** With no words it is blank: every part is there, for a script to fill or take out. */
 const blank = why === undefined;
 ---
 
-<div class:list={["empty-note", className]} data-part={part} {...rest}><p class="why" data-part="why">{why}</p>{(blank || next) && <Note data-part="next">{next}</Note>}{(blank || actions) && <div class="actions" data-part="actions">{(actions ?? [""]).map((action) => <Button data-part="buttons">{action}</Button>)}</div>}</div>
+<div class:list={["empty-note", { plain }, className]} data-part={part} {...rest}><p class="why" data-part="why">{why}</p>{(blank || next) && <Note data-part="next">{next}</Note>}{(blank || actions) && <div class="actions" data-part="actions">{(actions ?? [""]).map((action) => <Button data-part="buttons">{action}</Button>)}</div>}</div>

@@ -39,21 +39,23 @@ const LANGUAGES: BoardLanguageCase[] = [
     language: "en",
     direction: "ltr",
     title: "Library",
-    soonest: "10 North Terminal, Sample City . Follow this trip Dan Then: 09:28 4 min",
-    after: "22 Hospital, Sample City . Follow this trip Metropoline 15 min",
-    later: "Later 10:11–12:11",
-    timetable: "10:11–12:11 Wednesday, December 16",
-    toNow: "Now",
+    soonest: "10 North Terminal . Follow this trip Sample City 4 min minutes. 09:15, Up to date.",
+    after: "22 Hospital . Follow this trip Sample City 15 min",
+    now: "Now",
+    hour: "10:00",
+    timetable: "Today, 10:00–12:00",
+    toNow: "Back to now",
   },
   {
     language: "he",
     direction: "rtl",
     title: "הספרייה",
-    soonest: "10 מסוף הצפון, עיר הדוגמה . לעקוב אחרי הנסיעה דן אחר כך: 09:28 4 דק׳",
-    after: "22 בית החולים, עיר הדוגמה . לעקוב אחרי הנסיעה מטרופולין 15 דק׳",
-    later: "מאוחר יותר 10:11–12:11",
-    timetable: "10:11–12:11 יום רביעי, 16 בדצמבר",
-    toNow: "לעכשיו",
+    soonest: "10 מסוף הצפון . לעקוב אחרי הנסיעה עיר הדוגמה 4 דק׳ דקות. 09:15, מעודכן.",
+    after: "22 בית החולים . לעקוב אחרי הנסיעה עיר הדוגמה 15 דק׳",
+    now: "עכשיו",
+    hour: "10:00",
+    timetable: "היום, 10:00–12:00",
+    toNow: "חזרה לעכשיו",
   },
 ];
 
@@ -71,7 +73,8 @@ test.each(LANGUAGES)(
     expect(await app.evaluate("frames[0].document.dir")).toBe(words.direction);
     await app.sees(words.soonest);
     await app.sees(words.after);
-    await app.press({ name: words.later });
+    await app.press({ name: words.now });
+    await app.press({ name: words.hour });
     await app.sees(words.timetable);
     await app.press({ name: words.toNow });
     await app.sees(words.soonest);
@@ -150,11 +153,13 @@ test("board keeps its last times when an update fails, and tries again later eac
 
 test("board of one line shows its next trips, and all lines again", async () => {
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside: busyMorning() });
+  await app.press({ name: "All lines" });
   await app.press({ name: "22" });
-  await app.sees("Next 5 trips · line 22");
-  await app.sees(/Later, by the timetable .* 09:46 .* 10:06 .* 10:26 .* 10:46/);
+  await app.sees("Now Line 22");
+  await app.sees(/15 min .* 09:46 .* 10:06 .* 10:26 .* 10:46/);
   expect(await app.text()).not.toContain("North Terminal");
   expect(await app.toldModel()).toContain("line 22");
+  await app.press({ name: "Line 22" });
   await app.press({ name: "All lines" });
   await app.sees("North Terminal");
 });
@@ -164,11 +169,12 @@ test("board says it's loading while the server is slow, and keeps what it shows"
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside });
   const slow = Promise.withResolvers<undefined>();
   outside.use(http.get(`${CURLBUS_URL}/stops/:code`, async () => await slow.promise));
+  await app.press({ name: "All lines" });
   await app.press({ name: "22" });
   await app.sees("Loading…");
   await app.sees("North Terminal");
   slow.resolve(undefined);
-  await app.sees("Next 5 trips · line 22");
+  await app.sees("Now Line 22");
   expect(await app.text()).not.toContain("Loading…");
 });
 
@@ -176,12 +182,14 @@ test("board says so when a change doesn't load, and works again after", async ()
   const outside = busyMorning();
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside });
   const repair = outside.breakDown({ url: CHAT_URL, status: 502 });
-  await app.press({ name: /^Later/ });
+  await app.press({ name: "Now" });
+  await app.press({ name: "11:00" });
   await app.sees("Couldn't load that. You can try again.");
   await app.sees("4 min");
   repair();
-  await app.press({ name: /^Later/ });
-  await app.sees("Wednesday, December 16");
+  // The hours stay open, so the same one can be pressed again.
+  await app.press({ name: "11:00" });
+  await app.sees("Today, 11:00–13:00");
   expect(await app.text()).not.toContain("Couldn't load");
 });
 
@@ -193,14 +201,13 @@ test("empty board says when the next bus is, and shows it", async () => {
   });
   await app.sees("No trips in the next hour. The next one by the timetable: 14:00.");
   await app.press({ name: "Show from 14:00" });
-  await app.sees(/14:00–16:00 .* 30 North Terminal/);
+  await app.sees(/Today, 14:00–16:00 .* 30 North Terminal/);
 });
 
 test("board without curlbus estimates from where Stride last saw each bus", async () => {
   const outside = withoutCurlbus();
   outside.state.buses = [bus({ line: LINE_10, start: "09:00", leftStop: 2, late: 3 })];
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside });
-  await app.sees("1 live, 1 from the timetable");
   // Planned at 09:12, three minutes late: the planned time is struck through.
   await app.sees("scheduled for 09:12 expected at 09:15");
   await app.sees("A few minutes old, estimated");
@@ -210,8 +217,8 @@ test("board falls back to the timetable while Stride is behind", async () => {
   const outside = withoutCurlbus();
   outside.state.buses = [bus({ line: LINE_10, start: "08:45", leftStop: 3, late: 1 })];
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside });
-  await app.sees("Live data is 15 min behind. Showing the timetable until it catches up.");
-  await app.sees("09:12 Timetable only");
+  await app.sees("Live data is 15 min behind. Showing the timetable.");
+  await app.sees("09:12, Timetable only");
 });
 
 test("board falls back to the timetable while nothing answers, until it does", async () => {
@@ -219,8 +226,8 @@ test("board falls back to the timetable while nothing answers, until it does", a
   outside.state.buses = [bus({ line: LINE_10, start: "09:00", leftStop: 2, late: 3 })];
   const repair = outside.breakDown({ url: STRIDE_URL, status: 500 });
   const app = await ChatApp.open({ ...LIBRARY_BOARD, outside });
-  await app.sees("No live data right now.");
-  await app.sees("09:12 Timetable only");
+  await app.sees("No live data right now. Showing the timetable.");
+  await app.sees("09:12, Timetable only");
   repair();
   await app.press({ name: "Try now" });
   await app.sees("expected at 09:15");
@@ -250,6 +257,66 @@ test("long timetable opens and closes, and the frame with it", async () => {
   await app.press({ name: "Show fewer" });
   await app.sees("Show all (14)");
   expect(await app.frameHeight()).toBe(folded);
+});
+
+test("board shows neither the days nor the lines until they are asked for, and one at a time", async () => {
+  const app = await ChatApp.open({ ...LIBRARY_BOARD, outside: busyMorning() });
+  expect(await app.names("button")).not.toContain("Tomorrow");
+  await app.press({ name: "Now" });
+  expect(await app.names("button")).toContain("Tomorrow");
+  await app.press({ name: "All lines" });
+  const names = await app.names("button");
+  expect(names).toContain("22");
+  expect(names).not.toContain("Tomorrow");
+});
+
+test("board keeps its hours open while it brings itself up to date", async () => {
+  const app = await ChatApp.open({ ...LIBRARY_BOARD, outside: busyMorning() });
+  await app.press({ name: "Now" });
+  await app.press({ name: "Tomorrow" });
+  await app.passTime(30_000);
+  await app.press({ name: "07:00" });
+  await app.sees("Tomorrow, 07:00–09:00");
+});
+
+test("board offers the hours to come today, and all of another day's", async () => {
+  const app = await ChatApp.open({ ...LIBRARY_BOARD, outside: busyMorning() });
+  await app.press({ name: "Now" });
+  const today = await app.names("button");
+  expect(today).toContain("10:00");
+  expect(today).not.toContain("09:00");
+  await app.press({ name: "Tomorrow" });
+  expect(await app.names("button")).toContain("00:00");
+});
+
+test("board's time can be picked when a line has no trips", async () => {
+  const app = await ChatApp.open({
+    outside: new Outside(),
+    tool: "show_stop_view",
+    args: { stop_code: HARBOR, line: "30", date: TODAY, from_time: "02:00" },
+  });
+  await app.sees("No line 30 trips between 02:00 and 04:00.");
+  await app.press({ name: "Today, 02:00–04:00" });
+  await app.press({ name: "14:00" });
+  await app.sees(/Today, 14:00–16:00 .* 30 North Terminal/);
+});
+
+test("timetable goes on to what leaves after it", async () => {
+  const app = await ChatApp.open({
+    outside: new Outside(),
+    tool: "show_stop_view",
+    args: { stop_code: HARBOR, date: TODAY, from_time: "14:00" },
+  });
+  await app.press({ name: "More, from 16:00" });
+  await app.sees("Today, 16:00–18:00");
+});
+
+test("board puts the focus back on the button that opened the lines", async () => {
+  const app = await ChatApp.open({ ...LIBRARY_BOARD, outside: busyMorning() });
+  await app.press({ name: "All lines" });
+  await app.press({ name: "22" });
+  await app.sees("Now Line 22");
+  expect(await app.evaluate("frames[0].document.activeElement.textContent")).toBe("Line 22");
 });
 
 test("board opened with an unknown stop says what is wrong", async () => {

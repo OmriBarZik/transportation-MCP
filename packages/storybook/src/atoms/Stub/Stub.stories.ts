@@ -1,3 +1,4 @@
+import Icon from "@transit/brand/atoms/Icon.astro";
 import Stub from "@transit/brand/atoms/Stub.astro";
 import Box from "../../drawing/Box.astro";
 import { looks, place, tryIt } from "../../drawing/drawing.ts";
@@ -34,6 +35,26 @@ export const EveryMode = looks(({ words }) =>
       { mode: "share_taxi", number: "16" },
     ].map((props) =>
       place({ component: Stub, props: { ...props, line: words.parts.line, class: SIZE } }),
+    ),
+  }),
+);
+
+/** Each with its vehicle over the number. A train and light rail share a drawing. */
+export const WithVehicle = looks(({ words }) =>
+  place({
+    component: Box,
+    props: { class: "beside" },
+    content: [
+      { mode: "bus", number: "5", icon: "bus" },
+      { mode: "rail", number: "186", icon: "train" },
+      { mode: "light_rail", number: "R1", icon: "train" },
+      { mode: "share_taxi", number: "16", icon: "taxi" },
+    ].map(({ icon, ...props }) =>
+      place({
+        component: Stub,
+        props: { ...props, line: words.parts.line, class: SIZE },
+        content: place({ component: Icon, props: { name: icon } }),
+      }),
     ),
   }),
 );

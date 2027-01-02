@@ -2,7 +2,7 @@ import { type } from "arktype";
 import { documented } from "./tool.ts";
 import { clockTime, lineRef, serviceDate, stopCode, toStop, viewLanguage } from "./shared.ts";
 import { addDays } from "../sources/gtfs-timetable.ts";
-import { israelDate, israelLocalToUtc, toIsraelHHMM } from "../util/time.ts";
+import { israelDate, israelLocalToUtc, toIsraelHHMM, toIsraelIso } from "../util/time.ts";
 import type { JsonObject } from "../service.types.ts";
 import type {
   DepartureAtProps,
@@ -188,10 +188,13 @@ async function liveBoard({ service, args }: StopBoardProps): Promise<JsonObject>
 
 /**
  * The data of a stop's board: live arrivals by default, the planned timetable
- * when asked or when a date or time is given, with the view's language.
+ * when asked or when a date or time is given, with the view's language. Both say
+ * what time it is, so a timetable can call its day "today" and offer the hours to come.
  */
 export async function stopBoard({ service, args }: StopBoardProps): Promise<JsonObject> {
   const planned = args.planned === true || args.date !== undefined || args.from_time !== undefined;
-  const data = planned ? await plannedBoard({ service, args }) : await liveBoard({ service, args });
+  const data = planned
+    ? { ...(await plannedBoard({ service, args })), now: toIsraelIso(new Date()) }
+    : await liveBoard({ service, args });
   return { ...data, view_language: args.language };
 }

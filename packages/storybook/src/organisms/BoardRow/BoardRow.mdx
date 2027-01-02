@@ -1,0 +1,94 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./BoardRow.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# BoardRow
+
+One bus or train on a stop's board: its line, where it goes, and when. The vehicle and the place come first, and the time is no larger than the line's number.
+
+## When to use it
+
+- **Use it** inside a [BoardTable](?path=/docs/organisms-boardtable--how-to-use), one for each bus or train, in the order they come.
+- **Keep it to three things.** Who runs the line, its later times and its stops are on its trip, which a press opens.
+- **Say a city once.** "Bat Yam, Bat Yam" is "Bat Yam", and a city that the place doesn't name goes in the small words.
+- **Don't use it** outside a table. For a list with the next hour on a strip, use a [LiveRow](?path=/docs/organisms-liverow--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Live
+
+The first two open their trips. The second and third have moved, so their planned time is crossed out. The fourth is a train on time: a train always has its planned time under it. The fifth is from the timetable alone, so it is black, and the last was cancelled.
+
+<Canvas of={Stories.Live} />
+
+### Planned
+
+A bus that opens its trip, a train with its platform, and one after midnight that only drops off.
+
+<Canvas of={Stories.Planned} />
+
+## How to use it
+
+```astro
+---
+import BoardRow from "@transit/brand/organisms/BoardRow.astro";
+---
+
+<BoardRow
+  number="5"
+  mode="bus"
+  to="Central Station"
+  notes={[{ text: "Tel Aviv" }]}
+  time={{ minutes: 7, age: "live", sure: "Up to date" }}
+  words={words}
+  opens
+/>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    $class: "bus tap",
+    $click: openTrip,
+    stub: { kind: "Bus, ", number: "5", bus: true, taxi: false, train: false },
+    to: { name: { open: { place: "Central Station" } }, notes: ["Tel Aviv"] },
+    time: { $class: "live", minutes: 7, clock: null, states: null },
+  },
+});
+```
+
+| Part                | What goes in it                                                   |
+| ------------------- | ----------------------------------------------------------------- |
+| `data-part="rows"`  | The whole row, for the table that holds it: one for each          |
+| `data-part="bus"`   | In the stub: the drawing of a bus. Keep one of the three drawings |
+| `data-part="taxi"`  | The drawing of a share taxi                                       |
+| `data-part="train"` | The drawing of a train, for light rail too                        |
+
+The class `tap` says that the row opens its trip, and `cancelled` makes it grey and crosses out its time.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- A finger can press the whole row, and a keyboard finds the button in its name. Both open the same trip.
+- A time that moved shows only the planned one, crossed out. A screen reader hears both: "scheduled for 17:07, expected at 17:12".
+- The drawing is hidden from screen readers, which hear the kind of transport in words.
+
+## Made of, and used in
+
+- **Made of:** [Stub](?path=/docs/atoms-stub--how-to-use), [Icon](?path=/docs/atoms-icon--how-to-use), [Destination](?path=/docs/molecules-destination--how-to-use) and [ArrivalTime](?path=/docs/molecules-arrivaltime--how-to-use).
+- **Used in:** a [BoardTable](?path=/docs/organisms-boardtable--how-to-use), in the views.

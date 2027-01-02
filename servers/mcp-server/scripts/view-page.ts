@@ -35,6 +35,24 @@ export const TAPPED: readonly ViewPage[] = [
     taps: [".open-trip", ".trip-line + .actions button"],
     trip: "trip-live",
   },
+  {
+    name: "stop-live-days",
+    fixture: "stop-live",
+    taps: ['[data-ask="when"]'],
+    trip: "none",
+  },
+  {
+    name: "stop-live-lines",
+    fixture: "stop-live",
+    taps: ['[data-ask="line"]'],
+    trip: "none",
+  },
+  {
+    name: "stop-planned-days",
+    fixture: "stop-planned-rail",
+    taps: ['[data-ask="when"]'],
+    trip: "none",
+  },
   { name: "trip-planned", fixture: "stop-planned-bus", taps: [".open-trip"], trip: "trip-planned" },
   {
     name: "trip-on-map",

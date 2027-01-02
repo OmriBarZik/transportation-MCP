@@ -9,4 +9,6 @@ export type StatusNoteProps = {
   text?: string;
   /** What a button beside it does, such as "Try now". */
   action?: string;
+  /** With no frame: one quiet line, where the rows matter more. */
+  plain?: boolean;
 };

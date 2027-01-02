@@ -41,7 +41,6 @@ a {
 .coming .note {
   margin-block-start: var(--space-12);
 }
-.time-bar,
 .status-note,
 .empty-note {
   margin-block-start: var(--space-12);
@@ -51,17 +50,15 @@ a {
 #app[aria-busy="true"] .empty-note {
   opacity: 0.45;
 }
-.later-title {
-  margin-block-start: var(--space-16);
-  font-size: var(--type-small);
-  color: var(--muted);
+/* The timetable's trips after a line's live ones go on in the same list. */
+.board-table.goes-on {
+  background: linear-gradient(var(--rule), var(--rule)) top / 100% var(--edge-thin) no-repeat;
 }
 .more {
   margin-block-start: var(--space-12);
 }
-/* Line chips: one row that scrolls, as on the website. */
+/* Chips: one row that scrolls, as on the website. */
 .chips {
-  margin-block-end: var(--space-6);
   overscroll-behavior-x: contain;
 }
 [aria-busy="true"] button {
@@ -96,6 +93,10 @@ button.loading::before {
     border-inline-end-color: currentColor;
     opacity: 0.6;
   }
+}
+/* What stands between the board's two buttons and its rows, when something does. */
+.board-picks + .status-note {
+  margin-block: 0 var(--space-12);
 }
 h1:focus {
   outline: none;

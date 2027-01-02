@@ -15,3 +15,7 @@
   inline-size: 1.25rem;
   block-size: 1.25rem;
 }
+.icon-button.quiet {
+  border-color: transparent;
+  color: var(--muted);
+}

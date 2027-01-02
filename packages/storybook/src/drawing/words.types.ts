@@ -1,6 +1,6 @@
 import type { StatusNoteProps } from "@transit/brand/molecules/StatusNote/status-note.types.ts";
+import type { BoardRowWords } from "@transit/brand/organisms/BoardRow/board-row.types.ts";
 import type { LineMapWords } from "@transit/brand/organisms/LineMap/line-map.types.ts";
-import type { LiveTableRowWords } from "@transit/brand/organisms/LiveTableRow/live-table-row.types.ts";
 import type { StationSignWords } from "@transit/brand/organisms/StationSign/station-sign.types.ts";
 import type { YourStopWords } from "@transit/brand/organisms/YourStop/your-stop.types.ts";
 
@@ -9,7 +9,7 @@ export type Words = {
   now: string;
   hour: string;
   /** What the components say around the data, by their `data-word` names. */
-  parts: LiveTableRowWords & YourStopWords & LineMapWords & StationSignWords;
+  parts: BoardRowWords & YourStopWords & LineMapWords & StationSignWords;
   destination: string;
   longDestination: string;
   operator: string;
@@ -53,11 +53,17 @@ type ViewWords = {
   numberedStop: string;
   /** Under a stop's name: its number, and where the board looks. */
   about: string;
-  nextHour: string;
-  earlier: string;
-  later: string;
-  day: string;
-  otherDay: string;
+  /** What a board shows when it isn't now: a day and its hours. */
+  hoursOfDay: string;
+  toNow: string;
+  days: ChipWords;
+  hours: ChipWords;
+  lines: ChipWords;
+  /** Where a line goes, without its city. */
+  place: string;
+  longPlace: string;
+  city: string;
+  otherCity: string;
   /** Live, late, not there, and the timetable alone. */
   status: readonly [StatusNoteProps, ...StatusNoteProps[]];
   empty: { why: string; next: string; action: string; none: string };
@@ -73,6 +79,9 @@ type ViewWords = {
   cancelled: string;
   trip: TripWords;
 };
+
+/** A row of chips: what it is, and what is on each. */
+type ChipWords = { name: string; labels: readonly [string, ...string[]] };
 
 /** What a trip, the map of a line and the full screen say. */
 type TripWords = {

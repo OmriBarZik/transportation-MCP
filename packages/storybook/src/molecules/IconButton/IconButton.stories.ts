@@ -12,7 +12,7 @@ export const TryIt = tryIt({
   data: ({ args: { label } }) => ({ $: { "aria-label": label, title: label } }),
 });
 
-/** To the full screen, and back from it. */
+/** To the full screen, back from it, and with no edge. */
 export const BothWays = looks(({ words }) =>
   place({
     component: Box,
@@ -20,6 +20,10 @@ export const BothWays = looks(({ words }) =>
     content: [
       place({ component: IconButton, props: { icon: "enlarge", label: words.view.fullScreen } }),
       place({ component: IconButton, props: { icon: "shrink", label: words.view.leaveFull } }),
+      place({
+        component: IconButton,
+        props: { icon: "enlarge", label: words.view.fullScreen, quiet: true },
+      }),
     ],
   }),
 );
