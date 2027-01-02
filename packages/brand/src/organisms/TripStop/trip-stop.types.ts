@@ -1,3 +1,4 @@
+import type { Mode } from "../../tokens/mode.types.ts";
 import type { StopTimeProps, StopTimeWords } from "../../molecules/StopTime/stop-time.types.ts";
 
 export type TripStopProps = {
@@ -13,8 +14,13 @@ export type TripStopProps = {
   was?: string;
   /** The vehicle was here, so there is a hole in place of a printed mark. */
   punched?: boolean;
-  /** Which stop it is: already passed, the rider's own, the first or the last of a line, or picked on the map. */
-  look?: "gone" | "yours" | "end" | "picked";
+  /**
+   * Which stop it is: already passed, the rider's own, the first or the last of a line, picked on the map, or
+   * where a ride of a route is got on or off.
+   */
+  look?: "gone" | "yours" | "end" | "picked" | "gets-on" | "gets-off";
+  /** The kind of transport of this row alone, in a route whose rides differ. */
+  mode?: Mode;
   /** Pressing the name opens the stop's board. */
   opens?: boolean;
   words?: StopTimeWords;

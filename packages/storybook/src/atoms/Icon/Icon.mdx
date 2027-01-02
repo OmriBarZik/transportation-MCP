@@ -36,7 +36,8 @@ Each is one file in `packages/brand/src/icons`, and its name is the name of the 
 import Icon from "@transit/brand/atoms/Icon.astro";
 ---
 
-<Icon name="bus" width="20" height="20" />
+<Icon name="bus" />
+<Icon name="warning" size="small" />
 ```
 
 A view's page holds each icon once, and its script copies one by name:
@@ -45,7 +46,8 @@ A view's page holds each icon once, and its script copies one by name:
 const bus = icons.content.querySelector('[data-icon="bus"]').cloneNode(true);
 ```
 
-It has no parts. It takes the colour of the text around it, and what holds it sets its size.
+It has no parts. It takes the colour of the text around it. Its size is one of two tokens, `--icon` and `--icon-small`, and
+it keeps that size in a narrow row, so what holds it needs no styles for it.
 
 **To add one,** draw it on a grid of 24 by 24 in one colour (`currentColor`), save it in `src/icons`, run
 `bun run svg` and add its name to `icon.types.ts`. A test fails while the file could be smaller.
@@ -57,9 +59,10 @@ It has no parts. It takes the colour of the text around it, and what holds it se
 ## Accessibility
 
 - Screen readers skip it (`aria-hidden`). A button with only an icon needs an `aria-label`.
-- `back` and `forward` are drawn for English. On a page in Hebrew the page mirrors them, because forward is to the left there.
+- `back` and `forward` are drawn for English. In Hebrew they are mirrored, because forward is to the left there.
+- `down` points up on a button that has opened something (`aria-expanded="true"`), so that it also shows how to close it.
 
 ## Made of, and used in
 
 - **Made of:** the files in `src/icons`.
-- **Used in:** the views: the vehicle on a trip and on the map, what opens a board's choices, the way back, and the full screen button. The website has none.
+- **Used in:** the views: the vehicle on a trip and on the map, what opens a board's choices, the way back, the full screen button, and the walks and warnings of a route. The website has none.

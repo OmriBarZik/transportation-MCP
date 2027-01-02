@@ -1,4 +1,6 @@
 import TripLine from "@transit/brand/organisms/TripLine.astro";
+import RouteRide from "@transit/brand/molecules/RouteRide.astro";
+import RouteWalk from "@transit/brand/organisms/RouteWalk.astro";
 import TripFold from "@transit/brand/molecules/TripFold.astro";
 import TripVehicle from "@transit/brand/molecules/TripVehicle.astro";
 import TripStop from "@transit/brand/organisms/TripStop.astro";
@@ -76,6 +78,70 @@ export const OnItsWay = looks(({ words: { board, destination, parts, view } }) =
           about: view.trip.lastStop,
           time: { clock: "17:31", age: "live" },
         },
+      }),
+    ],
+  });
+});
+
+/** A route: a walk, a train, a change with one minute to spare, and a bus. */
+export const ARoute = looks(({ words: { parts, view } }) => {
+  const { route } = view;
+  const [on, off, nextOn, nextOff] = route.stops;
+  const stop = { opens: true, words: parts };
+  const ride = { opens: true, words: parts };
+  return place({
+    component: TripLine,
+    content: [
+      place({ component: RouteWalk, props: { says: route.walk } }),
+      place({
+        component: TripStop,
+        props: {
+          ...stop,
+          mode: "rail",
+          look: "gets-on",
+          name: on,
+          time: { clock: "17:22", age: "live" },
+        },
+      }),
+      place({
+        component: RouteRide,
+        props: {
+          ...ride,
+          mode: "rail",
+          line: route.trainLine,
+          about: route.trainAbout,
+          runs: route.onTime,
+          age: "live",
+        },
+      }),
+      place({
+        component: TripStop,
+        props: {
+          ...stop,
+          mode: "rail",
+          look: "gets-off",
+          name: off,
+          time: { clock: "17:46", age: "live" },
+        },
+      }),
+      place({ component: RouteWalk, props: { says: route.change, warning: route.tight } }),
+      place({
+        component: TripStop,
+        props: { ...stop, mode: "bus", look: "gets-on", name: nextOn, time: { clock: "17:51" } },
+      }),
+      place({
+        component: RouteRide,
+        props: {
+          ...ride,
+          mode: "bus",
+          line: route.busLine,
+          about: route.busAbout,
+          runs: route.planned,
+        },
+      }),
+      place({
+        component: TripStop,
+        props: { ...stop, mode: "bus", look: "gets-off", name: nextOff, time: { clock: "17:58" } },
       }),
     ],
   });

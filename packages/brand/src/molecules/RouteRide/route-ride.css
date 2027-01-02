@@ -1,0 +1,36 @@
+/* A ride among the stops of a route, in a frame of its own: it opens its trip. */
+.trip-line .route-ride {
+  display: flex;
+  grid-column: 2 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  inline-size: 100%;
+  min-block-size: var(--tap);
+  margin-block: var(--space-4);
+  padding: var(--space-6) var(--space-12);
+  border: var(--edge) solid var(--rule);
+  border-radius: var(--corner);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.trip-line button.route-ride {
+  cursor: pointer;
+}
+.trip-line .route-ride .live {
+  color: var(--time-live);
+}
+.trip-line .route-ride .aging {
+  color: var(--time-aging);
+}
+.trip-line .route-ride .old {
+  color: var(--time-old);
+}
+@media (hover: hover) {
+  .trip-line button.route-ride:hover b {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+}

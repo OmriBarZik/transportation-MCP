@@ -5,11 +5,11 @@ import * as Stories from "./TripLine.stories.ts";
 
 # TripLine
 
-The stops of a trip or a line, standing on its strip in the order it reaches them.
+The stops of a trip or a line, standing on its strip in the order it reaches them. Or a route of several rides, each on a strip of its own.
 
 ## When to use it
 
-- **Use it** for one line, from its first stop to its last.
+- **Use it** for one line, from its first stop to its last, or for the rides of one route.
 - **Don't show every stop** of a long one. A [TripFold](?path=/docs/molecules-tripfold--how-to-use) keeps the vehicle and the rider's stop on one screen.
 - **Instead,** for an example of a few stops that never changes, use a [StopLine](?path=/docs/organisms-stopline--how-to-use).
 
@@ -28,6 +28,12 @@ Pick a language and a theme in the toolbar at the top.
 Passed stops folded, the vehicle where it was last seen, and the stops still ahead.
 
 <Canvas of={Stories.OnItsWay} />
+
+### A route
+
+The rows say which ride they belong to, so each ride has its own colour. Dots lead from one to the next.
+
+<Canvas of={Stories.ARoute} />
 
 ## How to use it
 
@@ -79,5 +85,5 @@ Its blank holds one blank of each kind of row. `$rows` copies them in any order,
 
 ## Made of, and used in
 
-- **Holds:** [TripStop](?path=/docs/organisms-tripstop--how-to-use), [TripVehicle](?path=/docs/molecules-tripvehicle--how-to-use) and [TripFold](?path=/docs/molecules-tripfold--how-to-use). It sets the size of their strip, so none of them stands alone.
-- **Used in:** a trip and the map of a line, in the views.
+- **Holds:** [TripStop](?path=/docs/organisms-tripstop--how-to-use), [TripVehicle](?path=/docs/molecules-tripvehicle--how-to-use) and [TripFold](?path=/docs/molecules-tripfold--how-to-use). In a route also [RouteRide](?path=/docs/molecules-routeride--how-to-use) and [RouteWalk](?path=/docs/organisms-routewalk--how-to-use). It sets the size of their strip, so none of them stands alone.
+- **Used in:** a trip, the map of a line and a route, in the views.

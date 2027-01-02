@@ -3,16 +3,27 @@ import Box from "../../drawing/Box.astro";
 import { looks, place, tryIt } from "../../drawing/drawing.ts";
 import type { AstroMeta } from "../../drawing/drawing.types.ts";
 
-const NAMES = ["bus", "down", "train", "taxi", "back", "forward", "enlarge", "shrink"];
+const NAMES = [
+  "bus",
+  "down",
+  "train",
+  "taxi",
+  "back",
+  "forward",
+  "enlarge",
+  "shrink",
+  "walk",
+  "warning",
+];
 
 export default { title: "Atoms/Icon", component: Icon } satisfies AstroMeta;
 
-/** An icon has no size of its own: what holds it sets one. */
+/** The usual size, or the small one for an icon among words. */
 export const TryIt = tryIt({
   blank: ({ name }) => `Icon-${name}`,
-  args: { name: "bus", size: 48 },
+  args: { name: "bus", small: false },
   argTypes: { name: { name: "name", control: "select", options: NAMES } },
-  data: ({ args: { size } }) => ({ $: { width: size, height: size } }),
+  data: ({ args: { small } }) => ({ $: small ? { "data-size": "small" } : {} }),
 });
 
 /** Every icon there is, by the name that picks it. */

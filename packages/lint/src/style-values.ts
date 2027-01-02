@@ -1,23 +1,28 @@
 import type { CssNodePlain } from "@eslint/css-tree";
 import { lexer, parse, toPlainObject } from "@eslint/css-tree";
-import { colourTokens, nearestTokens, toPixels } from "./design-tokens.ts";
+import { colourTokens, nearestTokens, tokensOf, toPixels } from "./design-tokens.ts";
 import type {
   Finding,
   HandWrittenProps,
+  KindAdviceProps,
   LengthAdviceProps,
   LengthKind,
   NearestAdviceProps,
   Part,
   PartProps,
   PartsOfProps,
+  TapAdviceProps,
 } from "./style-values.types.ts";
 
-/** Which properties take which kind of length. A length in any other one, such as a width, has no token. */
+/** Which properties take which kind of length or number. One in any other property has no token. */
 const LENGTHS: readonly (readonly [LengthKind, RegExp])[] = [
   ["space", /^(?:(?:grid-)?(?:(?:row|column)-)?gap|(?:scroll-)?(?:margin|padding)(?:-.+)?)$/],
   ["type", /^font(?:-size)?$/],
   ["corner", /^border-(?:.+-)?radius$/],
   ["edge", /^border(?:-(?:top|right|bottom|left|block|inline)(?:-(?:start|end))?)?(?:-width)?$/],
+  ["line", /^(?:font|line-height)$/],
+  ["weight", /^font(?:-weight)?$/],
+  ["tap", /^(?:min-|max-)?(?:(?:block|inline)-size|width|height)$/],
 ];
 
 /** What each kind is called in a message. */
@@ -26,6 +31,9 @@ const KIND_NAMES: Readonly<Record<LengthKind, string>> = {
   type: "type size",
   corner: "corner",
   edge: "edge",
+  line: "line height",
+  weight: "weight",
+  tap: "button height",
 };
 
 /** Words that are a size of their own. `smaller` and `larger` are not: they follow the text around them. */
@@ -33,6 +41,10 @@ const SIZE_WORDS: Readonly<Partial<Record<LengthKind, RegExp>>> = {
   type: /^(?:(?:x{1,3}-)?(?:small|large)|medium)$/,
   edge: /^(?:thin|medium|thick)$/,
 };
+
+/** Words that are a weight, and what they mean to our fonts. `normal` in `font` can mean other things. */
+const WEIGHT_WORDS: Readonly<Record<string, string>> = { normal: "400", bold: "700" };
+const WEIGHT_STEPS = /^(?:bolder|lighter)$/;
 
 /** Words in `font` and `font-family` that name no font. */
 const NOT_A_FONT =
@@ -66,19 +78,21 @@ function parseValue(value: string): CssNodePlain[] {
 }
 
 /** Every part of a value, in the order it is written, with what stands in its functions. */
-function partsOf({ nodes, value, from, afterSlash }: PartsOfProps): Part[] {
+function partsOf({ nodes, value, from, afterSlash, inside }: PartsOfProps): Part[] {
   const parts: Part[] = [];
   let slashed = afterSlash;
   for (const node of nodes) {
     const at = from + (node.loc?.start.offset ?? 0);
     const text = value.slice(at, from + (node.loc?.end.offset ?? 0));
-    parts.push({ node, text, at, afterSlash: slashed });
+    parts.push({ node, text, at, afterSlash: slashed, inside });
     if (node.type === "Raw") {
       // What a `var()` falls back to, which css-tree leaves as text.
-      const inside = parseValue(node.value);
-      parts.push(...partsOf({ nodes: inside, value, from: at, afterSlash: slashed }));
+      const fallback = parseValue(node.value);
+      parts.push(...partsOf({ nodes: fallback, value, from: at, afterSlash: slashed }));
     } else if (node.type === "Function" || node.type === "Parentheses") {
-      parts.push(...partsOf({ nodes: node.children, value, from, afterSlash: slashed }));
+      const holder = node.type === "Function" ? node.name : inside;
+      const { children } = node;
+      parts.push(...partsOf({ nodes: children, value, from, afterSlash: slashed, inside: holder }));
     }
     slashed = afterSlash || (node.type === "Operator" && node.value === "/");
   }
@@ -117,24 +131,94 @@ function colourAdvice(colour: string): string {
     : `Use ${names}.`;
 }
 
-/** What to write instead of a length, when its size is written by hand. */
-function lengthAdvice({ part, kinds }: LengthAdviceProps): string | undefined {
+/** What to write instead of the height of a line: in `line-height`, or after the slash in `font`. */
+function lineAdvice({
+  part: { node, afterSlash, inside },
+  property,
+}: PartProps): string | undefined {
+  const isByHand =
+    node.type === "Dimension" ||
+    node.type === "Percentage" ||
+    // In `calc()` a plain number only makes a token larger or smaller.
+    (node.type === "Number" && inside === undefined) ||
+    (node.type === "Identifier" && node.name === "normal");
+  if (!isByHand || (property === "font" && !afterSlash)) {
+    return undefined;
+  }
+  const names = tokensOf("line").map(({ name }) => `var(${name})`);
+  return property === "font"
+    ? `Use a line height from tokens.css: ${names.join(", ")}.`
+    : `Leave it out, so that it is the page's, or use one from tokens.css: ${names.join(", ")}.`;
+}
+
+/** What to write instead of a weight: in `font-weight`, or before the size in `font`. */
+function weightAdvice({ part, property }: PartProps): string | undefined {
+  const { node, afterSlash, inside } = part;
+  if (afterSlash || inside !== undefined) {
+    return undefined;
+  }
+  let weight: string | undefined;
+  if (node.type === "Number") {
+    weight = node.value;
+  } else if (node.type === "Identifier") {
+    const isPlain = node.name === "normal" && property === "font";
+    const isStep = WEIGHT_STEPS.test(node.name);
+    weight = isPlain ? undefined : (WEIGHT_WORDS[node.name] ?? (isStep ? node.name : undefined));
+  }
+  if (weight === undefined) {
+    return undefined;
+  }
+  const tokens = tokensOf("weight");
+  const same = tokens.find(({ value }) => value === weight);
+  const names = tokens.map(({ name }) => `var(${name})`).join(" or ");
+  return same ? `Use var(${same.name}).` : `Our fonts are loaded in two weights: ${names}.`;
+}
+
+/** What to write instead of the height of a button. Any other height or width has no token. */
+function tapAdvice({ part: { node } }: TapAdviceProps): string | undefined {
+  if (node.type !== "Dimension") {
+    return undefined;
+  }
+  const pixels = toPixels({ value: Number(node.value), unit: node.unit });
+  const same = tokensOf("tap").find((token) => token.pixels === pixels);
+  return same && `Use var(${same.name}), the least height of what a finger presses.`;
+}
+
+/** What to write instead of a length or a number, when it is for this and written by hand. */
+function adviceFor({ part, property, kind }: KindAdviceProps): string | undefined {
   const { node, afterSlash } = part;
-  if (node.type === "Function" && node.name === "drop-shadow") {
-    return SHADOW_ADVICE;
+  switch (kind) {
+    case "line":
+      return lineAdvice({ part, property });
+    case "weight":
+      return weightAdvice({ part, property });
+    case "tap":
+      return tapAdvice({ part });
+    default:
   }
   if (afterSlash) {
     return undefined;
   }
+  if (node.type === "Identifier" && SIZE_WORDS[kind]?.test(node.name)) {
+    return `Use a ${KIND_NAMES[kind]} from tokens.css.`;
+  }
+  if (node.type !== "Dimension") {
+    return undefined;
+  }
+  const pixels = toPixels({ value: Number(node.value), unit: node.unit });
+  return pixels ? nearestAdvice({ kind, pixels }) : undefined;
+}
+
+/** What to write instead of a part of a value, going by all that it can be for. */
+function lengthAdvice({ part, property, kinds }: LengthAdviceProps): string | undefined {
+  const { node } = part;
+  if (node.type === "Function" && node.name === "drop-shadow") {
+    return SHADOW_ADVICE;
+  }
   for (const kind of kinds) {
-    if (node.type === "Identifier" && SIZE_WORDS[kind]?.test(node.name)) {
-      return `Use a ${KIND_NAMES[kind]} from tokens.css.`;
-    }
-    if (node.type === "Dimension") {
-      const pixels = toPixels({ value: Number(node.value), unit: node.unit });
-      if (pixels) {
-        return nearestAdvice({ kind, pixels });
-      }
+    const advice = adviceFor({ part, property, kind });
+    if (advice) {
+      return advice;
     }
   }
   return undefined;
@@ -172,7 +256,7 @@ export function handWritten({ property, value, kinds }: HandWrittenProps): Findi
     const colour = ownColour({ part, property: name });
     const advice = colour
       ? colourAdvice(colour)
-      : (lengthAdvice({ part, kinds: kinds ?? lengthKinds(name) }) ??
+      : (lengthAdvice({ part, property: name, kinds: kinds ?? lengthKinds(name) }) ??
         fontAdvice({ part, property: name }));
     if (advice) {
       findings.push({ found: part.text, at: part.at, advice });

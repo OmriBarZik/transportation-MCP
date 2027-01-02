@@ -1,0 +1,19 @@
+---
+/**
+ * A whole route as one torn ticket: a piece for each ride, as wide as it is long and in the colour of its kind
+ * of transport, with the walks between them.
+ */
+import type { HTMLAttributes } from "astro/types";
+import Icon from "../../atoms/Icon/Icon.astro";
+import type { RouteTicketProps } from "./route-ticket.types.ts";
+import "./route-ticket.css";
+
+type Props = RouteTicketProps & Omit<HTMLAttributes<"div">, keyof RouteTicketProps>;
+
+const { parts, "data-part": part = "ticket", class: className, ...rest } = Astro.props;
+/** With no parts it is blank: one piece and one walk, for a script to copy. */
+const blank = parts === undefined;
+const shown = parts ?? [{ walk: undefined }, { kind: undefined }];
+---
+
+<div class:list={["route-ticket", className]} data-part={part} {...rest}>{shown.map((one) => "walk" in one ? <span class="foot" data-part="walks"><Icon name="walk" /><span aria-hidden="true" data-part="minutes">{one.walk}</span><span class="sr" data-part="says">{one.says}</span></span> : <span class:list={["piece", one.mode, { cancelled: one.cancelled }]} style={one.minutes === undefined ? undefined : `--long: ${one.minutes}`} data-part="rides">{(blank || one.mode === "bus") && <Icon name="bus" data-part="bus" />}{(blank || one.mode === "share_taxi") && <Icon name="taxi" data-part="taxi" />}{(blank || one.mode === "rail" || one.mode === "light_rail") && <Icon name="train" data-part="train" />}<span class="sr"><span data-part="kind">{one.kind}</span>{" "}</span>{(blank || one.number !== undefined) && <b data-part="number">{one.number}</b>}</span>)}</div>

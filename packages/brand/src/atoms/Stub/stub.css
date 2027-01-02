@@ -3,13 +3,11 @@
   border-radius: var(--corner);
   background: var(--stock);
   color: var(--ink);
-  font-weight: 700;
-  line-height: 1;
+  font-weight: var(--weight-bold);
+  line-height: var(--line-one);
 }
 /* Which vehicle it is, over the number. */
 .stub svg {
   display: block;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
   margin: 0 auto var(--space-2);
 }

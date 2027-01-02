@@ -1,0 +1,84 @@
+/* A card for each way, in a list. All of it opens the way, and its name for a keyboard is its times. */
+.route-card {
+  min-inline-size: 0;
+  list-style: none;
+}
+.route-card .way {
+  position: relative;
+  display: grid;
+  gap: var(--space-8);
+  padding: var(--space-4) var(--space-12) var(--space-12);
+  border: var(--edge) solid var(--rule);
+  border-radius: var(--corner);
+}
+.route-card p {
+  margin: 0;
+}
+/* The assistant's pick has a black edge, and its ribbon over it. */
+.route-card.picked .way {
+  border-color: var(--text);
+  border-start-start-radius: 0;
+}
+.route-card .ribbon {
+  inline-size: fit-content;
+  padding: 0 var(--space-8);
+  border-radius: var(--corner) var(--corner) 0 0;
+  background: var(--text);
+  color: var(--page);
+  font-size: var(--type-small);
+  font-weight: var(--weight-bold);
+}
+.route-card .top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-6);
+}
+.route-card button {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+/* The button reaches over the whole card, so a finger can't miss it. */
+.route-card button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.route-card button:focus-visible {
+  outline: none;
+}
+.route-card button:focus-visible::after {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.route-card .total {
+  font-weight: var(--weight-bold);
+  white-space: nowrap;
+}
+.route-card .facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+}
+.route-card .merit {
+  padding: 0 var(--space-6);
+  border: var(--edge-thin) solid var(--text);
+  border-radius: var(--corner);
+  font-size: var(--type-small);
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .route-card .way:hover .route-times {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+}

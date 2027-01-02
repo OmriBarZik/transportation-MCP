@@ -48,5 +48,5 @@
 /* What copying did, in sight only when it failed. */
 .app-guide [role="status"]:not(.sr) {
   margin-block-start: var(--space-12);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }

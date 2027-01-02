@@ -1,7 +1,7 @@
 /* A chip: a link that leads to one of several things, or a button that picks what a board shows. */
 .chip {
   flex: none;
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
   border: var(--edge) solid var(--text);
   border-radius: var(--corner);
 }
@@ -21,17 +21,17 @@ a.chip[aria-current] {
   border-color: var(--stock-bus);
   background: var(--stock-bus);
   color: var(--ink);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 a.chip[aria-current]:focus-visible {
   outline-color: var(--text);
 }
 button.chip {
-  min-inline-size: 2.75rem;
+  min-inline-size: var(--tap);
   padding: var(--space-4) var(--space-12);
   background: none;
   color: var(--text);
-  font: 700 var(--type-body) / 1.25 var(--body);
+  font: var(--weight-bold) var(--type-body) / var(--line-close) var(--body);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }

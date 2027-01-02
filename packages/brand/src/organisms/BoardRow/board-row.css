@@ -43,7 +43,7 @@
   font-variant-numeric: tabular-nums;
 }
 .board-row .clock time {
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 /* A time that moved shows only the one crossed out: the minutes say the new one, and a screen reader says both. */
 .board-row .clock:has(s) time {

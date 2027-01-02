@@ -4,7 +4,7 @@ import type { ShowViewProps, ViewPage } from "./view-page.types.ts";
 const FIXTURE_DIR = new URL("../test/fixtures/views/", import.meta.url);
 const TRIPS = ["none", "trip-live", "trip-planned"];
 
-/** What the view draws for a tool result: live and planned boards and a line (test/fixtures/views). */
+/** What the view draws for a tool result: live and planned boards, a line, and routes (test/fixtures/views). */
 export const BOARDS: readonly ViewPage[] = [
   "stop-live",
   "stop-live-trips",
@@ -24,6 +24,11 @@ export const BOARDS: readonly ViewPage[] = [
   "line-stops",
   "line-live",
   "line-taxi",
+  "routes-live",
+  "routes-missed",
+  "routes-one",
+  "routes-tomorrow",
+  "routes-unavailable",
 ].map((fixture) => ({ name: fixture, fixture, taps: [], trip: "none" }));
 
 /** Pages a reader opens by tapping, in order. */
@@ -76,6 +81,25 @@ export const TAPPED: readonly ViewPage[] = [
     taps: [".text-button.small", ".trip-line + .actions button"],
     trip: "trip-live",
   },
+  { name: "route-live", fixture: "routes-live", taps: [".route-card button"], trip: "trip-live" },
+  {
+    name: "route-missed",
+    fixture: "routes-missed",
+    taps: [".route-card button"],
+    trip: "trip-live",
+  },
+  {
+    name: "route-cancelled",
+    fixture: "routes-one",
+    taps: [".chips button:nth-child(2)"],
+    trip: "trip-live",
+  },
+  {
+    name: "trip-from-route",
+    fixture: "routes-live",
+    taps: [".route-card button", ".route-ride"],
+    trip: "trip-live",
+  },
   { name: "trip-failed", fixture: "stop-live-trips", taps: [".open-trip"], trip: "none" },
 ];
 
@@ -104,6 +128,7 @@ export async function showView({
     refresh_stop_board: toolOutput,
     refresh_trip: trip === "none" ? null : await fixtureData(trip),
     refresh_line_map: await fixtureData("line-live"),
+    refresh_routes: toolOutput,
   };
   const host = JSON.stringify({ toolOutput, locale: language, theme: scheme, answers }).replaceAll(
     "<",

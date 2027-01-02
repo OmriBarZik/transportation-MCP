@@ -2,5 +2,5 @@
 .note {
   color: var(--muted);
   font-size: var(--type-small);
-  line-height: 1.4;
+  line-height: var(--line-close);
 }

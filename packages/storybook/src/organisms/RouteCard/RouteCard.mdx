@@ -1,0 +1,99 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./RouteCard.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# RouteCard
+
+One way to get there, beside other ways: when, how long, on what, and what it has over them.
+
+## When to use it
+
+- **Use it** in a list, one for each way, with the pick first.
+- **Say who picked.** The server plans no route, so the pick is the assistant's, and so is its reason.
+- **Give one merit** at most, and only for what no other way has.
+- **Instead,** for one way with all its stops, use a [RouteSummary](?path=/docs/organisms-routesummary--how-to-use) over a [TripLine](?path=/docs/organisms-tripline--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### The pick, another way, and one in trouble
+
+A black edge and a ribbon mark the pick. Everything else about the cards is the same, so they can be compared.
+
+<Canvas of={Stories.Ways} />
+
+## How to use it
+
+```astro
+---
+import RouteCard from "@transit/brand/organisms/RouteCard.astro";
+---
+
+<ol>
+  <RouteCard
+    pick="The assistant's pick"
+    times={{ leaves: "17:13", leavesAge: "live", arrives: "18:00" }}
+    total="47 min"
+    parts={parts}
+    facts="1 change · 13 min walk"
+    merit="Arrives first"
+    words={words}
+  />
+</ol>
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    $class: "picked",
+    pick: "The assistant's pick",
+    opens: { $click: openWay, times },
+    total: "47 min",
+    ticket,
+    facts: "1 change · 13 min walk",
+    merit: "Arrives first",
+    warning: null,
+    reason: "The train doesn't depend on traffic.",
+    cancelled: null,
+    later: "Then: 17:43, 18:13",
+  },
+});
+```
+
+| Part                    | What goes in it                                                                |
+| ----------------------- | ------------------------------------------------------------------------------ |
+| `data-part="ways"`      | The whole card, for the list that holds it. Its class is `picked` for the pick |
+| `data-part="pick"`      | The ribbon over the card. Take it out for every other way                      |
+| `data-part="opens"`     | The button, with the times in it. It reaches over the whole card               |
+| `data-part="total"`     | How long all of it is                                                          |
+| `data-part="facts"`     | How many changes, and how much walking                                         |
+| `data-part="merit"`     | The one thing it has over every other way                                      |
+| `data-part="reason"`    | Why it is the pick                                                             |
+| `data-part="cancelled"` | A departure that doesn't run                                                   |
+| `data-part="later"`     | When it leaves after that                                                      |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The button's name is its times, and the rest of the card is read after it.
+- The list is ordered, so a screen reader says how many ways there are.
+- The whole card is the button, so a finger can't miss it.
+
+## Made of, and used in
+
+- **Made of:** [Icon](?path=/docs/atoms-icon--how-to-use), [RouteTimes](?path=/docs/molecules-routetimes--how-to-use), [RouteTicket](?path=/docs/molecules-routeticket--how-to-use) and [Warning](?path=/docs/molecules-warning--how-to-use).
+- **Used in:** the comparison of routes, in the views.

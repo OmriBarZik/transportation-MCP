@@ -1,0 +1,17 @@
+---
+/** One departure of a route, over its parts: when to set out and from where, and how long until then. */
+import type { HTMLAttributes } from "astro/types";
+import Note from "../../atoms/Note/Note.astro";
+import RouteTimes from "../../molecules/RouteTimes/RouteTimes.astro";
+import Warning from "../../molecules/Warning/Warning.astro";
+import type { RouteSummaryProps } from "./route-summary.types.ts";
+import "./route-summary.css";
+
+type Props = RouteSummaryProps & Omit<HTMLAttributes<"div">, keyof RouteSummaryProps>;
+
+const { from, times, facts, warning, lead, minutes, words, "data-part": part = "summary", class: className, ...rest } = Astro.props;
+/** With no times it is blank: every part is there, for a script to fill or take out. */
+const blank = times === undefined;
+---
+
+<div class:list={["route-summary", className]} data-part={part} {...rest}><div><Note data-part="from">{from}</Note><RouteTimes {...times} words={words} /><Note data-part="facts">{facts}</Note>{(blank || warning) && <Warning text={warning} />}</div>{(blank || lead) && <p class="when" data-part="when"><span data-part="lead">{lead}</span>{(blank || minutes !== undefined) && <span class="count" data-part="count"><b data-part="minutes">{minutes}</b>{" "}<span data-word="inMinutes">{words?.inMinutes}</span></span>}</p>}</div>

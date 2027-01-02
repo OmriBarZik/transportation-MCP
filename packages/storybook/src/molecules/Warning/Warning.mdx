@@ -1,0 +1,65 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./Warning.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# Warning
+
+What may go wrong, in one line, such as a change with no time to spare.
+
+## When to use it
+
+- **Use it** for something the rider may have to act on: a tight change, or one that is missed.
+- **Say what then.** "The next one is at 18:05" helps more than "missed".
+- **Don't colour it.** In this project a colour says how old the data is, so a warning is black, with a triangle.
+- **Instead,** for what the times rest on, use a [StatusNote](?path=/docs/molecules-statusnote--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### In a few words, and in full
+
+Short where there is little room, and in full where it happens. A long one breaks under its own first word.
+
+<Canvas of={Stories.Lengths} />
+
+## How to use it
+
+```astro
+---
+import Warning from "@transit/brand/molecules/Warning.astro";
+---
+
+<Warning text="Tight change at Acre Rail Station: 1 min to spare" />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({ node, data: { text: "Tight change at Acre Rail Station: 1 min to spare" } });
+```
+
+| Part                  | What goes in it                                                           |
+| --------------------- | ------------------------------------------------------------------------- |
+| `data-part="warning"` | The whole line, for the piece that holds it. Take it out when all is well |
+| `data-part="text"`    | The words                                                                 |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The triangle is hidden from screen readers, and the words say all of it.
+
+## Made of, and used in
+
+- **Made of:** [Icon](?path=/docs/atoms-icon--how-to-use).
+- **Used in:** [RouteCard](?path=/docs/organisms-routecard--how-to-use), [RouteSummary](?path=/docs/organisms-routesummary--how-to-use) and [RouteWalk](?path=/docs/organisms-routewalk--how-to-use).

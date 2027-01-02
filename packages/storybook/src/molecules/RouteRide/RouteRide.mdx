@@ -1,0 +1,92 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./RouteRide.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# RouteRide
+
+One ride of a route, between the stop to get on at and the stop to get off at.
+
+## When to use it
+
+- **Use it** inside a [TripLine](?path=/docs/organisms-tripline--how-to-use), between two [TripStop](?path=/docs/organisms-tripstop--how-to-use)s.
+- **Say how it runs.** With no vehicle yet, say that the time is the timetable's.
+- **Instead,** for where a vehicle is among all the stops of its line, use a [TripVehicle](?path=/docs/molecules-tripvehicle--how-to-use).
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### Live, planned, and one that opens nothing
+
+The last is for a chat app that lets the view open nothing.
+
+<Canvas of={Stories.Rides} />
+
+## How to use it
+
+```astro
+---
+import RouteRide from "@transit/brand/molecules/RouteRide.astro";
+---
+
+<RouteRide mode="rail" line="Train to Nahariya" about="5 stops, 24 min" runs="On time, updated just now" age="live" opens />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: {
+    $class: "rail",
+    bus: null,
+    taxi: null,
+    opens: {
+      $click: openTrip,
+      line: "Train to Nahariya",
+      about: "5 stops, 24 min",
+      runs: { $class: "live", $text: "On time, updated just now" },
+    },
+    plain: null,
+  },
+});
+```
+
+| Part                | What goes in it                                                                  |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `data-part="rides"` | The whole row, for the line that holds it. Its class is the kind of transport    |
+| `data-part="bus"`   | The drawing of a bus. Take it out for another kind                               |
+| `data-part="taxi"`  | The drawing of a share taxi. Take it out for another kind                        |
+| `data-part="train"` | The drawing of a train. Take it out for another kind                             |
+| `data-part="opens"` | The button that opens its trip                                                   |
+| `data-part="plain"` | The same, where nothing opens                                                    |
+| `data-part="line"`  | In those two: the line, and where it goes                                        |
+| `data-part="about"` | In those two: how many stops, and how long                                       |
+| `data-part="runs"`  | In those two: how it runs, and how new that is. Its class is the age of the data |
+
+| Word                     | What it says                                    |
+| ------------------------ | ----------------------------------------------- |
+| `data-word="followTrip"` | "Follow this trip", read after a button's words |
+
+Keep one of `opens` and `plain`, and take out the other.
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The drawing is hidden from screen readers, and the line's name says which kind it is.
+- The whole frame is the button, so a finger can't miss it.
+
+## Made of, and used in
+
+- **Made of:** [Icon](?path=/docs/atoms-icon--how-to-use).
+- **Used in:** a [TripLine](?path=/docs/organisms-tripline--how-to-use) that shows a route, in the views.

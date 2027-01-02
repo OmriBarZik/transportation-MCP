@@ -4,6 +4,9 @@ import { lintAstro, lintCss } from "./lint-styles.ts";
 
 const BRAND_FILE = "packages/brand/src/atoms/Example/example.client.js";
 const FLAT = "The look is a flat printed card, without shadows.";
+const LINES = "var(--line), var(--line-close), var(--line-one), var(--line-display)";
+const PAGES_OWN = `Leave it out, so that it is the page's, or use one from tokens.css: ${LINES}.`;
+const WEIGHTS = "Our fonts are loaded in two weights: var(--weight-regular) or var(--weight-bold).";
 const FONTS = "Use var(--body), or var(--display) for a headline without a number.";
 
 test.each([
@@ -32,13 +35,57 @@ test.each([
   ["a type size", "font-size: 1.25rem", "`1.25rem` is written by hand. Use var(--type-title)."],
   [
     "a type size in font",
-    "font: 700 1rem / 1.2 var(--body)",
+    "font: var(--weight-bold) 1rem / var(--line) var(--body)",
     "`1rem` is written by hand. Use var(--type-body).",
   ],
   [
     "a type size by name",
     "font-size: large",
     "`large` is written by hand. Use a type size from tokens.css.",
+  ],
+  ["a weight", "font-weight: 700", "`700` is written by hand. Use var(--weight-bold)."],
+  [
+    "a weight by name",
+    "font-weight: normal",
+    "`normal` is written by hand. Use var(--weight-regular).",
+  ],
+  ["a weight our fonts don't have", "font-weight: 600", `\`600\` is written by hand. ${WEIGHTS}`],
+  [
+    "a weight that follows another",
+    "font-weight: bolder",
+    `\`bolder\` is written by hand. ${WEIGHTS}`,
+  ],
+  [
+    "a weight in font",
+    "font: 400 var(--type-body) / var(--line) var(--body)",
+    "`400` is written by hand. Use var(--weight-regular).",
+  ],
+  ["a line height", "line-height: 1.2", `\`1.2\` is written by hand. ${PAGES_OWN}`],
+  [
+    "a line height in rem",
+    "line-height: 1.125rem",
+    `\`1.125rem\` is written by hand. ${PAGES_OWN}`,
+  ],
+  ["a line height in percent", "line-height: 120%", `\`120%\` is written by hand. ${PAGES_OWN}`],
+  [
+    "the browser's line height",
+    "line-height: normal",
+    `\`normal\` is written by hand. ${PAGES_OWN}`,
+  ],
+  [
+    "a line height in font",
+    "font: var(--weight-bold) var(--type-body) / 1.25 var(--body)",
+    `\`1.25\` is written by hand. Use a line height from tokens.css: ${LINES}.`,
+  ],
+  [
+    "the height of a button",
+    "min-block-size: 2.75rem",
+    "`2.75rem` is written by hand. Use var(--tap), the least height of what a finger presses.",
+  ],
+  [
+    "the height of a button in px",
+    "height: 44px",
+    "`44px` is written by hand. Use var(--tap), the least height of what a finger presses.",
   ],
   ["a font", 'font-family: "Miriam Libre"', `\`"Miriam Libre"\` is written by hand. ${FONTS}`],
   ["a corner", "border-radius: 3px", "`3px` is written by hand. Use var(--corner)."],
@@ -69,7 +116,7 @@ test.each([
 test.each([
   [
     "tokens",
-    "padding: var(--space-4) calc(-1 * var(--space-2)); font: 700 var(--type-body) / 1.25 var(--body)",
+    "padding: var(--space-4) calc(-1 * var(--space-2)); font: var(--weight-bold) var(--type-body) / var(--line-close) var(--body)",
   ],
   ["nothing at all", "margin: 0 auto; padding: 0px; border: none; border-radius: 0"],
   ["a space that belongs to its text", "margin-inline-end: 0.5em; padding-inline-start: 1.25em"],
@@ -86,11 +133,15 @@ test.each([
   ["the black of a mask", "mask-image: linear-gradient(90deg, #0000, #000 1rem)"],
   [
     "a size, which has no token",
-    "inline-size: 13px; min-block-size: 2.75rem; line-height: 1.125rem",
+    "inline-size: 13px; min-block-size: 3.25rem; aspect-ratio: 1 / 1; flex: 1 0 auto",
   ],
   [
     "a small drawing, centred by half of its own size",
     "inline-size: 14px; margin-inline-start: -7px",
+  ],
+  [
+    "half a line, and the font of the text around it",
+    "inset-block-start: calc(var(--line-close) * 0.5em); line-height: calc(var(--line) * 2); font: inherit; font-weight: inherit",
   ],
   ["a name that is no colour", "animation: tan 1s; grid-area: red"],
 ])("use-tokens allows %s", async (_name, declarations) => {
@@ -165,6 +216,8 @@ const size = 3;
 test.each([
   ["a property", 'node.style.gap = "12px";'],
   ["a property by its CSS name", 'node.style.setProperty("font-size", "1rem");'],
+  ["a weight as a number", "node.style.fontWeight = 700;"],
+  ["a line height as a number", "Object.assign(node.style, { lineHeight: 1.2 });"],
   ["a whole text", 'node.style.cssText = "gap: 12px";'],
   ["an attribute", 'node.setAttribute("stroke", "#000");'],
   ["the attributes of a drawing", 'draw({ tag: "path", fill: "#000" });'],

@@ -1,0 +1,295 @@
+{
+  "now": "2026-12-30T23:50:10+02:00",
+  "date": "2026-12-30",
+  "ways": [
+    {
+      "way": 1,
+      "departures": [
+        {
+          "date": "2026-12-31",
+          "leaves": "05:13",
+          "arrives": "05:58",
+          "minutes": 45,
+          "status": "ok",
+          "changes": 1,
+          "walk_minutes": 11,
+          "legs": [
+            {
+              "walk_minutes": 9
+            },
+            {
+              "line": {
+                "line_ref": "30064",
+                "line_number": "225",
+                "mode": "rail",
+                "operator": "רכבת ישראל (Israel Railways)",
+                "to": "נהריה",
+                "to_en": "Nahariya"
+              },
+              "from_stop": {
+                "stop_code": "17016",
+                "name": "חיפה מרכז השמונה",
+                "name_en": "Haifa Center HaShmona"
+              },
+              "to_stop": {
+                "stop_code": "17012",
+                "name": "עכו",
+                "name_en": "Acre"
+              },
+              "platform": "2",
+              "date": "2026-12-31",
+              "leaves": "05:22",
+              "arrives": "05:46",
+              "ride_minutes": 24,
+              "stops": 5,
+              "trust": "planned"
+            },
+            {
+              "walk_minutes": 2
+            },
+            {
+              "line": {
+                "line_ref": "36757",
+                "line_number": "2",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "העיר העתיקה/ההגנה, עכו",
+                "to_en": "Old City/HaHagana, Acre"
+              },
+              "from_stop": {
+                "stop_code": "53600",
+                "name": "ת. רכבת עכו/דוד רמז",
+                "name_en": "Acre Rail Station/David Remez"
+              },
+              "to_stop": {
+                "stop_code": "57548",
+                "name": "העיר העתיקה/ההגנה",
+                "name_en": "Old City/HaHagana"
+              },
+              "date": "2026-12-31",
+              "leaves": "05:51",
+              "arrives": "05:58",
+              "ride_minutes": 7,
+              "stops": 4,
+              "trust": "planned",
+              "change": {
+                "status": "ok",
+                "minutes": 5,
+                "walk_minutes": 2,
+                "spare_minutes": 3
+              }
+            }
+          ]
+        },
+        {
+          "date": "2026-12-31",
+          "leaves": "05:43",
+          "arrives": "06:28",
+          "minutes": 45,
+          "status": "ok",
+          "changes": 1,
+          "walk_minutes": 11,
+          "legs": [
+            {
+              "walk_minutes": 9
+            },
+            {
+              "line": {
+                "line_ref": "30064",
+                "line_number": "225",
+                "mode": "rail",
+                "operator": "רכבת ישראל (Israel Railways)",
+                "to": "נהריה",
+                "to_en": "Nahariya"
+              },
+              "from_stop": {
+                "stop_code": "17016",
+                "name": "חיפה מרכז השמונה",
+                "name_en": "Haifa Center HaShmona"
+              },
+              "to_stop": {
+                "stop_code": "17012",
+                "name": "עכו",
+                "name_en": "Acre"
+              },
+              "platform": "2",
+              "date": "2026-12-31",
+              "leaves": "05:52",
+              "arrives": "06:16",
+              "ride_minutes": 24,
+              "stops": 5,
+              "trust": "planned"
+            },
+            {
+              "walk_minutes": 2
+            },
+            {
+              "line": {
+                "line_ref": "36757",
+                "line_number": "2",
+                "mode": "bus",
+                "operator": "נתיב אקספרס (Nativ Express)",
+                "to": "העיר העתיקה/ההגנה, עכו",
+                "to_en": "Old City/HaHagana, Acre"
+              },
+              "from_stop": {
+                "stop_code": "53600",
+                "name": "ת. רכבת עכו/דוד רמז",
+                "name_en": "Acre Rail Station/David Remez"
+              },
+              "to_stop": {
+                "stop_code": "57548",
+                "name": "העיר העתיקה/ההגנה",
+                "name_en": "Old City/HaHagana"
+              },
+              "date": "2026-12-31",
+              "leaves": "06:21",
+              "arrives": "06:28",
+              "ride_minutes": 7,
+              "stops": 4,
+              "trust": "planned",
+              "change": {
+                "status": "ok",
+                "minutes": 5,
+                "walk_minutes": 2,
+                "spare_minutes": 3
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "way": 2,
+      "departures": [],
+      "problem": "No departure on this way gets all the way there in the next day."
+    },
+    {
+      "way": 3,
+      "departures": [
+        {
+          "date": "2026-12-31",
+          "leaves": "05:13",
+          "arrives": "06:10",
+          "minutes": 57,
+          "status": "ok",
+          "changes": 0,
+          "walk_minutes": 33,
+          "legs": [
+            {
+              "walk_minutes": 9
+            },
+            {
+              "line": {
+                "line_ref": "30064",
+                "line_number": "225",
+                "mode": "rail",
+                "operator": "רכבת ישראל (Israel Railways)",
+                "to": "נהריה",
+                "to_en": "Nahariya"
+              },
+              "from_stop": {
+                "stop_code": "17016",
+                "name": "חיפה מרכז השמונה",
+                "name_en": "Haifa Center HaShmona"
+              },
+              "to_stop": {
+                "stop_code": "17012",
+                "name": "עכו",
+                "name_en": "Acre"
+              },
+              "platform": "2",
+              "date": "2026-12-31",
+              "leaves": "05:22",
+              "arrives": "05:46",
+              "ride_minutes": 24,
+              "stops": 5,
+              "trust": "planned"
+            },
+            {
+              "walk_minutes": 24
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "arrives_first": 1,
+  "fewest_changes": 3,
+  "least_walking": 1,
+  "source": "MOT GTFS planned timetable and vehicle positions recorded by Open Bus Stride",
+  "note": "The ways are the caller's own.",
+  "from": "המושבה הגרמנית, חיפה",
+  "to": "העיר העתיקה, עכו",
+  "pick": {
+    "way": 1,
+    "reason": "הרכבת לא תלויה בפקקים, ואחריה אוטובוס עד העיר העתיקה במקום 24 דק׳ הליכה."
+  },
+  "query": {
+    "ways": [
+      {
+        "legs": [
+          {
+            "walk_minutes": 9
+          },
+          {
+            "from_stop": "17016",
+            "to_stop": "17012",
+            "mode": "rail"
+          },
+          {
+            "walk_minutes": 2
+          },
+          {
+            "from_stop": "53600",
+            "to_stop": "57548",
+            "line_ref": "36757"
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "from_stop": "47214",
+            "to_stop": "47489",
+            "line_ref": "11685"
+          },
+          {
+            "walk_minutes": 2
+          },
+          {
+            "from_stop": "43009",
+            "to_stop": "52688",
+            "line_ref": "4440"
+          },
+          {
+            "from_stop": "52688",
+            "to_stop": "57548",
+            "line_ref": "36757"
+          }
+        ]
+      },
+      {
+        "legs": [
+          {
+            "walk_minutes": 9
+          },
+          {
+            "from_stop": "17016",
+            "to_stop": "17012",
+            "mode": "rail"
+          },
+          {
+            "walk_minutes": 24
+          }
+        ]
+      }
+    ],
+    "from": "המושבה הגרמנית, חיפה",
+    "to": "העיר העתיקה, עכו",
+    "pick": {
+      "way": 1,
+      "reason": "הרכבת לא תלויה בפקקים, ואחריה אוטובוס עד העיר העתיקה במקום 24 דק׳ הליכה."
+    }
+  }
+}

@@ -1,0 +1,18 @@
+/* Every icon, wherever it stands: one of two sizes, never squeezed, and pointing the way the page reads. */
+[data-icon] {
+  flex: none;
+  inline-size: var(--icon);
+  block-size: var(--icon);
+}
+[data-icon][data-size="small"] {
+  inline-size: var(--icon-small);
+  block-size: var(--icon-small);
+}
+[dir="rtl"] [data-icon="back"],
+[dir="rtl"] [data-icon="forward"] {
+  transform: scaleX(-1);
+}
+/* On a button that has opened something, it points back up to close it. */
+[aria-expanded="true"] > [data-icon="down"] {
+  transform: rotate(180deg);
+}

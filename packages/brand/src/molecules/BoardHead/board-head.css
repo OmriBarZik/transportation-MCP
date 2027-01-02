@@ -18,7 +18,7 @@
 }
 /* Karantina only for a name with no number in it: its 8 and 0 look the same. */
 .board-name .display {
-  font: 700 var(--type-number) / 0.95 var(--display);
+  font: var(--weight-bold) var(--type-number) / var(--line-display) var(--display);
 }
 .board-top.large .board-name {
   display: grid;

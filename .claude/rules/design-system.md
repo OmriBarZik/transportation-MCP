@@ -27,12 +27,17 @@ Under them are the **tokens** (`packages/brand/src/tokens`): colours, type sizes
    _(test: the same)_
 3. **Look for a component before you write one.** The Storybook has all of them (`bun run storybook`). A piece that is used
    once and has nothing to reuse stays in its template.
-4. **Take every colour, gap, type size, font, corner and edge from the tokens,** by name: `var(--space-12)`, never `12px`.
+4. **Take every colour, gap, type size, weight, line height, font, corner and edge from the tokens,** by name: `var(--space-12)`, never `12px`.
    This holds in stylesheets, in `.astro` files and in what a script sets. There are no shadows. _(lint:
    `transit/use-tokens`, which names the token to use)_
    - **Fine without a token:** 0, `none`, `currentColor`, percentages, `em` (a space that belongs to its text), the
-     colours of the reader's system, and a margin of minus half a drawing's own size. Widths, heights, places and line
-     heights have no tokens, so they are left alone.
+     colours of the reader's system, and a margin of minus half a drawing's own size. Widths, heights and places are not
+     checked, except for the height of a button: that is `--tap`.
+   - **Leave the line height to the page** wherever you can. `--line-close` is for short lines that belong together, and
+     `--line-one` for a number that is always alone.
+   - **Leave an icon to `Icon`:** its size (`size="small"` among words), that it never shrinks and which way it points. A
+     component may only say where the icon stands and its colour. _(lint: `transit/icon-sets-itself`; types: `Icon` takes
+     no `class` and no `style`)_
    - **An exception says why,** on the line before, and goes when it is no longer one. _(lint: `transit/say-why`)_
      `/* eslint-disable-next-line transit/use-tokens -- 22px, the number on a stub */`
    - **A value that comes back, with one meaning, is a new token:** give it a name in `tokens.css`, and a line in the

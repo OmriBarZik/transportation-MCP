@@ -1,6 +1,7 @@
 import type { StatusNoteProps } from "@transit/brand/molecules/StatusNote/status-note.types.ts";
 import type { BoardRowWords } from "@transit/brand/organisms/BoardRow/board-row.types.ts";
 import type { LineMapWords } from "@transit/brand/organisms/LineMap/line-map.types.ts";
+import type { RouteSummaryWords } from "@transit/brand/organisms/RouteSummary/route-summary.types.ts";
 import type { StationSignWords } from "@transit/brand/organisms/StationSign/station-sign.types.ts";
 import type { YourStopWords } from "@transit/brand/organisms/YourStop/your-stop.types.ts";
 
@@ -9,7 +10,7 @@ export type Words = {
   now: string;
   hour: string;
   /** What the components say around the data, by their `data-word` names. */
-  parts: BoardRowWords & YourStopWords & LineMapWords & StationSignWords;
+  parts: BoardRowWords & YourStopWords & LineMapWords & StationSignWords & RouteSummaryWords;
   destination: string;
   longDestination: string;
   operator: string;
@@ -78,6 +79,7 @@ type ViewWords = {
   upToDate: string;
   cancelled: string;
   trip: TripWords;
+  route: RouteWords;
 };
 
 /** A row of chips: what it is, and what is on each. */
@@ -103,4 +105,37 @@ type TripWords = {
   map: string;
   keepsUp: string;
   timetable: string;
+};
+
+/** What a route of several rides says, and two ways to compare. */
+type RouteWords = {
+  pick: string;
+  reason: string;
+  from: string;
+  tomorrow: string;
+  leavesIn: string;
+  leaveNow: string;
+  thereIn: string;
+  first: string;
+  cancelled: string;
+  later: string;
+  tight: string;
+  tightShort: string;
+  missed: string;
+  facts: string;
+  total: string;
+  walk: string;
+  change: string;
+  sameStop: string;
+  train: string;
+  trainLine: string;
+  trainAbout: string;
+  taxi: string;
+  taxiLine: string;
+  bus: string;
+  busLine: string;
+  busAbout: string;
+  onTime: string;
+  planned: string;
+  stops: readonly [string, string, string, string];
 };

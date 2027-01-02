@@ -43,7 +43,7 @@ afterAll(async () => {
 
 test("server lists every tool with an arktype-generated JSON Schema", async () => {
   const { tools } = await client.listTools();
-  expect(tools).toHaveLength(18);
+  expect(tools).toHaveLength(21);
   const arrivals = tools.find((tool) => tool.name === "get_stop_arrivals");
   expect(arrivals?.inputSchema).toMatchObject({
     type: "object",
@@ -117,13 +117,17 @@ test("server shows the view only through the show_* tools, never from a data too
       meta?.["openai/outputTemplate"] !== undefined,
   );
   // No tool that answers a question carries the view (MCP Apps or Codex/ChatGPT).
-  expect(withView.map((tool) => tool.name).toSorted()).toEqual(["show_line_map", "show_stop_view"]);
-  // The stop board comes once, after the text answer; the map only when asked for.
+  expect(withView.map((tool) => tool.name).toSorted()).toEqual([
+    "show_line_map",
+    "show_routes",
+    "show_stop_view",
+  ]);
+  // The stop board and the routes come once, after the text answer; the map only when asked for.
   expect(
     Object.fromEntries(
       withView.map((tool) => [tool.name, tool.description?.includes("ONCE, as the LAST step")]),
     ),
-  ).toEqual({ show_line_map: false, show_stop_view: true });
+  ).toEqual({ show_line_map: false, show_routes: true, show_stop_view: true });
   expect(tools.find((tool) => tool.name === "show_line_map")?.description).toContain(
     "ONLY when the user explicitly asks",
   );
@@ -145,6 +149,7 @@ test("server offers the view's own refreshes to the view only, never to the mode
     { name: "refresh_stop_board", meta: { ui: { visibility: ["app"] } } },
     { name: "refresh_trip", meta: { ui: { visibility: ["app"] } } },
     { name: "refresh_line_map", meta: { ui: { visibility: ["app"] } } },
+    { name: "refresh_routes", meta: { ui: { visibility: ["app"] } } },
   ]);
   expect(appOnly.filter((tool) => !tool.description?.includes("Do not call it"))).toEqual([]);
 });
@@ -181,9 +186,9 @@ test("server serves the view as a self-contained MCP Apps resource that declares
   expect(html).toContain("© OpenStreetMap contributors");
   expect(html).toContain("Show all (");
   // A guard against the page growing by accident, not a host limit: hosts read it once per
-  // conversation. Two languages, and a blank template for each of the four screens (the board, a
-  // trip, a line's map and the full screen), which are alike and so compress to little; no images.
-  expect(html.length).toBeLessThan(88 * 1024);
+  // conversation. Two languages, and a blank template for each of the six screens (the board, a
+  // trip, a line's map, the full screen, routes and one of them), which are alike and so compress to little; no images.
+  expect(html.length).toBeLessThan(116 * 1024);
 });
 
 test("defineTool keeps the text result of a view tool and adds structured data with a GeoJSON map", async () => {

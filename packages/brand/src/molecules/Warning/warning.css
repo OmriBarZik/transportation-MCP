@@ -1,0 +1,8 @@
+/* A warning is black, with a triangle: a colour would say how old the data is. */
+.warning {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  font-size: var(--type-small);
+  font-weight: var(--weight-bold);
+}

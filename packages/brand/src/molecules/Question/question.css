@@ -20,7 +20,7 @@
 .question strong {
   display: block;
   font-size: var(--type-title);
-  line-height: 1.35;
+  line-height: var(--line-close);
 }
 .question p span {
   color: var(--muted);

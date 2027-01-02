@@ -1,0 +1,13 @@
+---
+/** What may go wrong, in one line, such as a change with no time to spare. */
+import type { HTMLAttributes } from "astro/types";
+import Icon from "../../atoms/Icon/Icon.astro";
+import type { WarningProps } from "./warning.types.ts";
+import "./warning.css";
+
+type Props = WarningProps & Omit<HTMLAttributes<"p">, keyof WarningProps>;
+
+const { text, "data-part": part = "warning", class: className, ...rest } = Astro.props;
+---
+
+<p class:list={["warning", className]} data-part={part} {...rest}><Icon name="warning" size="small" /><span data-part="text">{text}</span></p>

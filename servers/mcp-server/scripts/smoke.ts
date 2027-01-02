@@ -53,10 +53,52 @@ const CALLS: ToolCall[] = [
   { name: "get_stop_schedule", args: { stop_code: "17046", to_stop: "17038", hours: 3 } },
   { name: "get_stop_arrivals", args: { stop_code: "17046", to_stop: "17038" } },
   { name: "get_stop_schedule", args: { stop_code: "17046", to_stop: "17046" }, expectError: true },
+  // From the German Colony in Haifa to the Old City of Acre: by train and then a bus, or by buses alone.
+  {
+    name: "get_route_times",
+    args: {
+      ways: [
+        {
+          legs: [
+            { walk_minutes: 9 },
+            { from_stop: "17016", to_stop: "17012", mode: "rail" },
+            { walk_minutes: 2 },
+            { from_stop: "53600", to_stop: "57548" },
+          ],
+        },
+        {
+          legs: [
+            { from_stop: "47214", to_stop: "47489" },
+            { walk_minutes: 2 },
+            { from_stop: "43009", to_stop: "52688" },
+            { from_stop: "52688", to_stop: "57548" },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    name: "show_routes",
+    args: {
+      from: "German Colony, Haifa",
+      to: "Old City, Acre",
+      pick: { way: 1, reason: "No traffic on the way." },
+      ways: [{ legs: [{ from_stop: "17016", to_stop: "17012", mode: "rail" }] }],
+    },
+  },
   // The tools only the view calls: they must still answer over MCP.
   { name: "refresh_stop_board", args: { stop_code: "21472" } },
   { name: "refresh_trip", args: { line_ref: "10933", date: WEEKDAY, time: "12:00" } },
   { name: "refresh_line_map", args: { line_ref: "10933" } },
+  {
+    name: "refresh_routes",
+    args: {
+      from: "German Colony, Haifa",
+      to: "Old City, Acre",
+      ways: [{ legs: [{ from_stop: "17016", to_stop: "17012", mode: "rail" }] }],
+      language: "he",
+    },
+  },
   { name: "search_lines", args: { line_number: "1", mode: "light_rail" } },
 ];
 

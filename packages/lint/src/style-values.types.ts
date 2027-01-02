@@ -1,7 +1,7 @@
 import type { CssNodePlain } from "@eslint/css-tree";
 import type { TokenKind } from "./design-tokens.types.ts";
 
-/** What a length can be for. */
+/** What a length or a number can be for. */
 export type LengthKind = Exclude<TokenKind, "colour">;
 
 /** A value written by hand: the text, where it starts in the value, and what to do instead. */
@@ -21,6 +21,8 @@ export type Part = {
   at: number;
   /** True after the slash in `font`, where the height of a line stands. */
   afterSlash: boolean;
+  /** The function it stands in, such as `calc`. Nothing for what a `var()` falls back to. */
+  inside?: string;
 };
 
 export type PartsOfProps = {
@@ -29,10 +31,15 @@ export type PartsOfProps = {
   /** Where the text that the nodes were read from starts in the value. */
   from: number;
   afterSlash: boolean;
+  inside?: string;
 };
 
 export type PartProps = { part: Part; property: string };
 
-export type LengthAdviceProps = { part: Part; kinds: readonly LengthKind[] };
+export type TapAdviceProps = { part: Part };
+
+export type LengthAdviceProps = PartProps & { kinds: readonly LengthKind[] };
+
+export type KindAdviceProps = PartProps & { kind: LengthKind };
 
 export type NearestAdviceProps = { kind: LengthKind; pixels: number };

@@ -2,18 +2,14 @@
 .icon-button {
   display: grid;
   place-items: center;
-  inline-size: 2.75rem;
-  block-size: 2.75rem;
+  inline-size: var(--tap);
+  block-size: var(--tap);
   padding: 0;
   border: var(--edge) solid var(--text);
   border-radius: var(--corner);
   background: none;
   color: var(--text);
   cursor: pointer;
-}
-.icon-button svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
 }
 .icon-button.quiet {
   border-color: transparent;

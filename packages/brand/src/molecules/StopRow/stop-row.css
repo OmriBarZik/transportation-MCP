@@ -7,7 +7,7 @@
   column-gap: var(--space-12);
   min-block-size: 3.5rem;
   font-size: var(--type-body);
-  line-height: 1.4;
+  line-height: var(--line-close);
 }
 .stop-row::before {
   content: "";
@@ -24,7 +24,7 @@
 .stop-row::after {
   content: "";
   position: absolute;
-  inset-block-start: calc(var(--space-12) + 0.7em - 7px);
+  inset-block-start: calc(var(--space-12) + var(--line-close) * 0.5em - 7px);
   inset-inline-start: 10px;
   inline-size: 14px;
   block-size: 14px;
@@ -37,10 +37,10 @@
 }
 .stop-row.here {
   min-block-size: 4rem;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 .stop-row.here::after {
-  inset-block-start: calc(var(--space-12) + 0.7em - 13px);
+  inset-block-start: calc(var(--space-12) + var(--line-close) * 0.5em - 13px);
   inset-inline-start: 4px;
   inline-size: 26px;
   block-size: 26px;

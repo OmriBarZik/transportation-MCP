@@ -3,13 +3,13 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-4);
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
   padding: 0;
   border: none;
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   text-align: start;
   cursor: pointer;
 }
@@ -17,14 +17,6 @@
   font-size: var(--type-small);
   text-decoration: underline;
   text-underline-offset: 0.3em;
-}
-.text-button svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-}
-/* Its arrow points the way the reader reads. */
-[dir="rtl"] .text-button svg {
-  transform: scaleX(-1);
 }
 @media (hover: hover) {
   .text-button:hover {

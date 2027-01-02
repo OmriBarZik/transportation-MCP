@@ -12,17 +12,10 @@
   font-size: var(--type-small);
   font-variant-numeric: tabular-nums;
 }
-.board-picks .ask svg {
-  inline-size: 1rem;
-  block-size: 1rem;
-}
-.board-picks .ask[aria-expanded="true"] svg {
-  transform: rotate(180deg);
-}
 .board-picks .to-now {
   margin-inline-start: auto;
   color: var(--muted);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .board-picks .choices {
   padding-block: var(--space-4);
@@ -31,5 +24,5 @@
 /* The picked one stands out, so the others need less. */
 .board-picks .chip[aria-pressed="false"] {
   border-color: var(--rule);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }

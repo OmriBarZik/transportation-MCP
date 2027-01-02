@@ -14,7 +14,7 @@
 }
 .site-header .name {
   margin-inline-end: auto;
-  font: 700 var(--type-number) / 1 var(--display);
+  font: var(--weight-bold) var(--type-number) / var(--line-one) var(--display);
 }
 .site-header ul {
   display: flex;
@@ -25,10 +25,10 @@
 .site-header .other {
   display: inline-grid;
   align-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
 }
 .site-header .other {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 /* The way past it, in sight only while the keyboard is on it. */
 .skip {

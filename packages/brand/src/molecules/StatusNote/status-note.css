@@ -8,7 +8,6 @@
   border: var(--edge) solid var(--rule, currentColor);
   border-radius: var(--corner);
   font-size: var(--type-small);
-  line-height: 1.45;
 }
 .status-note p {
   flex: 1 1 12rem;

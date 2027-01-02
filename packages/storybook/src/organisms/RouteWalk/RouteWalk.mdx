@@ -1,0 +1,68 @@
+import { ArgTypes, Canvas, Controls, Meta } from "@storybook/addon-docs/blocks";
+import * as Stories from "./RouteWalk.stories.ts";
+
+<Meta of={Stories} name="How to use" />
+
+# RouteWalk
+
+What is between two rides of a route: a walk, or a wait at the same stop, and what may go wrong there.
+
+## When to use it
+
+- **Use it** inside a [TripLine](?path=/docs/organisms-tripline--how-to-use): before the first ride, between two, and after the last.
+- **Give the whole change,** and how much of it is walking. What is left is what a late bus can eat.
+- **Put the warning here,** where it happens, with what to do about it.
+
+## Try it
+
+Pick a language and a theme in the toolbar at the top.
+
+<Canvas of={Stories.TryIt} />
+
+<Controls of={Stories.TryIt} />
+
+## Every state
+
+### A walk, a change, and one that goes wrong
+
+A change at the same stop has no walk, so it has no drawing of one.
+
+<Canvas of={Stories.Changes} />
+
+## How to use it
+
+```astro
+---
+import RouteWalk from "@transit/brand/organisms/RouteWalk.astro";
+---
+
+<RouteWalk says="Change: 5 min, 2 of them walking" warning="Tight change at Acre Rail Station: 1 min to spare" />
+```
+
+In a view, a script copies the blank and fills its parts:
+
+```js
+fill({
+  node,
+  data: { says: "Change: 6 min, same stop", foot: null, warning: null },
+});
+```
+
+| Part                | What goes in it                                                  |
+| ------------------- | ---------------------------------------------------------------- |
+| `data-part="walks"` | The whole row, for the line that holds it                        |
+| `data-part="foot"`  | The drawing of a walk. Take it out for a change at the same stop |
+| `data-part="says"`  | How long it is, and how much of it is walking                    |
+
+### Props
+
+<ArgTypes of={Stories} />
+
+## Accessibility
+
+- The dots and the drawing are hidden from screen readers, and the words say all of it.
+
+## Made of, and used in
+
+- **Made of:** [Icon](?path=/docs/atoms-icon--how-to-use) and [Warning](?path=/docs/molecules-warning--how-to-use).
+- **Used in:** a [TripLine](?path=/docs/organisms-tripline--how-to-use) that shows a route, in the views.

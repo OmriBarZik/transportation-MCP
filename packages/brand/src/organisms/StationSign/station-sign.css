@@ -14,7 +14,7 @@
 .sign-head h1 {
   flex: 1 1 100%;
   order: 3;
-  font: 700 calc(var(--unit) * 0.78) / 1.2 var(--body);
+  font: var(--weight-bold) calc(var(--unit) * 0.78) / var(--line-close) var(--body);
   text-wrap: balance;
 }
 .sign-head small {
@@ -22,13 +22,13 @@
   margin-block-start: var(--space-4);
   color: var(--muted);
   font-size: max(var(--type-small), 0.5em);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .sign-head .clock {
   font-size: calc(var(--unit) * 1.6);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: var(--line-one);
 }
 .sign ol {
   display: grid;
@@ -45,7 +45,7 @@
   border: none;
   background: none;
   color: var(--text);
-  font: 700 calc(var(--unit) * 0.72) / 1.15 var(--body);
+  font: var(--weight-bold) calc(var(--unit) * 0.72) / var(--line-close) var(--body);
   text-align: start;
 }
 .sign .leaves > span {
@@ -60,7 +60,6 @@
   block-size: calc(var(--unit) * 1.7);
   font-size: calc(var(--unit) * 0.95);
   font-variant-numeric: tabular-nums;
-  line-height: 1.15;
 }
 .sign .stub.long {
   font-size: calc(var(--unit) * 0.72);
@@ -68,7 +67,7 @@
 .sign .soon {
   font-size: var(--unit);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: var(--line-one);
   text-align: end;
   white-space: nowrap;
 }
@@ -79,7 +78,7 @@
   display: block;
   margin-block-start: var(--space-4);
   color: var(--muted);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 @container (width >= 48rem) {
   .sign-head h1 {

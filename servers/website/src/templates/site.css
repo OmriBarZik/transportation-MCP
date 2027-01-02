@@ -22,7 +22,7 @@ body {
   max-inline-size: 75rem;
   background: var(--page);
   color: var(--text);
-  font: 400 var(--type-body) / 1.5 var(--body);
+  font: var(--weight-regular) var(--type-body) / var(--line) var(--body);
   overflow-x: clip;
 }
 h1,
@@ -70,7 +70,7 @@ h3:focus:not(:focus-visible) {
 }
 .columns .title {
   margin-block-end: var(--space-6);
-  line-height: 1.3;
+  line-height: var(--line-close);
 }
 
 /* a policy: one column of words */
@@ -101,7 +101,7 @@ h3:focus:not(:focus-visible) {
 .links a {
   display: inline-grid;
   align-items: center;
-  min-block-size: 2.75rem;
+  min-block-size: var(--tap);
 }
 
 /* the stop where the bus never came (404) */

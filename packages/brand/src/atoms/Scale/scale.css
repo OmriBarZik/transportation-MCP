@@ -5,7 +5,7 @@ transit-scale {
   min-block-size: 1.125rem;
   color: var(--muted);
   font-size: var(--type-small);
-  line-height: 1.125rem;
+  line-height: var(--line-close);
 }
 transit-scale span {
   position: absolute;
