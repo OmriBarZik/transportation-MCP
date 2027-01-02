@@ -10,7 +10,11 @@ export const TryIt = tryIt({
   blank: "Question",
   args: { mode: "bus", number: "5", question: "", answer: "" },
   argTypes: {
-    mode: { name: "mode", control: "inline-radio", options: ["bus", "rail", "light_rail"] },
+    mode: {
+      name: "mode",
+      control: "inline-radio",
+      options: ["bus", "rail", "light_rail", "share_taxi"],
+    },
   },
   data: ({ args: { mode, number, question, answer }, words }) => ({
     $: { class: `question ${mode}` },

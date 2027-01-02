@@ -13,7 +13,11 @@ export const TryIt = tryIt({
   blank: "Stub",
   args: { mode: "bus", number: "5" },
   argTypes: {
-    mode: { name: "mode", control: "inline-radio", options: ["bus", "rail", "light_rail"] },
+    mode: {
+      name: "mode",
+      control: "inline-radio",
+      options: ["bus", "rail", "light_rail", "share_taxi"],
+    },
   },
   data: ({ args: { mode, number } }) => ({ $: { class: `stub ${SIZE} ${mode}` }, number }),
 });
@@ -27,6 +31,7 @@ export const EveryMode = looks(({ words }) =>
       { mode: "bus", number: "5" },
       { mode: "rail", number: "186" },
       { mode: "light_rail", number: "R1" },
+      { mode: "share_taxi", number: "16" },
     ].map((props) =>
       place({ component: Stub, props: { ...props, line: words.parts.line, class: SIZE } }),
     ),

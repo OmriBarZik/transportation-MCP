@@ -128,13 +128,17 @@ function local({ hebrew, english }) {
 /** "דן (Dan)" → "דן" in Hebrew, "Dan" in English. */
 function operatorName(operator) {
   const match = /^(.*?)\s*\((.+)\)$/.exec(operator ?? "");
-  return match ? local({ hebrew: match[1], english: match[2] }) : (operator ?? "");
+  if (match) {
+    return local({ hebrew: match[1], english: match[2] });
+  }
+  // With no English name it stays Hebrew, kept apart so it doesn't reorder the English words after it.
+  return operator && lang === "en" ? `\u2068${operator}\u2069` : (operator ?? "");
 }
 
 /** The ticket stock of a mode. */
 function stock(mode) {
-  if (mode === "rail") {
-    return "rail";
+  if (mode === "rail" || mode === "share_taxi") {
+    return mode;
   }
   return mode === "light_rail" || mode === "subway" ? "light_rail" : "bus";
 }
@@ -1132,10 +1136,19 @@ function runStop({ stop, index, run }) {
   };
 }
 
-/** The drawing of a vehicle: a bus, or a train for everything on rails. */
+/** The name of a vehicle's drawing: a bus, a share taxi, or a train for everything on rails. */
+function vehicleIcon(mode) {
+  const kind = stock(mode);
+  if (kind === "share_taxi") {
+    return "taxi";
+  }
+  return kind === "bus" ? "bus" : "train";
+}
+
+/** The drawing of a vehicle: its own stays, and the other two go. */
 function wagonOf(mode) {
-  const isBus = stock(mode) === "bus";
-  return { bus: isBus, train: !isBus };
+  const icon = vehicleIcon(mode);
+  return { bus: icon === "bus", taxi: icon === "taxi", train: icon === "train" };
 }
 
 /** Where the vehicle was when it last reported, between the stops. */
@@ -1978,10 +1991,9 @@ function drawMap({ map, data, vehicles, frame, state }) {
     "stroke-linecap": "round",
   };
   // The same drawing as in the list under the map, from the blank page.
-  const vehicleIcon = stock(data.line.mode) === "bus" ? "bus" : "train";
   const vehiclePath = document
     .getElementById("line")
-    .content.querySelector(`[data-icon="${vehicleIcon}"] path`)
+    .content.querySelector(`[data-icon="${vehicleIcon(data.line.mode)}"] path`)
     .getAttribute("d");
   // The line in its stock, edged in ink, like the strips on the website.
   const stockColor = color(`--stock-${stock(data.line.mode).replace("_", "-")}`);

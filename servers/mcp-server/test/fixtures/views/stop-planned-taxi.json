@@ -1,0 +1,116 @@
+{
+  "stop": {
+    "stop_code": "44203",
+    "name": "תחנת מוניות תל אביב הכובשים",
+    "name_en": "Tel Aviv HaKovshim Taxi Station",
+    "city": "תל אביב יפו",
+    "city_en": "Tel Aviv Yafo",
+    "street": "הכובשים 48",
+    "lat": 32.068802,
+    "lon": 34.765734
+  },
+  "date": "2027-01-03",
+  "from": "07:00",
+  "to": "15:00",
+  "source": "MOT GTFS planned timetable",
+  "count": 8,
+  "departures": [
+    {
+      "time": "07:00",
+      "line_number": "16",
+      "line_ref": "28100",
+      "mode": "share_taxi",
+      "operator": "אודליה מוניות בעמ",
+      "to": "תחנת מוניות רמת גן דרך הטייסים, תל אביב יפו",
+      "to_en": "Derech Hatayassim Ramat Gan Taxi Station, Tel Aviv Yafo"
+    },
+    {
+      "time": "07:27",
+      "line_number": "16",
+      "line_ref": "28099",
+      "mode": "share_taxi",
+      "operator": "אודליה מוניות בעמ",
+      "to": "תחנת מוניות תל אביב הכובשים, תל אביב יפו",
+      "to_en": "Tel Aviv HaKovshim Taxi Station, Tel Aviv Yafo",
+      "drop_off_only": true
+    },
+    {
+      "time": "09:00",
+      "line_number": "16",
+      "line_ref": "28100",
+      "mode": "share_taxi",
+      "operator": "אודליה מוניות בעמ",
+      "to": "תחנת מוניות רמת גן דרך הטייסים, תל אביב יפו",
+      "to_en": "Derech Hatayassim Ramat Gan Taxi Station, Tel Aviv Yafo"
+    },
+    {
+      "time": "09:27",
+      "line_number": "16",
+      "line_ref": "28099",
+      "mode": "share_taxi",
+      "operator": "אודליה מוניות בעמ",
+      "to": "תחנת מוניות תל אביב הכובשים, תל אביב יפו",
+      "to_en": "Tel Aviv HaKovshim Taxi Station, Tel Aviv Yafo",
+      "drop_off_only": true
+    },
+    {
+      "time": "11:00",
+      "line_number": "16",
+      "line_ref": "28100",
+      "mode": "share_taxi",
+      "operator": "אודליה מוניות בעמ",
+      "to": "תחנת מוניות רמת גן דרך הטייסים, תל אביב יפו",
+      "to_en": "Derech Hatayassim Ramat Gan Taxi Station, Tel Aviv Yafo"
+    },
+    {
+      "time": "11:27",
+      "line_number": "16",
+      "line_ref": "28099",
+      "mode": "share_taxi",
+      "operator": "אודליה מוניות בעמ",
+      "to": "תחנת מוניות תל אביב הכובשים, תל אביב יפו",
+      "to_en": "Tel Aviv HaKovshim Taxi Station, Tel Aviv Yafo",
+      "drop_off_only": true
+    },
+    {
+      "time": "13:00",
+      "line_number": "16",
+      "line_ref": "28100",
+      "mode": "share_taxi",
+      "operator": "אודליה מוניות בעמ",
+      "to": "תחנת מוניות רמת גן דרך הטייסים, תל אביב יפו",
+      "to_en": "Derech Hatayassim Ramat Gan Taxi Station, Tel Aviv Yafo"
+    },
+    {
+      "time": "13:27",
+      "line_number": "16",
+      "line_ref": "28099",
+      "mode": "share_taxi",
+      "operator": "אודליה מוניות בעמ",
+      "to": "תחנת מוניות תל אביב הכובשים, תל אביב יפו",
+      "to_en": "Tel Aviv HaKovshim Taxi Station, Tel Aviv Yafo",
+      "drop_off_only": true
+    }
+  ],
+  "note": "Planned (scheduled) times, not live. Use get_stop_arrivals for real-time ETAs. 4 entries are drop_off_only: passengers can get off but NOT board there.",
+  "map": {
+    "type": "FeatureCollection",
+    "bbox": [34.765734, 32.068802, 34.765734, 32.068802],
+    "features": [
+      {
+        "type": "Feature",
+        "geometry": {
+          "type": "Point",
+          "coordinates": [34.765734, 32.068802]
+        },
+        "properties": {
+          "stop_code": "44203",
+          "name": "תחנת מוניות תל אביב הכובשים",
+          "name_en": "Tel Aviv HaKovshim Taxi Station",
+          "focus": true,
+          "kind": "stop"
+        }
+      }
+    ]
+  }
+}
